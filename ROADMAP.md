@@ -18,7 +18,8 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 - [x] Fix global event waiting, timeout handling, wakeups, and signal-driven shutdown semantics.
 - [x] Synchronize per-port queues and test multi-producer/multi-consumer delivery, queue limits, and resource cleanup (destruction still requires quiescent callers).
 - [x] Make module registration capacity explicit and report every registration failure.
-- [ ] Ensure unregister/shutdown paths release resources and are safe to repeat.
+- [x] Release module ports on unregister and reuse freed module/port slots (unregister currently requires a quiescent event loop).
+- [ ] Make shutdown/cleanup idempotent across concurrent callers and verify complete teardown.
 - [x] Add regression tests for lifecycle, message delivery, timeouts, saturation, and concurrent delivery.
 - [ ] Make the supported build use an explicit source manifest rather than an unrestricted source wildcard.
 - [ ] Separate interfaces from experimental implementations.
