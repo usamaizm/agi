@@ -16,9 +16,9 @@ int knowledge_save(KnowledgeState* k) {
     FILE* f = fopen(KNOWLEDGE_FILE, "w");
     if (!f) return -1;
 
-    int ok = fprintf(f, "%d\\n", k->fact_count) >= 0;
+    int ok = fprintf(f, "%d\n", k->fact_count) >= 0;
     for (int i = 0; ok && i < k->fact_count; ++i) {
-        if (fprintf(f, "%s\\n", k->facts[i]) < 0) ok = 0;
+        if (fprintf(f, "%s\n", k->facts[i]) < 0) ok = 0;
     }
     if (fclose(f) != 0) ok = 0;
     return ok ? 0 : -1;
@@ -28,23 +28,29 @@ void knowledge_load(KnowledgeState* k) {
     if (!k) return;
     FILE* f = fopen(KNOWLEDGE_FILE, "r");
     if (!f) return;
-    if (fscanf(f, "%d", &k->fact_count) != 1) {
+
+    int declared_count = 0;
+    if (fscanf(f, "%d", &declared_count) != 1 ||
+        declared_count < 0 || declared_count > MAX_FACTS) {
         k->fact_count = 0;
         fclose(f);
         return;
     }
-    
+
     int ch;
     while ((ch = fgetc(f)) != '\n' && ch != EOF) { }
-    
-    for (int i = 0; i < k->fact_count && i < MAX_FACTS; i++) {
-        if (fgets(k->facts[i], MAX_FACT_LEN, f) != NULL) {
-            k->facts[i][strcspn(k->facts[i], "\n")] = 0;
-        } else {
-            
-            k->fact_count = i;
-            break;
+    k->fact_count = 0;
+    for (int i = 0; i < declared_count; ++i) {
+        if (!fgets(k->facts[i], MAX_FACT_LEN, f)) break;
+        size_t length = strlen(k->facts[i]);
+        if (length > 0 && k->facts[i][length - 1] == '\n') {
+            k->facts[i][length - 1] = '\0';
+        } else if (!feof(f)) {
+            /* Reject an overlong line instead of merging it with the next fact. */
+            while ((ch = fgetc(f)) != '\n' && ch != EOF) { }
+            continue;
         }
+        ++k->fact_count;
     }
     fclose(f);
 }
