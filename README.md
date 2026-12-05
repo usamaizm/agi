@@ -1,113 +1,224 @@
+<!--
+AGI — an open research scaffold for exploring modular, evidence-driven paths toward
+artificial general intelligence. Keep this page welcoming, accurate, and easy to navigate.
+-->
+
+<div align="center">
+
 # AGI
 
-An experimental software project exploring components that may contribute to an artificial general intelligence system.
+### An open research scaffold for exploring the foundations of general intelligence.
 
-## Status
+**Mathematics · Physics · Neuroscience · Modular Systems · Collective Research**
 
-**Early-stage research and implementation.** This repository combines two lines of work:
+<p>
+  <a href="https://github.com/usamaizm/agi/actions/workflows/ci.yml"><img src="https://github.com/usamaizm/agi/actions/workflows/ci.yml/badge.svg?branch=main" alt="AGI C CI"></a>
+  <a href="https://github.com/usamaizm/agi/blob/main/LICENSE"><img src="https://img.shields.io/badge/License-GPL--3.0-blue.svg" alt="GPL-3.0 License"></a>
+  <img src="https://img.shields.io/badge/Language-C11-informational" alt="C11">
+  <img src="https://img.shields.io/badge/Stage-Research%20Prototype-orange" alt="Research prototype">
+</p>
 
-- A curated, tested knowledge-graph/reasoning core.
-- A larger experimental microkernel with cognition, memory, attention, language, and other modules.
+[Explore the vision](VISION.md) · [Read the architecture](ARCHITECTURE.md) · [Get started](#quick-start) · [Contribute](CONTRIBUTING.md)
 
-The supported build is a prototype. It stores subject-predicate-object triples, runs a bounded reasoning step, and can start an interactive or autonomous demonstration loop. It is not an artificial general intelligence system.
+</div>
 
-Many source files are experiments. Their presence does not imply that they are production-ready, tested, or part of supported behavior. See the [module maturity policy](docs/MODULE_CONTRACT.md).
+---
 
-### Verified prototype capabilities
+> **The goal is bigger than the current code.** This repository preserves a growing collection of ideas, experiments, and architectural explorations—and gives people and AI research agents a shared place to connect them, challenge them, and build on them.
 
-The current prototype now has several end-to-end behaviors that are exercised in CI:
+## What is this project?
 
-- A microkernel with synchronized per-port queues, global event waiting, interruptible shutdown, explicit port capacity, registration failure reporting, and quiescent unregister/port-slot reuse.
-- A tested knowledge-graph store and persistence core.
-- An interactive exact-match teaching path: teach: condition = response stores a rule that the language layer can apply to a later matching input.
-- A neutral callback-based model-provider interface. Providers can be registered by an application or adapter; no external model provider is configured by default.
-- A persistent memory store that records cognition-cycle observations, supports retrieval and inspection, and persists across restarts.
-- Explicit save/load reporting for knowledge, persistent memory, working memory, episodic memory, and counterfactual state.
+AGI is an open-ended research and engineering effort investigating how increasingly general machine intelligence might be understood and built.
 
-The teaching mechanism is a bounded rule lookup, not open-ended machine learning. The provider interface is an integration seam, not an included model or evidence that general language understanding is available. The memory system is a bounded local store, not a complete autobiographical or semantic memory architecture. The broader cognition modules remain experimental.
+It is both a **research commons** and an **experimental software project**:
 
-## Architectural direction
+- A place to preserve original ideas instead of losing them across conversations, notes, and disconnected prototypes.
+- A map of possible connections between mathematics, physics, neuroscience, computation, and modern AI.
+- A modular engineering substrate for testing small capabilities and their interactions.
+- An invitation for independent contributors to propose new theories, challenge assumptions, and run reproducible experiments.
 
-The intended direction is a neutral, modular system whose capabilities can be independently validated, replaced, and improved through reproducible experiments. The system should distinguish observed evidence from inference, keep provenance for important claims, contain module failures, and make changes reviewable and reversible.
+The project is intentionally exploratory. The ideas do not all fit together yet—and they do not have to. We want to discover which pieces genuinely interlock, which should remain independent, and which need to be replaced.
 
-- [Architecture and engineering principles](ARCHITECTURE.md)
-- [Controlled self-improvement design](SELF_IMPROVEMENT.md)
-- [Module contract and maturity policy](docs/MODULE_CONTRACT.md)
-- [Engineering roadmap](ROADMAP.md)
+## Project status — research prototype
 
-These documents describe design goals and proposed infrastructure. They are not claims that self-improvement, autonomy, self-awareness, or general intelligence are currently implemented.
+This repository is **not currently an AGI system**. It contains a C-based prototype, a tested knowledge-graph foundation, runtime and memory components, and a broader collection of experimental modules.
 
-## Project vision and research program
+| Area | Current position |
+|---|---|
+| Knowledge representation | A bounded knowledge-graph core with persistence and tests |
+| Runtime | A modular C microkernel prototype with lifecycle and message-transport tests |
+| Memory | A bounded persistent memory component; not a complete semantic or autobiographical memory |
+| Interactive learning | Exact-match taught rules; not open-ended machine learning |
+| Language integration | Provider-neutral interface; no model provider is configured by default |
+| Cognitive modules | Research experiments with varying maturity |
+| Self-improvement | Design and roadmap; controlled autonomous promotion is not implemented |
+| General intelligence | A long-term research objective, not an achieved capability |
 
-This repository is also a long-lived research scaffold and invitation to collective creation. It preserves the creator's ideas, including ideas that do not yet fit together, while giving future human and AI contributors a shared place to clarify, connect, challenge, test, and extend them. The aim is to make the mosaic legible without forcing premature agreement or claiming that the current prototype is AGI.
+A file existing in the repository does not mean its behavior is supported. See [Evaluation](EVALUATION.md), the [module maturity policy](docs/MODULE_CONTRACT.md), and the [engineering roadmap](ROADMAP.md) for scope and evidence.
 
-- [Project vision and charter](VISION.md) — purpose, north-star objective, founding principles, and contribution invitation.
-- [Research program](docs/RESEARCH_PROGRAM.md) — how ideas become hypotheses, experiments, evidence, and reviewed changes.
-- [Mathematical and structural foundations](docs/MATHEMATICAL_FOUNDATIONS.md) — symmetry, invariance, fractal recursion, atomic composition, graph theory, dynamics, and information.
-- [Human and AI agent collaboration](docs/AGENT_COLLABORATION.md) — proposal, independent review, consensus limits, and agent safety.
-- [Research item template](docs/RESEARCH_ITEM_TEMPLATE.md) — preserve provenance and relationships for each idea.
-- [Proposal template](docs/PROPOSAL_TEMPLATE.md) — make architectural and research proposals comparable and testable.
+## Start here
 
-Ideas may remain independent or contradictory. Record their relationships and evidence; do not delete a useful research thread merely because it does not fit the current implementation. The mathematical, physical, neuroscience, and modern-AI inspirations are hypotheses to operationalize, not decorative labels or mandatory dependencies.
+New visitors can follow this path:
 
-## Build and test
+1. **Understand the purpose:** [Vision and project charter](VISION.md)
+2. **See the system direction:** [Architecture and engineering principles](ARCHITECTURE.md)
+3. **Explore the research questions:** [Research program](docs/RESEARCH_PROGRAM.md)
+4. **Explore the mathematical inspirations:** [Mathematical and structural foundations](docs/MATHEMATICAL_FOUNDATIONS.md)
+5. **Understand the current evidence:** [System evaluation](EVALUATION.md)
+6. **Find a way to help:** [Contributing guide](CONTRIBUTING.md)
 
-### POSIX (Make, GCC/Clang)
+## Research directions
 
-Requires a C11 compiler, Make, Python 3 for source-manifest validation, and a POSIX environment.
+These are starting points for investigation, not dogma or mandatory implementation choices.
 
-```sh
-make
-make test
-./agi          # event-driven microkernel loop
-./agi -i       # interactive chat
-./agi -a       # autonomous demonstration mode
-make clean
-```
+| Direction | Questions we want to explore |
+|---|---|
+| **Symmetry and invariance** | Can transformations, group structure, and invariant or equivariant representations make reasoning more coherent or efficient? |
+| **Fractals and recursion** | Can self-similar, multi-scale organization support reusable structures and recursive problem decomposition? |
+| **Atomic and interlocking modules** | What are the smallest useful computational units, and what contracts let them compose safely? |
+| **Mathematics and physics** | Which principles—topology, dynamics, information, constraints, locality, and emergence—have precise, testable computational analogues? |
+| **Neuroscience** | What can memory consolidation, attention, plasticity, prediction, and associative learning teach us when translated into explicit mechanisms? |
+| **Modern AI methods** | Where might learned representations, world models, search, reinforcement learning, or sparse computation help as replaceable capabilities? |
+| **Collective intelligence** | How can independent agents contribute, critique, preserve dissent, and use evidence rather than popularity to evaluate ideas? |
+| **Self-improvement** | How can candidate changes be generated and tested safely, reproducibly, and reversibly? |
 
-The knowledge-graph tests use the hardened core in `knowledge_graph.c`. The tested core supports legacy plain-TSV input and the escaped `# AGI-KG 1` format.
+Have a different theory? Excellent. The project should remain open to approaches that are not on this list.
 
-### Windows (MSVC)
+## Architecture at a glance
 
-```bat
-build.bat
-agi.exe -i
-```
+The intended dependency direction is from small, dependable foundations toward optional higher-level capabilities:
 
-The Windows build script locates an installed Visual Studio C++ toolchain through `vswhere`. CI builds the application with MSVC. POSIX CI additionally runs startup/interactive smoke checks, component tests, and AddressSanitizer/UndefinedBehaviorSanitizer tests; Windows runtime behavior still needs dedicated execution tests.
+1. **Platform:** operating-system services, synchronization, files, and resource boundaries.
+2. **Runtime:** scheduling, lifecycle, message transport, and fault containment.
+3. **Contracts:** module identity, versions, dependencies, capabilities, and permissions.
+4. **Knowledge foundation:** structured knowledge, provenance, persistence, and bounded reasoning.
+5. **Cognitive capabilities:** memory, attention, learning, planning, language, and perception.
+6. **Research and evolution:** evaluation, experiments, proposals, review, promotion, and rollback.
+7. **Adapters and interfaces:** command line, optional model providers, and external integrations.
 
-## Layout
+The trusted core should stay small. Experimental ideas should be independently testable and replaceable before they become dependencies.
 
-- `main.c` — application entry point and command loop.
-- `build_support/sources.mk` — explicit prototype source manifest, checked by CI.
-- `agi.c` / `agi.h` — autonomous demonstration entry point.
-- `knowledge_graph.c` / `knowledge_graph.h` — tested in-memory triple store with escaped persistence and atomic save.
-- `knowledge_graph_module.c` / `knowledge_graph_module.h` — module-system adapter around experimental graph state.
-- `reasoning.c` / `reasoning.h` — reasoning modules.
-- `memory.c` / `memory.h` — bounded persistent memory store with validation and persistence tests.
-- `model_provider.c` / `model_provider.h` — provider-neutral callback contract for connecting a language model.
-- `cognition.c`, `episodic_memory.c`, `attention*.c`, `language.c`, `module_registry.c`, and related files — cognitive and orchestration modules; maturity varies by component.
-- `tests/test_knowledge_graph.c` — knowledge-graph and persistence tests.
-- `tests/test_runtime.c`, `tests/test_microkernel.c`, `tests/test_memory.c`, and `tests/test_model_provider.c` — runtime concurrency, lifecycle, memory, and provider-contract tests.
-- `experiments/legacy-remote/` — earlier unsupported boilerplate modules kept for reference; they are not part of the supported build.
+Read the detailed [architecture](ARCHITECTURE.md) and [module contract](docs/MODULE_CONTRACT.md).
 
-## Development principles
+## Quick start
 
-1. Prefer small, testable modules with documented interfaces.
-2. Separate experimental capabilities from verified behavior.
-3. Avoid claims of general intelligence, autonomy, safety, learning, or reliability without reproducible evidence.
-4. Document dependencies, build steps, platform support, and known limitations.
-5. Keep data handling, model execution, permissions, and external-device access explicit and reviewable.
-6. Keep experimental improvement isolated from trusted runtime state; require review before promotion.
+### Requirements
 
-## Ecosystem
+- A C11-compatible compiler (GCC or Clang on POSIX)
+- GNU Make
+- Python 3 for source-manifest validation
+- On Windows, Visual Studio C++ Build Tools / MSVC
 
-See the [ecosystem integration contract](https://github.com/usamaizm/AIDB/blob/main/docs/ECOSYSTEM_INTEGRATION.md) for the role of AGI and the boundaries between related projects.
+### Build and test on Linux or macOS with a POSIX toolchain
+
+    make
+    make test
+
+Run the interactive prototype:
+
+    ./agi -i
+
+Run the event-driven application:
+
+    ./agi
+
+Run the autonomous demonstration mode:
+
+    ./agi -a
+
+Clean generated build files:
+
+    make clean
+
+### Build on Windows
+
+From a Visual Studio Developer Command Prompt:
+
+    build.bat
+
+Then run:
+
+    agi.exe -i
+
+### Try the bounded teaching interaction
+
+Inside the interactive prompt, try:
+
+    teach: sky = blue
+
+This stores an exact-match condition/result rule. It is a small deterministic demonstration—not general language learning. The CI workflow also exercises knowledge, memory, reasoning, statistics, and persistence paths.
+
+For detailed build assumptions and limitations, see [Evaluation](EVALUATION.md) and [Roadmap](ROADMAP.md).
+
+## How the work is organized
+
+| Path | What belongs here |
+|---|---|
+| VISION.md | Founding purpose, principles, and north-star objective |
+| ARCHITECTURE.md | System boundaries, layering, and engineering invariants |
+| ROADMAP.md | Staged engineering milestones and open work |
+| EVALUATION.md | Verified behavior, limitations, and evidence standards |
+| SELF_IMPROVEMENT.md | Proposed controlled improvement lifecycle |
+| docs/ | Research program, mathematical foundations, module contracts, and collaboration protocols |
+| schemas/ | Versioned machine-readable module and experiment schemas |
+| tests/ | Automated tests for supported component contracts |
+| experiments/ | Exploratory and legacy work, clearly separated from supported behavior |
+| build_support/ | Explicit build-source manifests and validation |
+
+## How we want to work together
+
+We welcome human contributors and AI research agents. Contributions can be code, mathematical arguments, literature-informed research proposals, experiments, benchmarks, critiques, diagrams, or careful documentation.
+
+A good contribution does not need to agree with the current architecture. It should make its assumptions visible and help us learn something.
+
+Our collaboration principles:
+
+- **Preserve the mosaic:** keep useful ideas and their provenance, even when they conflict.
+- **Make interlocks explicit:** connect concepts through clear definitions and interfaces, not vague analogy.
+- **Invite dissent:** independent criticism and minority reports are valuable.
+- **Test claims:** define predictions, baselines, metrics, and failure conditions.
+- **Keep evidence honest:** distinguish ideas, hypotheses, prototypes, measured results, and replicated findings.
+- **Protect the trusted core:** isolate experiments and require review before promotion.
+
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [human and AI agent collaboration protocol](docs/AGENT_COLLABORATION.md) before proposing substantial work.
+
+### Good first contributions
+
+- Clarify a research question and turn it into a testable hypothesis.
+- Find a mathematical counterexample to an architectural assumption.
+- Propose a cleaner module interface or composition rule.
+- Add a focused test for a documented behavior.
+- Reproduce a benchmark and report limitations.
+- Map a connection—or a contradiction—between two existing research ideas.
+- Improve documentation so a new contributor can understand a subsystem.
+
+Use the [research-item template](docs/RESEARCH_ITEM_TEMPLATE.md) or [proposal template](docs/PROPOSAL_TEMPLATE.md) to make ideas easy to review.
+
+## Roadmap
+
+The near-term engineering priorities are:
+
+- Separate supported runtime components from experimental implementations.
+- Validate module manifests and resolve dependencies explicitly.
+- Improve diagnostics, provenance, and uncertainty tracking.
+- Establish reproducible capability-specific benchmarks.
+- Build isolated experiment execution with resource limits.
+- Introduce reviewed promotion and rollback for candidate improvements.
+
+See the full [engineering roadmap](ROADMAP.md). A roadmap item is a plan until code, tests, documentation, and evidence demonstrate completion.
+
+## Principles and boundaries
+
+AGI should be modular, neutral in its architecture, evidence-driven, and open to replacement of its own assumptions. No single pretrained model or vendor is the foundation of the project. Optional external models may be useful tools, but the core should not depend on one.
+
+Self-improvement must be bounded and auditable. Experimental code must not silently change trusted permissions, objectives, evaluation criteria, or audit records. See [Controlled self-improvement](SELF_IMPROVEMENT.md).
 
 ## License
 
-See [LICENSE](LICENSE) for the repository's license and applicable notices.
+This project is distributed under the [GNU General Public License v3.0](LICENSE).
 
-## Contributor attribution
+## Join the exploration
 
-Follow the [shared contributor attribution protocol](https://github.com/usamaizm/AIDB/blob/main/docs/CONTRIBUTOR_ATTRIBUTION.md). Keep the authenticated GitHub actor separate from a contributor's self-declared identity; never infer authorship from account metadata or commit style.
+If the questions here interest you, start with the [vision](VISION.md), browse the [open research program](docs/RESEARCH_PROGRAM.md), and open an issue or pull request with an idea, question, experiment, or critique.
+
+**We are not asking contributors to agree on the answer in advance. We are inviting them to help discover better questions, better models, and better ways to build.**
