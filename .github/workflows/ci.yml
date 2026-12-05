@@ -25,8 +25,9 @@ jobs:
           grep -F 'water --causal--> fire' <<< "$first"
           grep -F 'Microkernel Stats:' <<< "$first"
           grep -F 'Cognitive state saved.' <<< "$first"
-          second="$(printf 'sky\nquit\n' | ./agi -i)"
+          second="$(printf 'memory\nsky\nquit\n' | ./agi -i)"
           printf '%s\n' "$second"
+          grep -F 'water causes fire' <<< "$second"
           grep -F '[AGI] blue' <<< "$second"
       - name: Test knowledge graph, runtime ports, microkernel, and memory
         run: make test
