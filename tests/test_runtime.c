@@ -2,6 +2,87 @@
 
 #include <assert.h>
 #include <string.h>
+#include <sched.h>
+#include <pthread.h>
+#include <stdatomic.h>
+
+#define PRODUCER_COUNT 4
+#define MESSAGES_PER_PRODUCER 1000
+#define TOTAL_MESSAGES (PRODUCER_COUNT * MESSAGES_PER_PRODUCER)
+#define CONSUMER_COUNT 2
+
+typedef struct {
+    PortManager* manager;
+    int port;
+    int producer_id;
+} ProducerArgs;
+
+typedef struct {
+    PortManager* manager;
+    int port;
+    _Atomic int* received;
+    _Atomic int* seen;
+} ConsumerArgs;
+
+static void* produce_messages(void* opaque) {
+    ProducerArgs* args = (ProducerArgs*)opaque;
+    for (int i = 0; i < MESSAGES_PER_PRODUCER; ++i) {
+        int value = args->producer_id * MESSAGES_PER_PRODUCER + i;
+        while (port_send(args->manager, -1, args->port, &value, sizeof(value), MSG_REQUEST) != 0) {
+            sched_yield();
+        }
+    }
+    return NULL;
+}
+
+static void* consume_messages(void* opaque) {
+    ConsumerArgs* args = (ConsumerArgs*)opaque;
+    for (;;) {
+        Message message;
+        assert(port_wait(args->manager, args->port, &message, -1) == 0);
+        if (message.type == MSG_SHUTDOWN) break;
+        assert(message.size == sizeof(int));
+        int value = -1;
+        memcpy(&value, message.data, sizeof(value));
+        assert(value >= 0 && value < TOTAL_MESSAGES);
+        assert(atomic_fetch_add(&args->seen[value], 1) == 0);
+        atomic_fetch_add(args->received, 1);
+    }
+    return NULL;
+}
+
+static void test_concurrent_producers_consumers(void) {
+    PortManager concurrent_manager;
+    port_manager_init(&concurrent_manager);
+    int port = port_create(&concurrent_manager, "concurrent");
+    assert(port >= 0);
+
+    pthread_t producers[PRODUCER_COUNT];
+    pthread_t consumers[CONSUMER_COUNT];
+    ProducerArgs producer_args[PRODUCER_COUNT];
+    _Atomic int received = 0;
+    _Atomic int seen[TOTAL_MESSAGES];
+    for (int i = 0; i < TOTAL_MESSAGES; ++i) atomic_init(&seen[i], 0);
+
+    ConsumerArgs consumer_args = {&concurrent_manager, port, &received, seen};
+    for (int i = 0; i < CONSUMER_COUNT; ++i) {
+        assert(pthread_create(&consumers[i], NULL, consume_messages, &consumer_args) == 0);
+    }
+    for (int i = 0; i < PRODUCER_COUNT; ++i) {
+        producer_args[i] = (ProducerArgs){&concurrent_manager, port, i};
+        assert(pthread_create(&producers[i], NULL, produce_messages, &producer_args[i]) == 0);
+    }
+    for (int i = 0; i < PRODUCER_COUNT; ++i) assert(pthread_join(producers[i], NULL) == 0);
+    assert(atomic_load(&received) == TOTAL_MESSAGES);
+
+    for (int i = 0; i < CONSUMER_COUNT; ++i) {
+        assert(port_send(&concurrent_manager, -1, port, NULL, 0, MSG_SHUTDOWN) == 0);
+    }
+    for (int i = 0; i < CONSUMER_COUNT; ++i) assert(pthread_join(consumers[i], NULL) == 0);
+    for (int i = 0; i < TOTAL_MESSAGES; ++i) assert(atomic_load(&seen[i]) == 1);
+    port_manager_destroy(&concurrent_manager);
+}
+
 
 static PortManager manager;
 
@@ -45,5 +126,6 @@ int main(void) {
     assert(port_receive(&manager, receiver, &message) == -1);
 
     port_manager_destroy(&manager);
+    test_concurrent_producers_consumers();
     return 0;
 }
