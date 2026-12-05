@@ -24,35 +24,41 @@ int knowledge_save(KnowledgeState* k) {
     return ok ? 0 : -1;
 }
 
-void knowledge_load(KnowledgeState* k) {
-    if (!k) return;
+int knowledge_load(KnowledgeState* k) {
+    if (!k) return -1;
     FILE* f = fopen(KNOWLEDGE_FILE, "r");
-    if (!f) return;
+    if (!f) return -1;
 
     int declared_count = 0;
     if (fscanf(f, "%d", &declared_count) != 1 ||
         declared_count < 0 || declared_count > MAX_FACTS) {
         k->fact_count = 0;
         fclose(f);
-        return;
+        return -1;
     }
 
     int ch;
     while ((ch = fgetc(f)) != '\n' && ch != EOF) { }
     k->fact_count = 0;
+    int result = 0;
     for (int i = 0; i < declared_count; ++i) {
-        if (!fgets(k->facts[i], MAX_FACT_LEN, f)) break;
+        if (!fgets(k->facts[i], MAX_FACT_LEN, f)) {
+            result = -1;
+            break;
+        }
         size_t length = strlen(k->facts[i]);
         if (length > 0 && k->facts[i][length - 1] == '\n') {
             k->facts[i][length - 1] = '\0';
         } else if (!feof(f)) {
-            /* Reject an overlong line instead of merging it with the next fact. */
             while ((ch = fgetc(f)) != '\n' && ch != EOF) { }
+            result = -1;
             break;
         }
         ++k->fact_count;
     }
+    if (k->fact_count != declared_count) result = -1;
     fclose(f);
+    return result;
 }
 
 void knowledge_learn_pattern(KnowledgeState* k, const char* text) {
