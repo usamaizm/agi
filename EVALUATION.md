@@ -1,115 +1,71 @@
-# AGI System Evaluation and Recommendations
+# AGI System Evaluation
 
-## Overview
-This AGI system implements a modular microkernel architecture with components for core cognition, knowledge storage, language processing, and self-monitoring. The system shows good foundational design but has several areas for improvement.
+## Scope and evidence
 
-## Strengths
+This document records an evidence-conscious assessment of the repository. It distinguishes source presence and design intent from demonstrated behavior.
 
-1. **Modular Architecture**: Clear separation of concerns with well-defined module interfaces
-2. **Interactive Capability**: Supports both interactive mode and autonomous AGI mode
-3. **Learning Mechanisms**: Implements pattern learning, association strengthening, and inference
-4. **Self-Monitoring**: Meta-module tracks performance and makes adaptive decisions
-5. **Goal-Oriented Behavior**: Implements goal formation and planning cycles
-6. **Memory Systems**: Both short-term and long-term memory components present
-7. **Safety Features**: Includes memory safety checks and bounded data structures
+The current repository documents a supported prototype centered on a knowledge-graph persistence/reasoning core and an interactive microkernel entry point. The CI workflow currently runs schema validation, the Make build, an interactive exercise of the prototype (teach/relations/stats/microstats/model/save with restart recall), the component test suites (knowledge graph, runtime ports, microkernel, memory, model provider), a sanitizers job (ASan+UBSan), and an MSVC build job. A successful CI run establishes only that those configured checks passed for that revision; it does not validate every source file or every registered module.
 
-## Weaknesses
+## Demonstrated baseline
 
-1. **Limited Natural Language Understanding**: 
-   - Basic tokenization without semantic understanding
-   - No parsing of complex grammatical structures
-   - Limited context handling in conversations
+- A C11-oriented Make build is configured.
+- A knowledge-graph test target exists and is run in CI.
+- Knowledge-graph persistence and bounded reasoning are the best-documented tested core.
+- The tested `kg_*` knowledge-graph core currently has no production callers; the interactive path runs on separate, less-tested stores, so the knowledge-graph tests do not cover interactive behavior.
+- The repository contains a broader set of microkernel and cognitive-module experiments.
 
-2. **Shallow Reasoning Capabilities**:
-   - Primarily associative learning rather than deep causal reasoning
-   - Limited ability to handle uncertainty or probabilistic reasoning
-   - No support for counterfactual or hypothetical reasoning
+## Tested compiler and platform matrix
 
-3. **Knowledge Representation Limits**:
-   - Flat fact storage without hierarchical organization
-   - Limited ability to represent complex relationships
-   - No temporal or spatial reasoning capabilities
+The following is what CI actually exercises:
 
-4. **Cognitive Architecture Constraints**:
-   - Fixed cycle timing may not match cognitive task demands
-   - Limited metacognitive capabilities beyond basic monitoring
-   - No explicit attention or working memory mechanisms
+| Platform | Compiler | What CI runs |
+|---|---|---|
+| Ubuntu (GitHub `ubuntu-latest`) | GCC (system default, C11 via Makefile) | schema validation, `make`, interactive exercise, `make test`, `make clean` |
+| Ubuntu (GitHub `ubuntu-latest`) | GCC with `-fsanitize=address,undefined` | `make test` under ASan+UBSan |
+| Windows (GitHub `windows-latest`) | MSVC (Visual Studio Build Tools, `build.bat`) | source-manifest validation + build only (no test execution) |
 
-5. **Scalability Issues**:
-   - Hard-coded limits on concepts, relations, facts, etc.
-   - No dynamic resource allocation
-   - Potential performance degradation as knowledge base grows
+Python 3 is required for schema and source-manifest validation. macOS and Clang are not exercised by CI; the README's "GCC or Clang on POSIX" is a build-requirement statement, not a tested claim. Exact compiler versions are not pinned in CI.
 
-6. **Learning Efficiency**:
-   - Basic Hebbian-like learning without sophisticated credit assignment
-   - Limited exploration-exploitation balancing
-   - No curriculum learning or skill transfer mechanisms
+## Not yet established
 
-## Specific Recommendations for Improvement
+The presence of source files or module registration entries does not demonstrate that the corresponding capabilities work. A 2026-12-05 module-by-module review of the 311 root source files found 25 sound, 95 needing work, 29 rewrite candidates, and 162 dead or dummy modules; most registered modules are experiments whose presence does not establish working capability. The following require implementation-level tests and evaluation before they can be claimed:
 
-### 1. Enhance Natural Language Processing
-- Implement dependency parsing or constituency parsing
-- Add word embeddings or transformer-based language models
-- Implement coreference resolution for better dialogue tracking
-- Add semantic role labeling for deeper understanding
+- integrated natural-language understanding;
+- robust causal, probabilistic, or counterfactual reasoning;
+- autonomous goal formation and reliable planning;
+- durable learning, transfer, or meta-learning;
+- integrated perception or embodied action;
+- self-awareness or self-modification;
+- safe fault isolation across all modules;
+- production readiness or general intelligence.
 
-### 2. Improve Reasoning Mechanisms
-- Integrate probabilistic graphical models (Bayesian networks)
-- Add symbolic reasoning capabilities alongside associative learning
-- Implement causal discovery algorithms
-- Add support for analogical reasoning
+## High-priority engineering risks
 
-### 3. Advance Knowledge Representation
-- Implement hierarchical knowledge graphs with inheritance
-- Add temporal and spatial reasoning modules
-- Implement fuzzy logic for handling uncertainty
-- Add support for procedural knowledge (how-to knowledge)
+Static source inspection has identified areas that need targeted investigation and regression tests:
 
-### 4. Strengthen Cognitive Architecture
-- Implement dynamic resource allocation based on task demands
-- Add working memory model with limited capacity
-- Implement attention mechanisms for focusing computation
-- Add metacognitive monitoring of learning progress
+1. Runtime waiting and shutdown semantics, including indefinite waits and global wakeups — addressed on this base (see ARCHITECTURE.md "Runtime reliability baseline" and "Application startup contract"); regression coverage still expanding.
+2. Port lifecycle, synchronization, condition-variable correctness, and resource cleanup — addressed on this base; regression coverage still expanding.
+3. Module registration capacity versus the number of declared registrations, including visibility of registration failures — addressed on this base; regression coverage still expanding.
+4. The broad Makefile source wildcard was replaced by a CI-validated source manifest (ROADMAP Stage 1); separating supported build inputs from experimental files remains open.
+5. Coverage gaps between the module registry and the configured test target.
+6. Command-loop consistency and checking persistence operation results.
+7. Windows build reproducibility and error handling.
 
-### 5. Enhance Learning Capabilities
-- Implement reinforcement learning for goal-directed behavior
-- Add curiosity-driven exploration mechanisms
-- Implement consolidation mechanisms for long-term retention
-- Add transfer learning capabilities between domains
+These are audit findings to validate and address, not a claim that all have been reproduced by runtime tests in this environment.
 
-### 6. Improve System Robustness
-- Add error recovery and graceful degradation mechanisms
-- Implement formal verification for critical components
-- Add comprehensive logging and debugging capabilities
-- Implement modular hot-swapping for updates without downtime
+## Evaluation policy
 
-### 7. Expand Evaluation and Testing
-- Implement standardized benchmarks for AGI capabilities
-- Add unit tests for all modules
-- Create simulation environments for testing
-- Add human-interaction evaluation protocols
+Every capability claim should identify:
 
-## Implementation Priorities
+- the exact implementation and revision tested;
+- the supported environment and configuration;
+- the test or benchmark suite and version;
+- the input fixtures and their provenance;
+- metrics, acceptance thresholds, and uncertainty;
+- known failure modes and limitations.
 
-1. **Short-term (1-3 months)**:
-   - Improve NLP with better tokenization and basic parsing
-   - Enhance knowledge representation with simple hierarchies
-   - Add uncertainty handling to reasoning mechanisms
-   - Improve learning rates with adaptive scheduling
+A module should graduate from experimental to supported only after contract tests, malformed-input tests, resource-bound tests, dependency review, and platform CI are in place.
 
-2. **Medium-term (3-6 months)**:
-   - Implement working memory and attention mechanisms
-   - Add probabilistic reasoning capabilities
-   - Implement curiosity-driven exploration
-   - Add basic transfer learning between related domains
+## Next priorities
 
-3. **Long-term (6-12 months)**:
-   - Develop integrated cognitive architecture
-   - Implement advanced reasoning (causal, analogical, counterfactual)
-   - Add comprehensive meta-learning capabilities
-   - Create embodied interaction capabilities
-
-## Conclusion
-The AGI system shows promise with its modular design and basic learning capabilities. By addressing the identified weaknesses and implementing the recommended improvements, particularly in natural language understanding, reasoning mechanisms, and knowledge representation, the system could evolve toward more sophisticated artificial general intelligence.
-
-The key to advancement lies in integrating these improvements while maintaining the system's current strengths in modularity, self-monitoring, and goal-oriented behavior.
+See [ROADMAP.md](ROADMAP.md), especially runtime stabilization, module introspection, provenance, and controlled self-improvement. The design for safe experimentation and promotion is in [SELF_IMPROVEMENT.md](SELF_IMPROVEMENT.md).

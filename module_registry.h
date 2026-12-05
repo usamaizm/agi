@@ -400,7 +400,7 @@ extern const char* const module_port_names[];
 
 
 
-void module_registry_register_all(void);
+int module_registry_register_all(void);
 
 void module_registry_init_all(void);
 void module_registry_init_by_name(const char* name);

@@ -1,11 +1,10 @@
-
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
 #include <signal.h>
 #include <time.h>
 #include <string.h>
+#include <ctype.h>
 #include "microkernel.h"
 #include "memory_safety.h"
 #include "port.h"
@@ -15,10 +14,10 @@
 #include "io.h"
 #include "language.h"
 #include "knowledge.h"
-
+#include "memory.h"
+#include "model_provider.h"
 #include "cognition.h"
 #include "meta.h"
-#include "io.h"
 #include "attention.h"
 #include "working_memory.h"
 #include "episodic_memory.h"
@@ -33,17 +32,16 @@
 #include <windows.h>
 #else
 #include <unistd.h>
-#include <time.h>
 #endif
 
-static volatile bool running = true;
+static volatile sig_atomic_t running = 1;
+static AGICore core;
 
 void sigint_handler(int sig) {
     (void)sig;
-    running = false;
+    running = 0;
+    microkernel_request_shutdown();
 }
-
-    static AGICore core;
 
 static void print_prompt(void) {
     printf("> ");
@@ -83,9 +81,12 @@ static void run_interactive(void) {
                 printf("[AGI] Available commands:\n");
                 printf("       help           - Show this help\n");
                 printf("       quit           - Exit the chat\n");
-                printf("       stats          - Show AGI statistics\n");
+                printf("       stats          - Show cognitive statistics\n");
+                printf("       microstats     - Show microkernel statistics\n");
+                printf("       model          - Show active language model provider\n");
                 printf("       know           - Show what I learned\n");
                 printf("       teach: <x> = <y> - Learn new response\n");
+                printf("       memory         - Show persistent memory contents\n");
                 printf("       wm             - Show working memory\n");
                 printf("       episodic       - Show episodic memory count\n");
                 printf("       counterfactuals - Show counterfactuals\n");
@@ -93,8 +94,8 @@ static void run_interactive(void) {
                 printf("       curiosity      - Show curiosity state\n");
                 printf("       recall <query> - Recall memories matching query\n");
                 printf("       run_tests      - Run cognitive module tests\n");
-                printf("       save           - Save all cognitive state to disk\n");
-                printf("       load           - Load all cognitive state from disk\n");
+                printf("       save           - Save knowledge and memory state to disk\n");
+                printf("       load           - Load saved knowledge and memory state\n");
                 printf("       tom            - Show theory of mind state\n");
                 printf("       profile        - Show cognition cycle profiling\n");
                 printf("       learn <file>   - Autonomous learning from file\n");
@@ -114,16 +115,22 @@ static void run_interactive(void) {
                 continue;
             }
 
-            char* eq = strchr(io->input, '=');
-            if (eq && strncmp(io->input, "teach:", 5) == 0) {
+            if (strncmp(io->input, "teach:", 6) == 0) {
+                char* fact = io->input + 6;
+                while (*fact && isspace((unsigned char)*fact)) ++fact;
+                char* fact_end = fact + strlen(fact);
+                while (fact_end > fact && isspace((unsigned char)fact_end[-1])) --fact_end;
+                *fact_end = '\0';
+
                 KnowledgeState* k = knowledge_module_state();
-                if (k) {
-                    knowledge_add(k, eq + 1, 99);
-                    printf("[AGI] I'll remember: %s\n", eq + 1);
+                if (k && *fact && strchr(fact, '=')) {
+                    knowledge_add(k, fact, 99);
+                    printf("[AGI] I will remember the complete rule: %s\n", fact);
+                } else {
+                    printf("[AGI] Usage: teach: <condition> = <result>\n");
                 }
                 continue;
             }
-
             if (strcmp(io->input, "stats") == 0) {
                 printf("[AGI] Stats:\n");
                 printf("       Cycles: %d\n", cog->cycles);
@@ -140,6 +147,11 @@ static void run_interactive(void) {
                 continue;
             }
             
+            if (strcmp(io->input, "model") == 0) {
+                printf("[AGI] Language model provider: %s\n", agi_model_provider_id());
+                continue;
+            }
+
             if (strcmp(io->input, "goals") == 0) {
                 printf("[AGI] Current goals:\n");
                 for (int i = 0; i < cog->goal_count; i++) {
@@ -174,6 +186,22 @@ static void run_interactive(void) {
                 printf("       Competence: %.0f%%\n", core.drives[DRIVE_COMPETENCE].intensity * 100);
                 printf("       Autonomy: %.0f%%\n", core.drives[DRIVE_AUTONOMY].intensity * 100);
                 printf("       Survival: %.0f%%\n", core.drives[DRIVE_SURVIVAL].intensity * 100);
+                continue;
+            }
+
+            if (strcmp(io->input, "memory") == 0) {
+                MemoryState* mem = memory_module_state();
+                printf("[AGI] Persistent memory: %d STM, %d LTM\n",
+                       mem ? mem->stm_count : 0, mem ? mem->ltm_count : 0);
+                int shown = 0;
+                for (int i = 0; mem && i < MAX_MEMORIES && shown < 10; ++i) {
+                    if (!mem->items[i].active) continue;
+                    printf("       [%s %.0f%%] %s\n",
+                           mem->items[i].type == MEMORY_LTM ? "LTM" : "STM",
+                           mem->items[i].importance * 100.0f,
+                           mem->items[i].content);
+                    ++shown;
+                }
                 continue;
             }
 
@@ -224,7 +252,7 @@ static void run_interactive(void) {
                 continue;
             }
 
-            if (strcmp(io->input, "stats") == 0) {
+            if (strcmp(io->input, "microstats") == 0) {
                 const MicrokernelStats* s = microkernel_get_stats();
                 if (s) {
                     printf("[AGI] Microkernel Stats:\n");
@@ -246,21 +274,34 @@ static void run_interactive(void) {
             }
 
             if (strcmp(io->input, "save") == 0) {
-                wm_save(working_memory_module_state(), NULL);
-                episodic_save(episodic_memory_module_state(), NULL);
-                counterfactual_save(counterfactual_module_state(), NULL);
-                printf("[AGI] Cognitive state saved.\n");
+                int knowledge_result = knowledge_save(knowledge_module_state());
+                int memory_result = memory_save(memory_module_state(), NULL);
+                int wm_result = wm_save(working_memory_module_state(), NULL);
+                int episodic_result = episodic_save(episodic_memory_module_state(), NULL);
+                int counterfactual_result = counterfactual_save(counterfactual_module_state(), NULL);
+                if (knowledge_result == 0 && memory_result == 0 && wm_result == 0 && episodic_result == 0 && counterfactual_result == 0) {
+                    printf("[AGI] Cognitive state saved.\n");
+                } else {
+                    fprintf(stderr, "[AGI] Save incomplete (knowledge=%d memory=%d working=%d episodic=%d counterfactual=%d).\n",
+                            knowledge_result, memory_result, wm_result, episodic_result, counterfactual_result);
+                }
                 continue;
             }
 
             if (strcmp(io->input, "load") == 0) {
-                wm_load(working_memory_module_state(), NULL);
-                episodic_load(episodic_memory_module_state(), NULL);
-                counterfactual_load(counterfactual_module_state(), NULL);
-                printf("[AGI] Cognitive state loaded.\n");
+                int knowledge_result = knowledge_load(knowledge_module_state());
+                int memory_result = memory_load(memory_module_state(), NULL);
+                int wm_result = wm_load(working_memory_module_state(), NULL);
+                int episodic_result = episodic_load(episodic_memory_module_state(), NULL);
+                int counterfactual_result = counterfactual_load(counterfactual_module_state(), NULL);
+                if (knowledge_result == 0 && memory_result == 0 && wm_result == 0 && episodic_result == 0 && counterfactual_result == 0) {
+                    printf("[AGI] Cognitive state loaded.\n");
+                } else {
+                    fprintf(stderr, "[AGI] Load incomplete (knowledge=%d memory=%d working=%d episodic=%d counterfactual=%d).\n",
+                            knowledge_result, memory_result, wm_result, episodic_result, counterfactual_result);
+                }
                 continue;
             }
-
             if (strcmp(io->input, "profile") == 0) {
                 printf("[AGI] Cognition cycle profiling (last cycle):\n");
                 printf("       Perceive:       %ld us\n", cog->profile_perceive_us);
@@ -328,7 +369,9 @@ static void run_interactive(void) {
                 if (count > 0) {
                     printf("[AGI] Recalled %d episodes:\n%s", count, result);
                 } else {
-                    printf("[AGI] %s\n", result);
+                    MemoryItem* remembered = memory_retrieve(memory_module_state(), query);
+                    if (remembered) printf("[AGI] Persistent memory: %s\n", remembered->content);
+                    else printf("[AGI] %s\n", result);
                 }
                 continue;
             }
@@ -345,7 +388,10 @@ static void run_interactive(void) {
             static char response[128];
             response[0] = '\0';
             
-            if (cog->hypo_count > 0 && rand() % 3 == 0) {
+            if (io->output[0] != '\0' && strcmp(io->output, "Teach me something new.") != 0) {
+                strncpy(response, io->output, sizeof(response) - 1);
+                response[sizeof(response) - 1] = '\0';
+            } else if (cog->hypo_count > 0 && rand() % 3 == 0) {
                 snprintf(response, 127, "I infer: %s", cognition_get_prediction(cog));
             } else if (cog->goal_count > 0) {
                 snprintf(response, 127, "I'm working on: %s", cognition_get_goal(cog));
@@ -382,6 +428,11 @@ int main(int argc, char* argv[]) {
         printf("[Main] Initialization failed!\n");
         return 1;
     }
+
+    (void)memory_load(memory_module_state(), NULL);
+    (void)wm_load(working_memory_module_state(), NULL);
+    (void)episodic_load(episodic_memory_module_state(), NULL);
+    (void)counterfactual_load(counterfactual_module_state(), NULL);
 
     core_init(&core);
     printf("[Core] Beliefs, drives, goals\n");

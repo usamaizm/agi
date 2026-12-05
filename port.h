@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include <time.h>
 
-#define MAX_PORTS 256
+#define MAX_PORTS 320
 #define MAX_MESSAGE_SIZE 256
 #define MAX_MESSAGES 64
 
@@ -31,7 +31,6 @@ typedef struct {
 } Message;
 
 typedef struct Port Port;
-
 struct Port {
     int port_id;
     char name[32];
@@ -39,35 +38,31 @@ struct Port {
     int queue_head;
     int queue_tail;
     int message_count;
-    
-    // Event-driven: condition variable for waiting
-    void* wait_handle;  // platform-specific event/condvar
+    void* wait_handle;
     int has_waiters;
 };
 
 typedef struct {
     Port ports[MAX_PORTS];
     int port_count;
-    void* global_wait_handle;  // signaled when ANY port has messages
+    void* global_wait_handle;
+    void* manager_lock_handle;
 } PortManager;
 
 void port_manager_init(PortManager* pm);
+void port_manager_destroy(PortManager* pm);
 int port_create(PortManager* pm, const char* name);
+int port_destroy(PortManager* pm, int port);
 int port_find(PortManager* pm, const char* name);
-
 int port_send(PortManager* pm, int from_port, int to_port, const void* data, size_t size, MessageType type);
 int port_send_typed(PortManager* pm, int from_port, int to_port, const void* data, size_t size, MessageType type, uintptr_t user_data);
 int port_broadcast(PortManager* pm, int from_port, const void* data, size_t size, MessageType type);
-
 int port_receive(PortManager* pm, int port, Message* msg);
 int port_peek(PortManager* pm, int port, Message* msg);
 int port_available(PortManager* pm, int port);
 void port_clear(PortManager* pm, int port);
-
-// Event-driven waiting
-int port_wait(PortManager* pm, int port, Message* msg, long timeout_ms);  // -1 = infinite
-void port_notify(PortManager* pm, int port);  // signal waiters
-
+int port_wait(PortManager* pm, int port, Message* msg, long timeout_ms);
+void port_notify(PortManager* pm, int port);
 PortManager* get_port_manager(void);
 
 #endif
