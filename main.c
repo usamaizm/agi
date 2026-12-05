@@ -90,8 +90,8 @@ static void run_interactive(void) {
                 printf("       curiosity      - Show curiosity state\n");
                 printf("       recall <query> - Recall memories matching query\n");
                 printf("       run_tests      - Run cognitive module tests\n");
-                printf("       save           - Save all cognitive state to disk\n");
-                printf("       load           - Load all cognitive state from disk\n");
+                printf("       save           - Save knowledge and memory state to disk\n");
+                printf("       load           - Load saved knowledge and memory state\n");
                 printf("       tom            - Show theory of mind state\n");
                 printf("       profile        - Show cognition cycle profiling\n");
                 printf("       learn <file>   - Autonomous learning from file\n");
@@ -403,6 +403,11 @@ int main(int argc, char* argv[]) {
         printf("[Main] Initialization failed!\n");
         return 1;
     }
+
+    (void)memory_load(memory_module_state(), NULL);
+    (void)wm_load(working_memory_module_state(), NULL);
+    (void)episodic_load(episodic_memory_module_state(), NULL);
+    (void)counterfactual_load(counterfactual_module_state(), NULL);
 
     core_init(&core);
     printf("[Core] Beliefs, drives, goals\n");
