@@ -447,6 +447,7 @@ char* localization_format_time(LocalizationState* ls, time_t timestamp, char* bu
 }
 
 char* localization_format_number(LocalizationState* ls, double number, char* buffer, int buffer_size) {
+    (void)ls;
     if (!buffer || buffer_size <= 0) return NULL;
     snprintf(buffer, buffer_size, "%.2f", number);
     return buffer;

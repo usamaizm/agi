@@ -27,7 +27,14 @@ void deprecated_run(void* state) {
     ds->last_function[sizeof(ds->last_function) - 1] = '\0';
 
     printf("[deprecated] new_approach(5) = %d\n", r1);
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#endif
     printf("[deprecated] DEPRECATED_ENUM value = %d\n", LEGACY_WAY);
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
 }
 
 void deprecated_cleanup(void* state) {

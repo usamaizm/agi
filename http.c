@@ -29,6 +29,8 @@ void http_cleanup(void* state) {
 }
 
 int http_request(HTTPState* h, const char* url, HTTPMethod method, const char* body) {
+    (void)method;
+    (void)body;
     if (!h || !url) return -1;
     h->request_count++;
     strncpy(h->last_url, url, HTTP_MAX_URL - 1);

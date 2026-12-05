@@ -57,7 +57,7 @@ void pipeline_run(void* state) {
 
     
     if (now - p->last_execution > 5) {
-        int stages = pipeline_execute(p, p->active_pipeline);
+        pipeline_execute(p, p->active_pipeline);
         p->last_execution = now;
 
         

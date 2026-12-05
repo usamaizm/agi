@@ -58,7 +58,6 @@ void backup_run(void* state) {
     if (!b || !ctx) return;
 
     KnowledgeState* k = knowledge_module_state();
-    AIState* ai = ai_module_state();
 
     long now = time(NULL);
 

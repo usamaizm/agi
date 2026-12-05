@@ -131,6 +131,7 @@ void cognition_update_working_memory(Cognition* c) {
 }
 
 void cognition_record_episodic(Cognition* c, const char* event, float significance) {
+    (void)c;
     EpisodicMemoryState* em = episodic_memory_module_state();
     if (!em || !event) return;
     episodic_memory_record(em, "cognition", event, significance);

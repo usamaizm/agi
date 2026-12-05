@@ -32,6 +32,8 @@ void messenger_cleanup(void* state) {
 }
 
 int messenger_send(MessengerState* ms, const char* src, const char* dst, int type, const void* data, int size) {
+    (void)data;
+    (void)size;
     if (!ms || !src || !dst) return -1;
     if (ms->log_count >= MAX_MESSAGE_LOG) {
         ms->failed_count++;
@@ -59,7 +61,7 @@ int messenger_receive(MessengerState* ms, const char* dst, int* out_type, void* 
             ms->delivered_count++;
             if (out_type) *out_type = ms->message_log[i].type;
             if (out_data && out_size && max_size > 0) {
-                int copy_size = max_size < sizeof(int) ? max_size : sizeof(int);
+                int copy_size = max_size < (int)sizeof(int) ? max_size : (int)sizeof(int);
                 memcpy(out_data, &ms->message_log[i].type, copy_size);
                 *out_size = copy_size;
             }

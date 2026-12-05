@@ -1,4 +1,5 @@
 #include "port.h"
+#include "unused.h"
 #include <string.h>
 #include <time.h>
 #include <stdlib.h>
@@ -32,7 +33,7 @@ static void* create_wait_handle(void) {
 #endif
 }
 
-static void destroy_wait_handle(void* handle) {
+static UNUSED void destroy_wait_handle(void* handle) {
     if (!handle) return;
 #ifdef _WIN32
     CloseHandle((HANDLE)handle);

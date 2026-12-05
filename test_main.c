@@ -6,12 +6,6 @@
 #include "microkernel.h"
 
 
-#define MODULE_ENTRY(ptok, runfn) #ptok,
-static const char* const token_names[] = {
-    #include "x_macros.h"
-};
-#undef MODULE_ENTRY
-
 int test_main_main(void) {
     printf("=========================================\n");
     printf("  AGI Module Registry Test Harness\n");

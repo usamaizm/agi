@@ -98,7 +98,6 @@ void history_run(void* state) {
 
     AIState* ai = ai_module_state();
     KnowledgeState* k = knowledge_module_state();
-    BrainState* b = brain_module_state();
 
     if (ai && ai->training_iterations % 100 == 0 && ai->training_iterations > 0) {
         char desc[128];

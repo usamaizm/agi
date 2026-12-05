@@ -11,7 +11,9 @@
 #define MAX_CONCEPTS 128
 #define MAX_RELATIONS 96
 #define MAX_HYPOS 32
+#ifndef MAX_PLANS
 #define MAX_PLANS 16
+#endif
 #define MAX_BEHAVIORS 32
 
 typedef enum {

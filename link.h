@@ -2,8 +2,12 @@
 #define LINK_H
 
 #include "module.h"
+#include <stddef.h>
 
-#define container_of(ptr, type, member) ((type*)((char*)(ptr) - (size_t)&((type*)0)->member))
+#ifndef container_of
+#define container_of(ptr, type, member) \
+    ((type*)((char*)(ptr) - offsetof(type, member)))
+#endif
 
 typedef struct {
     int node_count;

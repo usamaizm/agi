@@ -2,7 +2,9 @@
 #define PLANNING_H
 
 #define MAX_PLAN_STEPS 8
-#define MAX_PLANS 4
+#ifndef MAX_PLANS
+#define MAX_PLANS 16
+#endif
 
 typedef struct {
     char target_word[48];

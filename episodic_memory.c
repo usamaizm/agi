@@ -110,7 +110,6 @@ int episodic_memory_recall_temporal_cluster(EpisodicMemoryState* em, long time_w
     if (!em || !out_ids || max_results <= 0) return 0;
     if (em->episode_count == 0) return 0;
 
-    long now = time(NULL);
     int ref = em->episode_count - 1;
     long ref_time = em->episodes[ref].timestamp;
     int count = 0;

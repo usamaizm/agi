@@ -18,7 +18,7 @@ void void_pointer_run(void* state) {
     vps->writes++;
 
     short* q = (short*)VOID_PTR_ADD(vps->buffer, 4);
-    *q = 0xBEEF;
+    *q = (short)0xBEEF;
     vps->writes++;
 
     char* r = (char*)VOID_PTR_ADD(vps->buffer, 6);

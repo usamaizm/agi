@@ -77,7 +77,6 @@ void motor_run(void* state) {
     if (!m || !ctx) return;
     
     KnowledgeState* k = knowledge_module_state();
-    GoalState* g = goal_module_state();
     AIState* ai = ai_module_state();
     
     

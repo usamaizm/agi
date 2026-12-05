@@ -3,7 +3,9 @@
 
 #include "module.h"
 
+#ifndef MAX_TOKENS
 #define MAX_TOKENS 128
+#endif
 #define MAX_SENTENCE_LEN 256
 
 typedef struct {

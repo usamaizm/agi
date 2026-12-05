@@ -58,8 +58,6 @@ void intuition_run(void* state) {
     SystemContext* ctx = agi_context();
     if (!i || !ctx) return;
 
-    KnowledgeState* k = knowledge_module_state();
-    ReasoningState* r = reasoning_module_state();
     BrainState* b = brain_module_state();
 
     

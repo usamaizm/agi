@@ -4,7 +4,6 @@
 #include <time.h>
 
 static ConfigState config_state = {0};
-static Module config_mod;
 
 void config_init(void* state) {
     ConfigState* c = (ConfigState*)state;
