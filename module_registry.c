@@ -392,7 +392,9 @@ const char* const module_port_names[] = {
 };
 #undef MODULE_ENTRY
 
-_Static_assert(sizeof(module_port_names) / sizeof(module_port_names[0]) <= MAX_PORTS, "module registry exceeds port capacity");
+typedef char module_registry_capacity_check[
+    (sizeof(module_port_names) / sizeof(module_port_names[0]) <= MAX_PORTS) ? 1 : -1
+];
 
 static int dummy_handler(const Message* msg) {
     (void)msg;
