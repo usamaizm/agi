@@ -54,5 +54,17 @@ int main(void) {
     }
     assert(memory.stm_count == MAX_MEMORIES);
     assert(!memory_store(&memory, "capacity exceeded", MEMORY_STM, 0.5f));
+
+    const char* path = "tests/.memory_test.dat";
+    assert(memory_save(&memory, path) == 0);
+    MemoryState restored;
+    memory_init(&restored);
+    assert(memory_load(&restored, path) == 0);
+    assert(restored.current_time == memory.current_time);
+    assert(restored.stm_count == memory.stm_count);
+    assert(restored.ltm_count == memory.ltm_count);
+    assert(strcmp(restored.items[0].content, memory.items[0].content) == 0);
+    assert(memory_load(&restored, "tests/.missing_memory_file") == -1);
+    remove(path);
     return 0;
 }
