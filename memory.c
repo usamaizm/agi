@@ -5,6 +5,7 @@
 #include <string.h>
 #include <math.h>
 #include <limits.h>
+#include <ctype.h>
 
 static MemoryState memory_state;
 
@@ -128,4 +129,112 @@ void memory_forget(MemoryState* mem, int index) {
 
 void memory_update_time(MemoryState* mem, uint32_t time_value) {
     if (mem) mem->current_time = time_value;
+}
+
+
+#define MEMORY_FILE "memory.dat"
+
+int memory_save(const MemoryState* mem, const char* filepath) {
+    if (!mem) return -1;
+    const char* path = filepath ? filepath : MEMORY_FILE;
+    FILE* file = fopen(path, "wb");
+    if (!file) return -1;
+
+    int active_count = 0;
+    for (int i = 0; i < MAX_MEMORIES; ++i) {
+        if (mem->items[i].active) ++active_count;
+    }
+
+    int ok = fprintf(file, "AGI_MEMORY 1\n%u\n%d\n",
+                     (unsigned int)mem->current_time, active_count) >= 0;
+    for (int i = 0; ok && i < MAX_MEMORIES; ++i) {
+        const MemoryItem* item = &mem->items[i];
+        if (!item->active) continue;
+        size_t length = strlen(item->content);
+        if (length >= MAX_MEMORY_SIZE ||
+            fprintf(file, "%d %.9g %u %d %zu\n",
+                    (int)item->type, (double)item->importance,
+                    (unsigned int)item->timestamp, item->access_count, length) < 0 ||
+            fwrite(item->content, 1, length, file) != length ||
+            fputc('\n', file) == EOF) {
+            ok = 0;
+        }
+    }
+
+    if (fclose(file) != 0) ok = 0;
+    return ok ? 0 : -1;
+}
+
+int memory_load(MemoryState* mem, const char* filepath) {
+    if (!mem) return -1;
+    const char* path = filepath ? filepath : MEMORY_FILE;
+    FILE* file = fopen(path, "rb");
+    if (!file) return -1;
+
+    MemoryState candidate = {0};
+    candidate.consolidation_threshold = 100;
+
+    char header[32];
+    unsigned long long current_time = 0;
+    int item_count = 0;
+    int ok = fgets(header, sizeof(header), file) != NULL &&
+             strcmp(header, "AGI_MEMORY 1\n") == 0 &&
+             fscanf(file, "%llu", &current_time) == 1 &&
+             fscanf(file, "%d", &item_count) == 1 &&
+             current_time <= UINT32_MAX &&
+             item_count >= 0 && item_count <= MAX_MEMORIES;
+
+    int ch;
+    if (ok) {
+        while ((ch = fgetc(file)) != '\n' && ch != EOF) { }
+        candidate.current_time = (uint32_t)current_time;
+    }
+
+    for (int i = 0; ok && i < item_count; ++i) {
+        int type = -1;
+        float importance = 0.0f;
+        unsigned long long timestamp = 0;
+        int access_count = 0;
+        size_t length = 0;
+
+        if (fscanf(file, "%d %f %llu %d %zu", &type, &importance,
+                   &timestamp, &access_count, &length) != 5 ||
+            (ch = fgetc(file)) != '\n' ||
+            (type != MEMORY_STM && type != MEMORY_LTM) ||
+            !isfinite(importance) || importance < 0.0f || importance > 1.0f ||
+            timestamp > UINT32_MAX || access_count < 0 ||
+            length >= MAX_MEMORY_SIZE) {
+            ok = 0;
+            break;
+        }
+
+        MemoryItem* item = &candidate.items[i];
+        if (fread(item->content, 1, length, file) != length ||
+            fgetc(file) != '\n') {
+            ok = 0;
+            break;
+        }
+        item->content[length] = '\0';
+        item->type = (MemoryType)type;
+        item->importance = importance;
+        item->timestamp = (uint32_t)timestamp;
+        item->access_count = access_count;
+        item->active = true;
+        if (item->type == MEMORY_STM) ++candidate.stm_count;
+        else ++candidate.ltm_count;
+    }
+
+    if (ok) {
+        while ((ch = fgetc(file)) != EOF) {
+            if (!isspace((unsigned char)ch)) {
+                ok = 0;
+                break;
+            }
+        }
+    }
+    if (fclose(file) != 0) ok = 0;
+    if (!ok) return -1;
+
+    *mem = candidate;
+    return 0;
 }
