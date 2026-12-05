@@ -41,7 +41,7 @@ These documents describe design goals and proposed infrastructure. They are not 
 
 ### POSIX (Make, GCC/Clang)
 
-Requires a C11 compiler, Make, and a POSIX environment.
+Requires a C11 compiler, Make, Python 3 for source-manifest validation, and a POSIX environment.
 
 ```sh
 make
