@@ -248,14 +248,15 @@ static void run_interactive(void) {
             }
 
             if (strcmp(io->input, "save") == 0) {
+                int knowledge_result = knowledge_save(knowledge_module_state());
                 int wm_result = wm_save(working_memory_module_state(), NULL);
                 int episodic_result = episodic_save(episodic_memory_module_state(), NULL);
                 int counterfactual_result = counterfactual_save(counterfactual_module_state(), NULL);
-                if (wm_result == 0 && episodic_result == 0 && counterfactual_result == 0) {
+                if (knowledge_result == 0 && wm_result == 0 && episodic_result == 0 && counterfactual_result == 0) {
                     printf("[AGI] Cognitive state saved.\n");
                 } else {
-                    fprintf(stderr, "[AGI] Save incomplete (working=%d episodic=%d counterfactual=%d).\n",
-                            wm_result, episodic_result, counterfactual_result);
+                    fprintf(stderr, "[AGI] Save incomplete (knowledge=%d working=%d episodic=%d counterfactual=%d).\n",
+                            knowledge_result, wm_result, episodic_result, counterfactual_result);
                 }
                 continue;
             }
@@ -356,7 +357,10 @@ static void run_interactive(void) {
             static char response[128];
             response[0] = '\0';
             
-            if (cog->hypo_count > 0 && rand() % 3 == 0) {
+            if (io->output[0] != '\0' && strcmp(io->output, "Teach me something new.") != 0) {
+                strncpy(response, io->output, sizeof(response) - 1);
+                response[sizeof(response) - 1] = '\0';
+            } else if (cog->hypo_count > 0 && rand() % 3 == 0) {
                 snprintf(response, 127, "I infer: %s", cognition_get_prediction(cog));
             } else if (cog->goal_count > 0) {
                 snprintf(response, 127, "I'm working on: %s", cognition_get_goal(cog));
