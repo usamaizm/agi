@@ -29,8 +29,15 @@ static int init_phase_memory(void) {
 
 static int init_phase_modules(void) {
     printf("[Init] Phase: Modules\n");
-    microkernel_init();
-    module_registry_register_all();
+    if (microkernel_init() != 0) {
+        fprintf(stderr, "[Init] Microkernel initialization failed.\n");
+        return -1;
+    }
+    if (module_registry_register_all() != 0) {
+        fprintf(stderr, "[Init] Module registry initialization incomplete.\n");
+        microkernel_shutdown();
+        return -1;
+    }
     scanner_init();
     scanner_scan_all();
     printf("[Scanner] Scanned %d functions across %d files.\n",

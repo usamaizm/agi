@@ -10,9 +10,45 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate architecture schema JSON
+        run: |
+          python -m json.tool schemas/module-manifest.schema.json > /dev/null
+          python -m json.tool schemas/experiment-record.schema.json > /dev/null
       - name: Build the runnable AGI prototype
         run: make
-      - name: Test knowledge graph
+      - name: Exercise interactive learning, reasoning, statistics, and persistence
+        run: |
+          set -o pipefail
+          first="$(printf 'teach: sky = blue\nwater causes fire\nrelations\nstats\nmicrostats\nmodel\nsave\nquit\n' | ./agi -i)"
+          printf '%s\n' "$first"
+          grep -F 'I will remember the complete rule: sky = blue' <<< "$first"
+          grep -F 'water --causal--> fire' <<< "$first"
+          grep -F 'Microkernel Stats:' <<< "$first"
+          grep -F 'Language model provider: none' <<< "$first"
+          grep -F 'Cognitive state saved.' <<< "$first"
+          second="$(printf 'memory\nsky\nquit\n' | ./agi -i)"
+          printf '%s\n' "$second"
+          grep -F 'water causes fire' <<< "$second"
+          grep -F '[AGI] blue' <<< "$second"
+      - name: Test knowledge graph, runtime ports, microkernel, memory, and model provider
         run: make test
       - name: Clean generated files
         run: make clean
+
+  sanitizers:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run tests with AddressSanitizer and UndefinedBehaviorSanitizer
+        run: |
+          make test CFLAGS="-std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" LDLIBS="-lm -pthread -fsanitize=address,undefined"
+
+  windows-msvc:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate shared source manifests
+        run: python build_support/check_source_manifest.py
+      - name: Build with MSVC
+        shell: cmd
+        run: build.bat
