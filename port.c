@@ -459,7 +459,13 @@ int port_wait(PortManager* pm, int port_id, Message* message, long timeout_ms) {
     wait_handle_unlock(manager_lock);
 
     WaitHandle* lock = (WaitHandle*)port->wait_handle;
-    if (!message) return wait_handle_wait(lock, timeout_ms);
+    if (!message) {
+        int wait_result = wait_handle_wait(lock, timeout_ms);
+        wait_handle_lock(lock);
+        int still_active = port->port_id == port_id;
+        wait_handle_unlock(lock);
+        return still_active ? wait_result : -1;
+    }
     struct timespec deadline = {0, 0};
 #ifndef _WIN32
     if (timeout_ms >= 0) {
