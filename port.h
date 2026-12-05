@@ -52,6 +52,7 @@ typedef struct {
 void port_manager_init(PortManager* pm);
 void port_manager_destroy(PortManager* pm);
 int port_create(PortManager* pm, const char* name);
+int port_destroy(PortManager* pm, int port);
 int port_find(PortManager* pm, const char* name);
 int port_send(PortManager* pm, int from_port, int to_port, const void* data, size_t size, MessageType type);
 int port_send_typed(PortManager* pm, int from_port, int to_port, const void* data, size_t size, MessageType type, uintptr_t user_data);
