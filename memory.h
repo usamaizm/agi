@@ -39,6 +39,8 @@ MemoryState* memory_module_state(void);
 Module* memory_module(void);
 
 bool memory_store(MemoryState* mem, const char* content, MemoryType type, float importance);
+int memory_save(const MemoryState* mem, const char* filepath);
+int memory_load(MemoryState* mem, const char* filepath);
 MemoryItem* memory_retrieve(MemoryState* mem, const char* content);
 void memory_consolidate(MemoryState* mem);
 void memory_forget(MemoryState* mem, int index);
