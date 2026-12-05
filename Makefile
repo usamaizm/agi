@@ -4,17 +4,18 @@ CPPFLAGS ?= -I.
 LDLIBS ?= -lm -pthread
 
 TARGET := agi
-SOURCES := $(wildcard *.c)
+include build_support/sources.mk
+SOURCES := $(AGI_SOURCES)
 HEADERS := $(wildcard *.h)
 TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_microkernel tests/test_memory tests/test_model_provider
 
-.PHONY: all test clean
-all: $(TARGET)
+.PHONY: all test clean check-source-manifest
+all: check-source-manifest $(TARGET)
 
-$(TARGET): $(SOURCES) $(HEADERS)
+$(TARGET): $(SOURCES) $(HEADERS) build_support/sources.mk
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(SOURCES) -o $@ $(LDLIBS)
 
-test: $(TEST_BINS)
+test: check-source-manifest $(TEST_BINS)
 	./tests/test_knowledge_graph
 	./tests/test_runtime
 	./tests/test_microkernel
@@ -35,6 +36,9 @@ tests/test_memory: tests/test_memory.c memory.c memory.h module.c module.h conte
 
 tests/test_model_provider: tests/test_model_provider.c model_provider.c model_provider.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_model_provider.c model_provider.c -o $@ $(LDLIBS)
+
+check-source-manifest:
+	python3 build_support/check_source_manifest.py
 
 clean:
 	rm -f $(TARGET) $(TEST_BINS) state.kb ltm.dat agi_log.txt knowledge.dat memory.dat wm.dat episodes.dat counterfactuals.dat
