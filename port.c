@@ -63,7 +63,7 @@ static void signal_wait_handle(void* opaque) {
 #else
     WaitHandle* handle = opaque;
     pthread_mutex_lock(&handle->mutex);
-    if (handle->pending_signals < UINT_MAX) handle->pending_signals++;
+    if (handle->pending_signals < UINT_MAX) handle->pending_signals = 1;
     pthread_cond_signal(&handle->cond);
     pthread_mutex_unlock(&handle->mutex);
 #endif
@@ -254,7 +254,10 @@ int port_wait(PortManager* pm, int port, Message* msg, long timeout_ms) {
 
     if (port >= 0 && port < pm->port_count) {
         Port* p = &pm->ports[port];
-        if (msg && port_receive(pm, port, msg) == 0) return 0;
+        if (msg && port_receive(pm, port, msg) == 0) {
+            (void)wait_on_handle(p->wait_handle, 0);
+            return 0;
+        }
         if (wait_on_handle(p->wait_handle, timeout_ms) != 0) return -1;
         return msg ? port_receive(pm, port, msg) : 0;
     }
