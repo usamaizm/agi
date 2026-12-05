@@ -16,10 +16,16 @@ jobs:
           python -m json.tool schemas/experiment-record.schema.json > /dev/null
       - name: Build the runnable AGI prototype
         run: make
-      - name: Smoke-test complete application startup
+      - name: Exercise interactive learning, reasoning, statistics, and persistence
         run: |
           set -o pipefail
-          printf 'quit\n' | ./agi -i
+          output="$(printf 'teach: sky = blue\nwater causes fire\nrelations\nstats\nmicrostats\nsave\nload\nquit\n' | ./agi -i)"
+          printf '%s\n' "$output"
+          grep -F 'I will remember the complete rule: sky = blue' <<< "$output"
+          grep -F 'water --causal--> fire' <<< "$output"
+          grep -F 'Microkernel Stats:' <<< "$output"
+          grep -F 'Cognitive state saved.' <<< "$output"
+          grep -F 'Cognitive state loaded.' <<< "$output"
       - name: Test knowledge graph, runtime ports, microkernel, and memory
         run: make test
       - name: Clean generated files
