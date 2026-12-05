@@ -21,7 +21,7 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 - [x] Release module ports on unregister and reuse freed module/port slots (unregister currently requires a quiescent event loop).
 - [ ] Make shutdown/cleanup idempotent across concurrent callers and verify complete teardown.
 - [x] Add regression tests for lifecycle, message delivery, timeouts, saturation, and concurrent delivery.
-- [ ] Make the supported build use an explicit source manifest rather than an unrestricted source wildcard.
+- [x] Replace the unrestricted source wildcard with an explicit, CI-validated prototype source manifest (experimental modules are still listed until they are split into separate targets).
 - [ ] Separate interfaces from experimental implementations.
 - [ ] Add focused unit and contract tests before modules enter the supported build.
 
