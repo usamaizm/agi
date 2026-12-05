@@ -2,6 +2,7 @@
 #define COMPOUND_H
 
 #include "module.h"
+#include <stddef.h>
 #include <string.h>
 
 #define COMPOUND_STR_MAX 64
@@ -28,8 +29,10 @@ typedef struct {
     CompoundType last_type;
 } CompoundState;
 
+#ifndef container_of
 #define container_of(ptr, type, member) \
     ((type*)((char*)(ptr) - offsetof(type, member)))
+#endif
 
 void compound_init(void* state);
 void compound_run(void* state);

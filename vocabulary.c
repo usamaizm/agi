@@ -1,4 +1,5 @@
 #include "vocabulary.h"
+#include "memory_safety.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -100,8 +101,8 @@ void vocabulary_add_word(VocabularyState* v, const char* word, WordType type) {
         if (strcmp(v->words[i].word, word_lower) == 0) return;
     }
 
-    strncpy(v->words[v->word_count].word, word_lower, VOCAB_WORD_LEN - 1);
-    v->words[v->word_count].word[VOCAB_WORD_LEN - 1] = '\0';
+    safe_strcpy(v->words[v->word_count].word, word_lower,
+                sizeof(v->words[v->word_count].word));
     v->words[v->word_count].type = type;
     v->words[v->word_count].count = 1;
     v->words[v->word_count].salience = 0.5f;

@@ -47,11 +47,6 @@ void semantics_resolve_context(semantic_analysis* analysis) {
     }
 }
 
-static void lower_str(char* s) {
-    if (!s) return;
-    for (; *s; s++) *s = (char)tolower((unsigned char)*s);
-}
-
 void semantics_process(const semantic_analysis* analysis, char* meaning, int meaning_size) {
     if (!analysis || !meaning) return;
     meaning[0] = '\0';

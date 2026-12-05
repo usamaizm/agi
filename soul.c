@@ -40,9 +40,6 @@ void soul_run(void* state) {
     AIState* ai = ai_module_state();
 
     
-    long now = time(NULL);
-
-    
     if (rand() % 100 < 5) {
         s->existential_moments++;
     }

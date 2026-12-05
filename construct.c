@@ -22,6 +22,7 @@ void construct_cleanup(void* state) {
 }
 
 int construct_create(ConstructState* cs, const char* type, int initial_value) {
+    (void)initial_value;
     if (!cs || !type) return -1;
 
     cs->construction_count++;

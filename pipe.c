@@ -48,7 +48,6 @@ int pipe_full(Pipe* p) {
 }
 
 static PipeManagerState pipe_manager_state = {0};
-static Module pipe_mod;
 
 void pipes_init(void* state) {
     PipeManagerState* p = (PipeManagerState*)state;

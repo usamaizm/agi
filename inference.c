@@ -44,7 +44,6 @@ int inference_transitive_closure(void) {
 
                 float existing = semantic_web_connection_strength(a, c);
                 if (existing < 0.01f) {
-                    float inferred = (wa->edges[ea].strength + wb->edges[eb].strength) * 0.5f * 0.8f;
                     semantic_web_link(a, c, type_ab);
                     count++;
                 }

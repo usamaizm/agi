@@ -34,6 +34,7 @@ void macro_define(MacroState* ms, const char* name, const char* params, const ch
 }
 
 void macro_expand(MacroState* ms, const char* args, char* out, int max_out) {
+    (void)args;
     if (!ms || !ms->is_defined || !out || max_out <= 0) return;
     snprintf(out, max_out, "%s", ms->body);
     ms->expansion_count++;

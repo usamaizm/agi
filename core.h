@@ -10,7 +10,9 @@
 
 #define MAX_BELIEFS 64
 #define MAX_GOALS 16
-#define MAX_PLANS 8
+#ifndef MAX_PLANS
+#define MAX_PLANS 16
+#endif
 #define MAX_PREDICTIONS 32
 #define MAX_OBSERVATIONS 64
 

@@ -7,6 +7,7 @@
 #include <time.h>
 #include <string.h>
 #include "microkernel.h"
+#include "memory_safety.h"
 #include "port.h"
 #include "init.h"
 #include "core.h"
@@ -355,7 +356,7 @@ static void run_interactive(void) {
             } else if (cog->concept_count > 5) {
                 snprintf(response, 127, "I have %d concepts in my mind", cog->concept_count);
             } else if (io->output[0] != '\0') {
-                strncpy(response, io->output, 126);
+                safe_strcpy(response, io->output, sizeof(response));
             } else {
                 snprintf(response, 127, "I'm thinking... (cycles: %d)", cog->cycles);
             }

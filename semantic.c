@@ -227,7 +227,7 @@ void semantic_analyze(const char* input, semantic_analysis* out) {
 void semantic_feed_web(const semantic_analysis* analysis) {
     if (!analysis) return;
     for (int t = 0; t < analysis->triple_count; t++) {
-        semantic_triple* tr = &analysis->triples[t];
+        const semantic_triple* tr = &analysis->triples[t];
         int si = semantic_web_get_or_create(tr->subject);
         int oi = semantic_web_get_or_create(tr->object);
         if (strcmp(tr->predicate, "causes") == 0 || strcmp(tr->predicate, "leads_to") == 0) {

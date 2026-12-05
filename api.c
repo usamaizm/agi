@@ -22,12 +22,16 @@ void api_cleanup(void* state) {
 }
 
 int api_register_endpoint(APIState* a, const char* endpoint, APIMethod method) {
+    (void)method;
     if (!a || !endpoint || a->endpoint_count >= API_MAX_ENDPOINTS) return -1;
     strncpy(a->registered_endpoints[a->endpoint_count++], endpoint, 63);
     return 0;
 }
 
 int api_call(APIState* a, const char* endpoint, APIMethod method, APIParameter* params, int param_count, char* response) {
+    (void)method;
+    (void)params;
+    (void)param_count;
     if (!a || !endpoint) return -1;
     a->request_count++;
     a->last_request = time(NULL);
@@ -38,6 +42,7 @@ int api_call(APIState* a, const char* endpoint, APIMethod method, APIParameter* 
 }
 
 const char* api_get_response(APIState* a) {
+    (void)a;
     return NULL;
 }
 

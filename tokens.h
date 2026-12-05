@@ -4,7 +4,9 @@
 #include "module.h"
 #include "token.h"
 
-#define MAX_TOKENS 64
+#ifndef MAX_TOKENS
+#define MAX_TOKENS 128
+#endif
 
 typedef struct {
     Token tokens[MAX_TOKENS];
