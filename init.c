@@ -43,9 +43,13 @@ static int init_phase_modules(void) {
     printf("[Scanner] Scanned %d functions across %d files.\n",
            scanner_get()->total_functions, scanner_get_map()->file_count);
 
-    semantic_web_init();
+    AGI_REPORT(semantic_web_init(), "init: loading semantic web");
     ecc_init();
-    module_registry_init_all();
+    int init_failures = module_registry_init_all();
+    if (init_failures > 0) {
+        fprintf(stderr, "[Init] %d registered module(s) could not be initialized (see above); continuing.\n",
+                init_failures);
+    }
     inference_init();
     planning_init();
     meta_init();

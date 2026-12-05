@@ -17,12 +17,12 @@ static web_node nodes[MAX_WEB_NODES];
 static int node_count = 0;
 static int web_loaded = 0;
 
-void semantic_web_init(void) {
-    if (web_loaded) return;
+agi_status semantic_web_init(void) {
+    if (web_loaded) return AGI_OK;
     node_count = 0;
 
     FILE* f = fopen(SEMANTIC_WEB_FILE, "r");
-    if (!f) return;
+    if (!f) return AGI_OK; /* first run: no saved web yet is not an error */
 
     char line[2048];
     while (fgets(line, sizeof(line), f) && node_count < MAX_WEB_NODES) {
@@ -78,29 +78,31 @@ void semantic_web_init(void) {
     }
     fclose(f);
     web_loaded = 1;
+    return AGI_OK;
 }
 
-void semantic_web_save(void) {
+agi_status semantic_web_save(void) {
     FILE* f = fopen(SEMANTIC_WEB_FILE, "w");
-    if (!f) return;
+    if (!f) return AGI_ERR_IO;
 
-    fprintf(f, "# Semantic Web Knowledge Base\n");
-    fprintf(f, "# Format: word|definition|example|familiarity|last_seen|edge_count|(target|type|strength|observed)*\n\n");
+    int ok = fprintf(f, "# Semantic Web Knowledge Base\n") >= 0 &&
+             fprintf(f, "# Format: word|definition|example|familiarity|last_seen|edge_count|(target|type|strength|observed)*\n\n") >= 0;
 
-    for (int i = 0; i < node_count; i++) {
-        fprintf(f, "%s|%s|%s|%.3f|%ld|%d",
+    for (int i = 0; ok && i < node_count; i++) {
+        ok = fprintf(f, "%s|%s|%s|%.3f|%ld|%d",
                 nodes[i].word, nodes[i].definition, nodes[i].example,
-                (double)nodes[i].familiarity, nodes[i].last_seen, nodes[i].edge_count);
-        for (int e = 0; e < nodes[i].edge_count; e++) {
-            fprintf(f, "|%d|%d|%.3f|%d",
+                (double)nodes[i].familiarity, nodes[i].last_seen, nodes[i].edge_count) >= 0;
+        for (int e = 0; ok && e < nodes[i].edge_count; e++) {
+            ok = fprintf(f, "|%d|%d|%.3f|%d",
                     nodes[i].edges[e].target,
                     (int)nodes[i].edges[e].type,
                     (double)nodes[i].edges[e].strength,
-                    nodes[i].edges[e].observed);
+                    nodes[i].edges[e].observed) >= 0;
         }
-        fprintf(f, "\n");
+        if (ok && fprintf(f, "\n") < 0) ok = 0;
     }
-    fclose(f);
+    if (fclose(f) != 0) ok = 0;
+    return ok ? AGI_OK : AGI_ERR_IO;
 }
 
 static int normchar(char c) {

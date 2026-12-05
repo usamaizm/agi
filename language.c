@@ -143,7 +143,7 @@ void language_init(void* state) {
     ctx.turn_count = 0;
     ctx.topic[0] = '\0';
     srand((unsigned int)time(NULL));
-    semantic_web_init();
+    AGI_REPORT(semantic_web_init(), "language_init: loading semantic web");
     semantic_init();
     semantics_init();
 }
@@ -225,7 +225,7 @@ void language_run(void* state) {
 
 void language_cleanup(void* state) {
     (void)state;
-    semantic_web_save();
+    AGI_REPORT(semantic_web_save(), "language_cleanup: saving semantic web");
 }
 
 void language_tokenize(LanguageState* lang, const char* text) {

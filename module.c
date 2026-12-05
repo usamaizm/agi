@@ -1,5 +1,6 @@
 #include "module.h"
 #include "context.h"
+#include "agi_error.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -44,7 +45,10 @@ void module_create(Module* m, const char* name, void* state, ModuleInit init, Mo
 }
 
 void module_init(Module* m) {
-    if (!m) return;
+    if (!m) {
+        AGI_REPORT(AGI_ERR_INVALID, "module_init: NULL module");
+        return;
+    }
     if (m->init && m->state) {
         m->init(m->state);
     }

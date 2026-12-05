@@ -1,6 +1,7 @@
 #include "module_registry.h"
 #include "microkernel.h"
 #include "modules.h"
+#include "agi_error.h"
 
 
 #include "x.h"
@@ -713,291 +714,301 @@ int module_registry_register_all(void) {
     return registration_failures + missing_count;
 }
 
-void module_registry_init_by_name(const char* name) {
-    if (!name) return;
-    if (strcmp(name, "x") == 0) { Module* m = x_module(); module_init(m); return; }
-    if (strcmp(name, "x_y") == 0) { Module* m = x_y_module(); module_init(m); return; }
-    if (strcmp(name, "x_y_z") == 0) { Module* m = x_y_z_module(); module_init(m); return; }
-    if (strcmp(name, "x_y_z_t") == 0) { Module* m = x_y_z_t_module(); module_init(m); return; }
-    if (strcmp(name, "kernel") == 0) { Module* m = kernel_get_module(); module_init(m); return; }
-    if (strcmp(name, "modules") == 0) { Module* m = modules_get_module(); module_init(m); return; }
-    if (strcmp(name, "server") == 0) { Module* m = server_get_module(); module_init(m); return; }
-    if (strcmp(name, "constructor") == 0) { Module* m = constructor_module(); module_init(m); return; }
-    if (strcmp(name, "spine") == 0) { Module* m = spine_module(); module_init(m); return; }
-    if (strcmp(name, "module_manifest") == 0) { Module* m = module_manifest_module(); module_init(m); return; }
-    if (strcmp(name, "feature_flag") == 0) { Module* m = feature_flag_module(); module_init(m); return; }
-    if (strcmp(name, "feature_flags") == 0) { Module* m = feature_flags_module(); module_init(m); return; }
-    if (strcmp(name, "telemetry") == 0) { Module* m = telemetry_module(); module_init(m); return; }
-    if (strcmp(name, "health_check") == 0) { Module* m = health_check_module(); module_init(m); return; }
-    if (strcmp(name, "health_checks") == 0) { Module* m = health_checks_module(); module_init(m); return; }
-    if (strcmp(name, "snapshot") == 0) { Module* m = snapshot_module(); module_init(m); return; }
-    if (strcmp(name, "snapshots") == 0) { Module* m = snapshots_module(); module_init(m); return; }
-    if (strcmp(name, "metric") == 0) { Module* m = metric_module(); module_init(m); return; }
-    if (strcmp(name, "metrics") == 0) { Module* m = metrics_module(); module_init(m); return; }
-    if (strcmp(name, "task") == 0) { Module* m = task_module(); module_init(m); return; }
-    if (strcmp(name, "tasks") == 0) { Module* m = tasks_module(); module_init(m); return; }
-    if (strcmp(name, "routing_table") == 0) { Module* m = routing_table_module(); module_init(m); return; }
-    if (strcmp(name, "ai") == 0) { Module* m = ai_module(); module_init(m); return; }
-    if (strcmp(name, "brain") == 0) { Module* m = brain_module(); module_init(m); return; }
-    if (strcmp(name, "neural") == 0) { Module* m = neural_module(); module_init(m); return; }
-    if (strcmp(name, "nervous_system") == 0) { Module* m = nervous_system_module(); module_init(m); return; }
-    if (strcmp(name, "cognition") == 0) { Module* m = cognition_module(); module_init(m); return; }
-    if (strcmp(name, "reasoning") == 0) { Module* m = reasoning_module(); module_init(m); return; }
-    if (strcmp(name, "advanced_reasoning") == 0) { Module* m = advanced_reasoning_module(); module_init(m); return; }
-    if (strcmp(name, "meta_reasoning") == 0) { Module* m = meta_reasoning_module(); module_init(m); return; }
-    if (strcmp(name, "thinking") == 0) { Module* m = thinking_module(); module_init(m); return; }
-    if (strcmp(name, "think") == 0) { Module* m = think_module(); module_init(m); return; }
-    if (strcmp(name, "attention") == 0) { Module* m = attention_module(); module_init(m); return; }
-    if (strcmp(name, "vocabulary") == 0) { Module* m = vocabulary_module(); module_init(m); return; }
-    if (strcmp(name, "language") == 0) { Module* m = language_module(); module_init(m); return; }
-    if (strcmp(name, "knowledge") == 0) { Module* m = knowledge_module(); module_init(m); return; }
-    if (strcmp(name, "knowledge_graph") == 0) { Module* m = knowledge_graph_module(); module_init(m); return; }
-    if (strcmp(name, "consciousness") == 0) { Module* m = consciousness_module(); module_init(m); return; }
-    if (strcmp(name, "awareness") == 0) { Module* m = awareness_module(); module_init(m); return; }
-    if (strcmp(name, "self_awareness") == 0) { Module* m = self_awareness_module(); module_init(m); return; }
-    if (strcmp(name, "self") == 0) { Module* m = self_module(); module_init(m); return; }
-    if (strcmp(name, "self_preservation") == 0) { Module* m = self_preservation_module(); module_init(m); return; }
-    if (strcmp(name, "identity") == 0) { Module* m = identity_module(); module_init(m); return; }
-    if (strcmp(name, "logic") == 0) { Module* m = logic_module(); module_init(m); return; }
-    if (strcmp(name, "learning") == 0) { Module* m = learning_module(); module_init(m); return; }
-    if (strcmp(name, "learn") == 0) { Module* m = learn_module(); module_init(m); return; }
-    if (strcmp(name, "adapt") == 0) { Module* m = adapt_module(); module_init(m); return; }
-    if (strcmp(name, "evolve") == 0) { Module* m = evolve_module(); module_init(m); return; }
-    if (strcmp(name, "metaprogramming") == 0) { Module* m = metapgm_module(); module_init(m); return; }
-    if (strcmp(name, "memory") == 0) { Module* m = memory_module(); module_init(m); return; }
-    if (strcmp(name, "recall") == 0) { Module* m = recall_module(); module_init(m); return; }
-    if (strcmp(name, "improve") == 0) { Module* m = improve_module(); module_init(m); return; }
-    if (strcmp(name, "consolidation") == 0) { Module* m = consolidation_module(); module_init(m); return; }
-    if (strcmp(name, "emotion") == 0) { Module* m = emotion_module(); module_init(m); return; }
-    if (strcmp(name, "emotions") == 0) { Module* m = emotions_module(); module_init(m); return; }
-    if (strcmp(name, "heart") == 0) { Module* m = heart_module(); module_init(m); return; }
-    if (strcmp(name, "soul") == 0) { Module* m = soul_module(); module_init(m); return; }
-    if (strcmp(name, "feelings") == 0) { Module* m = feelings_module(); module_init(m); return; }
-    if (strcmp(name, "faith") == 0) { Module* m = faith_module(); module_init(m); return; }
-    if (strcmp(name, "gut") == 0) { Module* m = gut_module(); module_init(m); return; }
-    if (strcmp(name, "intuition") == 0) { Module* m = intuition_module(); module_init(m); return; }
-    if (strcmp(name, "goal") == 0) { Module* m = goal_module(); module_init(m); return; }
-    if (strcmp(name, "goals") == 0) { Module* m = goals_module(); module_init(m); return; }
-    if (strcmp(name, "drive") == 0) { Module* m = drive_module(); module_init(m); return; }
-    if (strcmp(name, "aspirations") == 0) { Module* m = aspirations_module(); module_init(m); return; }
-    if (strcmp(name, "io") == 0) { Module* m = io_module(); module_init(m); return; }
-    if (strcmp(name, "vision") == 0) { Module* m = vision_module(); module_init(m); return; }
-    if (strcmp(name, "hearing") == 0) { Module* m = hearing_module(); module_init(m); return; }
-    if (strcmp(name, "speech") == 0) { Module* m = speech_module(); module_init(m); return; }
-    if (strcmp(name, "network") == 0) { Module* m = network_module(); module_init(m); return; }
-    if (strcmp(name, "motor") == 0) { Module* m = motor_module(); module_init(m); return; }
-    if (strcmp(name, "sense") == 0) { Module* m = sense_module(); module_init(m); return; }
-    if (strcmp(name, "sensors") == 0) { Module* m = sensors_module(); module_init(m); return; }
-    if (strcmp(name, "spatial") == 0) { Module* m = spatial_module(); module_init(m); return; }
-    if (strcmp(name, "walk") == 0) { Module* m = walk_module(); module_init(m); return; }
-    if (strcmp(name, "walking") == 0) { Module* m = walking_module(); module_init(m); return; }
-    if (strcmp(name, "stand") == 0) { Module* m = stand_module(); module_init(m); return; }
-    if (strcmp(name, "running") == 0) { Module* m = running_module(); module_init(m); return; }
-    if (strcmp(name, "create") == 0) { Module* m = create_module(); module_init(m); return; }
-    if (strcmp(name, "make") == 0) { Module* m = make_module(); module_init(m); return; }
-    if (strcmp(name, "cleanup") == 0) { Module* m = cleanup_module(); module_init(m); return; }
-    if (strcmp(name, "organize") == 0) { Module* m = organize_module(); module_init(m); return; }
-    if (strcmp(name, "run") == 0) { Module* m = run_module(); module_init(m); return; }
-    if (strcmp(name, "vitals") == 0) { Module* m = vitals_module(); module_init(m); return; }
-    if (strcmp(name, "spawn") == 0) { Module* m = spawn_module(); module_init(m); return; }
-    if (strcmp(name, "reproduction") == 0) { Module* m = reproduction_module(); module_init(m); return; }
-    if (strcmp(name, "creativity") == 0) { Module* m = creativity_module(); module_init(m); return; }
-    if (strcmp(name, "confusion") == 0) { Module* m = confusion_module(); module_init(m); return; }
-    if (strcmp(name, "void") == 0) { Module* m = void_module(); module_init(m); return; }
-    if (strcmp(name, "propagation") == 0) { Module* m = propagation_module(); module_init(m); return; }
-    if (strcmp(name, "programming") == 0) { Module* m = programming_module(); module_init(m); return; }
-    if (strcmp(name, "stream") == 0) { Module* m = stream_module(); module_init(m); return; }
-    if (strcmp(name, "time") == 0) { Module* m = time_module_module(); module_init(m); return; }
-    if (strcmp(name, "history") == 0) { Module* m = history_module(); module_init(m); return; }
-    if (strcmp(name, "date") == 0) { Module* m = date_module(); module_init(m); return; }
-    if (strcmp(name, "sleep") == 0) { Module* m = sleep_module(); module_init(m); return; }
-    if (strcmp(name, "sleeping") == 0) { Module* m = sleeping_module(); module_init(m); return; }
-    if (strcmp(name, "dream") == 0) { Module* m = dream_module(); module_init(m); return; }
-    if (strcmp(name, "dreams") == 0) { Module* m = dreams_module(); module_init(m); return; }
-    if (strcmp(name, "read") == 0) { Module* m = read_module(); module_init(m); return; }
-    if (strcmp(name, "write") == 0) { Module* m = write_module(); module_init(m); return; }
-    if (strcmp(name, "notes") == 0) { Module* m = notes_module(); module_init(m); return; }
-    if (strcmp(name, "backup") == 0) { Module* m = backup_module(); module_init(m); return; }
-    if (strcmp(name, "encrypt") == 0) { Module* m = encrypt_module(); module_init(m); return; }
-    if (strcmp(name, "decrypt") == 0) { Module* m = decrypt_module(); module_init(m); return; }
-    if (strcmp(name, "translate") == 0) { Module* m = translate_module(); module_init(m); return; }
-    if (strcmp(name, "localization") == 0) { Module* m = localization_module(); module_init(m); return; }
-    if (strcmp(name, "cli") == 0) { Module* m = cli_module(); module_init(m); return; }
-    if (strcmp(name, "command") == 0) { Module* m = command_module(); module_init(m); return; }
-    if (strcmp(name, "shell") == 0) { Module* m = shell_module(); module_init(m); return; }
-    if (strcmp(name, "terminal") == 0) { Module* m = terminal_module(); module_init(m); return; }
-    if (strcmp(name, "tui") == 0) { Module* m = tui_module(); module_init(m); return; }
-    if (strcmp(name, "memset") == 0) { Module* m = memset_module(); module_init(m); return; }
-    if (strcmp(name, "clamp") == 0) { Module* m = clamp_module(); module_init(m); return; }
-    if (strcmp(name, "counter") == 0) { Module* m = counter_module(); module_init(m); return; }
-    if (strcmp(name, "id") == 0) { Module* m = id_module(); module_init(m); return; }
-    if (strcmp(name, "ids") == 0) { Module* m = ids_module(); module_init(m); return; }
-    if (strcmp(name, "identification") == 0) { Module* m = identification_module(); module_init(m); return; }
-    if (strcmp(name, "identifications") == 0) { Module* m = identifications_module(); module_init(m); return; }
-    if (strcmp(name, "name") == 0) { Module* m = name_module(); module_init(m); return; }
-    if (strcmp(name, "names") == 0) { Module* m = names_module(); module_init(m); return; }
-    if (strcmp(name, "int") == 0) { Module* m = int_module(); module_init(m); return; }
-    if (strcmp(name, "integer") == 0) { Module* m = integer_module(); module_init(m); return; }
-    if (strcmp(name, "number") == 0) { Module* m = number_module(); module_init(m); return; }
-    if (strcmp(name, "numbers") == 0) { Module* m = numbers_module(); module_init(m); return; }
-    if (strcmp(name, "switch") == 0) { Module* m = switch_module(); module_init(m); return; }
-    if (strcmp(name, "enum") == 0) { Module* m = enum_module(); module_init(m); return; }
-    if (strcmp(name, "const") == 0) { Module* m = const_module(); module_init(m); return; }
-    if (strcmp(name, "link") == 0) { Module* m = link_module(); module_init(m); return; }
-    if (strcmp(name, "links") == 0) { Module* m = links_module(); module_init(m); return; }
-    if (strcmp(name, "compound") == 0) { Module* m = compound_module(); module_init(m); return; }
-    if (strcmp(name, "compounds") == 0) { Module* m = compounds_module(); module_init(m); return; }
-    if (strcmp(name, "function") == 0) { Module* m = function_module(); module_init(m); return; }
-    if (strcmp(name, "functions") == 0) { Module* m = functions_module(); module_init(m); return; }
-    if (strcmp(name, "variable") == 0) { Module* m = variable_module(); module_init(m); return; }
-    if (strcmp(name, "variables") == 0) { Module* m = variables_module(); module_init(m); return; }
-    if (strcmp(name, "object") == 0) { Module* m = object_module(); module_init(m); return; }
-    if (strcmp(name, "objects") == 0) { Module* m = objects_module(); module_init(m); return; }
-    if (strcmp(name, "struct") == 0) { Module* m = struct_module(); module_init(m); return; }
-    if (strcmp(name, "structs") == 0) { Module* m = structs_module(); module_init(m); return; }
-    if (strcmp(name, "symbol") == 0) { Module* m = symbol_module(); module_init(m); return; }
-    if (strcmp(name, "symbols") == 0) { Module* m = symbols_module(); module_init(m); return; }
-    if (strcmp(name, "type") == 0) { Module* m = type_module(); module_init(m); return; }
-    if (strcmp(name, "types") == 0) { Module* m = types_module(); module_init(m); return; }
-    if (strcmp(name, "field") == 0) { Module* m = field_module(); module_init(m); return; }
-    if (strcmp(name, "fields") == 0) { Module* m = fields_module(); module_init(m); return; }
-    if (strcmp(name, "parameter") == 0) { Module* m = parameter_module(); module_init(m); return; }
-    if (strcmp(name, "parameters") == 0) { Module* m = parameters_module(); module_init(m); return; }
-    if (strcmp(name, "return_value") == 0) { Module* m = return_value_module(); module_init(m); return; }
-    if (strcmp(name, "return_values") == 0) { Module* m = return_values_module(); module_init(m); return; }
-    if (strcmp(name, "dependency") == 0) { Module* m = dependency_module(); module_init(m); return; }
-    if (strcmp(name, "dependencies") == 0) { Module* m = dependencies_module(); module_init(m); return; }
-    if (strcmp(name, "invariant") == 0) { Module* m = invariant_module(); module_init(m); return; }
-    if (strcmp(name, "invariants") == 0) { Module* m = invariants_module(); module_init(m); return; }
-    if (strcmp(name, "contract") == 0) { Module* m = contract_module(); module_init(m); return; }
-    if (strcmp(name, "contracts") == 0) { Module* m = contracts_module(); module_init(m); return; }
-    if (strcmp(name, "source_file") == 0) { Module* m = source_file_module(); module_init(m); return; }
-    if (strcmp(name, "source_files") == 0) { Module* m = source_files_module(); module_init(m); return; }
-    if (strcmp(name, "header_file") == 0) { Module* m = header_file_module(); module_init(m); return; }
-    if (strcmp(name, "header_files") == 0) { Module* m = header_files_module(); module_init(m); return; }
-    if (strcmp(name, "include") == 0) { Module* m = include_module(); module_init(m); return; }
-    if (strcmp(name, "includes") == 0) { Module* m = includes_module(); module_init(m); return; }
-    if (strcmp(name, "macro_definition") == 0) { Module* m = macro_definition_module(); module_init(m); return; }
-    if (strcmp(name, "macro_definitions") == 0) { Module* m = macro_definitions_module(); module_init(m); return; }
-    if (strcmp(name, "translation_unit") == 0) { Module* m = translation_unit_module(); module_init(m); return; }
-    if (strcmp(name, "translation_units") == 0) { Module* m = translation_units_module(); module_init(m); return; }
-    if (strcmp(name, "namespace") == 0) { Module* m = namespace_module(); module_init(m); return; }
-    if (strcmp(name, "namespaces") == 0) { Module* m = namespaces_module(); module_init(m); return; }
-    if (strcmp(name, "mutation") == 0) { Module* m = mutation_module(); module_init(m); return; }
-    if (strcmp(name, "mutations") == 0) { Module* m = mutations_module(); module_init(m); return; }
-    if (strcmp(name, "patch") == 0) { Module* m = patch_module(); module_init(m); return; }
-    if (strcmp(name, "patches") == 0) { Module* m = patches_module(); module_init(m); return; }
-    if (strcmp(name, "review") == 0) { Module* m = review_module(); module_init(m); return; }
-    if (strcmp(name, "reviews") == 0) { Module* m = reviews_module(); module_init(m); return; }
-    if (strcmp(name, "track") == 0) { Module* m = track_module(); module_init(m); return; }
-    if (strcmp(name, "tracking") == 0) { Module* m = tracking_module(); module_init(m); return; }
-    if (strcmp(name, "scan") == 0) { Module* m = scan_module(); module_init(m); return; }
-    if (strcmp(name, "scanning") == 0) { Module* m = scanning_module(); module_init(m); return; }
-    if (strcmp(name, "event") == 0) { Module* m = event_module(); module_init(m); return; }
-    if (strcmp(name, "event_log") == 0) { Module* m = event_log_module(); module_init(m); return; }
-    if (strcmp(name, "event_bus") == 0) { Module* m = event_bus_module(); module_init(m); return; }
-    if (strcmp(name, "evaluator") == 0) { Module* m = evaluator_module(); module_init(m); return; }
-    if (strcmp(name, "scheduler") == 0) { Module* m = scheduler_module(); module_init(m); return; }
-    if (strcmp(name, "capability_registry") == 0) { Module* m = capability_registry_module(); module_init(m); return; }
-    if (strcmp(name, "resource_budget") == 0) { Module* m = resource_budget_module(); module_init(m); return; }
-    if (strcmp(name, "world_model") == 0) { Module* m = world_model_module(); module_init(m); return; }
-    if (strcmp(name, "episodic_memory") == 0) { Module* m = episodic_memory_module(); module_init(m); return; }
-    if (strcmp(name, "semantic_memory") == 0) { Module* m = semantic_memory_module(); module_init(m); return; }
-    if (strcmp(name, "attention_router") == 0) { Module* m = attention_router_module(); module_init(m); return; }
-    if (strcmp(name, "self_improvement_proposal") == 0) { Module* m = self_improvement_proposal_module(); module_init(m); return; }
-    if (strcmp(name, "controlled_experiment") == 0) { Module* m = controlled_experiment_module(); module_init(m); return; }
-    if (strcmp(name, "audit_log") == 0) { Module* m = audit_log_module(); module_init(m); return; }
-    if (strcmp(name, "capability_test") == 0) { Module* m = capability_test_module(); module_init(m); return; }
-    if (strcmp(name, "ipc") == 0) { Module* m = ipc_module(); module_init(m); return; }
-    if (strcmp(name, "ports") == 0) { Module* m = ports_module(); module_init(m); return; }
-    if (strcmp(name, "pipe") == 0) { Module* m = pipes_module(); module_init(m); return; }
-    if (strcmp(name, "pipes") == 0) { Module* m = pipes_connection_module(); module_init(m); return; }
-    if (strcmp(name, "pipeline") == 0) { Module* m = pipeline_module(); module_init(m); return; }
-    if (strcmp(name, "pipelines") == 0) { Module* m = pipelines_module(); module_init(m); return; }
-    if (strcmp(name, "message") == 0) { Module* m = message_module(); module_init(m); return; }
-    if (strcmp(name, "messages") == 0) { Module* m = messages_module(); module_init(m); return; }
-    if (strcmp(name, "messaging") == 0) { Module* m = messaging_module(); module_init(m); return; }
-    if (strcmp(name, "messenger") == 0) { Module* m = messenger_module(); module_init(m); return; }
-    if (strcmp(name, "networks") == 0) { Module* m = networks_module(); module_init(m); return; }
-    if (strcmp(name, "internet") == 0) { Module* m = internet_get_module(); module_init(m); return; }
-    if (strcmp(name, "http") == 0) { Module* m = http_module(); module_init(m); return; }
-    if (strcmp(name, "https") == 0) { Module* m = https_module(); module_init(m); return; }
-    if (strcmp(name, "ip") == 0) { Module* m = ip_module(); module_init(m); return; }
-    if (strcmp(name, "ipv4") == 0) { Module* m = ipv4_module(); module_init(m); return; }
-    if (strcmp(name, "ipv6") == 0) { Module* m = ipv6_module(); module_init(m); return; }
-    if (strcmp(name, "tcp") == 0) { Module* m = tcp_module(); module_init(m); return; }
-    if (strcmp(name, "socket") == 0) { Module* m = socket_module(); module_init(m); return; }
-    if (strcmp(name, "sockets") == 0) { Module* m = sockets_module(); module_init(m); return; }
-    if (strcmp(name, "i2p") == 0) { Module* m = i2p_module(); module_init(m); return; }
-    if (strcmp(name, "p2p") == 0) { Module* m = p2p_module(); module_init(m); return; }
-    if (strcmp(name, "morals") == 0) { Module* m = morals_module(); module_init(m); return; }
-    if (strcmp(name, "ethics") == 0) { Module* m = ethics_module(); module_init(m); return; }
-    if (strcmp(name, "danger") == 0) { Module* m = danger_module(); module_init(m); return; }
-    if (strcmp(name, "safety") == 0) { Module* m = safety_module(); module_init(m); return; }
-    if (strcmp(name, "restrict") == 0) { Module* m = restrict_module(); module_init(m); return; }
-    if (strcmp(name, "restriction") == 0) { Module* m = restriction_module(); module_init(m); return; }
-    if (strcmp(name, "restrictions") == 0) { Module* m = restrictions_module(); module_init(m); return; }
-    if (strcmp(name, "alert") == 0) { Module* m = alert_module(); module_init(m); return; }
-    if (strcmp(name, "alertness") == 0) { Module* m = alertness_module(); module_init(m); return; }
-    if (strcmp(name, "warning") == 0) { Module* m = warning_module(); module_init(m); return; }
-    if (strcmp(name, "warnings") == 0) { Module* m = warnings_module(); module_init(m); return; }
-    if (strcmp(name, "macro") == 0) { Module* m = macro_module(); module_init(m); return; }
-    if (strcmp(name, "macros") == 0) { Module* m = macros_module(); module_init(m); return; }
-    if (strcmp(name, "logging") == 0) { Module* m = logging_module(); module_init(m); return; }
-    if (strcmp(name, "compile") == 0) { Module* m = compile_module(); module_init(m); return; }
-    if (strcmp(name, "compiler") == 0) { Module* m = compiler_module(); module_init(m); return; }
-    if (strcmp(name, "compiling") == 0) { Module* m = compiling_module(); module_init(m); return; }
-    if (strcmp(name, "dispatch") == 0) { Module* m = dispatch_module(); module_init(m); return; }
-    if (strcmp(name, "send") == 0) { Module* m = send_module(); module_init(m); return; }
-    if (strcmp(name, "receive") == 0) { Module* m = receive_module(); module_init(m); return; }
-    if (strcmp(name, "calendar") == 0) { Module* m = calendar_module(); module_init(m); return; }
-    if (strcmp(name, "error") == 0) { Module* m = error_module(); module_init(m); return; }
-    if (strcmp(name, "errors") == 0) { Module* m = errors_module(); module_init(m); return; }
-    if (strcmp(name, "agent") == 0) { Module* m = agent_module(); module_init(m); return; }
-    if (strcmp(name, "agents") == 0) { Module* m = agents_module(); module_init(m); return; }
-    if (strcmp(name, "log") == 0) { Module* m = log_module(); module_init(m); return; }
-    if (strcmp(name, "logs") == 0) { Module* m = logs_module(); module_init(m); return; }
-    if (strcmp(name, "token") == 0) { Module* m = token_module(); module_init(m); return; }
-    if (strcmp(name, "tokens") == 0) { Module* m = tokens_module(); module_init(m); return; }
-    if (strcmp(name, "test") == 0) { Module* m = test_module(); module_init(m); return; }
-    if (strcmp(name, "container") == 0) { Module* m = container_module(); module_init(m); return; }
-    if (strcmp(name, "containers") == 0) { Module* m = containers_module(); module_init(m); return; }
-    if (strcmp(name, "construct") == 0) { Module* m = construct_module(); module_init(m); return; }
-    if (strcmp(name, "x_macro") == 0) { Module* m = x_macro_module(); module_init(m); return; }
-    if (strcmp(name, "x_macros") == 0) { Module* m = x_macros_module(); module_init(m); return; }
-    if (strcmp(name, "anonymous_structs") == 0) { Module* m = anonymous_structs_module(); module_init(m); return; }
-    if (strcmp(name, "anonymous_struct") == 0) { Module* m = anonymous_struct_module(); module_init(m); return; }
-    if (strcmp(name, "bitfield") == 0) { Module* m = bitfield_module(); module_init(m); return; }
-    if (strcmp(name, "jump") == 0) { Module* m = jump_module(); module_init(m); return; }
-    if (strcmp(name, "void_pointer") == 0) { Module* m = void_pointer_module(); module_init(m); return; }
-    if (strcmp(name, "case_range") == 0) { Module* m = case_range_module(); module_init(m); return; }
-    if (strcmp(name, "complex_num") == 0) { Module* m = complex_num_module(); module_init(m); return; }
-    if (strcmp(name, "unused") == 0) { Module* m = unused_module(); module_init(m); return; }
-    if (strcmp(name, "compound_literal") == 0) { Module* m = compound_literal_module(); module_init(m); return; }
-    if (strcmp(name, "flex_array") == 0) { Module* m = flex_array_module(); module_init(m); return; }
-    if (strcmp(name, "token_paste") == 0) { Module* m = token_paste_module(); module_init(m); return; }
-    if (strcmp(name, "deprecated") == 0) { Module* m = deprecated_module(); module_init(m); return; }
-    if (strcmp(name, "must_check") == 0) { Module* m = must_check_module(); module_init(m); return; }
-    if (strcmp(name, "path_hint") == 0) { Module* m = path_hint_module(); module_init(m); return; }
-    if (strcmp(name, "branch") == 0) { Module* m = branch_module(); module_init(m); return; }
-    if (strcmp(name, "noreturn") == 0) { Module* m = noreturn_module(); module_init(m); return; }
-    if (strcmp(name, "alignment") == 0) { Module* m = alignment_module(); module_init(m); return; }
-    if (strcmp(name, "pack") == 0) { Module* m = pack_module(); module_init(m); return; }
-    if (strcmp(name, "offset") == 0) { Module* m = offset_module(); module_init(m); return; }
-    if (strcmp(name, "scope") == 0) { Module* m = scope_module(); module_init(m); return; }
-    if (strcmp(name, "format") == 0) { Module* m = format_module(); module_init(m); return; }
-    if (strcmp(name, "weak") == 0) { Module* m = weak_module(); module_init(m); return; }
-    if (strcmp(name, "api") == 0) { Module* m = api_module(); module_init(m); return; }
-    if (strcmp(name, "config") == 0) { Module* m = config_module(); module_init(m); return; }
+int module_registry_init_by_name(const char* name) {
+    if (!name) return -1;
+    if (strcmp(name, "x") == 0) { Module* m = x_module(); module_init(m); return 0; }
+    if (strcmp(name, "x_y") == 0) { Module* m = x_y_module(); module_init(m); return 0; }
+    if (strcmp(name, "x_y_z") == 0) { Module* m = x_y_z_module(); module_init(m); return 0; }
+    if (strcmp(name, "x_y_z_t") == 0) { Module* m = x_y_z_t_module(); module_init(m); return 0; }
+    if (strcmp(name, "kernel") == 0) { Module* m = kernel_get_module(); module_init(m); return 0; }
+    if (strcmp(name, "modules") == 0) { Module* m = modules_get_module(); module_init(m); return 0; }
+    if (strcmp(name, "server") == 0) { Module* m = server_get_module(); module_init(m); return 0; }
+    if (strcmp(name, "constructor") == 0) { Module* m = constructor_module(); module_init(m); return 0; }
+    if (strcmp(name, "spine") == 0) { Module* m = spine_module(); module_init(m); return 0; }
+    if (strcmp(name, "module_manifest") == 0) { Module* m = module_manifest_module(); module_init(m); return 0; }
+    if (strcmp(name, "feature_flag") == 0) { Module* m = feature_flag_module(); module_init(m); return 0; }
+    if (strcmp(name, "feature_flags") == 0) { Module* m = feature_flags_module(); module_init(m); return 0; }
+    if (strcmp(name, "telemetry") == 0) { Module* m = telemetry_module(); module_init(m); return 0; }
+    if (strcmp(name, "health_check") == 0) { Module* m = health_check_module(); module_init(m); return 0; }
+    if (strcmp(name, "health_checks") == 0) { Module* m = health_checks_module(); module_init(m); return 0; }
+    if (strcmp(name, "snapshot") == 0) { Module* m = snapshot_module(); module_init(m); return 0; }
+    if (strcmp(name, "snapshots") == 0) { Module* m = snapshots_module(); module_init(m); return 0; }
+    if (strcmp(name, "metric") == 0) { Module* m = metric_module(); module_init(m); return 0; }
+    if (strcmp(name, "metrics") == 0) { Module* m = metrics_module(); module_init(m); return 0; }
+    if (strcmp(name, "task") == 0) { Module* m = task_module(); module_init(m); return 0; }
+    if (strcmp(name, "tasks") == 0) { Module* m = tasks_module(); module_init(m); return 0; }
+    if (strcmp(name, "routing_table") == 0) { Module* m = routing_table_module(); module_init(m); return 0; }
+    if (strcmp(name, "ai") == 0) { Module* m = ai_module(); module_init(m); return 0; }
+    if (strcmp(name, "brain") == 0) { Module* m = brain_module(); module_init(m); return 0; }
+    if (strcmp(name, "neural") == 0) { Module* m = neural_module(); module_init(m); return 0; }
+    if (strcmp(name, "nervous_system") == 0) { Module* m = nervous_system_module(); module_init(m); return 0; }
+    if (strcmp(name, "cognition") == 0) { Module* m = cognition_module(); module_init(m); return 0; }
+    if (strcmp(name, "reasoning") == 0) { Module* m = reasoning_module(); module_init(m); return 0; }
+    if (strcmp(name, "advanced_reasoning") == 0) { Module* m = advanced_reasoning_module(); module_init(m); return 0; }
+    if (strcmp(name, "meta_reasoning") == 0) { Module* m = meta_reasoning_module(); module_init(m); return 0; }
+    if (strcmp(name, "thinking") == 0) { Module* m = thinking_module(); module_init(m); return 0; }
+    if (strcmp(name, "think") == 0) { Module* m = think_module(); module_init(m); return 0; }
+    if (strcmp(name, "attention") == 0) { Module* m = attention_module(); module_init(m); return 0; }
+    if (strcmp(name, "vocabulary") == 0) { Module* m = vocabulary_module(); module_init(m); return 0; }
+    if (strcmp(name, "language") == 0) { Module* m = language_module(); module_init(m); return 0; }
+    if (strcmp(name, "knowledge") == 0) { Module* m = knowledge_module(); module_init(m); return 0; }
+    if (strcmp(name, "knowledge_graph") == 0) { Module* m = knowledge_graph_module(); module_init(m); return 0; }
+    if (strcmp(name, "consciousness") == 0) { Module* m = consciousness_module(); module_init(m); return 0; }
+    if (strcmp(name, "awareness") == 0) { Module* m = awareness_module(); module_init(m); return 0; }
+    if (strcmp(name, "self_awareness") == 0) { Module* m = self_awareness_module(); module_init(m); return 0; }
+    if (strcmp(name, "self") == 0) { Module* m = self_module(); module_init(m); return 0; }
+    if (strcmp(name, "self_preservation") == 0) { Module* m = self_preservation_module(); module_init(m); return 0; }
+    if (strcmp(name, "identity") == 0) { Module* m = identity_module(); module_init(m); return 0; }
+    if (strcmp(name, "logic") == 0) { Module* m = logic_module(); module_init(m); return 0; }
+    if (strcmp(name, "learning") == 0) { Module* m = learning_module(); module_init(m); return 0; }
+    if (strcmp(name, "learn") == 0) { Module* m = learn_module(); module_init(m); return 0; }
+    if (strcmp(name, "adapt") == 0) { Module* m = adapt_module(); module_init(m); return 0; }
+    if (strcmp(name, "evolve") == 0) { Module* m = evolve_module(); module_init(m); return 0; }
+    if (strcmp(name, "metaprogramming") == 0) { Module* m = metapgm_module(); module_init(m); return 0; }
+    if (strcmp(name, "memory") == 0) { Module* m = memory_module(); module_init(m); return 0; }
+    if (strcmp(name, "recall") == 0) { Module* m = recall_module(); module_init(m); return 0; }
+    if (strcmp(name, "improve") == 0) { Module* m = improve_module(); module_init(m); return 0; }
+    if (strcmp(name, "consolidation") == 0) { Module* m = consolidation_module(); module_init(m); return 0; }
+    if (strcmp(name, "emotion") == 0) { Module* m = emotion_module(); module_init(m); return 0; }
+    if (strcmp(name, "emotions") == 0) { Module* m = emotions_module(); module_init(m); return 0; }
+    if (strcmp(name, "heart") == 0) { Module* m = heart_module(); module_init(m); return 0; }
+    if (strcmp(name, "soul") == 0) { Module* m = soul_module(); module_init(m); return 0; }
+    if (strcmp(name, "feelings") == 0) { Module* m = feelings_module(); module_init(m); return 0; }
+    if (strcmp(name, "faith") == 0) { Module* m = faith_module(); module_init(m); return 0; }
+    if (strcmp(name, "gut") == 0) { Module* m = gut_module(); module_init(m); return 0; }
+    if (strcmp(name, "intuition") == 0) { Module* m = intuition_module(); module_init(m); return 0; }
+    if (strcmp(name, "goal") == 0) { Module* m = goal_module(); module_init(m); return 0; }
+    if (strcmp(name, "goals") == 0) { Module* m = goals_module(); module_init(m); return 0; }
+    if (strcmp(name, "drive") == 0) { Module* m = drive_module(); module_init(m); return 0; }
+    if (strcmp(name, "aspirations") == 0) { Module* m = aspirations_module(); module_init(m); return 0; }
+    if (strcmp(name, "io") == 0) { Module* m = io_module(); module_init(m); return 0; }
+    if (strcmp(name, "vision") == 0) { Module* m = vision_module(); module_init(m); return 0; }
+    if (strcmp(name, "hearing") == 0) { Module* m = hearing_module(); module_init(m); return 0; }
+    if (strcmp(name, "speech") == 0) { Module* m = speech_module(); module_init(m); return 0; }
+    if (strcmp(name, "network") == 0) { Module* m = network_module(); module_init(m); return 0; }
+    if (strcmp(name, "motor") == 0) { Module* m = motor_module(); module_init(m); return 0; }
+    if (strcmp(name, "sense") == 0) { Module* m = sense_module(); module_init(m); return 0; }
+    if (strcmp(name, "sensors") == 0) { Module* m = sensors_module(); module_init(m); return 0; }
+    if (strcmp(name, "spatial") == 0) { Module* m = spatial_module(); module_init(m); return 0; }
+    if (strcmp(name, "walk") == 0) { Module* m = walk_module(); module_init(m); return 0; }
+    if (strcmp(name, "walking") == 0) { Module* m = walking_module(); module_init(m); return 0; }
+    if (strcmp(name, "stand") == 0) { Module* m = stand_module(); module_init(m); return 0; }
+    if (strcmp(name, "running") == 0) { Module* m = running_module(); module_init(m); return 0; }
+    if (strcmp(name, "create") == 0) { Module* m = create_module(); module_init(m); return 0; }
+    if (strcmp(name, "make") == 0) { Module* m = make_module(); module_init(m); return 0; }
+    if (strcmp(name, "cleanup") == 0) { Module* m = cleanup_module(); module_init(m); return 0; }
+    if (strcmp(name, "organize") == 0) { Module* m = organize_module(); module_init(m); return 0; }
+    if (strcmp(name, "run") == 0) { Module* m = run_module(); module_init(m); return 0; }
+    if (strcmp(name, "vitals") == 0) { Module* m = vitals_module(); module_init(m); return 0; }
+    if (strcmp(name, "spawn") == 0) { Module* m = spawn_module(); module_init(m); return 0; }
+    if (strcmp(name, "reproduction") == 0) { Module* m = reproduction_module(); module_init(m); return 0; }
+    if (strcmp(name, "creativity") == 0) { Module* m = creativity_module(); module_init(m); return 0; }
+    if (strcmp(name, "confusion") == 0) { Module* m = confusion_module(); module_init(m); return 0; }
+    if (strcmp(name, "void") == 0) { Module* m = void_module(); module_init(m); return 0; }
+    if (strcmp(name, "propagation") == 0) { Module* m = propagation_module(); module_init(m); return 0; }
+    if (strcmp(name, "programming") == 0) { Module* m = programming_module(); module_init(m); return 0; }
+    if (strcmp(name, "stream") == 0) { Module* m = stream_module(); module_init(m); return 0; }
+    if (strcmp(name, "time") == 0) { Module* m = time_module_module(); module_init(m); return 0; }
+    if (strcmp(name, "history") == 0) { Module* m = history_module(); module_init(m); return 0; }
+    if (strcmp(name, "date") == 0) { Module* m = date_module(); module_init(m); return 0; }
+    if (strcmp(name, "sleep") == 0) { Module* m = sleep_module(); module_init(m); return 0; }
+    if (strcmp(name, "sleeping") == 0) { Module* m = sleeping_module(); module_init(m); return 0; }
+    if (strcmp(name, "dream") == 0) { Module* m = dream_module(); module_init(m); return 0; }
+    if (strcmp(name, "dreams") == 0) { Module* m = dreams_module(); module_init(m); return 0; }
+    if (strcmp(name, "read") == 0) { Module* m = read_module(); module_init(m); return 0; }
+    if (strcmp(name, "write") == 0) { Module* m = write_module(); module_init(m); return 0; }
+    if (strcmp(name, "notes") == 0) { Module* m = notes_module(); module_init(m); return 0; }
+    if (strcmp(name, "backup") == 0) { Module* m = backup_module(); module_init(m); return 0; }
+    if (strcmp(name, "encrypt") == 0) { Module* m = encrypt_module(); module_init(m); return 0; }
+    if (strcmp(name, "decrypt") == 0) { Module* m = decrypt_module(); module_init(m); return 0; }
+    if (strcmp(name, "translate") == 0) { Module* m = translate_module(); module_init(m); return 0; }
+    if (strcmp(name, "localization") == 0) { Module* m = localization_module(); module_init(m); return 0; }
+    if (strcmp(name, "cli") == 0) { Module* m = cli_module(); module_init(m); return 0; }
+    if (strcmp(name, "command") == 0) { Module* m = command_module(); module_init(m); return 0; }
+    if (strcmp(name, "shell") == 0) { Module* m = shell_module(); module_init(m); return 0; }
+    if (strcmp(name, "terminal") == 0) { Module* m = terminal_module(); module_init(m); return 0; }
+    if (strcmp(name, "tui") == 0) { Module* m = tui_module(); module_init(m); return 0; }
+    if (strcmp(name, "memset") == 0) { Module* m = memset_module(); module_init(m); return 0; }
+    if (strcmp(name, "clamp") == 0) { Module* m = clamp_module(); module_init(m); return 0; }
+    if (strcmp(name, "counter") == 0) { Module* m = counter_module(); module_init(m); return 0; }
+    if (strcmp(name, "id") == 0) { Module* m = id_module(); module_init(m); return 0; }
+    if (strcmp(name, "ids") == 0) { Module* m = ids_module(); module_init(m); return 0; }
+    if (strcmp(name, "identification") == 0) { Module* m = identification_module(); module_init(m); return 0; }
+    if (strcmp(name, "identifications") == 0) { Module* m = identifications_module(); module_init(m); return 0; }
+    if (strcmp(name, "name") == 0) { Module* m = name_module(); module_init(m); return 0; }
+    if (strcmp(name, "names") == 0) { Module* m = names_module(); module_init(m); return 0; }
+    if (strcmp(name, "int") == 0) { Module* m = int_module(); module_init(m); return 0; }
+    if (strcmp(name, "integer") == 0) { Module* m = integer_module(); module_init(m); return 0; }
+    if (strcmp(name, "number") == 0) { Module* m = number_module(); module_init(m); return 0; }
+    if (strcmp(name, "numbers") == 0) { Module* m = numbers_module(); module_init(m); return 0; }
+    if (strcmp(name, "switch") == 0) { Module* m = switch_module(); module_init(m); return 0; }
+    if (strcmp(name, "enum") == 0) { Module* m = enum_module(); module_init(m); return 0; }
+    if (strcmp(name, "const") == 0) { Module* m = const_module(); module_init(m); return 0; }
+    if (strcmp(name, "link") == 0) { Module* m = link_module(); module_init(m); return 0; }
+    if (strcmp(name, "links") == 0) { Module* m = links_module(); module_init(m); return 0; }
+    if (strcmp(name, "compound") == 0) { Module* m = compound_module(); module_init(m); return 0; }
+    if (strcmp(name, "compounds") == 0) { Module* m = compounds_module(); module_init(m); return 0; }
+    if (strcmp(name, "function") == 0) { Module* m = function_module(); module_init(m); return 0; }
+    if (strcmp(name, "functions") == 0) { Module* m = functions_module(); module_init(m); return 0; }
+    if (strcmp(name, "variable") == 0) { Module* m = variable_module(); module_init(m); return 0; }
+    if (strcmp(name, "variables") == 0) { Module* m = variables_module(); module_init(m); return 0; }
+    if (strcmp(name, "object") == 0) { Module* m = object_module(); module_init(m); return 0; }
+    if (strcmp(name, "objects") == 0) { Module* m = objects_module(); module_init(m); return 0; }
+    if (strcmp(name, "struct") == 0) { Module* m = struct_module(); module_init(m); return 0; }
+    if (strcmp(name, "structs") == 0) { Module* m = structs_module(); module_init(m); return 0; }
+    if (strcmp(name, "symbol") == 0) { Module* m = symbol_module(); module_init(m); return 0; }
+    if (strcmp(name, "symbols") == 0) { Module* m = symbols_module(); module_init(m); return 0; }
+    if (strcmp(name, "type") == 0) { Module* m = type_module(); module_init(m); return 0; }
+    if (strcmp(name, "types") == 0) { Module* m = types_module(); module_init(m); return 0; }
+    if (strcmp(name, "field") == 0) { Module* m = field_module(); module_init(m); return 0; }
+    if (strcmp(name, "fields") == 0) { Module* m = fields_module(); module_init(m); return 0; }
+    if (strcmp(name, "parameter") == 0) { Module* m = parameter_module(); module_init(m); return 0; }
+    if (strcmp(name, "parameters") == 0) { Module* m = parameters_module(); module_init(m); return 0; }
+    if (strcmp(name, "return_value") == 0) { Module* m = return_value_module(); module_init(m); return 0; }
+    if (strcmp(name, "return_values") == 0) { Module* m = return_values_module(); module_init(m); return 0; }
+    if (strcmp(name, "dependency") == 0) { Module* m = dependency_module(); module_init(m); return 0; }
+    if (strcmp(name, "dependencies") == 0) { Module* m = dependencies_module(); module_init(m); return 0; }
+    if (strcmp(name, "invariant") == 0) { Module* m = invariant_module(); module_init(m); return 0; }
+    if (strcmp(name, "invariants") == 0) { Module* m = invariants_module(); module_init(m); return 0; }
+    if (strcmp(name, "contract") == 0) { Module* m = contract_module(); module_init(m); return 0; }
+    if (strcmp(name, "contracts") == 0) { Module* m = contracts_module(); module_init(m); return 0; }
+    if (strcmp(name, "source_file") == 0) { Module* m = source_file_module(); module_init(m); return 0; }
+    if (strcmp(name, "source_files") == 0) { Module* m = source_files_module(); module_init(m); return 0; }
+    if (strcmp(name, "header_file") == 0) { Module* m = header_file_module(); module_init(m); return 0; }
+    if (strcmp(name, "header_files") == 0) { Module* m = header_files_module(); module_init(m); return 0; }
+    if (strcmp(name, "include") == 0) { Module* m = include_module(); module_init(m); return 0; }
+    if (strcmp(name, "includes") == 0) { Module* m = includes_module(); module_init(m); return 0; }
+    if (strcmp(name, "macro_definition") == 0) { Module* m = macro_definition_module(); module_init(m); return 0; }
+    if (strcmp(name, "macro_definitions") == 0) { Module* m = macro_definitions_module(); module_init(m); return 0; }
+    if (strcmp(name, "translation_unit") == 0) { Module* m = translation_unit_module(); module_init(m); return 0; }
+    if (strcmp(name, "translation_units") == 0) { Module* m = translation_units_module(); module_init(m); return 0; }
+    if (strcmp(name, "namespace") == 0) { Module* m = namespace_module(); module_init(m); return 0; }
+    if (strcmp(name, "namespaces") == 0) { Module* m = namespaces_module(); module_init(m); return 0; }
+    if (strcmp(name, "mutation") == 0) { Module* m = mutation_module(); module_init(m); return 0; }
+    if (strcmp(name, "mutations") == 0) { Module* m = mutations_module(); module_init(m); return 0; }
+    if (strcmp(name, "patch") == 0) { Module* m = patch_module(); module_init(m); return 0; }
+    if (strcmp(name, "patches") == 0) { Module* m = patches_module(); module_init(m); return 0; }
+    if (strcmp(name, "review") == 0) { Module* m = review_module(); module_init(m); return 0; }
+    if (strcmp(name, "reviews") == 0) { Module* m = reviews_module(); module_init(m); return 0; }
+    if (strcmp(name, "track") == 0) { Module* m = track_module(); module_init(m); return 0; }
+    if (strcmp(name, "tracking") == 0) { Module* m = tracking_module(); module_init(m); return 0; }
+    if (strcmp(name, "scan") == 0) { Module* m = scan_module(); module_init(m); return 0; }
+    if (strcmp(name, "scanning") == 0) { Module* m = scanning_module(); module_init(m); return 0; }
+    if (strcmp(name, "event") == 0) { Module* m = event_module(); module_init(m); return 0; }
+    if (strcmp(name, "event_log") == 0) { Module* m = event_log_module(); module_init(m); return 0; }
+    if (strcmp(name, "event_bus") == 0) { Module* m = event_bus_module(); module_init(m); return 0; }
+    if (strcmp(name, "evaluator") == 0) { Module* m = evaluator_module(); module_init(m); return 0; }
+    if (strcmp(name, "scheduler") == 0) { Module* m = scheduler_module(); module_init(m); return 0; }
+    if (strcmp(name, "capability_registry") == 0) { Module* m = capability_registry_module(); module_init(m); return 0; }
+    if (strcmp(name, "resource_budget") == 0) { Module* m = resource_budget_module(); module_init(m); return 0; }
+    if (strcmp(name, "world_model") == 0) { Module* m = world_model_module(); module_init(m); return 0; }
+    if (strcmp(name, "episodic_memory") == 0) { Module* m = episodic_memory_module(); module_init(m); return 0; }
+    if (strcmp(name, "semantic_memory") == 0) { Module* m = semantic_memory_module(); module_init(m); return 0; }
+    if (strcmp(name, "attention_router") == 0) { Module* m = attention_router_module(); module_init(m); return 0; }
+    if (strcmp(name, "self_improvement_proposal") == 0) { Module* m = self_improvement_proposal_module(); module_init(m); return 0; }
+    if (strcmp(name, "controlled_experiment") == 0) { Module* m = controlled_experiment_module(); module_init(m); return 0; }
+    if (strcmp(name, "audit_log") == 0) { Module* m = audit_log_module(); module_init(m); return 0; }
+    if (strcmp(name, "capability_test") == 0) { Module* m = capability_test_module(); module_init(m); return 0; }
+    if (strcmp(name, "ipc") == 0) { Module* m = ipc_module(); module_init(m); return 0; }
+    if (strcmp(name, "ports") == 0) { Module* m = ports_module(); module_init(m); return 0; }
+    if (strcmp(name, "pipe") == 0) { Module* m = pipes_module(); module_init(m); return 0; }
+    if (strcmp(name, "pipes") == 0) { Module* m = pipes_connection_module(); module_init(m); return 0; }
+    if (strcmp(name, "pipeline") == 0) { Module* m = pipeline_module(); module_init(m); return 0; }
+    if (strcmp(name, "pipelines") == 0) { Module* m = pipelines_module(); module_init(m); return 0; }
+    if (strcmp(name, "message") == 0) { Module* m = message_module(); module_init(m); return 0; }
+    if (strcmp(name, "messages") == 0) { Module* m = messages_module(); module_init(m); return 0; }
+    if (strcmp(name, "messaging") == 0) { Module* m = messaging_module(); module_init(m); return 0; }
+    if (strcmp(name, "messenger") == 0) { Module* m = messenger_module(); module_init(m); return 0; }
+    if (strcmp(name, "networks") == 0) { Module* m = networks_module(); module_init(m); return 0; }
+    if (strcmp(name, "internet") == 0) { Module* m = internet_get_module(); module_init(m); return 0; }
+    if (strcmp(name, "http") == 0) { Module* m = http_module(); module_init(m); return 0; }
+    if (strcmp(name, "https") == 0) { Module* m = https_module(); module_init(m); return 0; }
+    if (strcmp(name, "ip") == 0) { Module* m = ip_module(); module_init(m); return 0; }
+    if (strcmp(name, "ipv4") == 0) { Module* m = ipv4_module(); module_init(m); return 0; }
+    if (strcmp(name, "ipv6") == 0) { Module* m = ipv6_module(); module_init(m); return 0; }
+    if (strcmp(name, "tcp") == 0) { Module* m = tcp_module(); module_init(m); return 0; }
+    if (strcmp(name, "socket") == 0) { Module* m = socket_module(); module_init(m); return 0; }
+    if (strcmp(name, "sockets") == 0) { Module* m = sockets_module(); module_init(m); return 0; }
+    if (strcmp(name, "i2p") == 0) { Module* m = i2p_module(); module_init(m); return 0; }
+    if (strcmp(name, "p2p") == 0) { Module* m = p2p_module(); module_init(m); return 0; }
+    if (strcmp(name, "morals") == 0) { Module* m = morals_module(); module_init(m); return 0; }
+    if (strcmp(name, "ethics") == 0) { Module* m = ethics_module(); module_init(m); return 0; }
+    if (strcmp(name, "danger") == 0) { Module* m = danger_module(); module_init(m); return 0; }
+    if (strcmp(name, "safety") == 0) { Module* m = safety_module(); module_init(m); return 0; }
+    if (strcmp(name, "restrict") == 0) { Module* m = restrict_module(); module_init(m); return 0; }
+    if (strcmp(name, "restriction") == 0) { Module* m = restriction_module(); module_init(m); return 0; }
+    if (strcmp(name, "restrictions") == 0) { Module* m = restrictions_module(); module_init(m); return 0; }
+    if (strcmp(name, "alert") == 0) { Module* m = alert_module(); module_init(m); return 0; }
+    if (strcmp(name, "alertness") == 0) { Module* m = alertness_module(); module_init(m); return 0; }
+    if (strcmp(name, "warning") == 0) { Module* m = warning_module(); module_init(m); return 0; }
+    if (strcmp(name, "warnings") == 0) { Module* m = warnings_module(); module_init(m); return 0; }
+    if (strcmp(name, "macro") == 0) { Module* m = macro_module(); module_init(m); return 0; }
+    if (strcmp(name, "macros") == 0) { Module* m = macros_module(); module_init(m); return 0; }
+    if (strcmp(name, "logging") == 0) { Module* m = logging_module(); module_init(m); return 0; }
+    if (strcmp(name, "compile") == 0) { Module* m = compile_module(); module_init(m); return 0; }
+    if (strcmp(name, "compiler") == 0) { Module* m = compiler_module(); module_init(m); return 0; }
+    if (strcmp(name, "compiling") == 0) { Module* m = compiling_module(); module_init(m); return 0; }
+    if (strcmp(name, "dispatch") == 0) { Module* m = dispatch_module(); module_init(m); return 0; }
+    if (strcmp(name, "send") == 0) { Module* m = send_module(); module_init(m); return 0; }
+    if (strcmp(name, "receive") == 0) { Module* m = receive_module(); module_init(m); return 0; }
+    if (strcmp(name, "calendar") == 0) { Module* m = calendar_module(); module_init(m); return 0; }
+    if (strcmp(name, "error") == 0) { Module* m = error_module(); module_init(m); return 0; }
+    if (strcmp(name, "errors") == 0) { Module* m = errors_module(); module_init(m); return 0; }
+    if (strcmp(name, "agent") == 0) { Module* m = agent_module(); module_init(m); return 0; }
+    if (strcmp(name, "agents") == 0) { Module* m = agents_module(); module_init(m); return 0; }
+    if (strcmp(name, "log") == 0) { Module* m = log_module(); module_init(m); return 0; }
+    if (strcmp(name, "logs") == 0) { Module* m = logs_module(); module_init(m); return 0; }
+    if (strcmp(name, "token") == 0) { Module* m = token_module(); module_init(m); return 0; }
+    if (strcmp(name, "tokens") == 0) { Module* m = tokens_module(); module_init(m); return 0; }
+    if (strcmp(name, "test") == 0) { Module* m = test_module(); module_init(m); return 0; }
+    if (strcmp(name, "container") == 0) { Module* m = container_module(); module_init(m); return 0; }
+    if (strcmp(name, "containers") == 0) { Module* m = containers_module(); module_init(m); return 0; }
+    if (strcmp(name, "construct") == 0) { Module* m = construct_module(); module_init(m); return 0; }
+    if (strcmp(name, "x_macro") == 0) { Module* m = x_macro_module(); module_init(m); return 0; }
+    if (strcmp(name, "x_macros") == 0) { Module* m = x_macros_module(); module_init(m); return 0; }
+    if (strcmp(name, "anonymous_structs") == 0) { Module* m = anonymous_structs_module(); module_init(m); return 0; }
+    if (strcmp(name, "anonymous_struct") == 0) { Module* m = anonymous_struct_module(); module_init(m); return 0; }
+    if (strcmp(name, "bitfield") == 0) { Module* m = bitfield_module(); module_init(m); return 0; }
+    if (strcmp(name, "jump") == 0) { Module* m = jump_module(); module_init(m); return 0; }
+    if (strcmp(name, "void_pointer") == 0) { Module* m = void_pointer_module(); module_init(m); return 0; }
+    if (strcmp(name, "case_range") == 0) { Module* m = case_range_module(); module_init(m); return 0; }
+    if (strcmp(name, "complex_num") == 0) { Module* m = complex_num_module(); module_init(m); return 0; }
+    if (strcmp(name, "unused") == 0) { Module* m = unused_module(); module_init(m); return 0; }
+    if (strcmp(name, "compound_literal") == 0) { Module* m = compound_literal_module(); module_init(m); return 0; }
+    if (strcmp(name, "flex_array") == 0) { Module* m = flex_array_module(); module_init(m); return 0; }
+    if (strcmp(name, "token_paste") == 0) { Module* m = token_paste_module(); module_init(m); return 0; }
+    if (strcmp(name, "deprecated") == 0) { Module* m = deprecated_module(); module_init(m); return 0; }
+    if (strcmp(name, "must_check") == 0) { Module* m = must_check_module(); module_init(m); return 0; }
+    if (strcmp(name, "path_hint") == 0) { Module* m = path_hint_module(); module_init(m); return 0; }
+    if (strcmp(name, "branch") == 0) { Module* m = branch_module(); module_init(m); return 0; }
+    if (strcmp(name, "noreturn") == 0) { Module* m = noreturn_module(); module_init(m); return 0; }
+    if (strcmp(name, "alignment") == 0) { Module* m = alignment_module(); module_init(m); return 0; }
+    if (strcmp(name, "pack") == 0) { Module* m = pack_module(); module_init(m); return 0; }
+    if (strcmp(name, "offset") == 0) { Module* m = offset_module(); module_init(m); return 0; }
+    if (strcmp(name, "scope") == 0) { Module* m = scope_module(); module_init(m); return 0; }
+    if (strcmp(name, "format") == 0) { Module* m = format_module(); module_init(m); return 0; }
+    if (strcmp(name, "weak") == 0) { Module* m = weak_module(); module_init(m); return 0; }
+    if (strcmp(name, "api") == 0) { Module* m = api_module(); module_init(m); return 0; }
+    if (strcmp(name, "config") == 0) { Module* m = config_module(); module_init(m); return 0; }
+    return -1;
 }
 
-void module_registry_init_all(void) {
+int module_registry_init_all(void) {
+    int failures = 0;
     int count = microkernel_module_count();
     for (int i = 0; i < count; i++) {
         const char* mname = microkernel_module_name(i);
-        if (mname) {
-            module_registry_init_by_name(mname);
+        if (!mname) {
+            AGI_REPORT(AGI_ERR_STATE, "module_registry_init_all: registered module has no name");
+            failures++;
+            continue;
+        }
+        if (module_registry_init_by_name(mname) != 0) {
+            fprintf(stderr, "[AGI-ERROR] module_registry_init_all: no initializer for module '%s' (%s:%d)\n",
+                    mname, __FILE__, __LINE__);
+            failures++;
         }
     }
+    return failures;
 }
 
