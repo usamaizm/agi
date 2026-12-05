@@ -1,5 +1,3 @@
-
-
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
@@ -14,10 +12,8 @@
 #include "io.h"
 #include "language.h"
 #include "knowledge.h"
-
 #include "cognition.h"
 #include "meta.h"
-#include "io.h"
 #include "attention.h"
 #include "working_memory.h"
 #include "episodic_memory.h"
@@ -32,17 +28,16 @@
 #include <windows.h>
 #else
 #include <unistd.h>
-#include <time.h>
 #endif
 
-static volatile bool running = true;
+static volatile sig_atomic_t running = 1;
+static AGICore core;
 
 void sigint_handler(int sig) {
     (void)sig;
-    running = false;
+    running = 0;
+    microkernel_request_shutdown();
 }
-
-    static AGICore core;
 
 static void print_prompt(void) {
     printf("> ");
