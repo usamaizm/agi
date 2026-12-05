@@ -286,7 +286,7 @@ static void run_interactive(void) {
                 int wm_result = wm_load(working_memory_module_state(), NULL);
                 int episodic_result = episodic_load(episodic_memory_module_state(), NULL);
                 int counterfactual_result = counterfactual_load(counterfactual_module_state(), NULL);
-                if (knowledge_result == 0 && wm_result == 0 && episodic_result == 0 && counterfactual_result == 0) {
+                if (knowledge_result == 0 && memory_result == 0 && wm_result == 0 && episodic_result == 0 && counterfactual_result == 0) {
                     printf("[AGI] Cognitive state loaded.\n");
                 } else {
                     fprintf(stderr, "[AGI] Load incomplete (knowledge=%d memory=%d working=%d episodic=%d counterfactual=%d).\n",
