@@ -5,7 +5,7 @@
 #include <stdint.h>
 #include <time.h>
 
-#define MAX_PORTS 512
+#define MAX_PORTS 320
 #define MAX_MESSAGE_SIZE 256
 #define MAX_MESSAGES 64
 
