@@ -84,3 +84,12 @@ The runtime regression suite exercises concurrent message delivery with four pro
 ## Application startup contract
 
 Startup now fails if the microkernel cannot initialize or if any declared module port fails registration. Interactive commands distinguish cognitive statistics from microkernel statistics, retain the full taught rule, and report save/load failures rather than claiming success unconditionally. CI includes an interactive startup smoke test, sanitizer checks, and an MSVC build so these contracts are exercised on more than the compile-only path.
+
+
+## Current interactive behavior and limits
+
+The interactive language path supports explicit exact-match response rules stored as knowledge facts. For example, a user can teach a condition/result pair, and the language layer returns the stored result when a later input matches the condition (case-insensitively). These rules are persisted in the knowledge store. This is a deterministic lookup facility, not a learned language model.
+
+The bounded memory store records observations from cognition cycles, supports substring retrieval, tracks short-term versus long-term classification, and persists records in a versioned, validated file format. It is now connected to the interactive save/load and recall paths. It is not yet a complete semantic memory, autobiographical memory, or general world model.
+
+The current language system does not have a general foundation model or an open-ended reasoning engine connected. The semantic and cognitive modules provide bounded heuristics and rule-based behavior. General-purpose language understanding, robust multi-step reasoning, autonomous tool use, and evidence-based learning remain major research and implementation milestones.
