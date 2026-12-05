@@ -6,7 +6,7 @@ LDLIBS ?= -lm -pthread
 TARGET := agi
 SOURCES := $(wildcard *.c)
 HEADERS := $(wildcard *.h)
-TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_microkernel
+TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_microkernel tests/test_memory
 
 .PHONY: all test clean
 all: $(TARGET)
@@ -18,6 +18,7 @@ test: $(TEST_BINS)
 	./tests/test_knowledge_graph
 	./tests/test_runtime
 	./tests/test_microkernel
+	./tests/test_memory
 
 tests/test_knowledge_graph: tests/test_knowledge_graph.c knowledge_graph.c knowledge_graph.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_knowledge_graph.c knowledge_graph.c -o $@
@@ -27,6 +28,9 @@ tests/test_runtime: tests/test_runtime.c port.c port.h
 
 tests/test_microkernel: tests/test_microkernel.c microkernel.c port.c microkernel.h port.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_microkernel.c microkernel.c port.c -o $@ $(LDLIBS)
+
+tests/test_memory: tests/test_memory.c memory.c memory.h module.c module.h context.c context.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_memory.c memory.c module.c context.c -o $@ $(LDLIBS)
 
 clean:
 	rm -f $(TARGET) $(TEST_BINS) state.kb ltm.dat agi_log.txt
