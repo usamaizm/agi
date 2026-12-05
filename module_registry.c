@@ -392,6 +392,8 @@ const char* const module_port_names[] = {
 };
 #undef MODULE_ENTRY
 
+_Static_assert(sizeof(module_port_names) / sizeof(module_port_names[0]) <= MAX_PORTS, "module registry exceeds port capacity");
+
 static int dummy_handler(const Message* msg) {
     (void)msg;
     return 0;
@@ -677,12 +679,17 @@ static void* module_registry_lookup_state(const char* name) {
 }
 
 #define REG(mod, port, run_fn) do { \
-    mod.run_autonomous = run_fn;    \
-    microkernel_register_module(port, &mod); \
+    mod.run_autonomous = run_fn; \
+    if (microkernel_register_module(port, &mod) < 0) { \
+        fprintf(stderr, "[ModuleRegistry] Failed to register '%s'.\\n", port); \
+        registration_failures++; \
+    } \
 } while(0)
 
 void module_registry_register_all(void) {
     MicrokernelModule mod = {0};
+    int registration_failures = 0;
+    const int declared_count = (int)(sizeof(module_port_names) / sizeof(module_port_names[0]));
     mod.handle_message = dummy_handler;
 
     #define MODULE_ENTRY(ptok, runfn) REG(mod, PORT_##ptok, runfn);
@@ -697,7 +704,8 @@ void module_registry_register_all(void) {
         }
     }
 
-    printf("[ModuleRegistry] All modules registered.\n");
+    printf("[ModuleRegistry] Registered %d of %d modules (%d failures).\n",
+           microkernel_module_count(), declared_count, registration_failures);
 }
 
 void module_registry_init_by_name(const char* name) {
