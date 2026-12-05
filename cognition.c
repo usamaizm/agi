@@ -8,6 +8,7 @@
 #include "counterfactual.h"
 #include "curiosity.h"
 #include "persistence.h"
+#include "memory.h"
 #include "theory_of_mind.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -132,9 +133,11 @@ void cognition_update_working_memory(Cognition* c) {
 
 void cognition_record_episodic(Cognition* c, const char* event, float significance) {
     (void)c;
+    if (!event) return;
     EpisodicMemoryState* em = episodic_memory_module_state();
-    if (!em || !event) return;
-    episodic_memory_record(em, "cognition", event, significance);
+    if (em) episodic_memory_record(em, "cognition", event, significance);
+    MemoryState* memory = memory_module_state();
+    if (memory) memory_store(memory, event, MEMORY_STM, significance);
 }
 
 void cognition_generate_counterfactuals(Cognition* c) {
@@ -366,6 +369,7 @@ void cognition_cycle(Cognition* c) {
 
     t_start = clock();
     cognition_record_episodic(c, c->last_observation, 0.3f);
+    memory_run(memory_module_state());
     t_end = clock();
     c->profile_episodic_us = (long)((t_end - t_start) * 1000000 / CLOCKS_PER_SEC);
 
