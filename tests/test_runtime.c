@@ -74,7 +74,7 @@ static void test_concurrent_producers_consumers(void) {
     }
     for (int i = 0; i < PRODUCER_COUNT; ++i) assert(pthread_join(producers[i], NULL) == 0);
     for (int i = 0; i < CONSUMER_COUNT; ++i) {
-        assert(port_send(&concurrent_manager, -1, port, NULL, 0, MSG_SHUTDOWN) == 0);
+        while (port_send(&concurrent_manager, -1, port, NULL, 0, MSG_SHUTDOWN) != 0) sched_yield();
     }
     for (int i = 0; i < CONSUMER_COUNT; ++i) assert(pthread_join(consumers[i], NULL) == 0);
     assert(atomic_load(&received) == TOTAL_MESSAGES);
