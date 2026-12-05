@@ -22,6 +22,7 @@ typedef struct {
 
 int microkernel_init(void);
 int microkernel_register_module(const char* name, MicrokernelModule* mod);
+/* Unregister only while the event loop is quiescent; callers must stop/join dispatch first. */
 int microkernel_unregister_module(const char* name);
 int microkernel_send(int from_port, const char* to_module, const void* data, size_t size, MessageType type);
 int microkernel_broadcast(int from_port, const void* data, size_t size);
