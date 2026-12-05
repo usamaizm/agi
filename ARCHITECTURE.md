@@ -73,3 +73,14 @@ The knowledge-graph core and its tests are the current evidence-backed foundatio
 ## Decision record
 
 Substantial architectural changes should record the problem, alternatives, trade-offs, compatibility impact, security implications, test evidence, and rollback plan. Rejected approaches may be recorded briefly so later work does not repeat avoidable experiments.
+
+
+## Runtime reliability baseline
+
+The microkernel port layer now serializes each port's queue operations with the same lock used by its condition variable. A waiter checks the queue predicate while holding that lock and enters the condition wait atomically, preventing the check-then-sleep lost-wakeup race. Producers wake all consumers so each consumer rechecks the queue predicate before sleeping again. The manager lock protects port creation, lookup, and port-count reads. Port-manager destruction requires the caller to stop and join all users first; destroying synchronization objects while threads are active is unsupported.
+
+The runtime regression suite exercises concurrent message delivery with four producers and two consumers, checking that 4,000 uniquely identified messages are each delivered exactly once. The memory subsystem suite checks invalid inputs, duplicate updates, bounded importance, consolidation, forgetting, and capacity limits. These are tested component contracts, not evidence of general intelligence.
+
+## Application startup contract
+
+Startup now fails if the microkernel cannot initialize or if any declared module port fails registration. Interactive commands distinguish cognitive statistics from microkernel statistics, retain the full taught rule, and report save/load failures rather than claiming success unconditionally. CI includes an interactive startup smoke test, sanitizer checks, and an MSVC build so these contracts are exercised on more than the compile-only path.
