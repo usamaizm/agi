@@ -6,7 +6,7 @@ LDLIBS ?= -lm -pthread
 TARGET := agi
 SOURCES := $(wildcard *.c)
 HEADERS := $(wildcard *.h)
-TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_microkernel tests/test_memory
+TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_microkernel tests/test_memory tests/test_model_provider
 
 .PHONY: all test clean
 all: $(TARGET)
@@ -19,6 +19,7 @@ test: $(TEST_BINS)
 	./tests/test_runtime
 	./tests/test_microkernel
 	./tests/test_memory
+	./tests/test_model_provider
 
 tests/test_knowledge_graph: tests/test_knowledge_graph.c knowledge_graph.c knowledge_graph.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_knowledge_graph.c knowledge_graph.c -o $@
@@ -31,6 +32,9 @@ tests/test_microkernel: tests/test_microkernel.c microkernel.c port.c microkerne
 
 tests/test_memory: tests/test_memory.c memory.c memory.h module.c module.h context.c context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_memory.c memory.c module.c context.c -o $@ $(LDLIBS)
+
+tests/test_model_provider: tests/test_model_provider.c model_provider.c model_provider.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_model_provider.c model_provider.c -o $@ $(LDLIBS)
 
 clean:
 	rm -f $(TARGET) $(TEST_BINS) state.kb ltm.dat agi_log.txt knowledge.dat memory.dat wm.dat episodes.dat counterfactuals.dat
