@@ -78,7 +78,8 @@ static void run_interactive(void) {
                 printf("[AGI] Available commands:\n");
                 printf("       help           - Show this help\n");
                 printf("       quit           - Exit the chat\n");
-                printf("       stats          - Show AGI statistics\n");
+                printf("       stats          - Show cognitive statistics\n");
+                printf("       microstats     - Show microkernel statistics\n");
                 printf("       know           - Show what I learned\n");
                 printf("       teach: <x> = <y> - Learn new response\n");
                 printf("       wm             - Show working memory\n");
