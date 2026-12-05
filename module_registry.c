@@ -707,7 +707,8 @@ int module_registry_register_all(void) {
     int registered_count = microkernel_module_count();
     printf("[ModuleRegistry] Registered %d of %d modules (%d failures).\n",
            registered_count, declared_count, registration_failures);
-    return registration_failures + (declared_count - registered_count);
+    int missing_count = declared_count > registered_count ? declared_count - registered_count : 0;
+    return registration_failures + missing_count;
 }
 
 void module_registry_init_by_name(const char* name) {
