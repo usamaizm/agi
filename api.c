@@ -1,4 +1,5 @@
 #include "api.h"
+#include "memory_safety.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -24,7 +25,8 @@ void api_cleanup(void* state) {
 int api_register_endpoint(APIState* a, const char* endpoint, APIMethod method) {
     (void)method;
     if (!a || !endpoint || a->endpoint_count >= API_MAX_ENDPOINTS) return -1;
-    strncpy(a->registered_endpoints[a->endpoint_count++], endpoint, 63);
+    safe_strcpy(a->registered_endpoints[a->endpoint_count], endpoint, sizeof(a->registered_endpoints[a->endpoint_count]));
+    a->endpoint_count++;
     return 0;
 }
 
