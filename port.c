@@ -102,6 +102,22 @@ static int wait_handle_wait_locked(WaitHandle* handle, long timeout_ms,
     return result == 0 ? 0 : -1;
 }
 
+
+/* Wait once; the caller rechecks its own predicate while holding the mutex. */
+static int wait_condition_locked(WaitHandle* handle, long timeout_ms,
+                                 const struct timespec* deadline) {
+#ifdef _WIN32
+    DWORD wait_ms = timeout_ms < 0 ? INFINITE :
+                    (timeout_ms > MAXDWORD - 1 ? MAXDWORD - 1 : (DWORD)timeout_ms);
+    return SleepConditionVariableCS(&handle->cond, &handle->mutex, wait_ms) ? 0 : -1;
+#else
+    int result = timeout_ms < 0
+        ? pthread_cond_wait(&handle->cond, &handle->mutex)
+        : pthread_cond_timedwait(&handle->cond, &handle->mutex, deadline);
+    return result == 0 ? 0 : -1;
+#endif
+}
+
 static int wait_handle_wait(void* opaque, long timeout_ms) {
     WaitHandle* handle = (WaitHandle*)opaque;
     if (!handle) return -1;
@@ -189,7 +205,7 @@ void port_manager_destroy(PortManager* pm) {
 }
 
 int port_create(PortManager* pm, const char* name) {
-    if (!pm || !name || name[0] == '\0' || !pm->manager_lock_handle ||
+    if (!pm || !name || name[0] == '\0' || strlen(name) >= sizeof(pm->ports[0].name) || !pm->manager_lock_handle ||
         !pm->global_wait_handle) return -1;
 
     WaitHandle* manager_lock = (WaitHandle*)pm->manager_lock_handle;
@@ -406,7 +422,7 @@ int port_wait(PortManager* pm, int port_id, Message* message, long timeout_ms) {
 
     wait_handle_lock(lock);
     while (port->message_count == 0) {
-        if (wait_handle_wait_locked(lock, timeout_ms, &deadline) != 0) {
+        if (wait_condition_locked(lock, timeout_ms, &deadline) != 0) {
             wait_handle_unlock(lock);
             return -1;
         }
