@@ -1,6 +1,8 @@
 #ifndef SEMANTIC_WEB_H
 #define SEMANTIC_WEB_H
 
+#include "agi_error.h"
+
 #define MAX_WEB_NODES 2048
 #define MAX_WEB_EDGES 64
 #define MAX_WORD_LEN 48
@@ -39,8 +41,10 @@ typedef struct {
     long last_seen;
 } web_node;
 
-void semantic_web_init(void);
-void semantic_web_save(void);
+/* AGI_OK when loaded (a missing file is an empty web, not an error). */
+agi_status semantic_web_init(void);
+/* AGI_OK when the whole web was written and closed cleanly. */
+agi_status semantic_web_save(void);
 int  semantic_web_find(const char* word);
 int  semantic_web_add_word(const char* word);
 void semantic_web_add_definition(int idx, const char* def);

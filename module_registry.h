@@ -402,7 +402,10 @@ extern const char* const module_port_names[];
 
 int module_registry_register_all(void);
 
-void module_registry_init_all(void);
-void module_registry_init_by_name(const char* name);
+/* 0 when the module was initialized, -1 when the name is unknown. */
+int module_registry_init_by_name(const char* name);
+/* Returns the number of registered modules that could not be initialized
+ * (each one is reported to stderr). 0 means every module initialized. */
+int module_registry_init_all(void);
 
 #endif

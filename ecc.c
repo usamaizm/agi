@@ -104,7 +104,7 @@ int ecc_check_consistency(void) {
         }
     }
 
-    if (fixes > 0) semantic_web_save();
+    if (fixes > 0) AGI_REPORT(semantic_web_save(), "ecc_audit_web: saving semantic web after fixes");
     return fixes;
 }
 
@@ -117,7 +117,7 @@ void ecc_apply_fix(const web_issue* issue) {
         if (wn) {
             web_node* wm = (web_node*)wn;
             wm->definition[0] = '\0';
-            semantic_web_save();
+            AGI_REPORT(semantic_web_save(), "ecc_apply_fix: saving semantic web after fix");
         }
     }
 }

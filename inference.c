@@ -54,7 +54,7 @@ int inference_transitive_closure(void) {
     if (count > 0) {
         state.inferences_made += count;
         state.inferences_applied += count;
-        semantic_web_save();
+        AGI_REPORT(semantic_web_save(), "inference_transitive_closure: saving semantic web");
     }
     return count;
 }
@@ -83,7 +83,7 @@ int inference_symmetry(void) {
     if (count > 0) {
         state.inferences_made += count;
         state.inferences_applied += count;
-        semantic_web_save();
+        AGI_REPORT(semantic_web_save(), "inference_symmetry: saving semantic web");
     }
     return count;
 }
@@ -117,7 +117,7 @@ int inference_categorize(void) {
         }
     }
 
-    if (count > 0) semantic_web_save();
+    if (count > 0) AGI_REPORT(semantic_web_save(), "inference_categorize: saving semantic web");
     return count;
 }
 
