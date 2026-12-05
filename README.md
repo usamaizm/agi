@@ -66,6 +66,7 @@ The Windows build script locates an installed Visual Studio C++ toolchain throug
 ## Layout
 
 - `main.c` — application entry point and command loop.
+- `build_support/sources.mk` — explicit prototype source manifest, checked by CI.
 - `agi.c` / `agi.h` — autonomous demonstration entry point.
 - `knowledge_graph.c` / `knowledge_graph.h` — tested in-memory triple store with escaped persistence and atomic save.
 - `knowledge_graph_module.c` / `knowledge_graph_module.h` — module-system adapter around experimental graph state.
