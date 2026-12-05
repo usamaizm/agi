@@ -27,6 +27,16 @@ int main(void) {
     assert(microkernel_poll_once(0) == 0);
     assert(handled_messages == 1);
 
+    assert(microkernel_unregister_module("receiver") == 0);
+    assert(microkernel_module_count() == 0);
+    assert(microkernel_get_port("receiver") == -1);
+    assert(microkernel_unregister_module("receiver") == -1);
+    assert(microkernel_register_module("receiver", &module) >= 0);
+    assert(microkernel_module_count() == 1);
+    assert(microkernel_send(-1, "receiver", "hello", sizeof("hello"), MSG_REQUEST) == 0);
+    assert(microkernel_poll_once(0) == 0);
+    assert(handled_messages == 2);
+
     for (int i = 0; i < 280; i++) {
         char name[32];
         snprintf(name, sizeof(name), "inventory_%03d", i);
