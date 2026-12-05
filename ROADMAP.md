@@ -34,8 +34,8 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 
 ## Stage 3 — Reliable core and knowledge provenance
 
-- [x] Add checked save/load results for semantic knowledge and long-term memory, including bounded input validation.
-- [x] Add bounded long-term memory retrieval, consolidation, and restart persistence to the interactive prototype.
+- [x] Add checked save/load results for semantic knowledge and persistent memory, including bounded input validation.
+- [x] Add bounded persistent memory retrieval, consolidation, and restart persistence to the interactive prototype.
 - [ ] Standardize error handling across supported modules.
 - [ ] Add structured diagnostics and stable error codes.
 - [ ] Track provenance for persisted facts and derived conclusions.
@@ -46,7 +46,7 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 ## Stage 4 — Cognitive capability integration
 
 - [x] Connect exact-match taught response rules to the interactive language path and verify persistence across restart.
-- [x] Connect cognition-cycle observations to the bounded long-term memory store.
+- [x] Connect cognition-cycle observations to the bounded persistent memory store.
 - [ ] Integrate language, memory, attention, planning, learning, and reasoning behind fully tested interfaces.
 - [ ] Keep each capability optional and independently replaceable.
 - [ ] Measure capability-specific performance and limitations.
