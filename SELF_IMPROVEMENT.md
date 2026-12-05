@@ -14,9 +14,14 @@ Build an auditable process through which the system can identify limitations, pr
 4. **Design an experiment:** define baseline, dataset/fixture, metrics, acceptance thresholds, resource limits, and stop conditions before running.
 5. **Isolate:** execute candidate code or models in a disposable workspace/process with no production credentials and no write access to trusted state.
 6. **Evaluate:** compare candidate against baseline on fixed tests, adversarial cases, and regression suites. Record negative results.
-7. **Review:** require human approval for changes to trusted runtime, permissions, security boundaries, persistence formats, objectives, or external integrations.
-8. **Promote:** integrate only a reviewed candidate that meets declared thresholds. Keep versioned artifacts and migration notes.
-9. **Monitor and rollback:** compare post-promotion metrics with the baseline and automatically disable or roll back only within explicitly approved policy.
+7. **Critique:** request independent review of the evidence and preserve minority objections in the experiment record.
+8. **Review:** require human approval for changes to trusted runtime, permissions, security boundaries, persistence formats, objectives, or external integrations.
+9. **Promote:** integrate only a reviewed candidate that meets declared thresholds. Keep versioned artifacts and migration notes.
+10. **Monitor and rollback:** compare post-promotion metrics with the baseline and automatically disable or roll back only within explicitly approved policy.
+
+## Documentation
+
+These documents are living records. They are revised through the same propose, review, and merge cycle as code, and updated as evidence accumulates. A documentation change is a proposal until it has been reviewed and merged; superseded statements are corrected in the open, not silently rewritten.
 
 ## Experiment record
 
@@ -54,7 +59,7 @@ The system must distinguish:
 - optimization metrics from moral or policy judgments;
 - uncertainty from absence of evidence.
 
-Objectives and constraints must be explicit, versioned, and attributable. A candidate module cannot grant itself new permissions, alter the evaluation criteria for its own promotion, rewrite the audit trail, or change system-wide objectives. Conflicting objectives should be surfaced for review rather than hidden behind a single score.
+Objectives and constraints must be explicit, versioned, and attributable. A candidate module cannot grant itself new permissions, alter the evaluation criteria for its own promotion, rewrite the audit trail, or change system-wide objectives. Conflicting objectives should be surfaced for review rather than hidden behind a single score. The standalone [opinion neutrality contract](OPINION_NEUTRALITY.md) is the normative statement of these rules; this section is the summary.
 
 ## Safety boundaries
 
@@ -74,3 +79,5 @@ A proposal is not an applied change. A passing test is not proof of safety. A su
 ## Exit criteria
 
 This architecture is implemented only when there are executable tests and code for each claimed stage. Until then, this document is a design contract and roadmap, not a description of existing functionality.
+
+See the [Research Program](docs/RESEARCH_PROGRAM.md) and [Roadmap](ROADMAP.md) for sequencing.

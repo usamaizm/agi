@@ -4,7 +4,7 @@
 
 AGI is an experimental, neutral, modular intelligence research system. Its engineering objective is to make capabilities independently understandable, testable, replaceable, and improvable. This is an architectural direction, not a claim that the current prototype is an AGI system or has subjective preferences, intentions, or self-awareness.
 
-The system should become better by accumulating reproducible evidence about what works, what fails, and under which conditions.
+The system should become better by accumulating reproducible evidence about what works, what fails, and under which conditions. For the currently verified baseline, see [EVALUATION.md](EVALUATION.md).
 
 ## Architectural invariants
 
@@ -18,6 +18,7 @@ The system should become better by accumulating reproducible evidence about what
 8. **Reversibility:** updates to supported behavior are versioned, tested, reviewable, and rollbackable.
 9. **Least privilege:** modules receive only the data, ports, filesystem access, and external capabilities they need.
 10. **Honest reporting:** diagnostics distinguish implemented, experimental, unavailable, failed, and unverified behavior.
+11. **Revisability:** the architecture itself is revisable when better evidence or a better theory appears; no current structure is a permanent dependency.
 
 ## Layering
 
@@ -32,6 +33,14 @@ The intended dependency direction is:
 - **Interfaces and adapters:** CLI, user interaction, model adapters, external services, and ecosystem integrations.
 
 Higher layers may depend on lower layers through public interfaces. Lower layers must not depend on specific higher-level cognitive modules.
+
+## Recursive and multi-scale organization
+
+Recursive mechanisms need base cases, cycle detection, depth limits, resource budgets, and stopping conditions. Self-similarity across scales is a hypothesis to test, not a requirement.
+
+## Mathematical and physical inspirations
+
+Candidate lenses include symmetry, invariance, topology, graph theory, dynamical systems, information theory, optimization, locality, conservation-like accounting, and emergence. Each must be translated into precise objects, operations, assumptions, and measurable predictions before it can support a design decision. See [Mathematical and structural foundations](docs/MATHEMATICAL_FOUNDATIONS.md).
 
 ## Module contract
 
@@ -51,6 +60,8 @@ Every module proposed for supported status should declare:
 - evidence links or test identifiers supporting any claimed capability.
 
 A module's self-description is untrusted input. The runtime validates identifiers, versions, dependencies, permissions, and resource requests before activation.
+
+Modules interlock only when interface versions, data types, capabilities, permissions, and resource assumptions are compatible. Composition operators — sequential, parallel, hierarchical, event-driven, and feedback-based — need explicit semantics for ordering, cancellation, timeouts, partial results, and failure.
 
 ## Capability lifecycle
 
@@ -72,7 +83,7 @@ The knowledge-graph core and its tests are the current evidence-backed foundatio
 
 ## Decision record
 
-Substantial architectural changes should record the problem, alternatives, trade-offs, compatibility impact, security implications, test evidence, and rollback plan. Rejected approaches may be recorded briefly so later work does not repeat avoidable experiments.
+Substantial architectural changes should record the problem, alternatives, trade-offs, compatibility impact, security implications, test evidence, and rollback plan. Preserve rejected approaches and the reasons they were rejected so future contributors can revisit them when conditions change. Architectural documents follow the same review cycle as code; superseded decisions are recorded with their reasons, not silently rewritten.
 
 
 ## Runtime reliability baseline
