@@ -46,6 +46,7 @@ typedef struct {
     Port ports[MAX_PORTS];
     int port_count;
     void* global_wait_handle;
+    void* manager_lock_handle;
 } PortManager;
 
 void port_manager_init(PortManager* pm);
