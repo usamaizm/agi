@@ -20,10 +20,11 @@ The current prototype now has several end-to-end behaviors that are exercised in
 - A microkernel with synchronized per-port queues, global event waiting, interruptible shutdown, explicit port capacity, and registration failure reporting.
 - A tested knowledge-graph store and persistence core.
 - An interactive exact-match teaching path: teach: condition = response stores a rule that the language layer can apply to a later matching input.
+- A neutral callback-based model-provider interface. Providers can be registered by an application or adapter; no external model provider is configured by default.
 - A persistent memory store that records cognition-cycle observations, supports retrieval and inspection, and persists across restarts.
 - Explicit save/load reporting for knowledge, persistent memory, working memory, episodic memory, and counterfactual state.
 
-The teaching mechanism is a bounded rule lookup, not open-ended machine learning. The memory system is a bounded local store, not a complete autobiographical or semantic memory architecture. The broader cognition modules remain experimental.
+The teaching mechanism is a bounded rule lookup, not open-ended machine learning. The provider interface is an integration seam, not an included model or evidence that general language understanding is available. The memory system is a bounded local store, not a complete autobiographical or semantic memory architecture. The broader cognition modules remain experimental.
 
 ## Architectural direction
 
@@ -70,6 +71,7 @@ The Windows build script locates an installed Visual Studio C++ toolchain throug
 - `knowledge_graph_module.c` / `knowledge_graph_module.h` — module-system adapter around experimental graph state.
 - `reasoning.c` / `reasoning.h` — reasoning modules.
 - `memory.c` / `memory.h` — bounded persistent memory store with validation and persistence tests.
+- `model_provider.c` / `model_provider.h` — provider-neutral callback contract for connecting a language model.
 - `cognition.c`, `episodic_memory.c`, `attention*.c`, `language.c`, `module_registry.c`, and related files — cognitive and orchestration modules; maturity varies by component.
 - `tests/test_knowledge_graph.c` — knowledge-graph and persistence tests.
 - `tests/test_runtime.c`, `tests/test_microkernel.c`, and `tests/test_memory.c` — runtime concurrency, dispatch, and memory contract tests.
