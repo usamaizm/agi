@@ -13,6 +13,7 @@
 #include "io.h"
 #include "language.h"
 #include "knowledge.h"
+#include "memory.h"
 #include "cognition.h"
 #include "meta.h"
 #include "attention.h"
@@ -249,28 +250,30 @@ static void run_interactive(void) {
 
             if (strcmp(io->input, "save") == 0) {
                 int knowledge_result = knowledge_save(knowledge_module_state());
+                int memory_result = memory_save(memory_module_state(), NULL);
                 int wm_result = wm_save(working_memory_module_state(), NULL);
                 int episodic_result = episodic_save(episodic_memory_module_state(), NULL);
                 int counterfactual_result = counterfactual_save(counterfactual_module_state(), NULL);
-                if (knowledge_result == 0 && wm_result == 0 && episodic_result == 0 && counterfactual_result == 0) {
+                if (knowledge_result == 0 && memory_result == 0 && wm_result == 0 && episodic_result == 0 && counterfactual_result == 0) {
                     printf("[AGI] Cognitive state saved.\n");
                 } else {
-                    fprintf(stderr, "[AGI] Save incomplete (knowledge=%d working=%d episodic=%d counterfactual=%d).\n",
-                            knowledge_result, wm_result, episodic_result, counterfactual_result);
+                    fprintf(stderr, "[AGI] Save incomplete (knowledge=%d memory=%d working=%d episodic=%d counterfactual=%d).\n",
+                            knowledge_result, memory_result, wm_result, episodic_result, counterfactual_result);
                 }
                 continue;
             }
 
             if (strcmp(io->input, "load") == 0) {
                 int knowledge_result = knowledge_load(knowledge_module_state());
+                int memory_result = memory_load(memory_module_state(), NULL);
                 int wm_result = wm_load(working_memory_module_state(), NULL);
                 int episodic_result = episodic_load(episodic_memory_module_state(), NULL);
                 int counterfactual_result = counterfactual_load(counterfactual_module_state(), NULL);
                 if (knowledge_result == 0 && wm_result == 0 && episodic_result == 0 && counterfactual_result == 0) {
                     printf("[AGI] Cognitive state loaded.\n");
                 } else {
-                    fprintf(stderr, "[AGI] Load incomplete (knowledge=%d working=%d episodic=%d counterfactual=%d).\n",
-                            knowledge_result, wm_result, episodic_result, counterfactual_result);
+                    fprintf(stderr, "[AGI] Load incomplete (knowledge=%d memory=%d working=%d episodic=%d counterfactual=%d).\n",
+                            knowledge_result, memory_result, wm_result, episodic_result, counterfactual_result);
                 }
                 continue;
             }
@@ -341,7 +344,9 @@ static void run_interactive(void) {
                 if (count > 0) {
                     printf("[AGI] Recalled %d episodes:\n%s", count, result);
                 } else {
-                    printf("[AGI] %s\n", result);
+                    MemoryItem* remembered = memory_retrieve(memory_module_state(), query);
+                    if (remembered) printf("[AGI] Long-term memory: %s\n", remembered->content);
+                    else printf("[AGI] %s\n", result);
                 }
                 continue;
             }
