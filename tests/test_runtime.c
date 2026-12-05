@@ -124,6 +124,16 @@ int main(void) {
     }
     assert(port_receive(&manager, receiver, &message) == -1);
 
+    int temporary = port_create(&manager, "temporary");
+    assert(temporary == 2);
+    assert(port_send(&manager, sender, temporary, payload, sizeof(payload), MSG_REQUEST) == 0);
+    assert(port_destroy(&manager, temporary) == 0);
+    assert(port_find(&manager, "temporary") == -1);
+    assert(port_available(&manager, temporary) == 0);
+    assert(port_receive(&manager, temporary, &message) == -1);
+    int replacement = port_create(&manager, "replacement");
+    assert(replacement == temporary);
+
     port_manager_destroy(&manager);
     test_concurrent_producers_consumers();
     return 0;
