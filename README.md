@@ -37,6 +37,19 @@ The intended direction is a neutral, modular system whose capabilities can be in
 
 These documents describe design goals and proposed infrastructure. They are not claims that self-improvement, autonomy, self-awareness, or general intelligence are currently implemented.
 
+## Project vision and research program
+
+This repository is also a long-lived research scaffold and invitation to collective creation. It preserves the creator's ideas, including ideas that do not yet fit together, while giving future human and AI contributors a shared place to clarify, connect, challenge, test, and extend them. The aim is to make the mosaic legible without forcing premature agreement or claiming that the current prototype is AGI.
+
+- [Project vision and charter](VISION.md) — purpose, north-star objective, founding principles, and contribution invitation.
+- [Research program](docs/RESEARCH_PROGRAM.md) — how ideas become hypotheses, experiments, evidence, and reviewed changes.
+- [Mathematical and structural foundations](docs/MATHEMATICAL_FOUNDATIONS.md) — symmetry, invariance, fractal recursion, atomic composition, graph theory, dynamics, and information.
+- [Human and AI agent collaboration](docs/AGENT_COLLABORATION.md) — proposal, independent review, consensus limits, and agent safety.
+- [Research item template](docs/RESEARCH_ITEM_TEMPLATE.md) — preserve provenance and relationships for each idea.
+- [Proposal template](docs/PROPOSAL_TEMPLATE.md) — make architectural and research proposals comparable and testable.
+
+Ideas may remain independent or contradictory. Record their relationships and evidence; do not delete a useful research thread merely because it does not fit the current implementation. The mathematical, physical, neuroscience, and modern-AI inspirations are hypotheses to operationalize, not decorative labels or mandatory dependencies.
+
 ## Build and test
 
 ### POSIX (Make, GCC/Clang)
