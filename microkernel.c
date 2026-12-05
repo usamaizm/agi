@@ -3,6 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
+#include <signal.h>
 
 #ifdef _WIN32
 #include <windows.h>
@@ -12,7 +13,7 @@
 #include <pthread.h>
 #endif
 
-#define MAX_MODULES 256
+#define MAX_MODULES MAX_PORTS
 
 typedef struct {
     char name[32];
@@ -26,8 +27,7 @@ static RegisteredModule registered_modules[MAX_MODULES];
 static int module_count = 0;
 static PortManager port_manager;
 static long system_tick = 0;
-static int shutdown_requested = 0;
-
+static volatile sig_atomic_t shutdown_requested = 0;
 static MicrokernelStats stats = {0};
 
 static long now_ms(void) {
@@ -54,7 +54,6 @@ int microkernel_init(void) {
 
 int microkernel_register_module(const char* name, MicrokernelModule* mod) {
     if (!name || !mod || module_count >= MAX_MODULES) return -1;
-
     int port = port_create(&port_manager, name);
     if (port < 0) return -1;
 
@@ -64,7 +63,6 @@ int microkernel_register_module(const char* name, MicrokernelModule* mod) {
     registered_modules[module_count].module = *mod;
     registered_modules[module_count].active = 1;
     registered_modules[module_count].last_tick = now_ms();
-
     registered_modules[module_count].module.self_port = port;
 
     module_count++;
@@ -113,46 +111,41 @@ int microkernel_poll_once(long timeout_ms) {
     stats.total_wakeups++;
     long start_wait = now_ms();
 
-    // Check if any port has messages ready (non-blocking first pass)
     for (int i = 0; i < module_count; i++) {
         RegisteredModule* rm = &registered_modules[i];
         if (!rm->active) continue;
-
         while (port_available(&port_manager, rm->port) > 0) {
             Message msg;
-            if (port_receive(&port_manager, rm->port, &msg) == 0) {
-                if (rm->module.handle_message) {
-                    rm->module.handle_message(&msg);
-                }
+            if (port_receive(&port_manager, rm->port, &msg) == 0 && rm->module.handle_message) {
+                rm->module.handle_message(&msg);
             }
         }
     }
 
-    // Run autonomous functions for modules that want them
     for (int i = 0; i < module_count; i++) {
         RegisteredModule* rm = &registered_modules[i];
-        if (!rm->active || !rm->module.run_autonomous) continue;
-        rm->module.run_autonomous(rm->module.state);
+        if (rm->active && rm->module.run_autonomous) {
+            rm->module.run_autonomous(rm->module.state);
+        }
     }
 
-    // If timeout is 0, return immediately after one pass
-    if (timeout_ms == 0) {
-        return 0;
-    }
+    if (timeout_ms == 0) return 0;
 
-    // Block until a message arrives or timeout
-    long elapsed = now_ms() - start_wait;
-    long remaining = (timeout_ms < 0) ? -1 : timeout_ms - elapsed;
-    if (remaining < 0) remaining = 0;
+    long remaining = -1;
+    if (timeout_ms > 0) {
+        long elapsed = now_ms() - start_wait;
+        remaining = (elapsed >= timeout_ms) ? 0 : timeout_ms - elapsed;
+    }
 
     stats.idle_cycles++;
-    return port_wait(&port_manager, 0, NULL, remaining);  // wait on global handle
+    return port_wait(&port_manager, -1, NULL, remaining);
 }
 
 void microkernel_run(void) {
-    printf("[Microkernel] Event loop started (no ticks, pure event-driven)\n");
+    printf("[Microkernel] Event loop started (bounded interruptible wait)\n");
     while (!shutdown_requested) {
-        microkernel_poll_once(-1);  // block indefinitely
+        /* Signal handlers only set a flag; bounded waits let this loop observe it. */
+        microkernel_poll_once(250);
     }
     printf("[Microkernel] Event loop stopped\n");
 }
@@ -162,7 +155,7 @@ int microkernel_get_port(const char* module_name) {
 }
 
 long microkernel_get_tick(void) {
-    return now_ms() - system_tick;  // uptime in ms
+    return now_ms() - system_tick;
 }
 
 void microkernel_set_module_state(const char* name, void* state) {
@@ -189,8 +182,11 @@ const MicrokernelStats* microkernel_get_stats(void) {
     return &stats;
 }
 
-void microkernel_shutdown(void) {
+void microkernel_request_shutdown(void) {
     shutdown_requested = 1;
-    // Wake any waiters
-    port_notify(&port_manager, 0);
+}
+
+void microkernel_shutdown(void) {
+    microkernel_request_shutdown();
+    port_notify(&port_manager, -1);
 }
