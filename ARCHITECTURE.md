@@ -93,3 +93,10 @@ The interactive language path supports explicit exact-match response rules store
 The bounded memory store records observations from cognition cycles, supports substring retrieval, tracks short-term versus long-term classification, and persists records in a versioned, validated file format. It is now connected to the interactive save/load and recall paths. It is not yet a complete semantic memory, autobiographical memory, or general world model.
 
 The current language system does not have a general foundation model or an open-ended reasoning engine connected. The semantic and cognitive modules provide bounded heuristics and rule-based behavior. General-purpose language understanding, robust multi-step reasoning, autonomous tool use, and evidence-based learning remain major research and implementation milestones.
+
+
+## Model-provider boundary
+
+The language layer now accepts an optional provider through model_provider.h. A provider receives the current input and a bounded conversation context and returns a response through a callback. The application must register a concrete provider during startup. The repository does not currently ship a network-backed or local neural model implementation, and the default provider identity is none. Without a registered provider, the language layer uses its deterministic taught-rule and semantic fallbacks.
+
+This keeps the core independent of any model vendor or hosting choice. A concrete adapter must handle credentials outside source control, timeouts, bounded output, cancellation, privacy, and provider-specific errors. It must not silently change system objectives or bypass the runtime's permission boundaries.
