@@ -28,7 +28,7 @@ Python 3 is required for schema and source-manifest validation. macOS and Clang 
 
 ## Not yet established
 
-The presence of source files or module registration entries does not demonstrate that the corresponding capabilities work. A 2026-12-05 module-by-module review of the 311 root source files found 25 sound, 95 needing work, 29 rewrite candidates, and 162 dead or dummy modules; most registered modules are experiments whose presence does not establish working capability. The following require implementation-level tests and evaluation before they can be claimed:
+The presence of source files or module registration entries does not demonstrate that the corresponding capabilities work. A 2026-12-05 module-by-module review of the 312 root source files found 25 sound, 95 needing work, 29 rewrite candidates, and 162 dead or dummy modules; most registered modules are experiments whose presence does not establish working capability. The following require implementation-level tests and evaluation before they can be claimed:
 
 - integrated natural-language understanding;
 - robust causal, probabilistic, or counterfactual reasoning;
