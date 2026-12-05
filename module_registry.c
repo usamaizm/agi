@@ -681,7 +681,7 @@ static void* module_registry_lookup_state(const char* name) {
 #define REG(mod, port, run_fn) do { \
     mod.run_autonomous = run_fn; \
     if (microkernel_register_module(port, &mod) < 0) { \
-        fprintf(stderr, "[ModuleRegistry] Failed to register '%s'.\\n", port); \
+        fprintf(stderr, "[ModuleRegistry] Failed to register '%s'.\n", port); \
         registration_failures++; \
     } \
 } while(0)
