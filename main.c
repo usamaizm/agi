@@ -119,9 +119,9 @@ static void run_interactive(void) {
                 KnowledgeState* k = knowledge_module_state();
                 if (k && *fact && strchr(fact, '=')) {
                     knowledge_add(k, fact, 99);
-                    printf("[AGI] I will remember the complete rule: %s\\n", fact);
+                    printf("[AGI] I will remember the complete rule: %s\n", fact);
                 } else {
-                    printf("[AGI] Usage: teach: <condition> = <result>\\n");
+                    printf("[AGI] Usage: teach: <condition> = <result>\n");
                 }
                 continue;
             }
@@ -251,9 +251,9 @@ static void run_interactive(void) {
                 int episodic_result = episodic_save(episodic_memory_module_state(), NULL);
                 int counterfactual_result = counterfactual_save(counterfactual_module_state(), NULL);
                 if (wm_result == 0 && episodic_result == 0 && counterfactual_result == 0) {
-                    printf("[AGI] Cognitive state saved.\\n");
+                    printf("[AGI] Cognitive state saved.\n");
                 } else {
-                    fprintf(stderr, "[AGI] Save incomplete (working=%d episodic=%d counterfactual=%d).\\n",
+                    fprintf(stderr, "[AGI] Save incomplete (working=%d episodic=%d counterfactual=%d).\n",
                             wm_result, episodic_result, counterfactual_result);
                 }
                 continue;
@@ -264,9 +264,9 @@ static void run_interactive(void) {
                 int episodic_result = episodic_load(episodic_memory_module_state(), NULL);
                 int counterfactual_result = counterfactual_load(counterfactual_module_state(), NULL);
                 if (wm_result == 0 && episodic_result == 0 && counterfactual_result == 0) {
-                    printf("[AGI] Cognitive state loaded.\\n");
+                    printf("[AGI] Cognitive state loaded.\n");
                 } else {
-                    fprintf(stderr, "[AGI] Load incomplete (working=%d episodic=%d counterfactual=%d).\\n",
+                    fprintf(stderr, "[AGI] Load incomplete (working=%d episodic=%d counterfactual=%d).\n",
                             wm_result, episodic_result, counterfactual_result);
                 }
                 continue;
