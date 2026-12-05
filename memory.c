@@ -4,24 +4,26 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <limits.h>
 
 static MemoryState memory_state;
 
 void memory_init(void* state) {
     MemoryState* mem = (MemoryState*)state;
-    memset(mem, 0, sizeof(MemoryState));
+    if (!mem) return;
+    memset(mem, 0, sizeof(*mem));
     mem->consolidation_threshold = 100;
     mem->current_time = 0;
 }
 
 void memory_run(void* state) {
     MemoryState* mem = (MemoryState*)state;
+    if (!mem || mem->consolidation_threshold <= 0) return;
     SystemContext* ctx = agi_context();
-    if (!mem || !ctx) return;
+    if (!ctx) return;
 
-    mem->current_time++;
-
-    if (mem->current_time % mem->consolidation_threshold == 0) {
+    ++mem->current_time;
+    if (mem->current_time % (uint32_t)mem->consolidation_threshold == 0) {
         memory_consolidate(mem);
     }
 }
@@ -44,59 +46,83 @@ Module* memory_module(void) {
 }
 
 bool memory_store(MemoryState* mem, const char* content, MemoryType type, float importance) {
-    for (int i = 0; i < MAX_MEMORIES; i++) {
-        if (!mem->items[i].active) {
-            strncpy(mem->items[i].content, content, MAX_MEMORY_SIZE - 1);
-            mem->items[i].content[MAX_MEMORY_SIZE - 1] = '\0';
-            mem->items[i].type = type;
-            mem->items[i].importance = importance;
-            mem->items[i].timestamp = mem->current_time;
-            mem->items[i].access_count = 0;
-            mem->items[i].active = true;
+    if (!mem || !content || content[0] == '\0' ||
+        (type != MEMORY_STM && type != MEMORY_LTM) || !isfinite(importance)) {
+        return false;
+    }
 
-            if (type == MEMORY_STM) {
-                mem->stm_count++;
-            } else {
-                mem->ltm_count++;
-            }
-            return true;
+    if (importance < 0.0f) importance = 0.0f;
+    if (importance > 1.0f) importance = 1.0f;
+
+    for (int i = 0; i < MAX_MEMORIES; ++i) {
+        MemoryItem* item = &mem->items[i];
+        if (!item->active || strcmp(item->content, content) != 0) continue;
+
+        if (item->type != type) {
+            if (item->type == MEMORY_STM) --mem->stm_count;
+            else --mem->ltm_count;
+            if (type == MEMORY_STM) ++mem->stm_count;
+            else ++mem->ltm_count;
         }
+        item->type = type;
+        item->importance = importance;
+        item->timestamp = mem->current_time;
+        return true;
+    }
+
+    for (int i = 0; i < MAX_MEMORIES; ++i) {
+        MemoryItem* item = &mem->items[i];
+        if (item->active) continue;
+
+        strncpy(item->content, content, MAX_MEMORY_SIZE - 1);
+        item->content[MAX_MEMORY_SIZE - 1] = '\0';
+        item->type = type;
+        item->importance = importance;
+        item->timestamp = mem->current_time;
+        item->access_count = 0;
+        item->active = true;
+
+        if (type == MEMORY_STM) ++mem->stm_count;
+        else ++mem->ltm_count;
+        return true;
     }
     return false;
 }
 
 MemoryItem* memory_retrieve(MemoryState* mem, const char* content) {
-    for (int i = 0; i < MAX_MEMORIES; i++) {
-        if (mem->items[i].active && strstr(mem->items[i].content, content) != NULL) {
-            mem->items[i].access_count++;
-            return &mem->items[i];
+    if (!mem || !content || content[0] == '\0') return NULL;
+    for (int i = 0; i < MAX_MEMORIES; ++i) {
+        MemoryItem* item = &mem->items[i];
+        if (item->active && strstr(item->content, content) != NULL) {
+            if (item->access_count < INT_MAX) ++item->access_count;
+            return item;
         }
     }
     return NULL;
 }
 
 void memory_consolidate(MemoryState* mem) {
-    for (int i = 0; i < MAX_MEMORIES; i++) {
-        if (mem->items[i].active && mem->items[i].type == MEMORY_STM &&
-            mem->items[i].importance > 0.7f) {
-            mem->items[i].type = MEMORY_LTM;
-            mem->stm_count--;
-            mem->ltm_count++;
+    if (!mem) return;
+    for (int i = 0; i < MAX_MEMORIES; ++i) {
+        MemoryItem* item = &mem->items[i];
+        if (item->active && item->type == MEMORY_STM && item->importance > 0.7f) {
+            item->type = MEMORY_LTM;
+            if (mem->stm_count > 0) --mem->stm_count;
+            ++mem->ltm_count;
         }
     }
 }
 
 void memory_forget(MemoryState* mem, int index) {
-    if (index >= 0 && index < MAX_MEMORIES && mem->items[index].active) {
-        if (mem->items[index].type == MEMORY_STM) {
-            mem->stm_count--;
-        } else {
-            mem->ltm_count--;
-        }
-        memset(&mem->items[index], 0, sizeof(MemoryItem));
+    if (!mem || index < 0 || index >= MAX_MEMORIES || !mem->items[index].active) return;
+    if (mem->items[index].type == MEMORY_STM) {
+        if (mem->stm_count > 0) --mem->stm_count;
+    } else if (mem->ltm_count > 0) {
+        --mem->ltm_count;
     }
+    memset(&mem->items[index], 0, sizeof(MemoryItem));
 }
 
-void memory_update_time(MemoryState* mem, uint32_t time) {
-    mem->current_time = time;
+void memory_update_time(MemoryState* mem, uint32_t time_value) {
+    if (mem) mem->current_time = time_value;
 }
