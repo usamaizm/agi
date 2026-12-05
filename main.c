@@ -83,7 +83,7 @@ static void run_interactive(void) {
                 printf("       microstats     - Show microkernel statistics\n");
                 printf("       know           - Show what I learned\n");
                 printf("       teach: <x> = <y> - Learn new response\n");
-                printf("       memory         - Show long-term memory contents\n");
+                printf("       memory         - Show persistent memory contents\n");
                 printf("       wm             - Show working memory\n");
                 printf("       episodic       - Show episodic memory count\n");
                 printf("       counterfactuals - Show counterfactuals\n");
@@ -183,7 +183,7 @@ static void run_interactive(void) {
 
             if (strcmp(io->input, "memory") == 0) {
                 MemoryState* mem = memory_module_state();
-                printf("[AGI] Long-term memory: %d STM, %d LTM\n",
+                printf("[AGI] Persistent memory: %d STM, %d LTM\n",
                        mem ? mem->stm_count : 0, mem ? mem->ltm_count : 0);
                 int shown = 0;
                 for (int i = 0; mem && i < MAX_MEMORIES && shown < 10; ++i) {
@@ -362,7 +362,7 @@ static void run_interactive(void) {
                     printf("[AGI] Recalled %d episodes:\n%s", count, result);
                 } else {
                     MemoryItem* remembered = memory_retrieve(memory_module_state(), query);
-                    if (remembered) printf("[AGI] Long-term memory: %s\n", remembered->content);
+                    if (remembered) printf("[AGI] Persistent memory: %s\n", remembered->content);
                     else printf("[AGI] %s\n", result);
                 }
                 continue;
