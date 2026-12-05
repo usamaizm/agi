@@ -1,39 +1,70 @@
-# AGI Roadmap
+# AGI Engineering Roadmap
 
-This roadmap is provisional. It describes engineering milestones, not a promise that the system will achieve artificial general intelligence.
+This roadmap is provisional. It describes engineering milestones, not a promise that the system will achieve artificial general intelligence. Completion requires implementation, tests, documentation, and reviewable evidence.
 
-## Stage 0 — Establish a reproducible baseline
+## Stage 0 — Reproducible baseline
+
 - [x] Establish a canonical Makefile build path targeting C11.
-- [ ] Publish an exact supported compiler-version and platform matrix.
-- [x] Document the initial compiler, Make, and POSIX build requirements.
+- [x] Document initial compiler, Make, and POSIX requirements.
 - [x] Build from a clean checkout in GitHub Actions.
-- [x] Record the supported prototype's limitations in the README.
+- [x] Record supported prototype limitations in the README.
 - [x] Add automated CI and focused knowledge-graph tests.
+- [ ] Publish and continuously test an exact compiler/platform matrix.
+- [ ] Separate supported build inputs from experimental source files.
 
-## Stage 1 — Stabilize module contracts
-- [x] Document ownership of strings returned by the supported knowledge-graph and reasoning APIs.
-- [ ] Standardize error handling across all modules; the current core still uses mixed return conventions.
+## Stage 1 — Stabilize runtime and module boundaries
+
+- [ ] Fix global event waiting, timeout handling, wakeups, and shutdown semantics.
+- [ ] Define and test port ownership, synchronization, queue limits, and destruction.
+- [ ] Make module registration capacity explicit and report every registration failure.
+- [ ] Ensure unregister/shutdown paths release resources and are safe to repeat.
+- [ ] Add regression tests for lifecycle, message delivery, timeouts, and saturation.
+- [ ] Make the supported build use an explicit source manifest rather than an unrestricted source wildcard.
 - [ ] Separate interfaces from experimental implementations.
-- [ ] Add focused unit tests for every module before it enters the supported build.
+- [ ] Add focused unit and contract tests before modules enter the supported build.
 
-## Stage 2 — Establish a reliable core
-- [x] Define a bounded application lifecycle and cleanup path for the current prototype.
-- [x] Add explicit persistence error reporting and malformed-state rollback for the knowledge graph.
-- [ ] Add structured logging and diagnostic output.
+## Stage 2 — Introspection and capability inventory
+
+- [ ] Add a validated machine-readable module manifest.
+- [ ] Record module identity, interface/implementation versions, dependencies, capabilities, maturity, permissions, and resource budgets.
+- [ ] Expose runtime state and health through a read-only diagnostic interface.
+- [ ] Detect duplicate modules, missing dependencies, incompatible versions, and dependency cycles.
+- [ ] Distinguish discovered, validated, initialized, active, degraded, stopped, and retired states.
+
+## Stage 3 — Reliable core and knowledge provenance
+
+- [ ] Standardize error handling across supported modules.
+- [ ] Add structured diagnostics and stable error codes.
+- [ ] Track provenance for persisted facts and derived conclusions.
+- [ ] Represent confidence and uncertainty without confusing them with truth.
+- [ ] Add deterministic tests for malformed input, corruption, resource exhaustion, and recovery.
 - [ ] Define explicit interfaces for model and external-service adapters.
-- [ ] Expand deterministic test fixtures beyond the knowledge graph.
 
-## Stage 3 — Integrate capabilities incrementally
-- [ ] Integrate language, knowledge, reasoning, vision, and audio components behind tested interfaces.
+## Stage 4 — Cognitive capability integration
+
+- [ ] Integrate language, memory, attention, planning, learning, and reasoning behind tested interfaces.
+- [ ] Keep each capability optional and independently replaceable.
 - [ ] Measure capability-specific performance and limitations.
 - [ ] Add end-to-end tests for supported workflows.
 - [ ] Document safety boundaries and human oversight requirements.
 
-## Stage 4 — Research and evaluation
+## Stage 5 — Controlled self-improvement
+
+- [ ] Define versioned benchmark and experiment record formats.
+- [ ] Establish stable baselines, held-out tests, and regression suites.
+- [ ] Run candidate experiments in disposable, resource-limited isolation.
+- [ ] Preserve failed and inconclusive results.
+- [ ] Require human review for promotion into trusted runtime.
+- [ ] Add versioned promotion, monitoring, and rollback.
+- [ ] Prevent candidates from changing their own permissions, objectives, evaluation criteria, or audit records.
+
+## Stage 6 — Evaluation and ecosystem readiness
+
 - [ ] Publish reproducible evaluation tasks and baselines.
-- [ ] Track regressions and failure modes.
-- [ ] Distinguish demonstrated capabilities from research hypotheses.
+- [ ] Track regressions, uncertainty, and failure modes over time.
+- [ ] Test supported integrations against the ecosystem contract.
 - [ ] Review security, privacy, and misuse risks before broader deployment.
+- [ ] Make capability claims only at the level supported by independent evidence.
 
 ## Release criteria
 
