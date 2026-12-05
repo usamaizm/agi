@@ -9,23 +9,24 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 - [x] Build from a clean checkout in GitHub Actions.
 - [x] Record supported prototype limitations in the README.
 - [x] Add automated CI and focused knowledge-graph tests.
+- [x] Add CI for Linux build/startup, component tests, ASan/UBSan, and an MSVC build.
 - [ ] Publish and continuously test an exact compiler/platform matrix.
 - [ ] Separate supported build inputs from experimental source files.
 
 ## Stage 1 — Stabilize runtime and module boundaries
 
-- [ ] Fix global event waiting, timeout handling, wakeups, and shutdown semantics.
-- [ ] Define and test port ownership, synchronization, queue limits, and destruction.
-- [ ] Make module registration capacity explicit and report every registration failure.
+- [x] Fix global event waiting, timeout handling, wakeups, and signal-driven shutdown semantics.
+- [x] Synchronize per-port queues and test multi-producer/multi-consumer delivery, queue limits, and resource cleanup (destruction still requires quiescent callers).
+- [x] Make module registration capacity explicit and report every registration failure.
 - [ ] Ensure unregister/shutdown paths release resources and are safe to repeat.
-- [ ] Add regression tests for lifecycle, message delivery, timeouts, and saturation.
+- [x] Add regression tests for lifecycle, message delivery, timeouts, saturation, and concurrent delivery.
 - [ ] Make the supported build use an explicit source manifest rather than an unrestricted source wildcard.
 - [ ] Separate interfaces from experimental implementations.
 - [ ] Add focused unit and contract tests before modules enter the supported build.
 
 ## Stage 2 — Introspection and capability inventory
 
-- [ ] Add a validated machine-readable module manifest.
+- [x] Define a versioned JSON Schema for module manifests (runtime manifest validation remains open).
 - [ ] Record module identity, interface/implementation versions, dependencies, capabilities, maturity, permissions, and resource budgets.
 - [ ] Expose runtime state and health through a read-only diagnostic interface.
 - [ ] Detect duplicate modules, missing dependencies, incompatible versions, and dependency cycles.
@@ -33,6 +34,8 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 
 ## Stage 3 — Reliable core and knowledge provenance
 
+- [x] Add checked save/load results for semantic knowledge and long-term memory, including bounded input validation.
+- [x] Add bounded long-term memory retrieval, consolidation, and restart persistence to the interactive prototype.
 - [ ] Standardize error handling across supported modules.
 - [ ] Add structured diagnostics and stable error codes.
 - [ ] Track provenance for persisted facts and derived conclusions.
@@ -42,7 +45,9 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 
 ## Stage 4 — Cognitive capability integration
 
-- [ ] Integrate language, memory, attention, planning, learning, and reasoning behind tested interfaces.
+- [x] Connect exact-match taught response rules to the interactive language path and verify persistence across restart.
+- [x] Connect cognition-cycle observations to the bounded long-term memory store.
+- [ ] Integrate language, memory, attention, planning, learning, and reasoning behind fully tested interfaces.
 - [ ] Keep each capability optional and independently replaceable.
 - [ ] Measure capability-specific performance and limitations.
 - [ ] Add end-to-end tests for supported workflows.
@@ -50,7 +55,7 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 
 ## Stage 5 — Controlled self-improvement
 
-- [ ] Define versioned benchmark and experiment record formats.
+- [x] Define versioned JSON Schemas for module manifests and experiment records.
 - [ ] Establish stable baselines, held-out tests, and regression suites.
 - [ ] Run candidate experiments in disposable, resource-limited isolation.
 - [ ] Preserve failed and inconclusive results.
