@@ -55,19 +55,31 @@ int microkernel_init(void) {
 }
 
 int microkernel_register_module(const char* name, MicrokernelModule* mod) {
-    if (!name || !mod || module_count >= MAX_MODULES) return -1;
+    if (!name || !mod || name[0] == '\0' || strlen(name) >= sizeof(registered_modules[0].name)) return -1;
+
+    int slot = -1;
+    for (int i = 0; i < module_count; ++i) {
+        if (registered_modules[i].active && strcmp(registered_modules[i].name, name) == 0) return -1;
+        if (slot < 0 && !registered_modules[i].active) slot = i;
+    }
+    if (slot < 0) {
+        if (module_count >= MAX_MODULES) return -1;
+        slot = module_count;
+    }
+
     int port = port_create(&port_manager, name);
     if (port < 0) return -1;
 
-    strncpy(registered_modules[module_count].name, name, 31);
-    registered_modules[module_count].name[31] = '\0';
-    registered_modules[module_count].port = port;
-    registered_modules[module_count].module = *mod;
-    registered_modules[module_count].active = 1;
-    registered_modules[module_count].last_tick = now_ms();
-    registered_modules[module_count].module.self_port = port;
+    RegisteredModule* entry = &registered_modules[slot];
+    strncpy(entry->name, name, sizeof(entry->name) - 1);
+    entry->name[sizeof(entry->name) - 1] = '\0';
+    entry->port = port;
+    entry->module = *mod;
+    entry->active = 1;
+    entry->last_tick = now_ms();
+    entry->module.self_port = port;
 
-    module_count++;
+    if (slot == module_count) ++module_count;
     printf("[Microkernel] Registered module '%s' on port %d\n", name, port);
     return port;
 }
@@ -75,7 +87,8 @@ int microkernel_register_module(const char* name, MicrokernelModule* mod) {
 int microkernel_unregister_module(const char* name) {
     if (!name) return -1;
     for (int i = 0; i < module_count; i++) {
-        if (strcmp(registered_modules[i].name, name) == 0) {
+        if (registered_modules[i].active && strcmp(registered_modules[i].name, name) == 0) {
+            if (port_destroy(&port_manager, registered_modules[i].port) != 0) return -1;
             registered_modules[i].active = 0;
             printf("[Microkernel] Unregistered module '%s'\n", name);
             return 0;
@@ -163,7 +176,7 @@ long microkernel_get_tick(void) {
 void microkernel_set_module_state(const char* name, void* state) {
     if (!name) return;
     for (int i = 0; i < module_count; i++) {
-        if (strcmp(registered_modules[i].name, name) == 0) {
+        if (registered_modules[i].active && strcmp(registered_modules[i].name, name) == 0) {
             registered_modules[i].module.state = state;
             return;
         }
@@ -171,12 +184,21 @@ void microkernel_set_module_state(const char* name, void* state) {
 }
 
 int microkernel_module_count(void) {
-    return module_count;
+    int active_count = 0;
+    for (int i = 0; i < module_count; ++i) {
+        if (registered_modules[i].active) ++active_count;
+    }
+    return active_count;
 }
 
 const char* microkernel_module_name(int index) {
-    if (index < 0 || index >= module_count) return NULL;
-    return registered_modules[index].name;
+    if (index < 0) return NULL;
+    int active_index = 0;
+    for (int i = 0; i < module_count; ++i) {
+        if (!registered_modules[i].active) continue;
+        if (active_index++ == index) return registered_modules[i].name;
+    }
+    return NULL;
 }
 
 const MicrokernelStats* microkernel_get_stats(void) {
