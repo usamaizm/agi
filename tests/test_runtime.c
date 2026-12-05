@@ -73,12 +73,11 @@ static void test_concurrent_producers_consumers(void) {
         assert(pthread_create(&producers[i], NULL, produce_messages, &producer_args[i]) == 0);
     }
     for (int i = 0; i < PRODUCER_COUNT; ++i) assert(pthread_join(producers[i], NULL) == 0);
-    assert(atomic_load(&received) == TOTAL_MESSAGES);
-
     for (int i = 0; i < CONSUMER_COUNT; ++i) {
         assert(port_send(&concurrent_manager, -1, port, NULL, 0, MSG_SHUTDOWN) == 0);
     }
     for (int i = 0; i < CONSUMER_COUNT; ++i) assert(pthread_join(consumers[i], NULL) == 0);
+    assert(atomic_load(&received) == TOTAL_MESSAGES);
     for (int i = 0; i < TOTAL_MESSAGES; ++i) assert(atomic_load(&seen[i]) == 1);
     port_manager_destroy(&concurrent_manager);
 }
