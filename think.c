@@ -25,6 +25,7 @@ void think_init(void* state) {
 }
 
 static void run_cognition_pipeline(ThinkState* t, const char* input) {
+    (void)t;
     ReasoningState* reason = reasoning_module_state();
     KnowledgeState* know = knowledge_module_state();
     BrainState* brain = brain_module_state();

@@ -23,7 +23,6 @@ void unused_run(void* state);
 void unused_cleanup(void* state);
 
 int unused_referenced_fn(int x);
-UNUSED static int unused_static_fn(int x);
 
 UnusedState* unused_module_state(void);
 Module* unused_module(void);

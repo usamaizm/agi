@@ -44,6 +44,8 @@ static void agi_sleep(int ms) {
 #endif
 
 int agi_entry_point(int argc, char* argv[]) {
+    (void)argc;
+    (void)argv;
     printf("=========================================\n");
     printf("  AGI - Autonomous Goal-Driven Intelligence\n");
     printf("  Perceive → Learn → Reason → Plan → Act\n");

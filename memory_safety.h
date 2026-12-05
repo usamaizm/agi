@@ -12,8 +12,9 @@ static inline char* safe_strcpy(char* dest, const char* src, size_t dest_size) {
         return dest;
     }
     
-    strncpy(dest, src, dest_size - 1);
-    dest[dest_size - 1] = '\0';
+    size_t n = strnlen(src, dest_size - 1);
+    memcpy(dest, src, n);
+    dest[n] = '\0';
     return dest;
 }
 

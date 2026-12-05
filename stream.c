@@ -7,7 +7,6 @@
 #include <stdlib.h>
 
 static StreamState stream_state = {0};
-static Module stream_mod;
 
 void stream_init(void* state) {
     StreamState* s = (StreamState*)state;

@@ -6,7 +6,6 @@
 #include <time.h>
 
 static MetaProgrammingState meta_state = {0};
-static Module meta_mod;
 
 void metapgm_init(void* state) {
     MetaProgrammingState* m = (MetaProgrammingState*)state;

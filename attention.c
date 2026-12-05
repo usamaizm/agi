@@ -12,7 +12,6 @@
 #define SPOTLIGHT_THRESHOLD 0.5f
 
 static AttentionState attention_state = {0};
-static Module attention_mod;
 
 void attention_init(void* state) {
     AttentionState* a = (AttentionState*)state;

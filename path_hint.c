@@ -11,10 +11,6 @@ int path_cold_error(const char* msg) {
     return -1;
 }
 
-int path_inline_add(int a, int b) {
-    return a + b;
-}
-
 int path_noinline_slow(int x) {
     int sum = 0;
     for (int i = 0; i < x; i++) sum += i;

@@ -1,6 +1,7 @@
 #include "ai.h"
 #include "knowledge.h"
 #include "language.h"
+#include "memory_safety.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -87,7 +88,7 @@ void ai_init(void* state) {
         ai->output_layer.neurons[i].activation = 0.0f;
         ai->output_layer.neurons[i].prev_error = 0.0f;
         for (int j = 0; j < MAX_HIDDEN; j++) {
-            ai->output_layer.neurons[i].weights[j] = (float)rand() / RAND_MAX * 2.0f - 1.0f;
+            ai->output_layer.neurons[i].hidden_weights[j] = (float)rand() / RAND_MAX * 2.0f - 1.0f;
         }
     }
     
@@ -160,14 +161,15 @@ void ai_form_hypothesis(AIState* ai, const char* new_obs) {
         }
         
         if (assoc_count < 64) {
-            strncpy(associations[assoc_count].antecedent, tokens[0], 31);
-            associations[assoc_count].antecedent[31] = '\0';
+            safe_strcpy(associations[assoc_count].antecedent, tokens[0],
+                        sizeof(associations[assoc_count].antecedent));
             if (tcount > 1) {
-                strncpy(associations[assoc_count].consequent, tokens[1], 31);
+                safe_strcpy(associations[assoc_count].consequent, tokens[1],
+                            sizeof(associations[assoc_count].consequent));
             } else {
-                strncpy(associations[assoc_count].consequent, "", 31);
+                safe_strcpy(associations[assoc_count].consequent, "",
+                            sizeof(associations[assoc_count].consequent));
             }
-            associations[assoc_count].consequent[31] = '\0';
             associations[assoc_count].probability = 0.5f;
             associations[assoc_count].count = 1;
             assoc_count++;
@@ -272,6 +274,7 @@ int ai_learn_auto(AIState* ai) {
 }
 
 int ai_learn_auto_recurse(AIState* ai) {
+    (void)ai;
     int learned = 0;
     
     for (int i = 0; i < assoc_count; i++) {
@@ -280,8 +283,11 @@ int ai_learn_auto_recurse(AIState* ai) {
             if (strcmp(associations[i].consequent, associations[j].antecedent) == 0 &&
                 associations[i].probability > 0.6f && associations[j].probability > 0.6f) {
                 
-                char transit[64];
-                snprintf(transit, 64, "%s -> %s", associations[i].antecedent, associations[j].consequent);
+                char transit[sizeof(associations[0].antecedent) +
+                             sizeof(associations[0].consequent) + 4];
+                snprintf(transit, sizeof(transit), "%.*s -> %.*s",
+                         (int)sizeof(associations[0].antecedent) - 1, associations[i].antecedent,
+                         (int)sizeof(associations[0].consequent) - 1, associations[j].consequent);
                 
                 int exists = 0;
                 for (int k = 0; k < hyp_count; k++) {
@@ -294,7 +300,8 @@ int ai_learn_auto_recurse(AIState* ai) {
                 }
                 
                 if (!exists && hyp_count < HYPOTHESIS_COUNT) {
-                    strncpy(hypotheses[hyp_count].pattern, transit, 63);
+                    safe_strcpy(hypotheses[hyp_count].pattern, transit,
+                                sizeof(hypotheses[hyp_count].pattern));
                     hypotheses[hyp_count].confidence = associations[i].probability * associations[j].probability;
                     hypotheses[hyp_count].support = 2;
                     hypotheses[hyp_count].created = time(NULL);
@@ -322,7 +329,7 @@ void ai_forward(AIState* ai) {
         float sum = ai->output_layer.neurons[i].bias;
         for (int j = 0; j < ai->hidden_layer.neuron_count; j++) {
             sum += ai->hidden_layer.neurons[j].activation * 
-                   ai->output_layer.neurons[i].weights[j];
+                   ai->output_layer.neurons[i].hidden_weights[j];
         }
         ai->output_layer.neurons[i].activation = ai_sigmoid(sum);
     }
@@ -339,7 +346,7 @@ void ai_backward(AIState* ai, float* target) {
         float error = 0.0f;
         for (int j = 0; j < ai->output_layer.neuron_count; j++) {
             error += ai->output_layer.neurons[j].gradient * 
-                     ai->output_layer.neurons[j].weights[i];
+                     ai->output_layer.neurons[j].hidden_weights[i];
         }
         ai->hidden_layer.neurons[i].gradient = error * 
             ai_sigmoid_derivative(ai->hidden_layer.neurons[i].activation);
@@ -347,7 +354,7 @@ void ai_backward(AIState* ai, float* target) {
     
     for (int i = 0; i < ai->output_layer.neuron_count; i++) {
         for (int j = 0; j < ai->hidden_layer.neuron_count; j++) {
-            ai->output_layer.neurons[i].weights[j] += 
+            ai->output_layer.neurons[i].hidden_weights[j] += 
                 ai->output_layer.neurons[i].gradient * 
                 ai->hidden_layer.neurons[j].activation * 
                 ai->output_layer.neurons[i].learning_rate;
@@ -677,8 +684,8 @@ void ai_self_improve(AIState* ai) {
         snprintf(imp, 128, "avg_lr=%.3f,error=%.4f,conf=%.2f", 
                  avg_lr, ai->total_error, ai->confidence);
         
-        strncpy(ai->improvements[ai->improvement_count].improvement, imp, 127);
-        ai->improvements[ai->improvement_count].improvement[127] = '\0';
+        safe_strcpy(ai->improvements[ai->improvement_count].improvement, imp,
+                    sizeof(ai->improvements[ai->improvement_count].improvement));
         ai->improvements[ai->improvement_count].impact = 1.0f - ai->total_error;
         ai->improvements[ai->improvement_count].timestamp = time(NULL);
         ai->improvement_count++;

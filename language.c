@@ -121,7 +121,7 @@ static void update_context(const char* response) {
             p += strlen(topic_words[i]);
             int len = (int)strlen(p);
             if (len > TOPIC_SIZE - 1) len = TOPIC_SIZE - 1;
-            strncpy(ctx.topic, p, (size_t)len);
+            memcpy(ctx.topic, p, (size_t)len);
             ctx.topic[len] = '\0';
             char* end = strchr(ctx.topic, ' ');
             if (end) *end = '\0';

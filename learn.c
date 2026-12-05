@@ -4,7 +4,6 @@
 #include <time.h>
 
 static LearnState learn_state = {0};
-static Module learn_mod;
 
 void learn_init(void* state) {
     LearnState* l = (LearnState*)state;

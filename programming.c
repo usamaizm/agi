@@ -6,7 +6,6 @@
 #include <stdlib.h>
 
 static ProgrammingState programming_state = {0};
-static Module programming_mod;
 
 void programming_init(void* state) {
     ProgrammingState* p = (ProgrammingState*)state;

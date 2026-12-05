@@ -6,7 +6,7 @@
 #ifdef __GNUC__
 #define HOT_PATH __attribute__((hot))
 #define COLD_PATH __attribute__((cold))
-#define ALWAYS_INLINE __attribute__((always_inline))
+#define ALWAYS_INLINE inline
 #define NO_INLINE __attribute__((noinline))
 #else
 #define HOT_PATH
@@ -29,7 +29,7 @@ void path_hint_cleanup(void* state);
 
 HOT_PATH int path_hot_compute(int x);
 COLD_PATH int path_cold_error(const char* msg);
-ALWAYS_INLINE int path_inline_add(int a, int b);
+static ALWAYS_INLINE int path_inline_add(int a, int b) { return a + b; }
 NO_INLINE int path_noinline_slow(int x);
 
 PathHintState* path_hint_module_state(void);
