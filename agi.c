@@ -1,54 +1,245 @@
+
+#define _POSIX_C_SOURCE 200809L
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdbool.h>
+#include <signal.h>
+#include <string.h>
+#include <time.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
+
 #include "agi.h"
+#include "cognition.h"
+#include "safety.h"
+#include "evolve.h"
+#include "advanced_reasoning.h"
+#include "world_map.h"
+#include "object_library.h"
 
-// Initialize the AGI structure
-AGI init_agi() {
-AGI agi;
-agi.language = init_language_module();
-(link unavailable) = init_vision_module();
-(link unavailable) = init_audio_module();
-(link unavailable) = init_io_module();
-agi.reasoning = init_reasoning_module();
-agi.knowledge = init_knowledge();
-return agi;
+static volatile bool agi_running = true;
+
+static void agi_sigint_handler(int sig) {
+    (void)sig;
+    agi_running = false;
 }
 
-// Execute tasks for each module
-void execute_language_tasks(Module language_module) {
-// Implement task execution logic for the language module
+static void agi_sleep(int ms) {
+#ifdef _WIN32
+    Sleep(ms);
+#else
+    struct timespec ts;
+    ts.tv_sec = ms / 1000;
+    ts.tv_nsec = (ms % 1000) * 1000000;
+    nanosleep(&ts, NULL);
+#endif
 }
 
-void execute_vision_tasks(Module vision_module) {
-// Implement task execution logic for the vision module
-}
+#ifdef __MINGW32__
+#define _WIN32 1
+#endif
 
-void execute_audio_tasks(Module audio_module) {
-// Implement task execution logic for the audio module
-}
+int agi_entry_point(int argc, char* argv[]) {
+    printf("=========================================\n");
+    printf("  AGI - Autonomous Goal-Driven Intelligence\n");
+    printf("  Perceive → Learn → Reason → Plan → Act\n");
+    printf("=========================================\n\n");
 
-void execute_io_tasks(Module io_module) {
-// Implement task execution logic for the I/O module
-}
+    Cognition cog;
+    cognition_init(&cog);
+    printf("[AGI] I am awake. I think, therefore I am.\n");
+    printf("[AGI] Learning: Tell me causes like 'rain causes wet'\n");
 
-void execute_reasoning_tasks(Module reasoning_module) {
-// Implement task execution logic for the reasoning module
-}
+#ifdef _WIN32
+     srand((unsigned)GetTickCount());
+#else
+     srand((unsigned)time(NULL));
+#endif
+     signal(SIGINT, agi_sigint_handler);
+     signal(SIGTERM, agi_sigint_handler);
 
-void execute_knowledge_tasks(Module knowledge_module) {
-// Implement task execution logic for the knowledge module
-}
+    EvolveState* evolve = evolve_module_state();
+    if (evolve) {
+        evolve_init(evolve);
+        evolve_enable_self_evolution(evolve, true);
+        printf("[AGI] Evolution enabled. Population: %d\n", evolve->population_size);
+    }
 
-// Run the AGI system
-void run_agi(AGI agi) {
-execute_language_tasks(agi.language);
-execute_vision_tasks((link unavailable));
-execute_audio_tasks((link unavailable));
-execute_io_tasks((link unavailable));
-execute_reasoning_tasks(agi.reasoning);
-execute_knowledge_tasks(agi.knowledge);
-}
+    AdvancedReasoningState* advanced_reasoning = advanced_reasoning_module_state();
+    if (advanced_reasoning) advanced_reasoning_init(advanced_reasoning);
 
-int main() {
-AGI agi = init_agi();
-run_agi(agi);
-return 0;
+    world_init();
+    object_library_init();
+
+    char input[256];
+
+    while (agi_running) {
+        printf("> ");
+        fflush(stdout);
+
+        if (fgets(input, sizeof(input), stdin) == NULL) break;
+        input[strcspn(input, "\n")] = 0;
+
+        if (strlen(input) == 0) continue;
+
+        if (strcmp(input, "quit") == 0 || strcmp(input, "exit") == 0) {
+            printf("[AGI] Goodbye! I learned %d concepts and %d relations.\n",
+                   cog.concept_count, cog.relation_count);
+            break;
+        }
+
+        if (strcmp(input, "stats") == 0) {
+            printf("=========================================\n");
+            printf("  MY STATS\n");
+            printf("=========================================\n");
+            printf("  Cycles run:    %d\n", cog.cycles);
+            printf("  Concepts:    %d\n", cog.concept_count);
+            printf("  Relations:   %d\n", cog.relation_count);
+            printf("  Hypotheses:  %d\n", cog.hypo_count);
+            printf("  Goals:       %d\n", cog.goal_count);
+            printf("  Plans:       %d\n", cog.plan_count);
+            printf("  Accuracy:    %.0f%%\n", cognition_get_accuracy(&cog) * 100);
+            printf("  Curiosity:   %.0f%%\n", cog.curiosity_level * 100);
+            printf("=========================================\n");
+            continue;
+        }
+
+        if (strcmp(input, "evolve on") == 0) {
+            if (evolve) {
+                evolve_enable_self_evolution(evolve, true);
+                printf("[AGI] Self-evolution enabled!\n");
+            }
+            continue;
+        }
+
+        if (strcmp(input, "evolve off") == 0) {
+            if (evolve) {
+                evolve_enable_self_evolution(evolve, false);
+                printf("[AGI] Self-evolution disabled.\n");
+            }
+            continue;
+        }
+
+        if (strcmp(input, "evolve stats") == 0) {
+            if (evolve) {
+                printf("=========================================\n");
+                printf("  EVOLUTION STATS\n");
+                printf("=========================================\n");
+                printf("  Generation:     %d\n", evolve->generation);
+                printf("  Population:     %d\n", evolve->population_size);
+                printf("  Avg fitness:     %.2f%%\n", evolve->avg_fitness * 100);
+                printf("  Best fitness:    %.2f%%\n", evolve->best_fitness_ever * 100);
+                printf("  Self-evolve:     %s\n", evolve->self_evolve_enabled ? "ON" : "OFF");
+                printf("  Mutations:      %.1f%%\n", evolve->mutation_rate * 100);
+                printf("=========================================\n");
+            }
+            continue;
+        }
+
+        if (strcmp(input, "safety") == 0) {
+            SafetyState* s = safety_module_state();
+            if (s) {
+                printf("=========================================\n");
+                printf("  SAFETY SETTINGS\n");
+                printf("=========================================\n");
+                printf("  Enabled:       %s\n", s->enabled ? "YES" : "NO");
+                printf("  Max curiosity: %.0f%%\n", s->max_curiosity * 100);
+                printf("  Max learning:  %.0f%%\n", s->max_learning_rate * 100);
+                printf("  Max concepts:  %d\n", s->max_concepts);
+                printf("  Max relations: %d\n", s->max_relations);
+                printf("  Violations:    %d\n", s->violations);
+                printf("  Self-modify:   %s\n", s->allow_self_modification ? "ALLOWED" : "BLOCKED");
+                printf("  Network:       %s\n", s->allow_network_access ? "ALLOWED" : "BLOCKED");
+                printf("  File write:    %s\n", s->allow_file_write ? "ALLOWED" : "BLOCKED");
+                printf("=========================================\n");
+            }
+            continue;
+        }
+
+        if (strcmp(input, "state") == 0) {
+            if (cog.relation_count > 0) {
+                printf("--- CAUSAL RELATIONS ---\n");
+                for (int i = 0; i < cog.relation_count; i++) {
+                    printf("  %s →%s→ %s (%.0f%%)\n",
+                           cog.relations[i].from,
+                           cog.relations[i].type,
+                           cog.relations[i].to,
+                           cog.relations[i].strength * 100);
+                }
+            }
+            if (cog.hypo_count > 0) {
+                printf("--- INFERRED RELATIONS ---\n");
+                for (int i = 0; i < cog.hypo_count; i++) {
+                    printf("  %s (%.0f%%)\n",
+                           cog.hypotheses[i].hypothesis,
+                           cog.hypotheses[i].confidence * 100);
+                }
+            }
+            continue;
+        }
+
+        if (cog.goal_count > 0) {
+            printf("[Goal] %s\n", cognition_get_goal(&cog));
+        }
+
+        
+        cognition_perceive(&cog, input);
+        cognition_cycle(&cog);
+
+        
+        if (strstr(input, "?")) {
+            if (cog.relation_count > 0) {
+                for (int i = 0; i < cog.relation_count; i++) {
+                    if (strstr(input, cog.relations[i].from)) {
+                        char response[256];
+                        snprintf(response, 255, "Since %s, it %s %s",
+                                cog.relations[i].from,
+                                cog.relations[i].type,
+                                cog.relations[i].to);
+                         printf("[AGI] %s\n", response);
+                         break;
+                    }
+                }
+            } else if (cog.hypo_count > 0) {
+                printf("[AGI] I infer that %s\n", cognition_get_prediction(&cog));
+            } else {
+                printf("[AGI] I don't know. Teach me: 'X causes Y'\n");
+            }
+        } else if (strstr(input, "cause") && strstr(input, "?")) {
+            if (cog.relation_count > 0) {
+                int idx = rand() % cog.relation_count;
+                printf("[AGI] I know %s %s %s\n",
+                       cog.relations[idx].from,
+                       cog.relations[idx].type,
+                       cog.relations[idx].to);
+            } else {
+                printf("[AGI] Tell me what causes what. E.g., 'fire causes heat'\n");
+            }
+        } else if (cog.hypo_count > 0 && rand() % 2 == 0) {
+            printf("[AGI] I realized: %s\n", cognition_get_prediction(&cog));
+        } else if (cog.relation_count >= 2) {
+            printf("[AGI] I've learned %d cause-effect relations. ",
+                   cog.relation_count);
+            if (cog.hypo_count > 0) {
+                printf("And inferred %d more.\n", cog.hypo_count);
+            } else {
+                printf("Tell me more: 'X causes Y'\n");
+            }
+        } else {
+            printf("[AGI] I understand '%s'. ", input);
+            if (strstr(input, "causes") || strstr(input, "leads to") || strstr(input, "makes")) {
+                printf("I learned that relation!\n");
+            } else {
+                printf("Teach me: 'X causes Y'\n");
+            }
+        }
+
+        agi_sleep(50);
+    }
+
+    return 0;
 }

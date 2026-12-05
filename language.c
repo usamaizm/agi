@@ -1,32 +1,181 @@
 #include "language.h"
-#include "knowledge_graph.h"
+#include "io.h"
+#include "semantic_web.h"
+#include "semantic.h"
+#include "semantics.h"
+#include "memory_safety.h"
+#include "speech.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
+#include <stdlib.h>
+#include <ctype.h>
+#include <time.h>
 
-int language_parse(const char* input) {
-    if (!input || strlen(input) == 0) return -1;
+#define CONTEXT_SIZE 5
+#define TOPIC_SIZE 64
 
-    int added = 0;
+typedef struct {
+    char text[256];
+    char response[256];
+} ConversationEntry;
 
-    // Very crude parsing examples (expand with more rules later)
-    if (strstr(input, "Generate next") || strstr(input, "hypothesis")) {
-        kg_add("self", "task", "generate_hypothesis");
-        kg_add("meta", "phase", "exploration");
-        added += 2;
-    } else if (strstr(input, "reflect") || strstr(input, "score")) {
-        kg_add("self", "task", "self_reflect");
-        added++;
-    } else {
-        // Generic fallback: store raw as observation
-        char buf[256];
-        snprintf(buf, sizeof(buf), "raw_input_%zu", time(NULL));
-        kg_add("input", buf, input);
-        added++;
+typedef struct {
+    char topic[TOPIC_SIZE];
+    int turn_count;
+} ConversationContext;
+
+static ConversationEntry conversation[CONTEXT_SIZE];
+static int conversation_index = 0;
+static int conversation_count = 0;
+static ConversationContext ctx = {0};
+
+static void add_to_conversation(const char* input, const char* response) {
+    safe_strcpy(conversation[conversation_index].text, input, sizeof(conversation[conversation_index].text));
+    safe_strcpy(conversation[conversation_index].response, response, sizeof(conversation[conversation_index].response));
+    conversation_index = (conversation_index + 1) % CONTEXT_SIZE;
+    if (conversation_count < CONTEXT_SIZE) conversation_count++;
+}
+
+static int was_response_used(const char* response) {
+    for (int i = 0; i < conversation_count; i++) {
+        if (strcmp(conversation[i].response, response) == 0) return 1;
+    }
+    return 0;
+}
+
+static void update_context(const char* response) {
+    ctx.turn_count++;
+    char* topic_words[] = {"about ", "regarding ", "concerning ", "on "};
+    for (int i = 0; i < 4; i++) {
+        char* p = strstr(response, topic_words[i]);
+        if (p) {
+            p += strlen(topic_words[i]);
+            int len = (int)strlen(p);
+            if (len > TOPIC_SIZE - 1) len = TOPIC_SIZE - 1;
+            strncpy(ctx.topic, p, (size_t)len);
+            ctx.topic[len] = '\0';
+            char* end = strchr(ctx.topic, ' ');
+            if (end) *end = '\0';
+            end = strchr(ctx.topic, '.');
+            if (end) *end = '\0';
+            end = strchr(ctx.topic, '?');
+            if (end) *end = '\0';
+            break;
+        }
+    }
+}
+
+void language_init(void* state) {
+    LanguageState* lang = (LanguageState*)state;
+    lang->token_count = 0;
+    lang->sentence[0] = '\0';
+    conversation_index = 0;
+    conversation_count = 0;
+    ctx.turn_count = 0;
+    ctx.topic[0] = '\0';
+    srand((unsigned int)time(NULL));
+    semantic_web_init();
+    semantic_init();
+    semantics_init();
+}
+
+void language_run(void* state) {
+    LanguageState* lang = (LanguageState*)state;
+    IOState* io = io_module_state();
+    if (!io || !io->input_ready) return;
+
+    language_tokenize(lang, io->input);
+    io->input_ready = 0;
+
+    const char* input = io->input;
+
+    semantic_analysis analysis;
+    semantic_analyze(input, &analysis);
+    semantics_resolve_context(&analysis);
+    semantic_feed_web(&analysis);
+    semantic_web_learn_from_input(input);
+
+    char response[512] = {0};
+    int used_web = semantic_web_generate(input, response, sizeof(response));
+    if (used_web && !was_response_used(response)) {
+        update_context(response);
+        add_to_conversation(input, response);
+        io_write(io, response);
+        speech_say_text(response);
+        return;
     }
 
-    // Could add more: entity extraction, relation guessing, etc.
-    // For now: keep it simple so it compiles and adds something useful
+    char meaning[MAX_MEANING_LEN] = {0};
+    semantics_process(&analysis, meaning, sizeof(meaning));
+    if (meaning[0] && !was_response_used(meaning)) {
+        safe_strcpy(response, meaning, sizeof(response));
+        update_context(response);
+        add_to_conversation(input, response);
+        io_write(io, response);
+        speech_say_text(response);
+        return;
+    }
 
-    return added;
+    char known[256] = {0};
+    for (int i = semantic_web_node_count() - 1; i >= 0; i--) {
+        const web_node* wn = semantic_web_node(i);
+        if (wn && wn->familiarity > 0.3f) {
+            safe_snprintf(known, sizeof(known), "Tell me more about %s.", wn->word);
+            if (!was_response_used(known)) break;
+            known[0] = '\0';
+        }
+    }
+    if (known[0]) {
+        safe_strcpy(response, known, sizeof(response));
+    } else {
+        safe_strcpy(response, "Teach me something new.", sizeof(response));
+    }
+
+    update_context(response);
+    add_to_conversation(input, response);
+    io_write(io, response);
+    speech_say_text(response);
+}
+
+void language_cleanup(void* state) {
+    (void)state;
+    semantic_web_save();
+}
+
+void language_tokenize(LanguageState* lang, const char* text) {
+    if (!lang || !text) return;
+    lang->token_count = 0;
+    char copy[512] = {0};
+    safe_strcpy(copy, text, sizeof(copy));
+    char* token = strtok(copy, " \t\n");
+    while (token && lang->token_count < MAX_TOKENS) {
+        safe_strcpy(lang->tokens[lang->token_count], token, sizeof(lang->tokens[lang->token_count]));
+        lang->token_count++;
+        token = strtok(NULL, " \t\n");
+    }
+}
+
+const char* language_generate(LanguageState* lang) {
+    if (!lang || lang->token_count == 0) return NULL;
+    lang->sentence[0] = '\0';
+    for (int i = 0; i < lang->token_count && i < 10; i++) {
+        if (strlen(lang->sentence) + strlen(lang->tokens[i]) + 2 > MAX_SENTENCE_LEN) break;
+        if (i > 0) strcat(lang->sentence, " ");
+        strcat(lang->sentence, lang->tokens[i]);
+    }
+    return lang->sentence;
+}
+
+static LanguageState state = {0};
+
+LanguageState* language_module_state(void) {
+    return &state;
+}
+
+Module* language_module(void) {
+    static Module m = {0};
+    if (!m.name[0]) {
+        module_create(&m, "language", &state, language_init, language_run, language_cleanup);
+    }
+    return &m;
 }

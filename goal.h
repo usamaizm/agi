@@ -1,0 +1,51 @@
+#ifndef GOAL_H
+#define GOAL_H
+
+#include "module.h"
+#include "ai.h"
+
+#define MAX_GOALS 16
+#define MAX_SUBGOALS 8
+#define GOAL_IMPROVE_AI 1
+#define GOAL_LEARN_KNOWLEDGE 2
+#define GOAL_REASON_BETTER 3
+#define GOAL_OPTIMIZE_SELF 4
+
+typedef struct {
+    int id;
+    char description[64];
+    float priority;
+    float progress;
+    int subgoals[MAX_SUBGOALS];
+    int subgoal_count;
+    int completed;
+    long created_at;
+    long last_check;
+} Goal;
+
+typedef struct {
+    float target;
+    float threshold;
+    int goal_count;
+    Goal goals[MAX_GOALS];
+    int current_goal;
+    int improvement_cycles;
+    float last_score;
+} GoalState;
+
+void goal_init(void* state);
+void goal_run(void* state);
+void goal_cleanup(void* state);
+
+void goal_set_target(GoalState* g, float target);
+float goal_progress(GoalState* g, float current);
+
+void goal_add(GoalState* g, int id, const char* desc, float priority);
+void goal_update(GoalState* g, int id, float progress);
+void goal_check_and_advance(GoalState* g);
+void goal_self_improve(GoalState* g);
+
+GoalState* goal_module_state(void);
+Module* goal_module(void);
+
+#endif

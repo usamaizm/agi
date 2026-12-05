@@ -1,16 +1,25 @@
 #ifndef IO_H
 #define IO_H
 
-#include "module.h"  // Include necessary headers
+#include "module.h"
 
-// Define the IOConfig structure
+#define INPUT_BUFFER_SIZE 256
+#define OUTPUT_BUFFER_SIZE 256
+
 typedef struct {
-    int io_type;  // Type of I/O (e.g., console, file, network, etc.)
-    const char* description;  // Description of the I/O device or system
-} IOConfig;
+    char input[INPUT_BUFFER_SIZE];
+    char output[OUTPUT_BUFFER_SIZE];
+    int input_ready;
+} IOState;
 
-// Declaration of the I/O module initialization function
-// This function initializes the I/O module and returns a Module struct
-Module init_io_module();
+void io_init(void* state);
+void io_run(void* state);
+void io_cleanup(void* state);
 
-#endif  // IO_H
+void io_write(IOState* io, const char* msg);
+const char* io_read(IOState* io);
+
+IOState* io_module_state(void);
+Module* io_module(void);
+
+#endif

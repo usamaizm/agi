@@ -1,0 +1,570 @@
+#include "semantic_web.h"
+#include "memory_safety.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <ctype.h>
+#include <time.h>
+#include <math.h>
+
+const char* link_type_names[] = {
+    "synonym", "antonym", "is_a", "related",
+    "causes", "part_of", "property", "usage",
+    "opposite", "derived"
+};
+
+static web_node nodes[MAX_WEB_NODES];
+static int node_count = 0;
+static int web_loaded = 0;
+
+void semantic_web_init(void) {
+    if (web_loaded) return;
+    node_count = 0;
+
+    FILE* f = fopen(SEMANTIC_WEB_FILE, "r");
+    if (!f) return;
+
+    char line[2048];
+    while (fgets(line, sizeof(line), f) && node_count < MAX_WEB_NODES) {
+        if (line[0] == '#' || line[0] == '\n' || line[0] == '\r') continue;
+        size_t len = strlen(line);
+        while (len > 0 && (line[len-1] == '\n' || line[len-1] == '\r')) line[--len] = '\0';
+        if (len == 0) continue;
+
+        int idx = node_count;
+        char* tok = strtok(line, "|");
+        if (!tok) continue;
+        safe_strcpy(nodes[idx].word, tok, sizeof(nodes[idx].word));
+
+        tok = strtok(NULL, "|");
+        if (!tok) continue;
+        safe_strcpy(nodes[idx].definition, tok, sizeof(nodes[idx].definition));
+
+        tok = strtok(NULL, "|");
+        if (!tok) continue;
+        safe_strcpy(nodes[idx].example, tok, sizeof(nodes[idx].example));
+
+        tok = strtok(NULL, "|");
+        if (!tok) continue;
+        nodes[idx].familiarity = (float)atof(tok);
+
+        tok = strtok(NULL, "|");
+        if (!tok) continue;
+        nodes[idx].last_seen = atol(tok);
+
+        tok = strtok(NULL, "|");
+        if (!tok) continue;
+        nodes[idx].edge_count = atoi(tok);
+        if (nodes[idx].edge_count > MAX_WEB_EDGES) nodes[idx].edge_count = MAX_WEB_EDGES;
+
+        for (int e = 0; e < nodes[idx].edge_count; e++) {
+            tok = strtok(NULL, "|");
+            if (!tok) break;
+            nodes[idx].edges[e].target = atoi(tok);
+
+            tok = strtok(NULL, "|");
+            if (!tok) break;
+            nodes[idx].edges[e].type = (link_type)atoi(tok);
+
+            tok = strtok(NULL, "|");
+            if (!tok) break;
+            nodes[idx].edges[e].strength = (float)atof(tok);
+
+            tok = strtok(NULL, "|");
+            if (!tok) break;
+            nodes[idx].edges[e].observed = atoi(tok);
+        }
+        node_count++;
+    }
+    fclose(f);
+    web_loaded = 1;
+}
+
+void semantic_web_save(void) {
+    FILE* f = fopen(SEMANTIC_WEB_FILE, "w");
+    if (!f) return;
+
+    fprintf(f, "# Semantic Web Knowledge Base\n");
+    fprintf(f, "# Format: word|definition|example|familiarity|last_seen|edge_count|(target|type|strength|observed)*\n\n");
+
+    for (int i = 0; i < node_count; i++) {
+        fprintf(f, "%s|%s|%s|%.3f|%ld|%d",
+                nodes[i].word, nodes[i].definition, nodes[i].example,
+                (double)nodes[i].familiarity, nodes[i].last_seen, nodes[i].edge_count);
+        for (int e = 0; e < nodes[i].edge_count; e++) {
+            fprintf(f, "|%d|%d|%.3f|%d",
+                    nodes[i].edges[e].target,
+                    (int)nodes[i].edges[e].type,
+                    (double)nodes[i].edges[e].strength,
+                    nodes[i].edges[e].observed);
+        }
+        fprintf(f, "\n");
+    }
+    fclose(f);
+}
+
+static int normchar(char c) {
+    if (c >= 'A' && c <= 'Z') return c + 32;
+    return c;
+}
+
+int semantic_web_find(const char* word) {
+    if (!word) return -1;
+    for (int i = 0; i < node_count; i++) {
+        const char* a = word;
+        const char* b = nodes[i].word;
+        int match = 1;
+        while (*a && *b) {
+            if (normchar(*a) != normchar(*b)) { match = 0; break; }
+            a++; b++;
+        }
+        if (match && *a == '\0' && *b == '\0') return i;
+    }
+    return -1;
+}
+
+int semantic_web_add_word(const char* word) {
+    if (node_count >= MAX_WEB_NODES) return -1;
+    int idx = semantic_web_find(word);
+    if (idx >= 0) return idx;
+
+    idx = node_count++;
+    safe_strcpy(nodes[idx].word, word, sizeof(nodes[idx].word));
+    nodes[idx].definition[0] = '\0';
+    nodes[idx].example[0] = '\0';
+    nodes[idx].familiarity = 0.1f;
+    nodes[idx].last_seen = time(NULL);
+    nodes[idx].edge_count = 0;
+    return idx;
+}
+
+void semantic_web_add_definition(int idx, const char* def) {
+    if (idx < 0 || idx >= node_count || !def) return;
+    safe_strcpy(nodes[idx].definition, def, sizeof(nodes[idx].definition));
+    nodes[idx].familiarity = fminf(1.0f, nodes[idx].familiarity + 0.3f);
+    semantic_web_save();
+}
+
+void semantic_web_add_example(int idx, const char* ex) {
+    if (idx < 0 || idx >= node_count || !ex) return;
+    safe_strcpy(nodes[idx].example, ex, sizeof(nodes[idx].example));
+    semantic_web_save();
+}
+
+float semantic_web_familiarity(int idx) {
+    if (idx < 0 || idx >= node_count) return 0.0f;
+    return nodes[idx].familiarity;
+}
+
+void semantic_web_seen(int idx) {
+    if (idx < 0 || idx >= node_count) return;
+    nodes[idx].last_seen = time(NULL);
+    nodes[idx].familiarity = fminf(1.0f, nodes[idx].familiarity + 0.05f);
+}
+
+int semantic_web_get_or_create(const char* word) {
+    if (!word) return -1;
+    int idx = semantic_web_find(word);
+    if (idx >= 0) return idx;
+    return semantic_web_add_word(word);
+}
+
+void semantic_web_link(int from, int to, link_type type) {
+    if (from < 0 || from >= node_count || to < 0 || to >= node_count) return;
+    if (from == to) return;
+
+    for (int e = 0; e < nodes[from].edge_count; e++) {
+        if (nodes[from].edges[e].target == to && nodes[from].edges[e].type == type) {
+            nodes[from].edges[e].strength = fminf(1.0f, nodes[from].edges[e].strength + 0.1f);
+            nodes[from].edges[e].observed++;
+            return;
+        }
+    }
+
+    if (nodes[from].edge_count < MAX_WEB_EDGES) {
+        int e = nodes[from].edge_count++;
+        nodes[from].edges[e].target = to;
+        nodes[from].edges[e].type = type;
+        nodes[from].edges[e].strength = 0.5f;
+        nodes[from].edges[e].observed = 1;
+    }
+}
+
+void semantic_web_link_by_name(const char* from, const char* to, link_type type) {
+    if (!from || !to) return;
+    int fi = semantic_web_get_or_create(from);
+    int ti = semantic_web_get_or_create(to);
+    semantic_web_link(fi, ti, type);
+    semantic_web_link(ti, fi, type);
+    semantic_web_save();
+}
+
+float semantic_web_connection_strength(int from, int to) {
+    if (from < 0 || from >= node_count || to < 0 || to >= node_count) return 0.0f;
+    for (int e = 0; e < nodes[from].edge_count; e++) {
+        if (nodes[from].edges[e].target == to) return nodes[from].edges[e].strength;
+    }
+    return 0.0f;
+}
+
+int semantic_web_related_count(int idx, link_type type) {
+    if (idx < 0 || idx >= node_count) return 0;
+    int count = 0;
+    for (int e = 0; e < nodes[idx].edge_count; e++) {
+        if (nodes[idx].edges[e].type == type) count++;
+    }
+    return count;
+}
+
+int semantic_web_random_connected(int idx, link_type type, char* buf, int buf_size) {
+    if (idx < 0 || idx >= node_count || !buf) return 0;
+    int candidates[MAX_WEB_EDGES];
+    int cand_count = 0;
+    for (int e = 0; e < nodes[idx].edge_count; e++) {
+        if (nodes[idx].edges[e].type == type) {
+            candidates[cand_count++] = nodes[idx].edges[e].target;
+        }
+    }
+    if (cand_count == 0) {
+        for (int e = 0; e < nodes[idx].edge_count; e++) {
+            if (nodes[idx].edges[e].strength > 0.3f) {
+                candidates[cand_count++] = nodes[idx].edges[e].target;
+            }
+        }
+    }
+    if (cand_count == 0) return 0;
+    int pick = candidates[rand() % cand_count];
+    safe_strcpy(buf, nodes[pick].word, (size_t)buf_size);
+    return 1;
+}
+
+static int is_stop_word(const char* word) {
+    const char* stops[] = {
+        "the","a","an","is","are","was","were","be","been","being",
+        "have","has","had","do","does","did","will","would","could",
+        "should","may","might","shall","can","i","you","he","she",
+        "it","we","they","me","him","her","us","them","my","your",
+        "his","its","our","their","this","that","these","those",
+        "and","or","but","if","because","as","until","while","of",
+        "at","by","for","with","about","to","from","in","on","not",
+        "no","how","what","why","who","where","when","which","am",
+        "been","being","having","doing","does","did","just","very",
+        "too","so","also","now","then","than","more","most","some",
+        "any","each","every","all","both","few","many","much",
+        "such","only","own","same","other","into","onto","upon",
+        "per","via","through","during","before","after","above",
+        "below","between","among","against","without","within",
+        "along","across","behind","beneath","beside","beyond",
+        "down","near","off","out","over","under","up","again",
+        "ever","never","always","often","seldom","might","must",
+        "need","dare","ought","used","tell","told","ask","asked",
+        "say","said","think","thought","know","knew","known",
+        "want","wanted","need","needed","like","liked","go","went",
+        "gone","come","came","take","took","taken","give","gave",
+        "given","make","made","let","gets","get","got","seen"
+    };
+    int n = sizeof(stops) / sizeof(stops[0]);
+    char lower[32];
+    safe_strcpy(lower, word, sizeof(lower));
+    for (int i = 0; lower[i]; i++) lower[i] = (char)tolower((unsigned char)lower[i]);
+    for (int i = 0; i < n; i++) {
+        if (strcmp(lower, stops[i]) == 0) return 1;
+    }
+    return 0;
+}
+
+void semantic_web_learn_from_input(const char* input) {
+    if (!input) return;
+
+    char copy[512];
+    safe_strcpy(copy, input, sizeof(copy));
+
+    char* words[64];
+    int word_count = 0;
+
+    char* tok = strtok(copy, " \t\n.,!?;:\"'()");
+    while (tok && word_count < 64) {
+        for (int i = 0; tok[i]; i++) tok[i] = (char)tolower((unsigned char)tok[i]);
+        if (strlen(tok) > 1 && !is_stop_word(tok)) {
+            words[word_count++] = tok;
+            int idx = semantic_web_get_or_create(tok);
+            semantic_web_seen(idx);
+        }
+        tok = strtok(NULL, " \t\n.,!?;:\"'()");
+    }
+
+    for (int i = 0; i < word_count; i++) {
+        for (int j = i + 1; j < word_count && j < i + 4; j++) {
+            semantic_web_link_by_name(words[i], words[j], link_related);
+        }
+    }
+
+    char* cause = strstr(input, " causes ");
+    if (cause) {
+        char before[48] = {0}, after[48] = {0};
+        int pre_len = (int)(cause - input);
+        if (pre_len > 0 && pre_len < 48) {
+            strncpy(before, input, (size_t)pre_len);
+            before[pre_len] = '\0';
+            char* last_space = strrchr(before, ' ');
+            if (last_space) {
+                safe_strcpy(before, last_space + 1, sizeof(before));
+            }
+            safe_strcpy(after, cause + 8, sizeof(after));
+            char* space = strchr(after, ' ');
+            if (space) *space = '\0';
+            char* punct = strchr(after, '.');
+            if (punct) *punct = '\0';
+            if (strlen(before) > 1 && strlen(after) > 1) {
+                semantic_web_link_by_name(before, after, link_causes);
+            }
+        }
+    }
+
+    char* is_a = strstr(input, " is a ");
+    if (!is_a) is_a = strstr(input, " is an ");
+    if (is_a) {
+        char before[48] = {0}, after[48] = {0};
+        int pre_len = (int)(is_a - input);
+        if (pre_len > 0 && pre_len < 48) {
+            strncpy(before, input, (size_t)pre_len);
+            char* last_space = strrchr(before, ' ');
+            if (last_space) {
+                safe_strcpy(before, last_space + 1, sizeof(before));
+            }
+            const char* after_src = is_a + (is_a[5] == 'n' ? 7 : 6);
+            safe_strcpy(after, after_src, sizeof(after));
+            char* space = strchr(after, ' ');
+            if (space) *space = '\0';
+            char* punct = strchr(after, '.');
+            if (punct) *punct = '\0';
+            if (strlen(before) > 1 && strlen(after) > 1) {
+                semantic_web_link_by_name(before, after, link_is_a);
+            }
+        }
+    }
+
+    char* means = strstr(input, " means ");
+    if (means) {
+        char before[48] = {0};
+        int pre_len = (int)(means - input);
+        if (pre_len > 0 && pre_len < 48) {
+            strncpy(before, input, (size_t)pre_len);
+            char* last_space = strrchr(before, ' ');
+            if (last_space) {
+                safe_strcpy(before, last_space + 1, sizeof(before));
+            }
+            int idx = semantic_web_get_or_create(before);
+            if (nodes[idx].definition[0] == '\0') {
+                semantic_web_add_definition(idx, means + 7);
+            }
+        }
+    }
+
+    char* similar = strstr(input, " similar to ");
+    if (similar) {
+        char before[48] = {0}, after[64] = {0};
+        int pre_len = (int)(similar - input);
+        if (pre_len > 0 && pre_len < 48) {
+            strncpy(before, input, (size_t)pre_len);
+            char* last_space = strrchr(before, ' ');
+            if (last_space) {
+                safe_strcpy(before, last_space + 1, sizeof(before));
+            }
+            safe_strcpy(after, similar + 12, sizeof(after));
+            char* space = strchr(after, ' ');
+            if (space) *space = '\0';
+            char* punct = strchr(after, '.');
+            if (punct) *punct = '\0';
+            if (strlen(before) > 1 && strlen(after) > 1) {
+                semantic_web_link_by_name(before, after, link_synonym);
+            }
+        }
+    }
+
+    char* opposite = strstr(input, " opposite of ");
+    if (opposite) {
+        char before[48] = {0}, after[64] = {0};
+        int pre_len = (int)(opposite - input);
+        if (pre_len > 0 && pre_len < 48) {
+            strncpy(before, input, (size_t)pre_len);
+            char* last_space = strrchr(before, ' ');
+            if (last_space) {
+                safe_strcpy(before, last_space + 1, sizeof(before));
+            }
+            safe_strcpy(after, opposite + 13, sizeof(after));
+            char* space = strchr(after, ' ');
+            if (space) *space = '\0';
+            char* punct = strchr(after, '.');
+            if (punct) *punct = '\0';
+            if (strlen(before) > 1 && strlen(after) > 1) {
+                semantic_web_link_by_name(before, after, link_antonym);
+            }
+        }
+    }
+
+    semantic_web_save();
+}
+
+static void str_lower(char* s) {
+    if (!s) return;
+    for (; *s; s++) *s = (char)tolower((unsigned char)*s);
+}
+
+static void cap_first(char* s) {
+    if (!s || !*s) return;
+    s[0] = (char)toupper((unsigned char)s[0]);
+}
+
+int semantic_web_generate(const char* input, char* output, int output_size) {
+    if (!input || !output) return 0;
+    output[0] = '\0';
+
+    char copy[512];
+    safe_strcpy(copy, input, sizeof(copy));
+
+    char* words[32];
+    int word_count = 0;
+
+    char* tok = strtok(copy, " \t\n.,!?;:\"'()");
+    while (tok && word_count < 32) {
+        str_lower(tok);
+        if (strlen(tok) > 1 && !is_stop_word(tok)) {
+            words[word_count++] = tok;
+        }
+        tok = strtok(NULL, " \t\n.,!?;:\"'()");
+    }
+
+    if (word_count == 0) return 0;
+
+    struct {
+        int node_idx;
+        float score;
+        int link_type;
+        int has_def;
+        int has_example;
+        int link_count;
+    } candidates[32];
+
+    int cand_count = 0;
+    for (int w = 0; w < word_count && cand_count < 32; w++) {
+        int idx = semantic_web_find(words[w]);
+        if (idx < 0) {
+            int new_idx = semantic_web_add_word(words[w]);
+            semantic_web_seen(new_idx);
+            continue;
+        }
+        semantic_web_seen(idx);
+
+        int link_types_used[link_type_count] = {0};
+        for (int e = 0; e < nodes[idx].edge_count; e++) {
+            int lt = (int)nodes[idx].edges[e].type;
+            if (lt >= 0 && lt < link_type_count) link_types_used[lt]++;
+        }
+
+        int total_links = nodes[idx].edge_count;
+        int has_def = nodes[idx].definition[0] != '\0';
+        int has_ex = nodes[idx].example[0] != '\0';
+
+        float base = nodes[idx].familiarity * 10.0f;
+        if (has_def) base += 20.0f;
+        if (has_ex) base += 10.0f;
+        base += (float)total_links * 5.0f;
+
+        int best_lt = -1;
+        int best_lt_count = 0;
+        for (int t = 0; t < link_type_count; t++) {
+            if (link_types_used[t] > best_lt_count) {
+                best_lt_count = link_types_used[t];
+                best_lt = t;
+            }
+        }
+
+        candidates[cand_count].node_idx = idx;
+        candidates[cand_count].score = base;
+        candidates[cand_count].link_type = best_lt;
+        candidates[cand_count].has_def = has_def;
+        candidates[cand_count].has_example = has_ex;
+        candidates[cand_count].link_count = total_links;
+        cand_count++;
+    }
+
+    if (cand_count == 0) return 0;
+
+    int best = 0;
+    for (int i = 1; i < cand_count; i++) {
+        if (candidates[i].score > candidates[best].score) best = i;
+    }
+
+    int idx = candidates[best].node_idx;
+    int lt = candidates[best].link_type;
+    char buf[512] = {0};
+
+    if (candidates[best].has_def) {
+        safe_snprintf(buf, sizeof(buf), "%s means: %s",
+                      nodes[idx].word, nodes[idx].definition);
+    } else if (lt >= 0 && lt < link_type_count && candidates[best].link_count > 0) {
+        char related[64] = {0};
+        if (semantic_web_random_connected(idx, (link_type)lt, related, sizeof(related))) {
+            if (lt == link_synonym) {
+                safe_snprintf(buf, sizeof(buf), "%s is similar to %s",
+                              nodes[idx].word, related);
+            } else if (lt == link_antonym) {
+                safe_snprintf(buf, sizeof(buf), "%s is the opposite of %s",
+                              nodes[idx].word, related);
+            } else if (lt == link_is_a) {
+                safe_snprintf(buf, sizeof(buf), "%s is a type of %s",
+                              nodes[idx].word, related);
+            } else if (lt == link_causes) {
+                safe_snprintf(buf, sizeof(buf), "%s causes %s",
+                              nodes[idx].word, related);
+            } else {
+                safe_snprintf(buf, sizeof(buf), "%s relates to %s",
+                              nodes[idx].word, related);
+            }
+        }
+    } else if (candidates[best].has_example) {
+        safe_snprintf(buf, sizeof(buf), "I recall: %s", nodes[idx].example);
+    } else if (nodes[idx].familiarity > 0.3f) {
+        safe_snprintf(buf, sizeof(buf), "I know %s", nodes[idx].word);
+    } else {
+        safe_snprintf(buf, sizeof(buf), "I want to learn about %s", nodes[idx].word);
+    }
+
+    if (buf[0]) {
+        cap_first(buf);
+        size_t blen = strlen(buf);
+        if (blen > 0 && buf[blen-1] != '.' && buf[blen-1] != '?' && buf[blen-1] != '!') {
+            if (blen < sizeof(buf) - 2) { buf[blen] = '.'; buf[blen+1] = '\0'; }
+        }
+        safe_strcpy(output, buf, (size_t)output_size);
+        return 1;
+    }
+
+    return 0;
+}
+
+int semantic_web_node_count(void) {
+    return node_count;
+}
+
+const web_node* semantic_web_node(int idx) {
+    if (idx < 0 || idx >= node_count) return NULL;
+    return &nodes[idx];
+}
+
+void semantic_web_evolve(void) {
+    for (int i = 0; i < node_count; i++) {
+        long now = time(NULL);
+        if (now - nodes[i].last_seen > 86400 * 30) {
+            nodes[i].familiarity *= 0.95f;
+            if (nodes[i].familiarity < 0.05f) nodes[i].familiarity = 0.05f;
+        }
+        for (int e = 0; e < nodes[i].edge_count; e++) {
+            if (nodes[i].edges[e].observed > 5) {
+                nodes[i].edges[e].strength = fminf(1.0f, nodes[i].edges[e].strength + 0.02f);
+            }
+        }
+    }
+    semantic_web_save();
+}

@@ -1,0 +1,39 @@
+#ifndef NETWORKS_H
+#define NETWORKS_H
+
+#include "module.h"
+
+#define MAX_NETWORK_ENTRIES 16
+#define NETWORK_NAME_MAX 32
+
+typedef struct {
+    char name[NETWORK_NAME_MAX];
+    int type;
+    int status;
+    long bytes_transferred;
+    int connected;
+} NetworkEntry;
+
+typedef struct {
+    NetworkEntry network_entries[MAX_NETWORK_ENTRIES];
+    int entry_count;
+    int active_count;
+    long last_scan;
+} NetworksState;
+
+void networks_init(void* state);
+void networks_run(void* state);
+void networks_cleanup(void* state);
+
+int networks_add(NetworksState* ns, const char* name, int type);
+int networks_remove(NetworksState* ns, const char* name);
+int networks_connect(NetworksState* ns, const char* name);
+int networks_disconnect(NetworksState* ns, const char* name);
+int networks_send(NetworksState* ns, const char* name, const void* data, int size);
+int networks_get_status(NetworksState* ns, const char* name);
+void networks_scan_all(NetworksState* ns);
+
+NetworksState* networks_module_state(void);
+Module* networks_module(void);
+
+#endif

@@ -1,0 +1,151 @@
+#ifndef COGNITION_H
+#define COGNITION_H
+
+#include <stdbool.h>
+#include <string.h>
+#include <time.h>
+#include "memory_safety.h"
+#include "module.h"
+
+
+#define MAX_CONCEPTS 128
+#define MAX_RELATIONS 96
+#define MAX_HYPOS 32
+#define MAX_PLANS 16
+#define MAX_BEHAVIORS 32
+
+typedef enum {
+    PERCEPT_OBJECT,
+    PERCEPT_EVENT,
+    PERCEPT_RELATION,
+    PERCEPT_SELF
+} PerceptType;
+
+typedef struct {
+    char name[32];
+    PerceptType type;
+    float activation;
+    long last_observed;
+} Concept;
+
+typedef struct {
+    char from[24];
+    char to[24];
+    float strength;
+    char type[12];
+    int observed;
+} Relation;
+
+typedef struct {
+    char hypothesis[64];
+    float confidence;
+    int supporting;
+    int contradicting;
+    long created;
+    int tested;
+} Hypothesis;
+
+typedef struct {
+    char goal_text[64];
+    float priority;
+    int active;
+    long created;
+} CognGoal;
+
+typedef struct {
+    char step_text[48];
+    float value;
+} CognStep;
+
+typedef struct {
+    CognStep steps[6];
+    int step_count;
+    float expected_value;
+    long created;
+} CognPlan;
+
+typedef struct {
+    char action[32];
+    float utility;
+    int times_used;
+    int times_succeeded;
+} Behavior;
+
+typedef struct {
+    Concept concepts[MAX_CONCEPTS];
+    int concept_count;
+    
+    Relation relations[MAX_RELATIONS];
+    int relation_count;
+    
+    Hypothesis hypotheses[MAX_HYPOS];
+    int hypo_count;
+    
+    CognGoal goals[MAX_PLANS];
+    int goal_count;
+    
+    CognPlan plans[MAX_PLANS];
+    int plan_count;
+    
+    Behavior behaviors[MAX_BEHAVIORS];
+    int behavior_count;
+    
+    float curiosity_level;
+    float learning_rate;
+    long last_update;
+    
+    char last_observation[64];
+    char last_prediction[64];
+    float prediction_accuracy;
+    
+    int cycles;
+    float appreciation;
+
+    long profile_perceive_us;
+    long profile_learn_us;
+    long profile_wm_us;
+    long profile_episodic_us;
+    long profile_curiosity_us;
+    long profile_reason_us;
+    long profile_counterfactual_us;
+    long profile_goal_us;
+    long profile_plan_us;
+    long profile_act_us;
+    long profile_total_us;
+} Cognition;
+
+Cognition* cognition_module_state(void);
+Module* cognition_module(void);
+
+void cognition_init(void* state);
+void cognition_run(void* state);
+void cognition_perceive(Cognition* c, const char* input);
+void cognition_learn(Cognition* c);
+void cognition_reason(Cognition* c);
+void cognition_goal(Cognition* c);
+void cognition_plan(Cognition* c);
+void cognition_act(Cognition* c);
+void cognition_cycle(Cognition* c);
+
+float cognition_get_appreciation(Cognition* c);
+void cognition_handle_user_feedback(Cognition* c, const char* input);
+const char* cognition_appreciation_message(Cognition* c);
+
+const char* cognition_get_goal(Cognition* c);
+const char* cognition_get_prediction(Cognition* c);
+float cognition_get_accuracy(Cognition* c);
+
+void cognition_process_with_attention(Cognition* c, const char* input);
+void cognition_update_working_memory(Cognition* c);
+void cognition_record_episodic(Cognition* c, const char* event, float significance);
+void cognition_generate_counterfactuals(Cognition* c);
+void cognition_drive_curiosity(Cognition* c);
+
+int cognition_wm_count(Cognition* c);
+int cognition_episodic_count(Cognition* c);
+int cognition_counterfactual_count(Cognition* c);
+float cognition_curiosity_drive(Cognition* c);
+float cognition_attention_span(Cognition* c);
+int cognition_episodic_recall(Cognition* c, const char* query, char* out, int out_size);
+
+#endif

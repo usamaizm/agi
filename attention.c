@@ -1,0 +1,193 @@
+#include "attention.h"
+#include "memory_safety.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <math.h>
+
+#define SALIENCE_NOVELTY_WEIGHT 0.3f
+#define SALIENCE_RELEVANCE_WEIGHT 0.4f
+#define SALIENCE_URGENCY_WEIGHT 0.3f
+#define SPOTLIGHT_THRESHOLD 0.5f
+
+static AttentionState attention_state = {0};
+static Module attention_mod;
+
+void attention_init(void* state) {
+    AttentionState* a = (AttentionState*)state;
+    a->item_count = 0;
+    a->current_focus = -1;
+    a->current_attention_span = 1.0f;
+    a->attention_decay = 0.95f;
+    a->inhibition_factor = 0.2f;
+    a->total_shifts = 0;
+
+    a->focus_levels[0] = 1.0f;
+    a->focus_levels[1] = 0.75f;
+    a->focus_levels[2] = 0.5f;
+    a->focus_levels[3] = 0.25f;
+}
+
+void attention_run(void* state) {
+    AttentionState* a = (AttentionState*)state;
+    if (!a) return;
+
+    a->current_attention_span *= a->attention_decay;
+    if (a->current_attention_span < 0.2f) a->current_attention_span = 0.2f;
+
+    for (int i = 0; i < a->item_count; i++) {
+        attention_compute_salience(a, i);
+        if (a->current_focus >= 0 && i != a->current_focus) {
+            a->items[i].salience -= a->inhibition_factor;
+        }
+    }
+
+    if (a->current_focus >= 0 && a->current_focus < a->item_count) {
+        a->items[a->current_focus].focus_count++;
+        a->items[a->current_focus].last_focused = time(NULL);
+    }
+
+    if (rand() % 100 < 10) {
+        attention_select_next(a);
+    }
+}
+
+void attention_cleanup(void* state) {
+    AttentionState* a = (AttentionState*)state;
+    if (a) {
+        printf("[Attention] Total items tracked: %d, Focus shifts: %d\n",
+               a->item_count, a->total_shifts);
+    }
+}
+
+int attention_focus(AttentionState* a, const char* target, float priority) {
+    if (!a || !target) return -1;
+
+    for (int i = 0; i < a->item_count; i++) {
+        if (strcmp(a->items[i].target, target) == 0) {
+            a->current_focus = i;
+            a->items[i].priority = priority;
+            a->items[i].relevance = priority;
+            a->items[i].last_focused = time(NULL);
+            a->total_shifts++;
+            attention_compute_salience(a, i);
+            return i;
+        }
+    }
+
+    if (a->item_count >= MAX_ATTENTION_ITEMS) return -1;
+
+    AttentionItem* item = &a->items[a->item_count++];
+    safe_strcpy(item->target, target, sizeof(item->target));
+    item->priority = priority;
+    item->salience = priority;
+    item->novelty = 0.5f;
+    item->relevance = priority;
+    item->urgency = 0.3f;
+    item->last_focused = time(NULL);
+    item->focus_count = 0;
+    item->mode = ATTN_TOP_DOWN;
+
+    a->current_focus = a->item_count - 1;
+    a->current_attention_span = 1.0f;
+    a->total_shifts++;
+    attention_compute_salience(a, a->current_focus);
+    return a->current_focus;
+}
+
+int attention_shift(AttentionState* a, const char* new_target) {
+    if (!a || !new_target) return -1;
+
+    for (int i = 0; i < a->item_count; i++) {
+        if (strcmp(a->items[i].target, new_target) == 0) {
+            a->current_focus = i;
+            a->current_attention_span = a->focus_levels[0];
+            a->total_shifts++;
+            return 0;
+        }
+    }
+    return attention_focus(a, new_target, 0.5f);
+}
+
+void attention_degrade(AttentionState* a, float amount) {
+    if (!a) return;
+    a->current_attention_span -= amount;
+    if (a->current_attention_span < 0.0f) a->current_attention_span = 0.0f;
+}
+
+float attention_get_current(AttentionState* a) {
+    if (!a) return 0.0f;
+    return a->current_attention_span;
+}
+
+void attention_compute_salience(AttentionState* a, int index) {
+    if (!a || index < 0 || index >= a->item_count) return;
+    AttentionItem* item = &a->items[index];
+    item->salience = SALIENCE_NOVELTY_WEIGHT * item->novelty +
+                     SALIENCE_RELEVANCE_WEIGHT * item->relevance +
+                     SALIENCE_URGENCY_WEIGHT * item->urgency;
+    item->salience = fminf(1.0f, fmaxf(0.0f, item->salience));
+}
+
+int attention_get_spotlight(AttentionState* a, const char** out_targets, int max_targets) {
+    if (!a || !out_targets || max_targets <= 0) return 0;
+    int count = 0;
+    for (int i = 0; i < a->item_count && count < max_targets; i++) {
+        if (a->items[i].salience >= SPOTLIGHT_THRESHOLD) {
+            out_targets[count++] = a->items[i].target;
+        }
+    }
+    return count;
+}
+
+void attention_top_down(AttentionState* a, const char* goal, float strength) {
+    if (!a || !goal) return;
+    for (int i = 0; i < a->item_count; i++) {
+        if (strstr(a->items[i].target, goal) || strcmp(a->items[i].target, goal) == 0) {
+            a->items[i].relevance = fminf(1.0f, a->items[i].relevance + strength);
+            a->items[i].mode = ATTN_TOP_DOWN;
+            attention_compute_salience(a, i);
+        }
+    }
+}
+
+void attention_bottom_up(AttentionState* a, const char* stimulus, float novelty, float urgency) {
+    if (!a || !stimulus) return;
+    int idx = attention_focus(a, stimulus, 0.3f);
+    if (idx >= 0) {
+        a->items[idx].novelty = fminf(1.0f, a->items[idx].novelty + novelty);
+        a->items[idx].urgency = fminf(1.0f, a->items[idx].urgency + urgency);
+        a->items[idx].mode = ATTN_BOTTOM_UP;
+        attention_compute_salience(a, idx);
+    }
+}
+
+int attention_select_next(AttentionState* a) {
+    if (!a || a->item_count == 0) return -1;
+    int best = 0;
+    for (int i = 1; i < a->item_count; i++) {
+        if (a->items[i].salience > a->items[best].salience) {
+            best = i;
+        }
+    }
+    if (best != a->current_focus && a->items[best].salience > SPOTLIGHT_THRESHOLD) {
+        a->current_focus = best;
+        a->current_attention_span = 1.0f;
+        a->total_shifts++;
+        return best;
+    }
+    return a->current_focus;
+}
+
+AttentionState* attention_module_state(void) {
+    return &attention_state;
+}
+
+Module* attention_module(void) {
+    static Module m = {0};
+    if (!m.name[0]) {
+        module_create(&m, "attention", &attention_state, attention_init, attention_run, attention_cleanup);
+    }
+    return &m;
+}
