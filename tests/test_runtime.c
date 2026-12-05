@@ -7,7 +7,7 @@ static PortManager manager;
 
 int main(void) {
     port_manager_init(&manager);
-    int sender = port_create(&manager, "sender");
+    assert(port_wait(&manager, -1, NULL, 5) == -1);\n    int sender = port_create(&manager, "sender");
     int receiver = port_create(&manager, "receiver");
     assert(sender == 0);
     assert(receiver == 1);
