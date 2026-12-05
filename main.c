@@ -14,6 +14,7 @@
 #include "language.h"
 #include "knowledge.h"
 #include "memory.h"
+#include "model_provider.h"
 #include "cognition.h"
 #include "meta.h"
 #include "attention.h"
@@ -81,6 +82,7 @@ static void run_interactive(void) {
                 printf("       quit           - Exit the chat\n");
                 printf("       stats          - Show cognitive statistics\n");
                 printf("       microstats     - Show microkernel statistics\n");
+                printf("       model          - Show active language model provider\n");
                 printf("       know           - Show what I learned\n");
                 printf("       teach: <x> = <y> - Learn new response\n");
                 printf("       memory         - Show persistent memory contents\n");
@@ -144,6 +146,11 @@ static void run_interactive(void) {
                 continue;
             }
             
+            if (strcmp(io->input, "model") == 0) {
+                printf("[AGI] Language model provider: %s\n", agi_model_provider_id());
+                continue;
+            }
+
             if (strcmp(io->input, "goals") == 0) {
                 printf("[AGI] Current goals:\n");
                 for (int i = 0; i < cog->goal_count; i++) {
