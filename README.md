@@ -13,6 +13,18 @@ The supported build is a prototype. It stores subject-predicate-object triples, 
 
 Many source files are experiments. Their presence does not imply that they are production-ready, tested, or part of supported behavior. See the [module maturity policy](docs/MODULE_CONTRACT.md).
 
+### Verified prototype capabilities
+
+The current prototype now has several end-to-end behaviors that are exercised in CI:
+
+- A microkernel with synchronized per-port queues, global event waiting, interruptible shutdown, explicit port capacity, and registration failure reporting.
+- A tested knowledge-graph store and persistence core.
+- An interactive exact-match teaching path: teach: condition = response stores a rule that the language layer can apply to a later matching input.
+- A long-term memory store that records cognition-cycle observations, supports retrieval and inspection, and persists across restarts.
+- Explicit save/load reporting for knowledge, long-term memory, working memory, episodic memory, and counterfactual state.
+
+The teaching mechanism is a bounded rule lookup, not open-ended machine learning. The memory system is a bounded local store, not a complete autobiographical or semantic memory architecture. The broader cognition modules remain experimental.
+
 ## Architectural direction
 
 The intended direction is a neutral, modular system whose capabilities can be independently validated, replaced, and improved through reproducible experiments. The system should distinguish observed evidence from inference, keep provenance for important claims, contain module failures, and make changes reviewable and reversible.
@@ -48,7 +60,7 @@ build.bat
 agi.exe -i
 ```
 
-The Windows build script targets Visual Studio 2022. Platform support should be treated as verified only for the configurations exercised by CI or documented local test runs.
+The Windows build script locates an installed Visual Studio C++ toolchain through `vswhere`. CI builds the application with MSVC. POSIX CI additionally runs startup/interactive smoke checks, component tests, and AddressSanitizer/UndefinedBehaviorSanitizer tests; Windows runtime behavior still needs dedicated execution tests.
 
 ## Layout
 
@@ -59,6 +71,7 @@ The Windows build script targets Visual Studio 2022. Platform support should be 
 - `reasoning.c` / `reasoning.h` — reasoning modules.
 - `cognition.c`, `memory*.c`, `attention*.c`, `language.c`, `module_registry.c`, and related files — experimental cognitive and orchestration modules.
 - `tests/test_knowledge_graph.c` — knowledge-graph and persistence tests.
+- `tests/test_runtime.c`, `tests/test_microkernel.c`, and `tests/test_memory.c` — runtime concurrency, dispatch, and memory contract tests.
 - `experiments/legacy-remote/` — earlier unsupported boilerplate modules kept for reference; they are not part of the supported build.
 
 ## Development principles
