@@ -686,7 +686,7 @@ static void* module_registry_lookup_state(const char* name) {
     } \
 } while(0)
 
-void module_registry_register_all(void) {
+int module_registry_register_all(void) {
     MicrokernelModule mod = {0};
     int registration_failures = 0;
     const int declared_count = (int)(sizeof(module_port_names) / sizeof(module_port_names[0]));
@@ -704,8 +704,10 @@ void module_registry_register_all(void) {
         }
     }
 
+    int registered_count = microkernel_module_count();
     printf("[ModuleRegistry] Registered %d of %d modules (%d failures).\n",
-           microkernel_module_count(), declared_count, registration_failures);
+           registered_count, declared_count, registration_failures);
+    return registration_failures + (declared_count - registered_count);
 }
 
 void module_registry_init_by_name(const char* name) {
