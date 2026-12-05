@@ -33,5 +33,5 @@ tests/test_memory: tests/test_memory.c memory.c memory.h module.c module.h conte
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_memory.c memory.c module.c context.c -o $@ $(LDLIBS)
 
 clean:
-	rm -f $(TARGET) $(TEST_BINS) state.kb ltm.dat agi_log.txt knowledge.dat wm.dat episodes.dat counterfactuals.dat
+	rm -f $(TARGET) $(TEST_BINS) state.kb ltm.dat agi_log.txt knowledge.dat memory.dat wm.dat episodes.dat counterfactuals.dat
 	rm -rf build
