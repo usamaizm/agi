@@ -29,6 +29,8 @@ int main(void) {
     /* The global wait handle must also retain an early notification. */
     assert(port_send(&manager, sender, receiver, payload, sizeof(payload), MSG_BROADCAST) == 0);
     assert(port_wait(&manager, -1, NULL, 100) == 0);
+    assert(port_receive(&manager, receiver, &message) == 0);
+    assert(message.type == MSG_BROADCAST);
 
     assert(port_send(&manager, sender, receiver, NULL, 1, MSG_REQUEST) == -1);
     assert(port_send(&manager, sender, receiver, payload, MAX_MESSAGE_SIZE + 1, MSG_REQUEST) == -1);
