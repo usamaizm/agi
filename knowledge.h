@@ -63,6 +63,7 @@ typedef struct {
 void knowledge_init(void* state);
 void knowledge_run(void* state);
 void knowledge_cleanup(void* state);
+int knowledge_load(KnowledgeState* k);
 
 void knowledge_add(KnowledgeState* k, const char* fact, int source_module);
 int knowledge_save(KnowledgeState* k);
