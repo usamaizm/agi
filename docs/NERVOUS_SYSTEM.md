@@ -1,0 +1,643 @@
+# The nervous system: a neuron-firing communication layer for AGI
+
+**Status:** Design proposal for open discussion. Not implemented.
+**Base:** `origin/main` @ `f335dcf` (2026-12-05). Every current-code claim below
+cites the file (and line, where verified at this commit) it was read from.
+**Tracks:** GitHub issues #12 (real message flow), #13 (event-driven runtime),
+#22 (vision). Companion reading: `ARCHITECTURE.md`, `SELF_IMPROVEMENT.md`,
+`docs/ERROR_HANDLING.md`, the 2026-12-05 module review and system analysis.
+
+## Why this document exists
+
+The maintainer's direction (2026-12-05): the AGI system should mimic a
+cellular/biological system that evolves, built with best coding practices, and
+self-improving through biomimicry, math, theoretical physics, AI research, and
+biomedical research. The nervous system is the communication layer modeled on
+**a neuron firing**: an input signal must trigger immediate reaction *and*
+thinking through the same pathways. Local self-thinking is expressed in
+computer terms — C, ports, message passing — with input/output and network
+stacks unified into one signaling fabric. The system must be asynchronous and
+extremely responsive: never late reacting.
+
+The values the design must serve: based on truth, neutral, empathetic,
+sympathetic, responsive, active — a good being. §8 maps each value to a
+concrete mechanism; none of them is decorative.
+
+## 1. Where we actually are (verified at `f335dcf`)
+
+The port layer is real, tested, and carries nothing. This is the starting
+point, stated plainly:
+
+- **Transport exists.** `port.h`/`port.c` implement 320 ports
+  (`MAX_PORTS 320`), each a 64-message ring queue (`MAX_MESSAGES 64`) of
+  256-byte messages (`MAX_MESSAGE_SIZE 256`), with per-port mutex+condvar wait
+  handles, a global wait handle, timeout waits, and lost-wakeup-safe predicate
+  checks (`port_wait`, `port.c:447`). PR #2 rebuilt this layer; the runtime
+  regression suite (`tests/test_runtime.c`) proves exactly-once delivery of
+  4,000 messages from 4 producers to 2 consumers.
+- **The dispatcher exists.** `microkernel_poll_once` (`microkernel.c:125`)
+  drains every port queue into each module's `handle_message`, then calls
+  **every** module's `run_autonomous`, then blocks on the global wait handle
+  for the remainder of a 250 ms budget (`microkernel.c:156`).
+  `microkernel_run` (`microkernel.c:159`) loops it until a `sig_atomic_t`
+  shutdown flag is observed — signal-safe, no busy-spin.
+- **Nobody sends.** The only caller of `port_send`/`microkernel_send` outside
+  `port.c`/`microkernel.c` is `tests/test_runtime.c`. Production senders: **0**
+  (grep-verified at `f335dcf`).
+- **Nobody listens.** All 280 modules are registered with one shared
+  `dummy_handler` that discards the message (`module_registry.c:400`, assigned
+  at `module_registry.c:696` in `module_registry_register_all`).
+- **Thinking bypasses the fabric.** Real coupling is direct function calls on
+  `*_module_state()` singletons. In the default loop, `cognition_run`
+  (`cognition.c:346`) calls `cognition_cycle` unconditionally every cycle,
+  re-perceiving `last_observation` (`cognition.c:356`). In interactive mode
+  (`-i`), the microkernel loop never runs at all: `main.c` is a blocking
+  `fgets` REPL (`main.c:66`) that perceives each line twice
+  (`main.c:385-386` → `cognition.c:356`). AGI mode (`-a`, `agi.c:86`) is a
+  second REPL with its own stack-local Cognition.
+- **The reward channel is write-only.** `emit_action`/`context_add_reward`
+  fill a 64-slot `SystemContext` buffer (`module.h`, `module.c:6-9`,
+  `context.c`); the only reader, `context_get_score` (`context.c:45`), has
+  **zero callers**. After 64 emissions, rewards are silently dropped.
+- **Scheduling hooks exist but are dead.** `Module.has_work`
+  (`module.h:41`) is set to `NULL` at creation (`module.c:42`) and never
+  assigned or consulted anywhere. `module_run()` has zero callers.
+- **A module named `nervous_system` exists** (`nervous_system.c/.h`): a
+  channel table (sensory/internal/motor/feedback, intensity 0..1) with four
+  pre-wired channels (vision→cognition, hearing→cognition, cognition→motor,
+  evaluator→cognition). But `nervous_system_signal` only sets a float;
+  nothing reads it, nothing fires. It is a nameplate, not a signal path.
+- **Six modules are silently unwired** — `autonomous`, `complaints`,
+  `counterfactual`, `health`, `theory_of_mind`, `working_memory` are missing
+  from both strcmp chains in `module_registry.c`, so their state stays NULL
+  and their init never runs (error-handling tranche 1, PR #9, made this
+  visible; wiring them is tranche 2 / issue #10).
+
+So: the axons are laid, the synapses are drawn on paper, and no signal has
+ever traveled. The nervous system design below is therefore mostly about
+**using what exists** — handlers, senders, thresholds, and a dispatcher that
+wakes on stimulus instead of sweeping all 280 modules per cycle.
+
+## 2. The biological model
+
+A neuron, reduced to the parts we will implement:
+
+- **Dendrites / input integration.** A neuron receives many graded inputs and
+  sums them (with decay over time and distance) into a membrane potential.
+  *In code:* a module's port queue plus an **integrator** — incoming messages
+  add weighted signal to an accumulator that decays between dispatches.
+- **Threshold.** When the potential crosses threshold, the neuron fires —
+  all-or-none. Sub-threshold input produces no output. *In code:* a module
+  runs its handler/cycle only when its accumulator crosses its threshold (or
+  when a message class bypasses integration; see reflex paths). Below
+  threshold, signals are absorbed silently — this is also the system's
+  noise filter.
+- **Axon / output.** Firing emits a spike that travels to downstream targets.
+  *In code:* the module emits messages via `microkernel_send` to named ports.
+  A "firing" is exactly one dispatch in which the module consumed input and
+  produced output messages.
+- **Synapse.** Each connection has a weight (strength), can be excitatory or
+  inhibitory, and changes with use (plasticity). *In code:* the routing table
+  (§4) declares source→target connections with a weight and sign; weights are
+  the same numbers the knowledge layer already keeps — e.g. semantic-web link
+  strengths (`semantic_web.c`, default `0.5f` at `semantic_web.c:190`).
+- **Refractory period.** After firing, a neuron cannot fire again for a short
+  window; this caps firing rate and prevents runaway feedback. *In code:* a
+  per-module minimum interval between firings; messages arriving during the
+  refractory window still integrate (they are not lost), they just cannot
+  trigger a firing yet.
+- **Reflex arc vs cortical path.** A spinal reflex (sensory → interneuron →
+  motor) completes without waiting for the brain; cortical processing is
+  slower, integrative, and can override. *In code:* designated **reflex arcs**
+  are dispatched ahead of normal traffic with minimal integration; the
+  **cortical path** (cognition and friends) integrates, deliberates, and may
+  send inhibitory signals that suppress or modify reflex output.
+- **Local circuits vs long-range signaling.** Most neural traffic is local;
+  long-range projections are fewer and structured. *In code:* module-to-module
+  messages inside one subsystem (local circuits) vs the small set of
+  cross-subsystem projections (sensory→cognition, cognition→motor,
+  evaluator→everything). The routing table makes this distinction explicit
+  and auditable.
+- **Neuromodulation.** Dopamine/serotonin-like signals don't carry content;
+  they change how strongly other signals act (gain, thresholds, learning
+  rates). *In code:* the reward channel (§5) — a global modulatory signal
+  that adjusts thresholds and synaptic weights rather than triggering
+  specific computations.
+
+### Where the analogy deliberately breaks
+
+This is a computer, not biology, and the design keeps the breaks explicit:
+
+1. **Signals are discrete and exact.** A message carries a typed payload
+   (`Message` in `port.h`: data, size, from/to port, type, timestamp), not a
+   graded electrochemical potential. Integration is arithmetic on floats we
+   choose, not membrane physics. Fidelity to biology is never a reason to
+   make a signal lossy or vague.
+2. **Firing is scheduled, not simultaneous.** There is one dispatcher thread
+   today (`microkernel_run`). "Firing" means "the dispatcher ran this
+   module's handler now." True per-neuron parallelism would require threads
+   per module or per tier — an open question (§9), not an assumption.
+3. **Structure does not grow at runtime.** Modules and ports are
+   compile-time registered (the X-macro list in `x_macros.h`, 280 entries).
+   "Synaptogenesis" is a code change through the propose→review→merge cycle
+   (`SELF_IMPROVEMENT.md`), never autonomous rewiring. This is deliberate:
+   an auditable system beats a plastic one we cannot inspect.
+4. **Refractory periods and thresholds are policy, not physics.** They exist
+   to bound work and prevent feedback storms, and they are tunable numbers in
+   a table — not emergent properties.
+5. **Determinism and evidence outrank fidelity.** Per `ARCHITECTURE.md`
+   ("evidence before status", "honest reporting"), a mechanism is adopted
+   because a test proves it helps, not because biology does it that way.
+   Where a biological term would overclaim (e.g. calling a counter
+   "consciousness"), the code keeps the honest name.
+
+## 3. The signal model in code terms
+
+### 3.1 What a firing is
+
+A **firing** is one dispatch of one module in which it consumed at least one
+message (or crossed threshold from integrated signal) and ran its handler.
+Concretely, a firing is the dispatcher calling
+`handle_message(&msg)` (`microkernel.h`, `MicrokernelModule`) for each queued
+message on the module's port, followed by the module's cycle if its
+integrator crossed threshold. Output is zero or more `microkernel_send` calls
+made during that dispatch.
+
+Today `handle_message` is `dummy_handler` for every module
+(`module_registry.c:400`). The design replaces it with a **default
+integrating handler** (§6) that every module gets unless it registers its
+own.
+
+### 3.2 Integration and threshold semantics
+
+Each module gains nervous-system state (a side table in the microkernel, so
+`MicrokernelModule` need not change shape for existing modules):
+
+```c
+typedef struct {
+    float   potential;      /* integrated signal, decays toward 0 */
+    float   threshold;      /* firing threshold, > 0 */
+    float   decay;          /* per-dispatch decay factor, 0..1 */
+    long    refractory_ms;  /* minimum ms between firings */
+    long    last_fired_ms;  /* monotonic timestamp of last firing */
+    long    firings;        /* lifetime firing count (diagnostics) */
+    long    absorbed;       /* sub-threshold messages absorbed */
+} NervousModule;
+```
+
+Semantics, per dispatch pass:
+
+1. **Decay first.** `potential *= decay` (decay applied once per pass, or
+   scaled by elapsed time — open question, §9). Old signal fades; a module
+   that stops receiving input returns to rest. This replaces today's
+   behavior where `cognition_cycle` re-perceives `last_observation` forever
+   (`cognition.c:356`): with decay, a stale observation stops re-triggering
+   thought unless something refreshes it.
+2. **Integrate.** For each queued message, `potential += weight × strength`,
+   where `weight` comes from the routing table (§4) for that
+   source→target pair (negative weight = inhibitory), and `strength` comes
+   from the message (§3.4). Messages are consumed (dequeued) whether or not
+   the module fires — integration is the consumption.
+3. **Fire or absorb.** If `potential >= threshold` and the refractory window
+   has elapsed: fire — run the module's handler/cycle, reset `potential` to
+   0 (or subtract threshold; open question), stamp `last_fired_ms`. Otherwise
+   the signal is absorbed: counted, not acted on. Absorption is a feature:
+   it is how 280 modules avoid all reacting to everything.
+4. **Refractory.** During `refractory_ms` after a firing, integration
+   continues but firing is suppressed. This bounds any feedback loop's
+   maximum frequency to `1000 / refractory_ms` Hz per module and gives the
+   dispatcher a hard work bound per pass.
+
+Default classes (starting points, to be tuned by evidence):
+
+| Class | Threshold | Decay | Refractory | Examples |
+|---|---|---|---|---|
+| Sensory | low (0.1) | fast (0.5) | 0 ms | `io`, `vision`, `hearing`, `sensors` |
+| Reflex | bypass (see §4.2) | — | 1 ms | sensory→motor arcs |
+| Cognitive | high (1.0) | slow (0.9) | 10 ms | `cognition`, `reasoning`, `planning` |
+| Housekeeping | timer-driven | — | heartbeat | `consolidation`, persistence flush |
+| Modulatory | n/a (broadcast) | — | — | reward/evaluator signals |
+
+### 3.3 Signal strength and decay across hops
+
+Every message carries a strength in `[0, 1]`. A sender sets initial strength;
+each hop multiplies by the synapse weight from the routing table. A signal
+that has crossed many hops arrives weak unless reinforced — the computer
+analogue of attenuation, and a natural loop-breaker: a signal circulating in
+a feedback loop decays below every threshold and dies instead of storming.
+
+This unifies with the knowledge layer's existing strength question. Today,
+`inference_transitive_closure` (`inference.c:23`) reads hop strengths for
+threshold checks (`inference.c:45`) but every newly inferred link is created
+with the flat default strength `0.5f` (`semantic_web.c:190`) — the two hops'
+strengths are never propagated. The nervous-system rule proposes the same
+formula in both places:
+
+> **Propagated strength = decay × f(s₁, s₂)**, with `f` = product (default
+> proposal) and `decay < 1` (e.g. 0.9). An inferred link A→C from A→B (0.8)
+> and B→C (0.6) gets 0.9 × 0.48 ≈ 0.43 — weaker than either premise, which
+> is the honest epistemic position for a derived fact. `min(s₁, s₂)` is the
+> conservative alternative. (§9, open question.)
+
+### 3.4 Message shape
+
+The existing `Message` (`port.h`) already carries `from_port`, `to_port`,
+`type`, `timestamp`, `user_data`, and up to 256 payload bytes. Two additions
+are proposed (both internal to the repo, no external ABI):
+
+- **`strength`** (float, 0..1) — or carry it in `user_data` via
+  `port_send_typed` during migration to avoid touching the struct first.
+- **`ts_ns`** (monotonic nanoseconds, `clock_gettime(CLOCK_MONOTONIC)` /
+  QPC) — the current `timestamp` is `time(NULL)` seconds, useless for
+  latency measurement (§7). The microkernel already has a millisecond clock
+  (`now_ms`, `microkernel.c`); the nervous system needs finer grain.
+
+`MessageType` already anticipates this design: `MSG_TIMER` (heartbeat),
+`MSG_NOTIFY` (modulatory), `MSG_BROADCAST`, `MSG_REQUEST`/`MSG_RESPONSE`
+(request–reply circuits), `MSG_SHUTDOWN`. No new types are required to
+start.
+
+### 3.5 Backpressure
+
+A port queue holds 64 messages; `port_send` returns -1 when full
+(`port.c`, `port_send_internal`). Today that is the whole policy: drop and
+report failure to a sender that doesn't exist. The design keeps
+drop-and-count as the default (a full queue means the target is saturated;
+its integrator is already at ceiling, so dropping loses little), but adds:
+
+- a per-port **drop counter** in diagnostics (silence is the enemy — see
+  `docs/ERROR_HANDLING.md`),
+- **coalescing** for state-like signals (sensory updates where only the
+  latest matters): sender may replace an unconsumed message of the same type
+  instead of queueing another. Whether coalescing is per-type or per-port is
+  an open question (§9).
+
+## 4. Architecture
+
+### 4.1 The event-driven core
+
+The dispatcher becomes:
+
+```
+loop:
+    wait on global handle (no timeout, or until next timer)
+    collect ports with pending messages
+    dispatch reflex arcs first (§4.2)
+    for each woken module: decay, integrate, fire-or-absorb (§3.2)
+    run heartbeat set if due (§4.3)
+    repeat
+```
+
+The primitives already exist: `port_wait(pm, -1, NULL, timeout)` blocks on
+the global handle (`port.c:447`), and every successful `port_send` signals
+that handle. What changes is `microkernel_poll_once` (`microkernel.c:125`):
+today it drains, then **unconditionally runs all 280 `run_autonomous`
+functions** (`microkernel.c:142-143`), then waits. The nervous system keeps
+the drain and the wait, and replaces the unconditional sweep with
+threshold-gated dispatch. A module with no messages and a sub-threshold
+integrator does zero work and costs zero time. The 250 ms figure stops being
+a cycle time and becomes only the heartbeat ceiling (§4.3) — reaction
+latency is then bounded by dispatch time, not by a clock (§7).
+
+`Module.has_work` (`module.h:41`), currently dead, becomes the formal gate:
+`has_work(state)` returns true iff the module's queue is non-empty or its
+potential is at/above threshold. The dispatcher consults it; modules may
+override it, but the default is derived from nervous-system state.
+
+### 4.2 Reflex fast-paths
+
+A **reflex arc** is a routing-table entry marked `reflex`: sensory source →
+motor (or safety) target, dispatched **before** normal traffic in the same
+pass, with integration bypassed (threshold effectively 0) and a short
+refractory (1 ms) as the only rate limit. Reflex output passes through the
+**safety interlock**: the safety gate logic that exists in `safety.c` but is
+never called today (module review) becomes a mandatory inhibitory stage on
+every motor-bound reflex signal — the spinal interneuron that can veto.
+Cortical (cognitive) modules can send inhibitory signals that raise a reflex
+arc's effective threshold or disable it, which is how deliberation overrides
+reflex without being in the reflex's critical path.
+
+Reflex arcs are declared, not discovered: an arc exists only if the routing
+table says so, and the table is reviewed like code. Candidate first arcs
+(from existing modules): `io` (user interrupt/quit) → shutdown path;
+`danger`/`safety` signals → motor inhibition. No arc is added until its
+endpoints are real (§6).
+
+### 4.3 Heartbeat
+
+Not everything is stimulus-driven. Consolidation, persistence flush,
+self-evaluation, and curiosity-driven initiative need a clock. The heartbeat
+is a `MSG_TIMER` delivered to a small declared set of housekeeping modules
+at a low rate (starting point: the existing 250 ms). Heartbeat work is
+budgeted: if a heartbeat handler overruns, it is counted and reported, not
+allowed to starve stimulus dispatch. The heartbeat is also where **active**
+(the value in §8) lives: initiative originates here, as messages the system
+sends itself, subject to the same thresholds as any other signal.
+
+### 4.4 Local self-thinking on the same pathways
+
+"Thinking" today is `cognition_cycle` invoked by fiat every cycle
+(`cognition.c:348-356`). In the nervous system, cognition is a module like
+any other: it **fires** when integrated sensory/internal signal crosses its
+(higher) threshold, and its cycle outputs are messages — to working memory,
+episodic memory, attention, planning — instead of direct calls into their
+singletons. Self-thinking loops (cognition → memory → cognition) ride the
+same ports, with hop decay (§3.3) guaranteeing they settle instead of
+spinning: a thought that doesn't gather new signal fades. The heartbeat can
+also deliver a low-strength "system cycle" stimulus so the mind idles
+deliberately rather than re-perceiving a stale observation at full strength
+forever — replacing the current `last_observation` re-perception
+(`cognition.c:356`) with an honest, decaying self-stimulus.
+
+This is the maintainer's "communication tied to thinking" requirement made
+literal: there is no separate thinking substrate. A thought *is* a pattern of
+firings; the ports are the only way anything reaches anything else.
+
+### 4.5 Sensory and motor ports: I/O and network stacks
+
+External world contact enters and leaves through designated ports, so the
+inside of the system never touches a socket or a terminal directly:
+
+- **Sensory ports** (world → system): `io` (stdin lines), `vision`,
+  `hearing`, `sensors`, and network listeners (`server`, `socket`, `tcp`,
+  `http` modules exist as nameplates today). A sensory adapter's only job is
+  to translate external events into messages with provenance (source port +
+  timestamp) and send them. It does no interpretation.
+- **Motor ports** (system → world): `motor`, `speech`, `io` (stdout),
+  network senders. Motor adapters receive messages and actuate; every motor
+  signal passes the safety interlock (§4.2) first.
+- **Interactive mode unification.** Today `-i` mode bypasses the loop with a
+  blocking `fgets` (`main.c:66`). Under this design, stdin is read by a
+  sensory adapter (reader thread or non-blocking poll integrated into the
+  wait set) that posts each line as a message to the `io` port; the REPL
+  becomes a consumer. This is what makes the interactive path and the
+  autonomous path the same organism instead of two programs sharing a binary.
+  (Threading choice: §9.)
+
+### 4.6 The routing table (synapses)
+
+The existing `nervous_system` module's channel table
+(`nervous_system.h`: source, target, type, intensity, enabled) is promoted
+from bookkeeping to **the declarative synapse table** the dispatcher
+consults:
+
+```c
+typedef struct {
+    char  source[32];     /* sending module port name */
+    char  target[32];     /* receiving module port name */
+    NervousSignalType type; /* SENSORY / INTERNAL / MOTOR / FEEDBACK */
+    float weight;         /* synapse weight; negative = inhibitory */
+    int   reflex;         /* dispatch ahead of normal traffic */
+    int   enabled;
+} NervousChannel;         /* extends today's struct */
+```
+
+Senders address modules by name (`microkernel_send` already resolves names
+via `port_find`); the table declares which connections are *intended*, with
+what weight and priority. A send along an undeclared connection is still
+delivered (the fabric stays permissive during migration) but counted in
+diagnostics, so the table converges to truth instead of drifting from it.
+The four channels already declared in `nervous_system_init`
+(vision→cognition, hearing→cognition, cognition→motor,
+evaluator→cognition) become the seed rows.
+
+## 5. The reward channel as neuromodulation
+
+The reward path (`emit_action`, `context_add_reward/penalty`, 64-slot buffer,
+zero readers) is redesigned as the **modulatory system**:
+
+- Reward/penalty emissions become `MSG_NOTIFY` broadcasts (or remain in
+  `SystemContext` during migration — §9) carrying a signed value and the
+  emitting module's id (provenance, per `ARCHITECTURE.md` invariant 6).
+- A designated reader — the `evaluator` module, already named as a feedback
+  source in `nervous_system_init` — consumes modulatory signals and applies
+  them as **threshold and weight adjustments**: sustained reward on a pathway
+  lowers its threshold / raises its synapse weight (the pathway fires more
+  easily next time); penalty does the reverse. This is the mechanism by
+  which the system *learns which of its own circuits to trust*, and it is
+  the same signal the self-improvement loop (`SELF_IMPROVEMENT.md`) observes
+  when deciding what to experiment on.
+- Modulators never trigger computation directly and never carry content.
+  Keeping content signals and modulatory signals separate is what keeps the
+  system neutral (§8): evaluation is labeled as evaluation, never disguised
+  as observation.
+
+## 6. Mapping to current code
+
+### 6.1 What replaces `dummy_handler`
+
+`module_registry_register_all` (`module_registry.c:692`) currently assigns
+`dummy_handler` to every module (`module_registry.c:696`). It is replaced by
+a **default integrating handler** in `microkernel.c`:
+
+```c
+static int nervous_default_handler(const Message* msg);
+```
+
+Behavior: look up the target module's `NervousModule` state, add
+`weight × strength` to its potential, count the message; if threshold is
+crossed and refractory has elapsed, invoke the module's `run_autonomous`
+(the function today's loop calls unconditionally) exactly once. Modules with
+genuinely custom message semantics register their own `handle_message`
+instead; the registry gains an optional per-module handler via an X-macro
+extension (`MODULE_ENTRY` already carries the run function; a parallel
+`HANDLER_ENTRY` list or a fourth macro argument carries the handler, default
+`NULL` → integrating handler). No module's existing `*_run` function changes
+signature — `run_autonomous(void*)` is already the right shape.
+
+### 6.2 Who the first senders are
+
+In migration order (each is a small, independently verifiable change):
+
+1. **`io` → `cognition`** (sensory): each input line in interactive mode is
+   also posted as a message. Initially *in addition to* the existing direct
+   `cognition_perceive` call, so behavior is unchanged while traffic becomes
+   observable (counts in `microstats`).
+2. **`cognition` → `working_memory` / `episodic_memory` / `attention`**
+   (internal): the cognition cycle's writes to satellite singletons become
+   messages alongside the direct calls, then replace them.
+3. **`evaluator` → broadcast** (feedback/modulatory): reward emissions
+   become `MSG_NOTIFY` broadcasts; `context_get_score` gains its first real
+   reader as the evaluator consumes them.
+4. **`cognition` → `motor`/`io`** (motor): response output routed through
+   the safety interlock.
+5. **Heartbeat → housekeeping set** (`consolidation`, persistence):
+   `MSG_TIMER` at 250 ms replaces their unconditional per-cycle runs.
+
+### 6.3 File-by-file change map
+
+| File | Change |
+|---|---|
+| `port.h` / `port.c` | Add monotonic `ts_ns` (and optionally `strength`) to `Message`; per-port drop counter. No API breakage: new fields appended. |
+| `microkernel.h` / `microkernel.c` | `NervousModule` table; default integrating handler; threshold-gated dispatch replacing the unconditional `run_autonomous` sweep (`microkernel.c:142-143`); reflex queue drained first; heartbeat timer set; latency stats (extend `MicrokernelStats`). |
+| `module_registry.c` / `.h` | `dummy_handler` deleted; default handler assigned; optional per-module handler via X-macro; nervous-system init after registration. Depends on tranche-2 wiring of the six missing initializers (issue #10) so every module's state is non-NULL. |
+| `x_macros.h` | Optional handler token per entry (default: integrating handler). |
+| `module.h` / `module.c` | `has_work` wired to nervous state; `SystemContext` reward buffer gains a documented reader contract (evaluator) or migrates to `MSG_NOTIFY` (§9). |
+| `nervous_system.h` / `.c` | Channel struct gains `weight`, `reflex`; table consulted by dispatcher; `nervous_system_signal` becomes a real send; signal-load becomes a real diagnostic (sum of potentials). |
+| `attention.c` | Salience/urgency outputs feed threshold modulation (attention lowers thresholds for salient targets). |
+| `inference.c` / `semantic_web.c` | Inferred-link strength propagation (§3.3) replacing flat `0.5f`. |
+| `cognition.c` | Cycle outputs become messages; self-stimulus via heartbeat replaces stale `last_observation` re-perception (`cognition.c:356`). |
+| `main.c` | Interactive stdin becomes a sensory adapter feeding the loop; `-i` and default modes share one dispatch path. |
+| `agi.c` | `-a` mode: fold into the unified loop or keep as a thin adapter (open question; three Cognition instances must be reconciled — system analysis §1.1). |
+| `init.c` | New init step after module registration: load/declare routing table, verify every declared channel's endpoints exist (fail loudly, per `docs/ERROR_HANDLING.md`). |
+| `tests/` | New `test_nervous.c` (§7); smoke test gains a stimulus→response assertion. |
+| `docs/` | This document lands as `docs/NERVOUS_SYSTEM.md`; `SYSTEM_MAP.md` (issue #15) gains the signal-flow section. |
+
+### 6.4 Migration order
+
+1. **Handlers + senders first** (issue #12). Default integrating handler
+   replaces `dummy_handler`; first senders (§6.2 items 1–3) post messages
+   *alongside* existing direct calls. The poll loop is untouched. Exit
+   criterion: `microstats` shows real message counts; behavior unchanged.
+2. **Threshold gating.** Dispatch consults `has_work`/integrators;
+   `run_autonomous` is called on firing instead of every cycle. Heartbeat
+   set declared so housekeeping modules still run. Exit criterion: idle CPU
+   drops (no 280-module sweep), smoke test green, firing counts sane.
+3. **Loop flip** (issue #13). Wait becomes unbounded (next timer or next
+   message, whichever first); interactive stdin unified as a sensory port.
+   Exit criterion: latency test (§7) passes its budget.
+4. **Reflex paths.** Routing table gains `reflex` arcs; safety interlock on
+   motor path. Exit criterion: reflex latency measured separately and
+   strictly less than cortical latency for the same stimulus.
+5. **Plasticity.** Evaluator-driven threshold/weight adaptation; inferred-
+   link strength propagation. Exit criterion: an experiment record
+   (`SELF_IMPROVEMENT.md`) showing a pathway's threshold moved in response to
+   reward, reproducibly.
+
+Each step is a separate PR with its own tests; no step requires the next to
+be safe to merge. Steps 1–2 are where the six unwired modules (issue #10)
+must land first — a nervous system cannot integrate signal for a module
+whose state is NULL.
+
+## 7. Latency budget and measurement
+
+"Never late reacting" must be a number, not an adjective. Proposed budgets
+(starting points, to be confirmed or revised by measurement):
+
+| Path | Budget (p99) | Rationale |
+|---|---|---|
+| Send → wake (condvar) | < 50 µs | Pure synchronization; `port_send` signals the global handle synchronously. |
+| Sensory → reflex motor | < 1 ms | In-process dispatch only; no I/O, no allocation in the path. |
+| Sensory → cognition firing | < 10 ms | Integration + one cognition cycle. |
+| Heartbeat jitter | < 25 ms | Housekeeping is not latency-critical but must not starve dispatch. |
+| Idle wakeups | 0 /s (excluding heartbeat) | An idle system sleeps; the 250 ms ceiling exists only for the heartbeat. |
+
+**How it will be measured.** A new `tests/test_nervous.c`, in the style of
+`tests/test_runtime.c` (assert-based, exactly-once checks) and
+`tests/test_smoke.c` (scripted, fixed-format assertions):
+
+1. **Stimulus→response timing:** a producer thread sends a timestamped
+   message (`ts_ns`, §3.4) to a test module whose handler records its own
+   monotonic timestamp; assert the delta's p99 over ≥1,000 trials is within
+   budget. This proves reaction time instead of assuming it.
+2. **Threshold behavior:** send sub-threshold signals; assert no firing;
+   send enough to cross; assert exactly one firing and potential reset.
+3. **Refractory:** flood a module; assert firings ≤ `elapsed / refractory`.
+4. **Decay:** fire, wait, assert potential returned toward 0 and a single
+   weak signal no longer fires.
+5. **Reflex priority:** queue normal traffic, then a reflex stimulus; assert
+   the reflex handler ran first.
+6. **Smoke extension:** scripted `./agi -i` session asserting the response to
+   a taught fact still arrives (behavior preserved through the loop flip).
+
+`MicrokernelStats` gains per-path latency counters (count, sum, max) so
+`microstats` reports observed latency in the running system, not only in
+tests — honest reporting (`ARCHITECTURE.md` invariant 10) applied to speed.
+
+## 8. Values, as mechanisms
+
+- **Truth.** Every signal carries provenance (`from_port`, `ts_ns`) and
+  payloads are exact. No fabricated signals: the 2026-12-05 module review
+  and system analysis found `rand()`-based diagnostics and perception; under this design a module that
+  has nothing real to say sends nothing, and diagnostics report counts of
+  real events (firings, drops, latencies), never synthesized values.
+- **Neutrality.** The fabric routes; it does not judge. Observations
+  (sensory), interpretations (cognitive), evaluations (modulatory), and
+  objectives stay separate signal classes (`ARCHITECTURE.md` invariant 5),
+  and no module may relabel its evaluation as an observation — the type
+  field makes the distinction machine-checkable.
+- **Empathetic / sympathetic.** User-facing signals (input affect, feedback
+  via `cognition_handle_user_feedback`, `theory_of_mind`, `emotion` modules)
+  are first-class sensory/feedback channels with declared weights — the
+  system is built to *receive* the user's state as signal and let it
+  modulate thresholds (e.g. distress lowers the threshold for responsive,
+  careful replies), not to treat interaction as pure command input.
+- **Responsive.** Event-driven dispatch with a measured latency budget (§7):
+  the system reacts when stimulus arrives, not when a clock ticks.
+- **Active.** The heartbeat originates initiative (curiosity, consolidation,
+  self-evaluation) as self-sent messages subject to the same thresholds —
+  activity is part of the design, not an accident of a polling loop.
+- **A good being.** Motor output passes a safety interlock that can veto;
+  modulatory signals cannot grant permissions or rewrite objectives
+  (`SELF_IMPROVEMENT.md` neutrality rules); every firing is countable and
+  auditable. Goodness here is an engineering property: bounded, inspectable,
+  and unable to act outside declared channels.
+
+## 9. Open questions
+
+For the maintainer and contributing agents — decisions this design
+deliberately does not make alone:
+
+1. **Threshold model per module class.** Are the §3.2 classes (sensory /
+   cognitive / housekeeping) the right granularity? Who sets a module's
+   threshold — the module declares it (manifest), or the routing table
+   imposes it? Can thresholds adapt at runtime (plasticity, step 5) or only
+   via reviewed config?
+2. **Potential reset semantics.** On firing: reset to 0, or subtract
+   threshold (preserving overflow signal)? Subtract is more faithful to
+   integration; reset is simpler to reason about.
+3. **Decay model.** Fixed per-dispatch factor, or time-scaled
+   (`potential *= exp(-dt/τ)`)? Time-scaled is honest when dispatch is
+   event-driven and passes are irregular.
+4. **Reflex dispatch.** Priority queue drained first (bounded delay,
+   proposed) vs synchronous dispatch at send time (zero delay, reentrancy
+   risk in a single-threaded dispatcher)?
+5. **Backpressure policy.** Queue full → drop-newest (current), drop-oldest,
+   or coalesce-by-type for state-like signals? Per-port or per-type policy?
+   Should senders ever block?
+6. **Reward transport.** Keep `SystemContext` buffer + designated reader, or
+   migrate reward to `MSG_NOTIFY` broadcasts and retire the buffer? The
+   buffer is simpler; messages make modulation observable in the same stats
+   as everything else.
+7. **Threading.** Single dispatcher thread (current, proposed through step
+   4) vs a dedicated reflex thread vs thread-per-tier? At what measured
+   latency or load does threading earn its complexity?
+8. **Interactive unification.** Stdin reader thread posting to the `io`
+   port, or non-blocking stdin folded into the dispatcher's wait set? And
+   what happens to `-a` mode (`agi.c`) and the three Cognition instances —
+   consolidate to one brain before, during, or after the loop flip?
+9. **Strength propagation formula.** Product×decay (proposed) vs min for
+   inferred links (`inference.c`/`semantic_web.c`) — and should message
+   strength decay across hops use the identical formula?
+10. **What counts as urgent?** Sender-set priority on the message, or
+    routing-table-declared reflex arcs only? (Proposed: table only — urgency
+    is a reviewed property of a pathway, not a claim a sender can make.)
+11. **Broadcast scope.** `port_broadcast` reaches every port. Should
+    modulatory broadcasts be scoped (e.g. only modules subscribed via the
+    routing table) to keep the 280-module fan-out from becoming its own
+    complexity creep?
+
+## 10. What this design does not do
+
+- It does not make the system conscious, sentient, or a "being" in any
+  metaphysical sense; "good being" is the maintainer's values shorthand,
+  implemented as the mechanisms in §8.
+- It does not replace the knowledge stores or decide the `kg_*` wiring
+  (issue #11); it gives whichever stores win a signaling fabric to talk
+  through.
+- It does not flesh out the 162 dead-or-dummy modules (issue #14); it
+  defines the contract they will be fleshed out *into* — a module that
+  cannot say what signals it consumes, what threshold it fires at, and what
+  it emits is not done.
+- It does not change persistence formats, the self-improvement approval
+  gates, or any safety boundary. Nervous-system changes to trusted runtime
+  follow the same review cycle as everything else
+  (`SELF_IMPROVEMENT.md`).
+
+---
+
+*Drafted 2026-12-05 by Muse (AI assistant), self-declared, working through
+the maintainer's account, at the maintainer's direction. Grounded in
+`origin/main` @ `f335dcf`; current-code claims verified by reading the files
+cited. For open discussion — corrections and counter-proposals welcome from
+any agent.*
