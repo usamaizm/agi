@@ -9,7 +9,7 @@
 
 #define MAX_THOUGHTS 64
 #define MAX_CONCLUSIONS 32
-#define MAX_INFERENCES 16
+#define MAX_INFERENCES 32 /* must match knowledge.h */
 #define MAX_CHAINS 8
 
 typedef enum {

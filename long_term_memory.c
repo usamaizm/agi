@@ -12,9 +12,14 @@ static int next_id = 1;
 void ltm_init(void) {
     FILE* f = fopen(LTM_FILE, "rb");
     if (!f) return;
-    fread(&next_id, sizeof(next_id), 1, f);
+    int file_next_id = 1;
     int count = 0;
-    fread(&count, sizeof(count), 1, f);
+    if (fread(&file_next_id, sizeof(file_next_id), 1, f) != 1 ||
+        fread(&count, sizeof(count), 1, f) != 1 || count < 0) {
+        fclose(f);
+        return;
+    }
+    next_id = file_next_id;
     for (int i = 0; i < count; i++) {
         uint32_t id, type;
         float score;

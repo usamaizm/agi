@@ -22,10 +22,15 @@ void x_macros_run(void* state) {
 
     int pos = 0;
     #define MODULE_ENTRY(ptok, runfn) do { \
-        int n = snprintf(xs->last_list + pos, sizeof(xs->last_list) - pos, \
-                         "  %-25s %s\n", #ptok, #runfn); \
-        if (n > 0) pos += n; \
-        if (pos >= (int)sizeof(xs->last_list)) break; \
+        if (pos < (int)sizeof(xs->last_list) - 1) { \
+            int n = snprintf(xs->last_list + pos, sizeof(xs->last_list) - pos, \
+                             "  %-25s %s\n", #ptok, #runfn); \
+            if (n > 0) { \
+                pos += n; \
+                if (pos >= (int)sizeof(xs->last_list)) \
+                    pos = (int)sizeof(xs->last_list) - 1; \
+            } \
+        } \
     } while(0);
     #include "x_macros.h"
     #undef MODULE_ENTRY
