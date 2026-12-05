@@ -161,7 +161,7 @@ static int valid_port_locked(const PortManager* pm, int port) {
 
 static int port_find_unlocked(PortManager* pm, const char* name) {
     for (int i = 0; i < pm->port_count; ++i) {
-        if (strcmp(pm->ports[i].name, name) == 0) return pm->ports[i].port_id;
+        if (pm->ports[i].port_id >= 0 && strcmp(pm->ports[i].name, name) == 0) return pm->ports[i].port_id;
     }
     return -1;
 }
@@ -205,32 +205,83 @@ void port_manager_destroy(PortManager* pm) {
 }
 
 int port_create(PortManager* pm, const char* name) {
-    if (!pm || !name || name[0] == '\0' || strlen(name) >= sizeof(pm->ports[0].name) || !pm->manager_lock_handle ||
-        !pm->global_wait_handle) return -1;
+    if (!pm || !name || name[0] == '\0' ||
+        strlen(name) >= sizeof(pm->ports[0].name) ||
+        !pm->manager_lock_handle || !pm->global_wait_handle) return -1;
 
     WaitHandle* manager_lock = (WaitHandle*)pm->manager_lock_handle;
     wait_handle_lock(manager_lock);
-    if (pm->port_count >= MAX_PORTS || port_find_unlocked(pm, name) >= 0) {
+    if (port_find_unlocked(pm, name) >= 0) {
         wait_handle_unlock(manager_lock);
         return -1;
     }
 
-    Port* port = &pm->ports[pm->port_count];
+    int slot = -1;
+    for (int i = 0; i < pm->port_count; ++i) {
+        if (pm->ports[i].port_id < 0) {
+            slot = i;
+            break;
+        }
+    }
+    if (slot < 0) {
+        if (pm->port_count >= MAX_PORTS) {
+            wait_handle_unlock(manager_lock);
+            return -1;
+        }
+        slot = pm->port_count++;
+    }
+
+    Port* port = &pm->ports[slot];
     if (!port->wait_handle) {
+        if (slot == pm->port_count - 1) --pm->port_count;
         wait_handle_unlock(manager_lock);
         return -1;
     }
-    port->port_id = pm->port_count;
+
+    WaitHandle* port_lock = (WaitHandle*)port->wait_handle;
+    wait_handle_lock(port_lock);
+    port->port_id = slot;
     strncpy(port->name, name, sizeof(port->name) - 1);
     port->name[sizeof(port->name) - 1] = '\0';
     port->queue_head = 0;
     port->queue_tail = 0;
     port->message_count = 0;
     port->has_waiters = 0;
-    ++pm->port_count;
-    int result = port->port_id;
+    port_lock->pending_signals = 0;
+    wait_handle_unlock(port_lock);
+
     wait_handle_unlock(manager_lock);
-    return result;
+    return slot;
+}
+
+int port_destroy(PortManager* pm, int port_id) {
+    if (!pm || !pm->manager_lock_handle) return -1;
+    WaitHandle* manager_lock = (WaitHandle*)pm->manager_lock_handle;
+    wait_handle_lock(manager_lock);
+    if (!valid_port_locked(pm, port_id)) {
+        wait_handle_unlock(manager_lock);
+        return -1;
+    }
+
+    Port* port = &pm->ports[port_id];
+    WaitHandle* port_lock = (WaitHandle*)port->wait_handle;
+    wait_handle_lock(port_lock);
+    port->port_id = -1;
+    port->name[0] = '\0';
+    port->queue_head = 0;
+    port->queue_tail = 0;
+    port->message_count = 0;
+    port_lock->pending_signals = 1;
+#ifdef _WIN32
+    WakeAllConditionVariable(&port_lock->cond);
+#else
+    pthread_cond_broadcast(&port_lock->cond);
+#endif
+    wait_handle_unlock(port_lock);
+    wait_handle_unlock(manager_lock);
+
+    wait_handle_signal(pm->global_wait_handle);
+    return 0;
 }
 
 int port_find(PortManager* pm, const char* name) {
@@ -259,7 +310,7 @@ static int port_send_internal(PortManager* pm, int from_port, int to_port,
 
     WaitHandle* port_lock = (WaitHandle*)port->wait_handle;
     wait_handle_lock(port_lock);
-    if (port->message_count >= MAX_MESSAGES) {
+    if (port->port_id != to_port || port->message_count >= MAX_MESSAGES) {
         wait_handle_unlock(port_lock);
         return -1;
     }
@@ -326,7 +377,7 @@ int port_receive(PortManager* pm, int port_id, Message* message) {
 
     WaitHandle* lock = (WaitHandle*)port->wait_handle;
     wait_handle_lock(lock);
-    int result = port_receive_locked(port, message);
+    int result = port->port_id == port_id ? port_receive_locked(port, message) : -1;
     wait_handle_unlock(lock);
     return result;
 }
@@ -345,7 +396,7 @@ int port_peek(PortManager* pm, int port_id, Message* message) {
     WaitHandle* lock = (WaitHandle*)port->wait_handle;
     wait_handle_lock(lock);
     int result = -1;
-    if (port->message_count > 0) {
+    if (port->port_id == port_id && port->message_count > 0) {
         *message = port->queue[port->queue_head];
         result = 0;
     }
@@ -366,7 +417,7 @@ int port_available(PortManager* pm, int port_id) {
 
     WaitHandle* lock = (WaitHandle*)port->wait_handle;
     wait_handle_lock(lock);
-    int count = port->message_count;
+    int count = port->port_id == port_id ? port->message_count : 0;
     wait_handle_unlock(lock);
     return count;
 }
@@ -384,10 +435,12 @@ void port_clear(PortManager* pm, int port_id) {
 
     WaitHandle* lock = (WaitHandle*)port->wait_handle;
     wait_handle_lock(lock);
-    port->queue_head = 0;
-    port->queue_tail = 0;
-    port->message_count = 0;
-    lock->pending_signals = 0;
+    if (port->port_id == port_id) {
+        port->queue_head = 0;
+        port->queue_tail = 0;
+        port->message_count = 0;
+        lock->pending_signals = 0;
+    }
     wait_handle_unlock(lock);
 }
 
@@ -421,13 +474,13 @@ int port_wait(PortManager* pm, int port_id, Message* message, long timeout_ms) {
 #endif
 
     wait_handle_lock(lock);
-    while (port->message_count == 0) {
+    while (port->port_id == port_id && port->message_count == 0) {
         if (wait_condition_locked(lock, timeout_ms, &deadline) != 0) {
             wait_handle_unlock(lock);
             return -1;
         }
     }
-    int result = port_receive_locked(port, message);
+    int result = port->port_id == port_id ? port_receive_locked(port, message) : -1;
     wait_handle_unlock(lock);
     return result;
 }
