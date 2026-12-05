@@ -1,0 +1,57 @@
+#include "memory.h"
+
+#include <assert.h>
+#include <math.h>
+#include <string.h>
+
+int main(void) {
+    MemoryState memory;
+    memory_init(NULL);
+    memory_init(&memory);
+
+    assert(!memory_store(NULL, "fact", MEMORY_STM, 0.5f));
+    assert(!memory_store(&memory, NULL, MEMORY_STM, 0.5f));
+    assert(!memory_store(&memory, "", MEMORY_STM, 0.5f));
+    assert(!memory_store(&memory, "bad type", (MemoryType)99, 0.5f));
+    assert(!memory_store(&memory, "nan", MEMORY_STM, NAN));
+
+    assert(memory_store(&memory, "the sky is blue", MEMORY_STM, 0.8f));
+    assert(memory.stm_count == 1 && memory.ltm_count == 0);
+    MemoryItem* item = memory_retrieve(&memory, "sky");
+    assert(item != NULL);
+    assert(strcmp(item->content, "the sky is blue") == 0);
+    assert(item->access_count == 1);
+    assert(memory_retrieve(&memory, NULL) == NULL);
+
+    /* Re-storing an existing item updates it rather than duplicating it. */
+    memory_update_time(&memory, 42);
+    assert(memory_store(&memory, "the sky is blue", MEMORY_LTM, 1.5f));
+    assert(memory.stm_count == 0 && memory.ltm_count == 1);
+    assert(memory.items[0].importance == 1.0f);
+    assert(memory.items[0].timestamp == 42);
+    assert(memory_retrieve(&memory, "the sky")->access_count == 2);
+
+    assert(memory_store(&memory, "short-term low importance", MEMORY_STM, 0.2f));
+    assert(memory_store(&memory, "short-term high importance", MEMORY_STM, 0.9f));
+    memory_consolidate(&memory);
+    assert(memory.stm_count == 1);
+    assert(memory.ltm_count == 2);
+
+    memory_forget(&memory, 0);
+    assert(memory.stm_count == 1 && memory.ltm_count == 1);
+    memory_forget(&memory, 0);
+    memory_forget(NULL, 0);
+    memory_forget(&memory, -1);
+    memory_forget(&memory, MAX_MEMORIES);
+    assert(memory.stm_count == 1 && memory.ltm_count == 1);
+
+    memory_init(&memory);
+    for (int i = 0; i < MAX_MEMORIES; ++i) {
+        char value[32];
+        snprintf(value, sizeof(value), "fact-%d", i);
+        assert(memory_store(&memory, value, MEMORY_STM, 0.5f));
+    }
+    assert(memory.stm_count == MAX_MEMORIES);
+    assert(!memory_store(&memory, "capacity exceeded", MEMORY_STM, 0.5f));
+    return 0;
+}
