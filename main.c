@@ -4,6 +4,7 @@
 #include <signal.h>
 #include <time.h>
 #include <string.h>
+#include <ctype.h>
 #include "microkernel.h"
 #include "port.h"
 #include "init.h"
@@ -108,16 +109,22 @@ static void run_interactive(void) {
                 continue;
             }
 
-            char* eq = strchr(io->input, '=');
-            if (eq && strncmp(io->input, "teach:", 5) == 0) {
+            if (strncmp(io->input, "teach:", 6) == 0) {
+                char* fact = io->input + 6;
+                while (*fact && isspace((unsigned char)*fact)) ++fact;
+                char* fact_end = fact + strlen(fact);
+                while (fact_end > fact && isspace((unsigned char)fact_end[-1])) --fact_end;
+                *fact_end = '\0';
+
                 KnowledgeState* k = knowledge_module_state();
-                if (k) {
-                    knowledge_add(k, eq + 1, 99);
-                    printf("[AGI] I'll remember: %s\n", eq + 1);
+                if (k && *fact && strchr(fact, '=')) {
+                    knowledge_add(k, fact, 99);
+                    printf("[AGI] I will remember the complete rule: %s\\n", fact);
+                } else {
+                    printf("[AGI] Usage: teach: <condition> = <result>\\n");
                 }
                 continue;
             }
-
             if (strcmp(io->input, "stats") == 0) {
                 printf("[AGI] Stats:\n");
                 printf("       Cycles: %d\n", cog->cycles);
@@ -218,7 +225,7 @@ static void run_interactive(void) {
                 continue;
             }
 
-            if (strcmp(io->input, "stats") == 0) {
+            if (strcmp(io->input, "microstats") == 0) {
                 const MicrokernelStats* s = microkernel_get_stats();
                 if (s) {
                     printf("[AGI] Microkernel Stats:\n");
@@ -240,21 +247,30 @@ static void run_interactive(void) {
             }
 
             if (strcmp(io->input, "save") == 0) {
-                wm_save(working_memory_module_state(), NULL);
-                episodic_save(episodic_memory_module_state(), NULL);
-                counterfactual_save(counterfactual_module_state(), NULL);
-                printf("[AGI] Cognitive state saved.\n");
+                int wm_result = wm_save(working_memory_module_state(), NULL);
+                int episodic_result = episodic_save(episodic_memory_module_state(), NULL);
+                int counterfactual_result = counterfactual_save(counterfactual_module_state(), NULL);
+                if (wm_result == 0 && episodic_result == 0 && counterfactual_result == 0) {
+                    printf("[AGI] Cognitive state saved.\\n");
+                } else {
+                    fprintf(stderr, "[AGI] Save incomplete (working=%d episodic=%d counterfactual=%d).\\n",
+                            wm_result, episodic_result, counterfactual_result);
+                }
                 continue;
             }
 
             if (strcmp(io->input, "load") == 0) {
-                wm_load(working_memory_module_state(), NULL);
-                episodic_load(episodic_memory_module_state(), NULL);
-                counterfactual_load(counterfactual_module_state(), NULL);
-                printf("[AGI] Cognitive state loaded.\n");
+                int wm_result = wm_load(working_memory_module_state(), NULL);
+                int episodic_result = episodic_load(episodic_memory_module_state(), NULL);
+                int counterfactual_result = counterfactual_load(counterfactual_module_state(), NULL);
+                if (wm_result == 0 && episodic_result == 0 && counterfactual_result == 0) {
+                    printf("[AGI] Cognitive state loaded.\\n");
+                } else {
+                    fprintf(stderr, "[AGI] Load incomplete (working=%d episodic=%d counterfactual=%d).\\n",
+                            wm_result, episodic_result, counterfactual_result);
+                }
                 continue;
             }
-
             if (strcmp(io->input, "profile") == 0) {
                 printf("[AGI] Cognition cycle profiling (last cycle):\n");
                 printf("       Perceive:       %ld us\n", cog->profile_perceive_us);
