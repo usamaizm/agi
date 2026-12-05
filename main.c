@@ -83,6 +83,7 @@ static void run_interactive(void) {
                 printf("       microstats     - Show microkernel statistics\n");
                 printf("       know           - Show what I learned\n");
                 printf("       teach: <x> = <y> - Learn new response\n");
+                printf("       memory         - Show long-term memory contents\n");
                 printf("       wm             - Show working memory\n");
                 printf("       episodic       - Show episodic memory count\n");
                 printf("       counterfactuals - Show counterfactuals\n");
@@ -177,6 +178,22 @@ static void run_interactive(void) {
                 printf("       Competence: %.0f%%\n", core.drives[DRIVE_COMPETENCE].intensity * 100);
                 printf("       Autonomy: %.0f%%\n", core.drives[DRIVE_AUTONOMY].intensity * 100);
                 printf("       Survival: %.0f%%\n", core.drives[DRIVE_SURVIVAL].intensity * 100);
+                continue;
+            }
+
+            if (strcmp(io->input, "memory") == 0) {
+                MemoryState* mem = memory_module_state();
+                printf("[AGI] Long-term memory: %d STM, %d LTM\n",
+                       mem ? mem->stm_count : 0, mem ? mem->ltm_count : 0);
+                int shown = 0;
+                for (int i = 0; mem && i < MAX_MEMORIES && shown < 10; ++i) {
+                    if (!mem->items[i].active) continue;
+                    printf("       [%s %.0f%%] %s\n",
+                           mem->items[i].type == MEMORY_LTM ? "LTM" : "STM",
+                           mem->items[i].importance * 100.0f,
+                           mem->items[i].content);
+                    ++shown;
+                }
                 continue;
             }
 
