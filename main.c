@@ -262,14 +262,15 @@ static void run_interactive(void) {
             }
 
             if (strcmp(io->input, "load") == 0) {
+                int knowledge_result = knowledge_load(knowledge_module_state());
                 int wm_result = wm_load(working_memory_module_state(), NULL);
                 int episodic_result = episodic_load(episodic_memory_module_state(), NULL);
                 int counterfactual_result = counterfactual_load(counterfactual_module_state(), NULL);
-                if (wm_result == 0 && episodic_result == 0 && counterfactual_result == 0) {
+                if (knowledge_result == 0 && wm_result == 0 && episodic_result == 0 && counterfactual_result == 0) {
                     printf("[AGI] Cognitive state loaded.\n");
                 } else {
-                    fprintf(stderr, "[AGI] Load incomplete (working=%d episodic=%d counterfactual=%d).\n",
-                            wm_result, episodic_result, counterfactual_result);
+                    fprintf(stderr, "[AGI] Load incomplete (knowledge=%d working=%d episodic=%d counterfactual=%d).\n",
+                            knowledge_result, wm_result, episodic_result, counterfactual_result);
                 }
                 continue;
             }
