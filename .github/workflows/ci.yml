@@ -10,9 +10,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate architecture schema JSON
+        run: |
+          python -m json.tool schemas/module-manifest.schema.json > /dev/null
+          python -m json.tool schemas/experiment-record.schema.json > /dev/null
       - name: Build the runnable AGI prototype
         run: make
-      - name: Test knowledge graph
+      - name: Test knowledge graph and runtime ports
         run: make test
       - name: Clean generated files
         run: make clean
