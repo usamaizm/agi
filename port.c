@@ -377,7 +377,7 @@ void port_clear(PortManager* pm, int port_id) {
 
 int port_wait(PortManager* pm, int port_id, Message* message, long timeout_ms) {
     if (!pm) return -1;
-    if (port_id < 0 || !message) return wait_handle_wait(pm->global_wait_handle, timeout_ms);
+    if (port_id < 0) return wait_handle_wait(pm->global_wait_handle, timeout_ms);
     if (!pm->manager_lock_handle) return -1;
 
     WaitHandle* manager_lock = (WaitHandle*)pm->manager_lock_handle;
@@ -390,6 +390,7 @@ int port_wait(PortManager* pm, int port_id, Message* message, long timeout_ms) {
     wait_handle_unlock(manager_lock);
 
     WaitHandle* lock = (WaitHandle*)port->wait_handle;
+    if (!message) return wait_handle_wait(lock, timeout_ms);
     struct timespec deadline = {0, 0};
 #ifndef _WIN32
     if (timeout_ms >= 0) {
@@ -417,8 +418,13 @@ int port_wait(PortManager* pm, int port_id, Message* message, long timeout_ms) {
 
 void port_notify(PortManager* pm, int port_id) {
     if (!pm) return;
-    if (port_id >= 0 && port_id < pm->port_count) {
-        wait_handle_signal(pm->ports[port_id].wait_handle);
+    void* port_handle = NULL;
+    if (pm->manager_lock_handle) {
+        WaitHandle* manager_lock = (WaitHandle*)pm->manager_lock_handle;
+        wait_handle_lock(manager_lock);
+        if (valid_port_locked(pm, port_id)) port_handle = pm->ports[port_id].wait_handle;
+        wait_handle_unlock(manager_lock);
     }
+    if (port_handle) wait_handle_signal(port_handle);
     wait_handle_signal(pm->global_wait_handle);
 }
