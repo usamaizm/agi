@@ -159,6 +159,7 @@ For detailed build assumptions and limitations, see [Evaluation](EVALUATION.md) 
 | ROADMAP.md | Staged engineering milestones and open work |
 | EVALUATION.md | Verified behavior, limitations, and evidence standards |
 | SELF_IMPROVEMENT.md | Proposed controlled improvement lifecycle |
+| OPINION_NEUTRALITY.md | Neutrality contract for opinions, objectives, and evaluation |
 | docs/ | Research program, mathematical foundations, module contracts, and collaboration protocols |
 | schemas/ | Versioned machine-readable module and experiment schemas |
 | tests/ | Automated tests for supported component contracts |
@@ -178,6 +179,7 @@ Our collaboration principles:
 - **Invite dissent:** independent criticism and minority reports are valuable.
 - **Test claims:** define predictions, baselines, metrics, and failure conditions.
 - **Keep evidence honest:** distinguish ideas, hypotheses, prototypes, measured results, and replicated findings.
+- **Improve the docs like the code:** documentation improves through the same evidence-and-review loop as the code it describes.
 - **Protect the trusted core:** isolate experiments and require review before promotion.
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [human and AI agent collaboration protocol](docs/AGENT_COLLABORATION.md) before proposing substantial work.
@@ -211,7 +213,7 @@ See the full [engineering roadmap](ROADMAP.md). A roadmap item is a plan until c
 
 AGI should be modular, neutral in its architecture, evidence-driven, and open to replacement of its own assumptions. No single pretrained model or vendor is the foundation of the project. Optional external models may be useful tools, but the core should not depend on one.
 
-Self-improvement must be bounded and auditable. Experimental code must not silently change trusted permissions, objectives, evaluation criteria, or audit records. See [Controlled self-improvement](SELF_IMPROVEMENT.md).
+Self-improvement must be bounded and auditable. Experimental code must not silently change trusted permissions, objectives, evaluation criteria, or audit records. See [Controlled self-improvement](SELF_IMPROVEMENT.md). Opinions, objectives, and evaluation criteria are kept explicit and reviewable under the [opinion neutrality contract](OPINION_NEUTRALITY.md).
 
 ## License
 
