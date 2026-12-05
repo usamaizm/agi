@@ -11,15 +11,17 @@
 #define SPACED_REPETITION_BASE 2.0f
 #define INFERENCE_THRESHOLD 0.7f
 
-void knowledge_save(KnowledgeState* k) {
-    if (!k) return;
+int knowledge_save(KnowledgeState* k) {
+    if (!k || k->fact_count < 0 || k->fact_count > MAX_FACTS) return -1;
     FILE* f = fopen(KNOWLEDGE_FILE, "w");
-    if (!f) return;
-    fprintf(f, "%d\n", k->fact_count);
-    for (int i = 0; i < k->fact_count; i++) {
-        fprintf(f, "%s\n", k->facts[i]);
+    if (!f) return -1;
+
+    int ok = fprintf(f, "%d\\n", k->fact_count) >= 0;
+    for (int i = 0; ok && i < k->fact_count; ++i) {
+        if (fprintf(f, "%s\\n", k->facts[i]) < 0) ok = 0;
     }
-    fclose(f);
+    if (fclose(f) != 0) ok = 0;
+    return ok ? 0 : -1;
 }
 
 void knowledge_load(KnowledgeState* k) {
