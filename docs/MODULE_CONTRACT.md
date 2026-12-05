@@ -1,6 +1,6 @@
 # Module contract and maturity policy
 
-This document defines the minimum metadata and lifecycle expectations for modules. It does not imply that every existing source file already complies.
+This document defines the minimum metadata and lifecycle expectations for modules. It does not imply that every existing source file already complies. The proposed version-1 JSON Schema is in [schemas/module-manifest.schema.json](../schemas/module-manifest.schema.json).
 
 ## Maturity states
 
