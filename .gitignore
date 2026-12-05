@@ -6,6 +6,7 @@ agi.exe
 *.exe
 build/
 tests/test_knowledge_graph
+tests/test_smoke
 tests/*.exe
 
 # Runtime state and logs

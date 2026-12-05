@@ -1,0 +1,179 @@
+/*
+ * Smoke test for the supported interactive path on main.
+ *
+ * Drives ./agi -i with scripted stdin via popen and asserts on fixed-format
+ * output substrings plus exit codes. Every input line is a recognized
+ * command, so no rand()-dependent free-text response is ever asserted.
+ *
+ * Sessions (run in order, in one process):
+ *   1. Startup sanity: immediate EOF must print the banner, enter
+ *      interactive mode, shut down cleanly, and exit 0.
+ *   2. teach/know/stats/relations/save/quit: teaching a fact must be
+ *      echoed and must increment the known-fact count (11 built-in
+ *      defaults -> 12 after one teach, from a pristine state). Note that
+ *      `know` prints only the first five facts, so the taught text itself
+ *      is not visible there; the count change is the storage evidence.
+ *   3. load/episodic/wm/quit in a fresh process, reading the state that
+ *      session 2 saved.
+ *
+ * State files are removed before sessions 1 and 2 and after session 3 so
+ * reruns are hermetic. Session 3 intentionally runs against session 2's
+ * saved state.
+ *
+ * Run from the repository root (as `make test` does); ./agi must exist.
+ */
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
+
+static const char *const state_files[] = {
+    "state.kb", "ltm.dat", "agi_log.txt", "knowledge.dat", "memory.dat",
+    "wm.dat", "episodes.dat", "counterfactuals.dat", "semantic_web.dat",
+};
+
+static void clean_state_files(void) {
+    for (size_t i = 0; i < sizeof(state_files) / sizeof(state_files[0]); i++) {
+        unlink(state_files[i]);
+    }
+}
+
+/* Run one scripted interactive session. `script` is passed to printf as
+ * its format string, so use \n escapes and avoid % characters. Returns 0
+ * on success, 1 on any failed expectation. */
+static int run_session(const char *name, const char *script,
+                       const char *const *expected, size_t expected_count) {
+    char command[1024];
+    int written = snprintf(command, sizeof(command),
+                           "printf '%s' | ./agi -i", script);
+    if (written < 0 || (size_t)written >= sizeof(command)) {
+        fprintf(stderr, "FAIL [%s]: command too long\n", name);
+        return 1;
+    }
+
+    FILE *pipe = popen(command, "r");
+    if (!pipe) {
+        fprintf(stderr, "FAIL [%s]: popen failed\n", name);
+        return 1;
+    }
+
+    size_t capacity = 65536;
+    size_t length = 0;
+    char *output = malloc(capacity);
+    if (!output) {
+        fprintf(stderr, "FAIL [%s]: out of memory\n", name);
+        pclose(pipe);
+        return 1;
+    }
+
+    for (;;) {
+        if (length + 4096 + 1 > capacity) {
+            capacity *= 2;
+            char *grown = realloc(output, capacity);
+            if (!grown) {
+                fprintf(stderr, "FAIL [%s]: out of memory\n", name);
+                free(output);
+                pclose(pipe);
+                return 1;
+            }
+            output = grown;
+        }
+        size_t got = fread(output + length, 1, 4096, pipe);
+        length += got;
+        if (got < 4096) {
+            break;
+        }
+    }
+    output[length] = '\0';
+
+    int status = pclose(pipe);
+    int failures = 0;
+
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
+        fprintf(stderr, "FAIL [%s]: expected exit 0, got status %d\n",
+                name, status);
+        failures++;
+    }
+
+    for (size_t i = 0; i < expected_count; i++) {
+        if (!strstr(output, expected[i])) {
+            fprintf(stderr, "FAIL [%s]: missing expected output: %s\n",
+                    name, expected[i]);
+            failures++;
+        }
+    }
+
+    if (failures > 0) {
+        fprintf(stderr, "--- captured output for [%s] ---\n%s\n--- end ---\n",
+                name, output);
+    } else {
+        printf("ok [%s]\n", name);
+    }
+
+    free(output);
+    return failures > 0;
+}
+
+int main(void) {
+    if (access("./agi", X_OK) != 0) {
+        fprintf(stderr, "FAIL: ./agi not found or not executable "
+                        "(run from the repository root after `make`)\n");
+        return 1;
+    }
+
+    int failures = 0;
+
+    clean_state_files();
+
+    static const char *const startup_expected[] = {
+        "AGI Microkernel v0.3.0",
+        "[Interactive Mode]",
+        "[Microkernel] Done.",
+    };
+    failures += run_session("startup-eof", "", startup_expected,
+                            sizeof(startup_expected) /
+                                sizeof(startup_expected[0]));
+
+    /* Session 1 leaves a knowledge.dat behind (defaults persisted at
+     * fact_count % 10 == 0); clean again so session 2 starts from the
+     * pristine 11-default baseline. */
+    clean_state_files();
+
+    static const char *const teach_expected[] = {
+        "I know 11 facts:",
+        "I will remember the complete rule: sky=blue",
+        "I know 12 facts:",
+        "[AGI] Stats:",
+        "Cycles:",
+        "Learned relations:",
+        "Cognitive state saved.",
+        "Goodbye!",
+    };
+    failures += run_session(
+        "teach-know-stats-save",
+        "know\\nteach: sky=blue\\nknow\\nstats\\nrelations\\nsave\\nquit\\n",
+        teach_expected,
+        sizeof(teach_expected) / sizeof(teach_expected[0]));
+
+    static const char *const load_expected[] = {
+        "Cognitive state loaded.",
+        "Episodic memory:",
+        "Working memory (",
+        "Goodbye!",
+    };
+    failures += run_session("load-episodic-wm",
+                            "load\\nepisodic\\nwm\\nquit\\n", load_expected,
+                            sizeof(load_expected) /
+                                sizeof(load_expected[0]));
+
+    clean_state_files();
+
+    if (failures > 0) {
+        fprintf(stderr, "smoke test: %d session(s) failed\n", failures);
+        return 1;
+    }
+    printf("smoke test: all sessions passed\n");
+    return 0;
+}
