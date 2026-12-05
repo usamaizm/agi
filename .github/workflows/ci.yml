@@ -19,7 +19,7 @@ jobs:
       - name: Exercise interactive learning, reasoning, statistics, and persistence
         run: |
           set -o pipefail
-          first="$(printf 'teach: sky = blue\nwater causes fire\nrelations\nstats\nmicrostats\nsave\nquit\n' | ./agi -i)"
+          first="$(printf 'teach: sky = blue\nwater causes fire\nrelations\nstats\nmicrostats\nmodel\nsave\nquit\n' | ./agi -i)"
           printf '%s\n' "$first"
           grep -F 'I will remember the complete rule: sky = blue' <<< "$first"
           grep -F 'water --causal--> fire' <<< "$first"
