@@ -7,11 +7,22 @@ An experimental software project exploring components that may contribute to an 
 **Early-stage research and implementation.** This repository combines two lines of work:
 
 - A curated, tested knowledge-graph/reasoning core.
-- A larger experimental microkernel with cognition, memory, attention, language, and many other modules.
+- A larger experimental microkernel with cognition, memory, attention, language, and other modules.
 
-The supported build is still a prototype. It stores subject-predicate-object triples, runs a bounded reasoning step, and can also start an interactive or autonomous demonstration loop. It is not an artificial general intelligence system.
+The supported build is a prototype. It stores subject-predicate-object triples, runs a bounded reasoning step, and can start an interactive or autonomous demonstration loop. It is not an artificial general intelligence system.
 
-Many source files are experiments. Their presence does not imply that they are production-ready, tested, or part of the supported behavior.
+Many source files are experiments. Their presence does not imply that they are production-ready, tested, or part of supported behavior. See the [module maturity policy](docs/MODULE_CONTRACT.md).
+
+## Architectural direction
+
+The intended direction is a neutral, modular system whose capabilities can be independently validated, replaced, and improved through reproducible experiments. The system should distinguish observed evidence from inference, keep provenance for important claims, contain module failures, and make changes reviewable and reversible.
+
+- [Architecture and engineering principles](ARCHITECTURE.md)
+- [Controlled self-improvement design](SELF_IMPROVEMENT.md)
+- [Module contract and maturity policy](docs/MODULE_CONTRACT.md)
+- [Engineering roadmap](ROADMAP.md)
+
+These documents describe design goals and proposed infrastructure. They are not claims that self-improvement, autonomy, self-awareness, or general intelligence are currently implemented.
 
 ## Build and test
 
@@ -28,7 +39,7 @@ make test
 make clean
 ```
 
-The knowledge-graph tests use the hardened core in `knowledge_graph.c`. Pass a state-file path to the standalone knowledge-graph demo if you build it separately; the tested core supports legacy plain-TSV input and the escaped `# AGI-KG 1` format.
+The knowledge-graph tests use the hardened core in `knowledge_graph.c`. The tested core supports legacy plain-TSV input and the escaped `# AGI-KG 1` format.
 
 ### Windows (MSVC)
 
@@ -37,34 +48,31 @@ build.bat
 agi.exe -i
 ```
 
-`build.bat` locates Visual Studio 2022, compiles the root sources, and links `agi.exe`.
+The Windows build script targets Visual Studio 2022. Platform support should be treated as verified only for the configurations exercised by CI or documented local test runs.
 
 ## Layout
 
 - `main.c` — application entry point and command loop.
 - `agi.c` / `agi.h` — autonomous demonstration entry point.
 - `knowledge_graph.c` / `knowledge_graph.h` — tested in-memory triple store with escaped persistence and atomic save.
-- `knowledge_graph_module.c` / `knowledge_graph_module.h` — module-system adapter around the experimental graph state.
-- `reasoning.c` / `reasoning.h` — reflection/reasoning modules.
+- `knowledge_graph_module.c` / `knowledge_graph_module.h` — module-system adapter around experimental graph state.
+- `reasoning.c` / `reasoning.h` — reasoning modules.
 - `cognition.c`, `memory*.c`, `attention*.c`, `language.c`, `module_registry.c`, and related files — experimental cognitive and orchestration modules.
 - `tests/test_knowledge_graph.c` — knowledge-graph and persistence tests.
-- `experiments/legacy-remote/` — earlier unsupported boilerplate modules kept for reference; they are not part of the build.
+- `experiments/legacy-remote/` — earlier unsupported boilerplate modules kept for reference; they are not part of the supported build.
 
 ## Development principles
 
 1. Prefer small, testable modules with documented interfaces.
 2. Separate experimental capabilities from verified behavior.
-3. Avoid claiming general intelligence, autonomy, safety, or reliability without reproducible evidence.
+3. Avoid claims of general intelligence, autonomy, safety, learning, or reliability without reproducible evidence.
 4. Document dependencies, build steps, platform support, and known limitations.
-5. Keep data handling, model execution, and external-device access explicit and reviewable.
-
-## Roadmap
-
-See [ROADMAP.md](ROADMAP.md) for proposed milestones. The local evaluation notes in [EVALUATION.md](EVALUATION.md) and [AGI_FIX_SUGGESTIONS.md](AGI_FIX_SUGGESTIONS.md) describe known weaknesses and suggested improvements.
+5. Keep data handling, model execution, permissions, and external-device access explicit and reviewable.
+6. Keep experimental improvement isolated from trusted runtime state; require review before promotion.
 
 ## Ecosystem
 
-See the [ecosystem integration contract](https://github.com/usamaizm/AIDB/blob/main/docs/ECOSYSTEM_INTEGRATION.md) for the role of AGI and the boundaries between the related projects.
+See the [ecosystem integration contract](https://github.com/usamaizm/AIDB/blob/main/docs/ECOSYSTEM_INTEGRATION.md) for the role of AGI and the boundaries between related projects.
 
 ## License
 
