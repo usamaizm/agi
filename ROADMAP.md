@@ -45,6 +45,7 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 
 ## Stage 4 — Cognitive capability integration
 
+- [x] Define and test a provider-neutral callback interface for external language-model adapters (no concrete provider is configured yet).
 - [x] Connect exact-match taught response rules to the interactive language path and verify persistence across restart.
 - [x] Connect cognition-cycle observations to the bounded persistent memory store.
 - [ ] Integrate language, memory, attention, planning, learning, and reasoning behind fully tested interfaces.
