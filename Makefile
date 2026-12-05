@@ -12,7 +12,7 @@ TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_microkerne
 .PHONY: all test clean check-source-manifest
 all: check-source-manifest $(TARGET)
 
-$(TARGET): $(SOURCES) $(HEADERS) build_support/sources.mk
+$(TARGET): check-source-manifest $(SOURCES) $(HEADERS) build_support/sources.mk
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(SOURCES) -o $@ $(LDLIBS)
 
 test: check-source-manifest $(TEST_BINS)
