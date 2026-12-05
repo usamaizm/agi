@@ -1,0 +1,33 @@
+#ifndef HEARING_H
+#define HEARING_H
+
+#include "module.h"
+
+#define MAX_SOUNDS 16
+#define MAX_FREQUENCIES 8
+
+typedef struct {
+    char sounds[MAX_SOUNDS][64];
+    int sound_count;
+    float volume;
+    float frequencies[MAX_FREQUENCIES];
+    int frequency_count;
+    float noise_level;
+    int speech_detected;
+} HearingState;
+
+void hearing_init(void* state);
+void hearing_run(void* state);
+void hearing_cleanup(void* state);
+
+void hearing_detect(HearingState* h, const char* sound);
+int hearing_count(HearingState* h);
+
+void hearing_detect_frequency(HearingState* h, float freq);
+float hearing_get_volume(HearingState* h);
+int hearing_detect_speech(HearingState* h);
+
+HearingState* hearing_module_state(void);
+Module* hearing_module(void);
+
+#endif

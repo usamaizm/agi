@@ -1,0 +1,145 @@
+#include "init.h"
+#include "module.h"
+#include "context.h"
+#include "port.h"
+#include "microkernel.h"
+#include "module_registry.h"
+#include "scanner.h"
+#include "semantic_web.h"
+#include "ecc.h"
+#include "inference.h"
+#include "planning.h"
+#include "meta.h"
+#include <stdio.h>
+#include <time.h>
+#include <string.h>
+
+static InitState init_state = {0};
+
+static int init_phase_bootstrap(void) {
+    printf("[Init] Phase: Bootstrap\n");
+    return 0;
+}
+
+static int init_phase_memory(void) {
+    printf("[Init] Phase: Memory\n");
+    context_init();
+    return 0;
+}
+
+static int init_phase_modules(void) {
+    printf("[Init] Phase: Modules\n");
+    microkernel_init();
+    module_registry_register_all();
+    scanner_init();
+    scanner_scan_all();
+    printf("[Scanner] Scanned %d functions across %d files.\n",
+           scanner_get()->total_functions, scanner_get_map()->file_count);
+
+    semantic_web_init();
+    ecc_init();
+    module_registry_init_all();
+    inference_init();
+    planning_init();
+    meta_init();
+    return 0;
+}
+
+static int init_phase_network(void) {
+    printf("[Init] Phase: Network\n");
+    return 0;
+}
+
+static int init_done(void) {
+    printf("[Init] Phase: Ready\n");
+    return 0;
+}
+
+void init_reset(void) {
+    memset(&init_state, 0, sizeof(InitState));
+    init_state.current_phase = INIT_PHASE_BOOTSTRAP;
+    init_state.start_time = time(NULL);
+}
+
+int init_add_step(const char* name, int (*init_fn)(void), int phase) {
+    if (init_state.step_count >= MAX_INIT_STEPS) return -1;
+    if (!name || !init_fn) return -1;
+
+    InitStep* step = &init_state.steps[init_state.step_count++];
+    step->name = name;
+    step->init_fn = init_fn;
+    step->phase = phase;
+    step->completed = false;
+
+    return 0;
+}
+
+const char* init_get_phase_name(int phase) {
+    switch (phase) {
+        case INIT_PHASE_BOOTSTRAP: return "Bootstrap";
+        case INIT_PHASE_MEMORY: return "Memory";
+        case INIT_PHASE_MODULES: return "Modules";
+        case INIT_PHASE_NETWORK: return "Network";
+        case INIT_PHASE_READY: return "Ready";
+        default: return "Unknown";
+    }
+}
+
+int init_get_phase(void) {
+    return init_state.current_phase;
+}
+
+bool init_is_ready(void) {
+    return init_state.initialized && !init_state.failed;
+}
+
+InitState* init_get_state(void) {
+    return &init_state;
+}
+
+int init_run(void) {
+    if (init_state.initialized) {
+        return 0;
+    }
+
+    init_reset();
+
+    init_add_step("bootstrap", init_phase_bootstrap, INIT_PHASE_BOOTSTRAP);
+    init_add_step("memory", init_phase_memory, INIT_PHASE_MEMORY);
+    init_add_step("modules", init_phase_modules, INIT_PHASE_MODULES);
+    init_add_step("network", init_phase_network, INIT_PHASE_NETWORK);
+    init_add_step("ready", init_done, INIT_PHASE_READY);
+
+    printf("=========================================\n");
+    printf("         AGI Initialization\n");
+    printf("=========================================\n");
+
+    for (int i = 0; i < init_state.step_count; i++) {
+        InitStep* step = &init_state.steps[i];
+
+        long start = clock();
+        int result = step->init_fn();
+        long end = clock();
+
+        step->duration_ms = (end - start) * 1000 / CLOCKS_PER_SEC;
+        step->completed = (result == 0);
+
+        if (result != 0) {
+            init_state.failed = true;
+            init_state.last_error = result;
+            printf("[Init] FAILED at step: %s\n", step->name);
+            return -1;
+        }
+
+        printf("[Init] Completed: %s (%ldms)\n", step->name, step->duration_ms);
+        init_state.current_phase = step->phase + 1;
+    }
+
+    init_state.total_duration_ms = (time(NULL) - init_state.start_time) * 1000;
+    init_state.initialized = true;
+
+    printf("[Init] Total time: %ldms\n", init_state.total_duration_ms);
+    printf("[Init] Initialization complete.\n");
+
+    return 0;
+}

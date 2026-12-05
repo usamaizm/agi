@@ -1,3 +1,5 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include "knowledge_graph.h"
 
 #include <errno.h>
@@ -6,7 +8,43 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <windows.h>
+#endif
+#ifdef _MSC_VER
+#include <io.h>
+#ifndef _SSIZE_T_DEFINED
+typedef long ssize_t;
+#define _SSIZE_T_DEFINED
+#endif
+static ssize_t kg_getline(char **lineptr, size_t *n, FILE *stream) {
+    if (!lineptr || !n || !stream) return -1;
+    if (!*lineptr || *n == 0) {
+        *n = 128;
+        *lineptr = (char *)malloc(*n);
+        if (!*lineptr) return -1;
+    }
+    size_t length = 0;
+    int ch = EOF;
+    while ((ch = fgetc(stream)) != EOF) {
+        if (length + 1 >= *n) {
+            size_t next = *n * 2;
+            char *grown = (char *)realloc(*lineptr, next);
+            if (!grown) return -1;
+            *lineptr = grown;
+            *n = next;
+        }
+        (*lineptr)[length++] = (char)ch;
+        if (ch == '\n') break;
+    }
+    if (length == 0 && ch == EOF) return -1;
+    (*lineptr)[length] = '\0';
+    return (ssize_t)length;
+}
+#define getline kg_getline
+#else
 #include <unistd.h>
+#endif
 
 typedef struct {
     char *subject;
@@ -200,24 +238,42 @@ static int write_escaped(FILE *file, const char *value) {
 int kg_save(const char *filename) {
     if (!filename || !triples) return -1;
     size_t filename_length = strlen(filename);
-    if (filename_length > SIZE_MAX - sizeof(".tmp.XXXXXX")) return -1;
-    char *temporary = malloc(filename_length + sizeof(".tmp.XXXXXX"));
+#ifdef _WIN32
+    static const char suffix[] = ".tmp";
+#else
+    static const char suffix[] = ".tmp.XXXXXX";
+#endif
+    if (filename_length > SIZE_MAX - sizeof(suffix)) return -1;
+    char *temporary = malloc(filename_length + sizeof(suffix));
     if (!temporary) return -1;
-    (void)snprintf(temporary, filename_length + sizeof(".tmp.XXXXXX"),
-                   "%s.tmp.XXXXXX", filename);
+    (void)snprintf(temporary, filename_length + sizeof(suffix),
+                   "%s%s", filename, suffix);
 
-    int fd = mkstemp(temporary);
+    FILE *file = NULL;
+#ifndef _WIN32
+    int fd = -1;
+#endif
+
+#ifdef _WIN32
+    file = fopen(temporary, "w");
+    if (!file) {
+        free(temporary);
+        return -1;
+    }
+#else
+    fd = mkstemp(temporary);
     if (fd < 0) {
         free(temporary);
         return -1;
     }
-    FILE *file = fdopen(fd, "w");
+    file = fdopen(fd, "w");
     if (!file) {
         (void)close(fd);
         (void)unlink(temporary);
         free(temporary);
         return -1;
     }
+#endif
 
     int status = fputs("# AGI-KG 1\n", file) == EOF ? -1 : 0;
     for (size_t i = 0; status == 0 && i < triple_count; ++i) {
@@ -230,10 +286,19 @@ int kg_save(const char *filename) {
             fputc('\n', file) == EOF) status = -1;
     }
     if (status == 0 && fflush(file) != 0) status = -1;
+#ifdef _WIN32
+    if (status == 0 && _commit(_fileno(file)) != 0) status = -1;
+    if (fclose(file) != 0) status = -1;
+    if (status == 0 &&
+        !MoveFileExA(temporary, filename,
+                     MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) status = -1;
+    if (status != 0) (void)remove(temporary);
+#else
     if (status == 0 && fsync(fd) != 0) status = -1;
     if (fclose(file) != 0) status = -1;
     if (status == 0 && rename(temporary, filename) != 0) status = -1;
     if (status != 0) (void)unlink(temporary);
+#endif
     free(temporary);
     return status;
 }

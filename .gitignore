@@ -1,0 +1,34 @@
+# Build outputs
+agi
+agi.exe
+*.o
+*.obj
+*.exe
+build/
+tests/test_knowledge_graph
+tests/*.exe
+
+# Runtime state and logs
+state.kb
+*.kb
+ltm.dat
+knowledge.dat
+semantic_web.dat
+agi_log.txt
+*.log
+debug_*.txt
+*_err.txt
+*_err2.txt
+*_out.txt
+*_out2.txt
+final_err.txt
+final_out.txt
+err3.txt
+out3.txt
+
+# Editor and OS metadata
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+Desktop.ini

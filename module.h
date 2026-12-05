@@ -1,30 +1,57 @@
 #ifndef MODULE_H
 #define MODULE_H
 
-#include <stdio.h>  // Include necessary headers
-#include <dlfcn.h>  // Include dynamic linking functions (dlopen, dlsym, dlclose)
+#include <stdbool.h>
 
-// Define a standardized module interface
+#define MODULE_NAME_MAX 32
+#define MAX_ACTIONS 64
+
+#define ACTION_REWARD 1
+#define ACTION_PENALTY 2
+#define ACTION_LOAD_PLUGIN 3
+#define ACTION_UNLOAD_PLUGIN 4
+
 typedef struct {
-    void (*init)(void);      // Function to initialize the module
-    void (*execute)(void);   // Function to execute tasks using the module
-    void (*cleanup)(void);   // Function to clean up resources after execution
-} ModuleInterface;
+    int type;
+    float value;
+    int module_id;
+} Action;
 
-// Define a structure to represent modules
 typedef struct {
-    const char* name;        // Name of the module
-    ModuleInterface interface;  // Interface containing function pointers
-    void* handle;            // Handle for dynamic linking
-} ModuleContext;  // Renamed from Module to ModuleContext as suggested
+    int tick;
+    float score;
+    Action actions[MAX_ACTIONS];
+    int action_count;
+} SystemContext;
 
-// Function to dynamically load a module and initialize it
-ModuleContext* load_module(const char* module_name);
+typedef void (*ModuleInit)(void*);
+typedef void (*ModuleRun)(void*);
+typedef void (*ModuleCleanup)(void*);
+typedef bool (*ModuleCheck)(void*);
 
-// Function to execute tasks using the loaded module
-void execute_tasks(ModuleContext* module);
+typedef struct {
+    char name[MODULE_NAME_MAX];
+    void* state;
+    ModuleInit init;
+    ModuleRun run;
+    ModuleCleanup cleanup;
+    float weight;
+    float contribution;
+    bool active;
+    ModuleCheck has_work;
+    long last_run_us;
+    int skip_count;
+} Module;
 
-// Function to unload a module and clean up resources
-void unload_module(ModuleContext* module);
+void emit_action(SystemContext* ctx, int type, float value, int module_id);
+void clear_actions(SystemContext* ctx);
+float evaluate_actions(SystemContext* ctx);
 
-#endif // MODULE_H
+void module_create(Module* m, const char* name, void* state, ModuleInit init, ModuleRun run, ModuleCleanup cleanup);
+void module_init(Module* m);
+void module_run(Module* m);
+void module_cleanup(Module* m);
+
+SystemContext* agi_context(void);
+
+#endif

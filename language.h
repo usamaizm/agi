@@ -1,15 +1,25 @@
 #ifndef LANGUAGE_H
 #define LANGUAGE_H
 
-#include <stdbool.h>
-#include <stddef.h>
+#include "module.h"
 
-/**
- * Parse natural or synthetic text input into knowledge graph facts.
- * - input: text string (e.g. "Generate next hypothesis" or user input)
- * - Adds parsed triples directly to KG (via kg_add calls)
- * - Returns number of facts added, or -1 on error
- */
-int language_parse(const char* input);
+#define MAX_TOKENS 128
+#define MAX_SENTENCE_LEN 256
+
+typedef struct {
+    char tokens[MAX_TOKENS][32];
+    int token_count;
+    char sentence[MAX_SENTENCE_LEN];
+} LanguageState;
+
+void language_init(void* state);
+void language_run(void* state);
+void language_cleanup(void* state);
+
+void language_tokenize(LanguageState* lang, const char* text);
+const char* language_generate(LanguageState* lang);
+
+LanguageState* language_module_state(void);
+Module* language_module(void);
 
 #endif

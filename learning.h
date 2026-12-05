@@ -1,0 +1,73 @@
+#ifndef LEARNING_H
+#define LEARNING_H
+
+#include <stdbool.h>
+#include <stddef.h>
+#include "module.h"
+
+#define MAX_EXPERIENCES 64
+#define MAX_PATTERNS 32
+#define MAX_SKILLS 16
+
+typedef struct {
+    float input[8];
+    float output[4];
+    float reward;
+    long timestamp;
+    int usage_count;
+} Experience;
+
+typedef struct {
+    float weights[8];
+    float bias;
+    float accuracy;
+    int sample_count;
+    bool active;
+} LearningPattern;
+
+typedef struct {
+    char name[24];
+    float proficiency;
+    int usage_count;
+    long last_practiced;
+    bool learned;
+} Skill;
+
+typedef struct {
+    Experience experiences[MAX_EXPERIENCES];
+    int exp_count;
+    int exp_index;
+
+    LearningPattern patterns[MAX_PATTERNS];
+    int pattern_count;
+
+    Skill skills[MAX_SKILLS];
+    int skill_count;
+
+    float learning_rate;
+    float decay_rate;
+    float reinforcement_strength;
+    int total_learnings;
+    int successful_learnings;
+    float overall_accuracy;
+} LearningState;
+
+void learning_init(void* state);
+void learning_run(void* state);
+void learning_cleanup(void* state);
+
+int learning_add_experience(LearningState* l, float* input, float* output, float reward);
+int learning_recall(LearningState* l, float* input, float* output);
+int learning_recall_best(LearningState* l, float* input, float* output);
+
+int learning_add_pattern(LearningState* l, float* weights, float bias);
+int learning_recognize_pattern(LearningState* l, float* input);
+
+int learning_acquire_skill(LearningState* l, const char* name);
+int learning_practice_skill(LearningState* l, const char* name);
+float learning_get_skill_proficiency(LearningState* l, const char* name);
+
+LearningState* learning_module_state(void);
+Module* learning_module(void);
+
+#endif

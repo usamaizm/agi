@@ -1,25 +1,28 @@
 #ifndef AGI_H
 #define AGI_H
 
-#include "language.h"
-#include "vision.h"
-#include "audio.h"
-#include "io.h"
-#include "reasoning.h"
-#include "knowledge.h" // Updated header name
+#include "module.h"
+#include <time.h>
+#include <stdbool.h>
 
-// Define the AGI structure
+#define AGI_VERSION "0.1.0"
+#define AGI_NAME "Modular AGI"
+
 typedef struct {
-    Module language;
-    Module vision;
-    Module audio;
-    Module io;
-    Module reasoning;
-    Knowledge kg; // Updated member name
-} AGI;
+    const char* name;
+    const char* version;
+    time_t start_time;
+    int tick_count;
+    float total_score;
+    int module_count;
+    bool running;
+} AGIConfig;
 
-// Function prototypes for AGI system initialization and execution
-AGI init_agi();
-void run_agi(AGI agi);
+int agi_entry_point(int argc, char* argv[]);
+void agi_init(AGIConfig* cfg);
+void agi_shutdown(AGIConfig* cfg);
+const char* agi_get_version(void);
+const char* agi_get_name(void);
+double agi_get_uptime(AGIConfig* cfg);
 
-#endif  // AGI_H
+#endif

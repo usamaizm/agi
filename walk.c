@@ -1,0 +1,68 @@
+#include "walk.h"
+#include <math.h>
+
+#ifndef M_PI
+#define M_PI 3.14159265358979323846
+#endif
+
+void walk_init(void* state) {
+    WalkState* w = (WalkState*)state;
+    w->speed = 1.2f;
+    w->direction = 0.0f;
+    w->distance_walked = 0.0f;
+    w->stamina = 100.0f;
+    w->is_walking = 0;
+}
+
+void walk_run(void* state) {
+    WalkState* w = (WalkState*)state;
+    if (!w->is_walking) {
+        w->speed *= 0.9f;
+        return;
+    }
+    if (w->stamina > 0.0f) {
+        float step = w->speed * 0.1f;
+        w->distance_walked += step;
+        w->stamina -= step * 0.5f;
+        if (w->stamina < 0.0f) w->stamina = 0.0f;
+    }
+    if (w->stamina <= 0.0f) {
+        w->speed *= 0.95f;
+        w->is_walking = 0;
+    }
+}
+
+void walk_cleanup(void* state) {
+    (void)state;
+}
+
+void walk_set_direction(WalkState* w, float dir) {
+    if (!w) return;
+    w->direction = fmod(dir, 360.0f);
+    if (w->direction < 0.0f) w->direction += 360.0f;
+    w->is_walking = 1;
+}
+
+float walk_get_speed(WalkState* w) {
+    return w ? w->speed : 0.0f;
+}
+
+void walk_stop(WalkState* w) {
+    if (!w) return;
+    w->is_walking = 0;
+    w->speed = 0.0f;
+}
+
+static WalkState state = {0};
+
+WalkState* walk_module_state(void) {
+    return &state;
+}
+
+Module* walk_module(void) {
+    static Module m = {0};
+    if (!m.name[0]) {
+        module_create(&m, "walk", &state, walk_init, walk_run, walk_cleanup);
+    }
+    return &m;
+}

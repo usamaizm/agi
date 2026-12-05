@@ -4,7 +4,9 @@ Before making changes, read [README.md](README.md), [CONTRIBUTOR_PROTOCOL.md](CO
 
 ## Project boundary
 
-AGI is an experimental research repository. The supported build is only the bounded C knowledge-graph/reasoning prototype; the presence of other module files does not mean they work. Do not call the current behavior AGI, learning, autonomy, or self-improvement without measurable evidence.
+AGI is an experimental research repository. The supported build includes the interactive microkernel entry point and the tested knowledge-graph persistence/reasoning core. Most other modules (cognition, memory, attention, language, emotion, networking, and similar files) are experiments; their presence does not mean they work. Do not call the current behavior AGI, learning, autonomy, or self-improvement without measurable evidence.
+
+Unsupported early boilerplate modules live in `experiments/legacy-remote/` and are intentionally excluded from the build.
 
 ## Development workflow
 
@@ -19,7 +21,8 @@ AGI is an experimental research repository. The supported build is only the boun
 
 ## Checks
 
-- **Commands:** `make && make test`
+- **POSIX commands:** `make && make test`
 - **Requirements:** C11 compiler, Make, POSIX
+- **Windows build:** `build.bat`
 
 If a command cannot run, state why and leave a reproducible handoff. Do not make unsupported claims about cross-project integration or production readiness.

@@ -1,0 +1,36 @@
+#ifndef SAFETY_H
+#define SAFETY_H
+
+#include "module.h"
+#include "cognition.h"
+#include <stdbool.h>
+
+typedef struct {
+    bool enabled;
+    float change_cap;
+    float max_curiosity;
+    float max_learning_rate;
+    int max_relations;
+    int max_concepts;
+    int max_hypotheses;
+    int changes_this_cycle;
+    long last_violation_time;
+    int violations;
+    bool allow_self_modification;
+    bool allow_network_access;
+    bool allow_file_write;
+} SafetyState;
+
+void safety_init(void* state);
+void safety_run(void* state);
+void safety_cleanup(void* state);
+
+bool safety_check(SafetyState* s, const char* action);
+void safety_log_violation(SafetyState* s, const char* reason);
+void safety_set_cap(SafetyState* s, float cap);
+void safety_enforce_cognition(SafetyState* s, Cognition* cog);
+
+SafetyState* safety_module_state(void);
+Module* safety_module(void);
+
+#endif

@@ -1,0 +1,42 @@
+#ifndef INIT_H
+#define INIT_H
+
+#include <stdbool.h>
+
+#define INIT_PHASE_BOOTSTRAP 1
+#define INIT_PHASE_MEMORY 2
+#define INIT_PHASE_MODULES 3
+#define INIT_PHASE_NETWORK 4
+#define INIT_PHASE_READY 5
+
+#define MAX_INIT_STEPS 32
+
+typedef struct {
+    const char* name;
+    int (*init_fn)(void);
+    int phase;
+    bool completed;
+    long start_time;
+    long duration_ms;
+} InitStep;
+
+typedef struct {
+    InitStep steps[MAX_INIT_STEPS];
+    int step_count;
+    int current_phase;
+    bool initialized;
+    bool failed;
+    int last_error;
+    long start_time;
+    long total_duration_ms;
+} InitState;
+
+int init_run(void);
+int init_add_step(const char* name, int (*init_fn)(void), int phase);
+void init_reset(void);
+const char* init_get_phase_name(int phase);
+int init_get_phase(void);
+bool init_is_ready(void);
+InitState* init_get_state(void);
+
+#endif

@@ -4,31 +4,51 @@ An experimental software project exploring components that may contribute to an 
 
 ## Status
 
-**Early-stage research and implementation.** The supported build is currently a small C prototype that stores simple subject-predicate-object triples and runs a basic reasoning step over recorded input. It is not an artificial general intelligence system.
+**Early-stage research and implementation.** This repository combines two lines of work:
 
-The repository contains additional experiments for input/output, language, knowledge representation, reasoning, vision, audio, speech, data, and module orchestration. The presence of a source file does not imply that it is part of the supported build or is production-ready.
+- A curated, tested knowledge-graph/reasoning core.
+- A larger experimental microkernel with cognition, memory, attention, language, and many other modules.
+
+The supported build is still a prototype. It stores subject-predicate-object triples, runs a bounded reasoning step, and can also start an interactive or autonomous demonstration loop. It is not an artificial general intelligence system.
+
+Many source files are experiments. Their presence does not imply that they are production-ready, tested, or part of the supported behavior.
 
 ## Build and test
 
-Requires a C11 compiler, Make, and a POSIX environment for the current getline-based persistence implementation. CI currently verifies the Ubuntu runner's default GCC toolchain.
+### POSIX (Make, GCC/Clang)
+
+Requires a C11 compiler, Make, and a POSIX environment.
 
 ```sh
 make
 make test
-./agi
+./agi          # event-driven microkernel loop
+./agi -i       # interactive chat
+./agi -a       # autonomous demonstration mode
 make clean
 ```
 
-The executable runs a bounded demonstration and writes its simple knowledge-graph state to state.kb. Pass a different state-file path as the first argument to use another file. Existing plain-TSV state files remain readable; new writes use the `# AGI-KG 1` escaped format so tabs, newlines, carriage returns, and backslashes in values round-trip safely. Missing state files initialize a new graph, while malformed or unreadable existing state files stop the run instead of being silently overwritten.
+The knowledge-graph tests use the hardened core in `knowledge_graph.c`. Pass a state-file path to the standalone knowledge-graph demo if you build it separately; the tested core supports legacy plain-TSV input and the escaped `# AGI-KG 1` format.
 
-## Supported prototype components
+### Windows (MSVC)
 
-- main.c — bounded application loop.
-- knowledge_graph.c / knowledge_graph.h — in-memory triples with versioned escaped persistence, legacy plain-TSV loading, malformed-file rollback, and atomic replacement on save.
-- reasoning.c / reasoning.h — basic text reflection over the knowledge graph.
-- tests/test_knowledge_graph.c — knowledge-graph and persistence tests.
+```bat
+build.bat
+agi.exe -i
+```
 
-Other modules remain experiments until they have documented interfaces, explicit ownership/lifecycle rules, tests, and inclusion in the supported build.
+`build.bat` locates Visual Studio 2022, compiles the root sources, and links `agi.exe`.
+
+## Layout
+
+- `main.c` — application entry point and command loop.
+- `agi.c` / `agi.h` — autonomous demonstration entry point.
+- `knowledge_graph.c` / `knowledge_graph.h` — tested in-memory triple store with escaped persistence and atomic save.
+- `knowledge_graph_module.c` / `knowledge_graph_module.h` — module-system adapter around the experimental graph state.
+- `reasoning.c` / `reasoning.h` — reflection/reasoning modules.
+- `cognition.c`, `memory*.c`, `attention*.c`, `language.c`, `module_registry.c`, and related files — experimental cognitive and orchestration modules.
+- `tests/test_knowledge_graph.c` — knowledge-graph and persistence tests.
+- `experiments/legacy-remote/` — earlier unsupported boilerplate modules kept for reference; they are not part of the build.
 
 ## Development principles
 
@@ -40,7 +60,7 @@ Other modules remain experiments until they have documented interfaces, explicit
 
 ## Roadmap
 
-See [ROADMAP.md](ROADMAP.md) for proposed milestones.
+See [ROADMAP.md](ROADMAP.md) for proposed milestones. The local evaluation notes in [EVALUATION.md](EVALUATION.md) and [AGI_FIX_SUGGESTIONS.md](AGI_FIX_SUGGESTIONS.md) describe known weaknesses and suggested improvements.
 
 ## Ecosystem
 

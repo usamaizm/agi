@@ -1,25 +1,34 @@
 #ifndef SPEECH_H
 #define SPEECH_H
 
-#include "module.h"  // Include the header file for the generic module
+#include "module.h"
 
-// Define the SpeechModule structure
+#define SPEECH_BUFFER_SIZE 512
+#define MAX_VOICES 4
+
 typedef struct {
-    // Define speech module-specific data structures or variables if needed
-    // For example:
-    // const char* voice;
-} SpeechModule;
+    char output[SPEECH_BUFFER_SIZE];
+    float pitch;
+    float rate;
+    float volume;
+    int voice_index;
+    int speaking;
+} SpeechState;
 
-// Declaration of the speech module initialization function
-// This function initializes a new instance of the speech module.
-Module init_speech_module();
+void speech_init(void* state);
+void speech_run(void* state);
+void speech_cleanup(void* state);
 
-// Declaration of function to process speech
-// This function processes input speech using the provided speech module.
-void process_speech(Module speech_module, const char* input);
+void speech_say(SpeechState* s, const char* text);
+void speech_set_pitch(SpeechState* s, float pitch);
+void speech_set_rate(SpeechState* s, float rate);
+void speech_set_volume(SpeechState* s, float volume);
+int speech_is_speaking(SpeechState* s);
 
-// Declaration of function to free memory for the speech module
-// This function frees the memory allocated for the speech module.
-void free_speech_module(Module speech_module);
 
-#endif  // SPEECH_H
+void speech_say_text(const char* text);
+
+SpeechState* speech_module_state(void);
+Module* speech_module(void);
+
+#endif

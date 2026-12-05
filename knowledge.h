@@ -1,30 +1,85 @@
 #ifndef KNOWLEDGE_H
 #define KNOWLEDGE_H
 
-#include "module.h"  // Include necessary headers
+#include "module.h"
 
-// Define the KnowledgeConfig structure
+#define MAX_FACTS 256
+#define MAX_FACT_LEN 128
+#define MAX_KNOWLEDGE_OBSERVATIONS 16
+#define MAX_PATTERNS 32
+#define MAX_ASSOCIATIONS 64
+#define MAX_CATEGORIES 16
+#define MAX_INFERENCES 32
+
 typedef struct {
-    int nodes;  // Number of nodes in the knowledge graph
-    int edges;  // Number of edges in the knowledge graph
-} KnowledgeConfig;
+    char pattern[64];
+    int count;
+    long last_match;
+    float importance;
+} Pattern;
 
-// Define the Knowledge structure
 typedef struct {
-    const char* type;  // Type of the knowledge graph
-    int nodes;  // Number of nodes in the knowledge graph
-    int edges;  // Number of edges in the knowledge graph
-    KnowledgeConfig* config;  // Configuration for the knowledge graph
-} Knowledge;  // Represents a knowledge graph with its configuration
+    char from[32];
+    char to[32];
+    float strength;
+    int usage_count;
+} KnowledgeAssociation;
 
-// Declaration of the knowledge initialization function
-// This function initializes the knowledge graph and returns a Knowledge struct
-Knowledge init_knowledge();
+typedef struct {
+    char category[32];
+    int fact_indices[32];
+    int count;
+} KnowledgeCategory;
 
-// Declaration of function to store knowledge in the knowledge graph
-void store_knowledge(Knowledge* knowledge, const char* data);
+typedef struct {
+    char from[64];
+    char to[64];
+    char via[64];
+    int used;
+} InferenceRule;
 
-// Declaration of function to retrieve knowledge from the knowledge graph
-void retrieve_knowledge(Knowledge* knowledge, const char* query);
+typedef struct {
+    char facts[MAX_FACTS][MAX_FACT_LEN];
+    int fact_count;
+    int last_learned_count;
+    float learning_rate;
+    int observations[MAX_KNOWLEDGE_OBSERVATIONS];
+    int observation_count;
+    int pattern_count;
+    Pattern patterns[MAX_PATTERNS];
+    int association_count;
+    KnowledgeAssociation associations[MAX_ASSOCIATIONS];
+    float curiosity;
+    long last_learned_time;
+    
+    int category_count;
+    KnowledgeCategory categories[MAX_CATEGORIES];
+    int inference_count;
+    InferenceRule inferences[MAX_INFERENCES];
+    float meta_learning_rate;
+    int successful_inferences;
+} KnowledgeState;
 
-#endif  // KNOWLEDGE_H
+void knowledge_init(void* state);
+void knowledge_run(void* state);
+void knowledge_cleanup(void* state);
+
+void knowledge_add(KnowledgeState* k, const char* fact, int source_module);
+bool knowledge_query(KnowledgeState* k, const char* fact);
+int knowledge_count(KnowledgeState* k);
+float knowledge_get_progress(KnowledgeState* k);
+void knowledge_observe(KnowledgeState* k, int module_id);
+
+void knowledge_learn_pattern(KnowledgeState* k, const char* text);
+void knowledge_associate(KnowledgeState* k, const char* from, const char* to);
+const char* knowledge_recall_associated(KnowledgeState* k, const char* key);
+void knowledge_strengthen_associations(KnowledgeState* k);
+
+void knowledge_categorize(KnowledgeState* k, const char* fact, const char* category);
+const char* knowledge_recall_category(KnowledgeState* k, const char* category);
+int knowledge_infer(KnowledgeState* k);
+
+KnowledgeState* knowledge_module_state(void);
+Module* knowledge_module(void);
+
+#endif

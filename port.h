@@ -1,0 +1,73 @@
+#ifndef PORT_H
+#define PORT_H
+
+#include <stddef.h>
+#include <stdint.h>
+#include <time.h>
+
+#define MAX_PORTS 256
+#define MAX_MESSAGE_SIZE 256
+#define MAX_MESSAGES 64
+
+typedef enum {
+    MSG_NONE = 0,
+    MSG_REQUEST,
+    MSG_RESPONSE,
+    MSG_BROADCAST,
+    MSG_NOTIFY,
+    MSG_ERROR,
+    MSG_TIMER,
+    MSG_SHUTDOWN
+} MessageType;
+
+typedef struct {
+    char data[MAX_MESSAGE_SIZE];
+    size_t size;
+    int from_port;
+    int to_port;
+    MessageType type;
+    long timestamp;
+    uintptr_t user_data;
+} Message;
+
+typedef struct Port Port;
+
+struct Port {
+    int port_id;
+    char name[32];
+    Message queue[MAX_MESSAGES];
+    int queue_head;
+    int queue_tail;
+    int message_count;
+    
+    // Event-driven: condition variable for waiting
+    void* wait_handle;  // platform-specific event/condvar
+    int has_waiters;
+};
+
+typedef struct {
+    Port ports[MAX_PORTS];
+    int port_count;
+    void* global_wait_handle;  // signaled when ANY port has messages
+} PortManager;
+
+void port_manager_init(PortManager* pm);
+int port_create(PortManager* pm, const char* name);
+int port_find(PortManager* pm, const char* name);
+
+int port_send(PortManager* pm, int from_port, int to_port, const void* data, size_t size, MessageType type);
+int port_send_typed(PortManager* pm, int from_port, int to_port, const void* data, size_t size, MessageType type, uintptr_t user_data);
+int port_broadcast(PortManager* pm, int from_port, const void* data, size_t size, MessageType type);
+
+int port_receive(PortManager* pm, int port, Message* msg);
+int port_peek(PortManager* pm, int port, Message* msg);
+int port_available(PortManager* pm, int port);
+void port_clear(PortManager* pm, int port);
+
+// Event-driven waiting
+int port_wait(PortManager* pm, int port, Message* msg, long timeout_ms);  // -1 = infinite
+void port_notify(PortManager* pm, int port);  // signal waiters
+
+PortManager* get_port_manager(void);
+
+#endif

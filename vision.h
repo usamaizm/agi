@@ -1,27 +1,33 @@
 #ifndef VISION_H
 #define VISION_H
 
-// Include necessary headers
-#include <stdlib.h>
+#include "module.h"
 
-// Define the ConfiguredVision structure to hold vision configuration settings
+#define MAX_OBJECTS 32
+#define MAX_COLORS 8
+
 typedef struct {
-    int height;  // Height of the vision output
-    int width;   // Width of the vision output
-    // Add more configuration settings as needed
-} ConfiguredVision;
+    char objects[MAX_OBJECTS][64];
+    int object_count;
+    int brightness;
+    int detected_colors[MAX_COLORS];
+    int color_count;
+    int motion_detected;
+    int frame_delta;
+} VisionState;
 
-// Define the VisionModule structure to encapsulate vision-related functionalities
-typedef struct {
-    ConfiguredVision *visionConfig;  // Pointer to the configured vision settings
-} VisionModule;
+void vision_init(void* state);
+void vision_run(void* state);
+void vision_cleanup(void* state);
 
-// Function declarations
+void vision_detect(VisionState* vision, const char* object);
+int vision_count(VisionState* vision);
 
-// Function to configure vision settings and update the output structure
-void config_vision(ConfiguredVision *output);
+void vision_detect_color(VisionState* vision, int rgb);
+int vision_get_brightness(VisionState* vision);
+int vision_detect_motion(VisionState* vision);
 
-// Function to initialize a new instance of the VisionModule structure
-Module init_vision_module();
+VisionState* vision_module_state(void);
+Module* vision_module(void);
 
-#endif  // VISION_H
+#endif

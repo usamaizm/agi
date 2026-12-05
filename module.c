@@ -1,58 +1,62 @@
-#include "module.h"  // Include the header file for the generic module
-#include <stdio.h>   // Include standard I/O library for printf function
-#include <stdlib.h>  // Include standard library for memory allocation and free function
+#include "module.h"
+#include "context.h"
+#include <stdio.h>
+#include <string.h>
 
-// Define a custom module structure with ID and name
-typedef struct {
-    int id;             // Unique identifier for the module
-    const char* name;   // Name of the module
-    // Add more members as needed for your specific module
-    // Include other data or functionality relevant to your module
-} MyModule;
-
-// Function to initialize a module
-MyModule* init_module(int id, const char* name) {
-    MyModule* module = (MyModule*)malloc(sizeof(MyModule));
-    if (module != NULL) {
-        // Initialize module members
-        module->id = id;
-        module->name = name;
-        // Perform other initialization tasks if needed
-    } else {
-        printf("Error: Failed to allocate memory for module.\n");
-    }
-    return module;
+void emit_action(SystemContext* ctx, int type, float value, int module_id) {
+    if (!ctx || ctx->action_count >= MAX_ACTIONS) return;
+    ctx->actions[ctx->action_count++] = (Action){type, value, module_id};
 }
 
-// Function to execute tasks specific to the module
-void execute_module_tasks(MyModule* module) {
-    if (module != NULL) {
-        // Execute tasks specific to the module
-        printf("Executing tasks for %s (ID: %d).\n", module->name, module->id);
-        // Add specific task execution code relevant to the module's purpose
-        switch (module->id) {
-            case 1:
-                // Task execution for ID 1
-                break;
-            case 2:
-                // Task execution for ID 2
-                break;
-            // Add more cases as needed
-            default:
-                printf("Unknown module ID.\n");
-                break;
+void clear_actions(SystemContext* ctx) {
+    if (!ctx) return;
+    ctx->action_count = 0;
+}
+
+float evaluate_actions(SystemContext* ctx) {
+    if (!ctx) return 0.0f;
+    float delta = 0.0f;
+    for (int i = 0; i < ctx->action_count; i++) {
+        Action* a = &ctx->actions[i];
+        if (a->type == 1) {
+            delta += a->value;
+        } else if (a->type == 2) {
+            delta -= a->value;
         }
-    } else {
-        printf("Error: Invalid module provided for task execution.\n");
+    }
+    return delta;
+}
+
+void module_create(Module* m, const char* name, void* state, ModuleInit init, ModuleRun run, ModuleCleanup cleanup) {
+    if (!m) return;
+    strncpy(m->name, name, MODULE_NAME_MAX - 1);
+    m->name[MODULE_NAME_MAX - 1] = '\0';
+    m->state = state;
+    m->init = init;
+    m->run = run;
+    m->cleanup = cleanup;
+    m->weight = 1.0f;
+    m->contribution = 0.0f;
+    m->active = true;
+    m->has_work = NULL;
+    m->last_run_us = 0;
+    m->skip_count = 0;
+}
+
+void module_init(Module* m) {
+    if (!m) return;
+    if (m->init && m->state) {
+        m->init(m->state);
     }
 }
 
-// Function to free memory allocated for the module
-void free_module(MyModule* module) {
-    if (module != NULL) {
-        free(module);
-        printf("Module memory freed successfully.\n");
-    } else {
-        printf("Error: Invalid module provided for memory deallocation.\n");
-    }
+void module_run(Module* m) {
+    if (!m || !m->run || !m->active) return;
+    m->run(m->state);
 }
+
+void module_cleanup(Module* m) {
+    if (!m || !m->cleanup) return;
+    m->cleanup(m->state);
+}
+

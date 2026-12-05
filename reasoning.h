@@ -1,16 +1,120 @@
 #ifndef REASONING_H
 #define REASONING_H
 
+#include "module.h"
+#include "knowledge.h"
+#include "ai.h"
 #include <stdbool.h>
-#include <stddef.h>  // for size_t
+#include <stddef.h>
 
-/**
- * Perform one step of reasoning.
- * - Uses current knowledge_graph state.
- * - Allocates and sets *derived to a new string summary/conclusion/hypothesis (caller must free).
- * - Sets *derived_len to strlen(*derived).
- * - Returns 0 on success (produced output), non-zero on failure/no derivation.
- */
-int reasoning_step(char** derived, size_t* derived_len);
+#define MAX_THOUGHTS 64
+#define MAX_CONCLUSIONS 32
+#define MAX_INFERENCES 16
+#define MAX_CHAINS 8
+
+typedef enum {
+    REASONING_DEDUCTIVE = 1,
+    REASONING_INDUCTIVE = 2,
+    REASONING_ABDUCTIVE = 3,
+    REASONING_ANALOGICAL = 4,
+    REASONING_CAUSAL = 5
+} AdvancedReasoningType;
+
+typedef struct ReasoningHypothesis {
+    char claim[64];
+    float confidence;
+    int support_count;
+    int contradiction_count;
+    long created_at;
+    bool verified;
+} ReasoningHypothesis;
+
+typedef struct {
+    char statement[128];
+    AdvancedReasoningType type;
+    float certainty;
+    ReasoningHypothesis* source_hypothesis;
+    long timestamp;
+} AdvancedConclusion;
+
+typedef struct {
+    char description[64];
+    float weight;
+    long timestamp;
+    bool used;
+} Evidence;
+#define MAX_HYPOTHESES 16
+#define MAX_ADVANCED_CONCLUSIONS 8
+#define MAX_EVIDENCE 32
+
+typedef struct {
+    char premise[64];
+    char conclusion[64];
+    float confidence;
+    long timestamp;
+} Inference;
+
+typedef struct {
+    char conclusion[64];
+    float confidence;
+    int source_inference;
+    long timestamp;
+} Conclusion;
+
+typedef struct {
+    char chain[32][64];
+    int length;
+    float strength;
+} InferenceChain;
+
+typedef struct {
+    char thoughts[MAX_THOUGHTS][128];
+    int thought_count;
+    int current_thought;
+    int inference_count;
+    Inference inferences[MAX_INFERENCES];
+    int conclusion_count;
+    Conclusion conclusions[MAX_CONCLUSIONS];
+    int chain_count;
+    InferenceChain chains[MAX_CHAINS];
+    float reasoning_depth;
+    float logic_confidence;
+
+    ReasoningHypothesis hypotheses[MAX_HYPOTHESES];
+    int hypothesis_count;
+    int active_hypothesis;
+    AdvancedConclusion adv_conclusions[MAX_ADVANCED_CONCLUSIONS];
+    int adv_conclusion_count;
+    Evidence evidence[MAX_EVIDENCE];
+    int evidence_count;
+    AdvancedReasoningType current_reasoning_mode;
+    float deduction_threshold;
+    float induction_threshold;
+    int total_reasonings;
+    int successful_reasonings;
+} ReasoningState;
+
+void reasoning_init(void* state);
+void reasoning_run(void* state);
+void reasoning_cleanup(void* state);
+
+void reasoning_think(ReasoningState* r, const char* thought);
+const char* reasoning_get(ReasoningState* r);
+void reasoning_infer(ReasoningState* r, const char* premise, const char* conclusion, float confidence);
+void reasoning_draw_conclusions(ReasoningState* r);
+void reasoning_build_chain(ReasoningState* r);
+
+int reasoning_add_hypothesis(ReasoningState* r, const char* claim, float confidence);
+int reasoning_add_evidence(ReasoningState* r, const char* description, float weight);
+int reasoning_add_adv_conclusion(ReasoningState* r, const char* statement, AdvancedReasoningType type, float certainty);
+int reasoning_verify_hypothesis(ReasoningState* r, int hypothesis_index);
+int reasoning_deduct(ReasoningState* r, int hypothesis_index);
+int reasoning_induce(ReasoningState* r);
+int reasoning_abduce(ReasoningState* r);
+int reasoning_analogize(ReasoningState* r, int from_hypothesis);
+int reasoning_infer_causal(ReasoningState* r, int cause_idx, int effect_idx);
+
+ReasoningState* reasoning_module_state(void);
+Module* reasoning_module(void);
 
 #endif
