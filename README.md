@@ -17,7 +17,7 @@ Many source files are experiments. Their presence does not imply that they are p
 
 The current prototype now has several end-to-end behaviors that are exercised in CI:
 
-- A microkernel with synchronized per-port queues, global event waiting, interruptible shutdown, explicit port capacity, and registration failure reporting.
+- A microkernel with synchronized per-port queues, global event waiting, interruptible shutdown, explicit port capacity, registration failure reporting, and quiescent unregister/port-slot reuse.
 - A tested knowledge-graph store and persistence core.
 - An interactive exact-match teaching path: teach: condition = response stores a rule that the language layer can apply to a later matching input.
 - A neutral callback-based model-provider interface. Providers can be registered by an application or adapter; no external model provider is configured by default.
@@ -74,7 +74,7 @@ The Windows build script locates an installed Visual Studio C++ toolchain throug
 - `model_provider.c` / `model_provider.h` — provider-neutral callback contract for connecting a language model.
 - `cognition.c`, `episodic_memory.c`, `attention*.c`, `language.c`, `module_registry.c`, and related files — cognitive and orchestration modules; maturity varies by component.
 - `tests/test_knowledge_graph.c` — knowledge-graph and persistence tests.
-- `tests/test_runtime.c`, `tests/test_microkernel.c`, and `tests/test_memory.c` — runtime concurrency, dispatch, and memory contract tests.
+- `tests/test_runtime.c`, `tests/test_microkernel.c`, `tests/test_memory.c`, and `tests/test_model_provider.c` — runtime concurrency, lifecycle, memory, and provider-contract tests.
 - `experiments/legacy-remote/` — earlier unsupported boilerplate modules kept for reference; they are not part of the supported build.
 
 ## Development principles
