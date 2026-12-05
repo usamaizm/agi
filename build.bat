@@ -29,10 +29,10 @@ set "CFLAGS=/nologo /O2 /D_CRT_SECURE_NO_WARNINGS /W3"
 echo Compiling AGI sources...
 
 pushd "%OBJ_DIR%"
-for %%F in ("%AGI_SRC%*.c") do (
-    cl.exe %CFLAGS% /c "%%~fF" /Fo"%%~nF.obj"
+for /f "usebackq tokens=*" %%F in ("%AGI_SRC%build_support\sources.txt") do (
+    cl.exe %CFLAGS% /c "%AGI_SRC%%%F" /Fo"%%~nF.obj"
     if errorlevel 1 (
-        echo Compilation failed: %%~fF
+        echo Compilation failed: %AGI_SRC%%%F
         popd
         exit /b 1
     )
