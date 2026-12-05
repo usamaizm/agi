@@ -20,7 +20,7 @@ Build an auditable process through which the system can identify limitations, pr
 
 ## Experiment record
 
-Every experiment should produce a machine-readable record containing:
+The proposed version-1 record format is defined in [schemas/experiment-record.schema.json](schemas/experiment-record.schema.json). Every experiment should produce a machine-readable record containing:
 
 - unique experiment and candidate identifiers;
 - parent revision and candidate revision/artifact digest;
