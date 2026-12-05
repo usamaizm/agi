@@ -1,6 +1,7 @@
 #include "language.h"
 #include "io.h"
 #include "knowledge.h"
+#include "model_provider.h"
 #include "semantic_web.h"
 #include "semantic.h"
 #include "semantics.h"
@@ -30,6 +31,22 @@ static int conversation_index = 0;
 static int conversation_count = 0;
 static ConversationContext ctx = {0};
 
+
+
+static void language_build_conversation_context(char* output, size_t output_size) {
+    if (!output || output_size == 0) return;
+    output[0] = '\0';
+
+    int first = (conversation_index - conversation_count + CONTEXT_SIZE) % CONTEXT_SIZE;
+    for (int i = 0; i < conversation_count; ++i) {
+        int index = (first + i) % CONTEXT_SIZE;
+        size_t used = strlen(output);
+        if (used >= output_size - 1) break;
+        safe_snprintf(output + used, output_size - used,
+                      "User: %s\nAssistant: %s\n",
+                      conversation[index].text, conversation[index].response);
+    }
+}
 
 static int language_equal_ignoring_case(const char* left, const char* right) {
     if (!left || !right) return 0;
@@ -142,6 +159,16 @@ void language_run(void* state) {
     const char* input = io->input;
     char response[512] = {0};
     if (language_apply_taught_rule(input, response, sizeof(response))) {
+        update_context(response);
+        add_to_conversation(input, response);
+        io_write(io, response);
+        speech_say_text(response);
+        return;
+    }
+
+    char provider_context[2048] = {0};
+    language_build_conversation_context(provider_context, sizeof(provider_context));
+    if (agi_model_generate(provider_context, input, response, sizeof(response)) == 1) {
         update_context(response);
         add_to_conversation(input, response);
         io_write(io, response);
