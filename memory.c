@@ -54,9 +54,13 @@ bool memory_store(MemoryState* mem, const char* content, MemoryType type, float 
     if (importance < 0.0f) importance = 0.0f;
     if (importance > 1.0f) importance = 1.0f;
 
+    char normalized[MAX_MEMORY_SIZE];
+    strncpy(normalized, content, sizeof(normalized) - 1);
+    normalized[sizeof(normalized) - 1] = '\0';
+
     for (int i = 0; i < MAX_MEMORIES; ++i) {
         MemoryItem* item = &mem->items[i];
-        if (!item->active || strcmp(item->content, content) != 0) continue;
+        if (!item->active || strcmp(item->content, normalized) != 0) continue;
 
         if (item->type != type) {
             if (item->type == MEMORY_STM) --mem->stm_count;
@@ -74,8 +78,7 @@ bool memory_store(MemoryState* mem, const char* content, MemoryType type, float 
         MemoryItem* item = &mem->items[i];
         if (item->active) continue;
 
-        strncpy(item->content, content, MAX_MEMORY_SIZE - 1);
-        item->content[MAX_MEMORY_SIZE - 1] = '\0';
+        memcpy(item->content, normalized, sizeof(item->content));
         item->type = type;
         item->importance = importance;
         item->timestamp = mem->current_time;
