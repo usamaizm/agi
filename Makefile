@@ -6,7 +6,7 @@ LDLIBS ?= -lm -pthread
 TARGET := agi
 SOURCES := $(wildcard *.c)
 HEADERS := $(wildcard *.h)
-TEST_BIN := tests/test_knowledge_graph
+TEST_BINS := tests/test_knowledge_graph tests/test_runtime
 
 .PHONY: all test clean
 all: $(TARGET)
@@ -14,12 +14,16 @@ all: $(TARGET)
 $(TARGET): $(SOURCES) $(HEADERS)
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(SOURCES) -o $@ $(LDLIBS)
 
-test: $(TEST_BIN)
-	./$(TEST_BIN)
+test: $(TEST_BINS)
+	./tests/test_knowledge_graph
+	./tests/test_runtime
 
-$(TEST_BIN): tests/test_knowledge_graph.c knowledge_graph.c knowledge_graph.h
+tests/test_knowledge_graph: tests/test_knowledge_graph.c knowledge_graph.c knowledge_graph.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_knowledge_graph.c knowledge_graph.c -o $@
 
+tests/test_runtime: tests/test_runtime.c port.c port.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_runtime.c port.c -o $@ $(LDLIBS)
+
 clean:
-	rm -f $(TARGET) $(TEST_BIN) state.kb ltm.dat agi_log.txt
+	rm -f $(TARGET) $(TEST_BINS) state.kb ltm.dat agi_log.txt
 	rm -rf build
