@@ -9,7 +9,7 @@
 #define MAX_HIDDEN 16
 #define MAX_NEURONS 64
 #define MAX_MEMORY 32
-#define MAX_CONCEPTS 64
+#define MAX_CONCEPTS 128 /* must match cognition.h */
 #define MAX_IMPROVEMENTS 32
 
 typedef struct {
