@@ -48,7 +48,7 @@ void knowledge_load(KnowledgeState* k) {
         } else if (!feof(f)) {
             /* Reject an overlong line instead of merging it with the next fact. */
             while ((ch = fgetc(f)) != '\n' && ch != EOF) { }
-            continue;
+            break;
         }
         ++k->fact_count;
     }
