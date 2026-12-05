@@ -63,7 +63,7 @@ static void signal_wait_handle(void* opaque) {
 #else
     WaitHandle* handle = opaque;
     pthread_mutex_lock(&handle->mutex);
-    if (handle->pending_signals < UINT_MAX) handle->pending_signals = 1;
+    handle->pending_signals = 1;
     pthread_cond_signal(&handle->cond);
     pthread_mutex_unlock(&handle->mutex);
 #endif
