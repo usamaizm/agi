@@ -47,6 +47,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Validate shared source manifests
+        run: python build_support/check_source_manifest.py
       - name: Build with MSVC
         shell: cmd
         run: build.bat
