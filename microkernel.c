@@ -44,7 +44,9 @@ static long now_ms(void) {
 }
 
 int microkernel_init(void) {
+    port_manager_destroy(&port_manager);
     port_manager_init(&port_manager);
+    if (!port_manager.global_wait_handle) return -1;
     module_count = 0;
     system_tick = now_ms();
     shutdown_requested = 0;
