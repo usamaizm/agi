@@ -45,6 +45,7 @@ The coordinator currently saves eight stores:
 
 | Bit | Store | File / owner |
 |---|---|---|
+| 0 | Cognition | `cognition.dat` (versioned snapshot) |
 | 1 | Knowledge facts | `knowledge.dat` |
 | 2 | Bounded persistent memory | `memory.dat` |
 | 3 | Working memory | `wm.dat` |
@@ -62,16 +63,20 @@ only once per process.
 ## Failure semantics and limitations
 
 This is a coordinated best-effort lifecycle, **not a cross-store transaction**.
-Each store still owns its serialization format and write behavior. If one
-store fails to save, the other stores are still attempted and the report
-identifies the failure. The coordinator does not roll back stores that were
-already written.
+Cognition has its own versioned checksummed snapshot and replacement write,
+but the legacy stores still write independently. If one store fails to save,
+the other stores are still attempted and the report identifies the failure.
+The coordinator does not roll back stores already written, and no generation
+manifest yet makes a mixed set of legacy files recoverable after a crash.
 
 The following work remains deliberately open:
 
-- Cognition's concepts, relations, hypotheses, goals, plans, and profiling
-  state are not yet serialized. The canonical singleton removes divergent
-  brains within a process, but does not make the cognition model durable.
+- Cognition is serialized by `cognition_persistence.c` using a versioned,
+  fixed-width little-endian schema, a payload checksum, candidate-state
+  validation, and a temporary-file/rename write. Version 1 covers concepts,
+  relations, hypotheses, goals, plans, behaviors, scalar learning state, and
+  profiling counters. Future schema changes must increment the format version
+  and retain an explicit migration or reject unsupported versions.
 - The knowledge store currently persists facts, not all patterns,
   associations, categories, and inference metadata.
 - Working-memory, episodic, counterfactual, knowledge, and semantic-web
