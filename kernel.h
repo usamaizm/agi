@@ -49,6 +49,7 @@ const char* kernel_module_name(int index);
 
 const KernelStats* kernel_get_stats(void);
 void kernel_request_shutdown(void);
+int kernel_shutdown_requested(void);
 void kernel_shutdown(void);
 
 #endif

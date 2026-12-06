@@ -8,18 +8,21 @@ says so explicitly. Companion docs: [ARCHITECTURE.md](ARCHITECTURE.md)
 cognition upgrade design (planned signaling/thinking architecture — design
 only, not implemented).
 
-> **Currency note.** Drafted 2026-12-05 against a local clone that lags
-> `origin/main` by a few docs commits (main has since gained
-> `docs/ERROR_HANDLING.md` and `docs/NERVOUS_SYSTEM.md`). File:line citations
-> were verified in the clone; re-verify line numbers against current main
-> before relying on them. If a PR changes entry points, stores, persistence,
-> or registry mechanics, update this file in the same PR.
+> **Currency note.** Drafted 2026-12-05; runtime sections (§1–§2) updated
+> 2026-12-06 for the emergent coding run (registry generation, first real
+> message path, router in the send path, reactor loop as the default).
+> File:line citations were verified in the clone; re-verify line numbers
+> against current main before relying on them. If a PR changes entry
+> points, stores, persistence, or registry mechanics, update this file in
+> the same PR.
 
-**Scale:** 310 `.c` + 312 `.h` = 622 source files, all in the repo root
-(flat layout). 278 registered modules. ~280 `*_module_state()` global
-singletons. Tests link 9 of 310 files. 307 of 310 `.c` files have no header
-comment — infer a file's role from its `*State` struct and its callers, not
-from its name (names systematically overclaim; see "Warnings").
+**Scale:** 318 `.c` + 319 `.h` = 637 source files, all in the repo root
+(flat layout). 286 registered module entries (285 unique module files;
+`pipe`/`pipes` share `pipes.c`). ~285 `*_module_state()` global
+singletons. Test binaries link roughly 20 of 318 files. No `.c` file has
+a header comment yet — infer a file's role from its `*State` struct and
+its callers, not from its name (names systematically overclaim; see
+"Warnings").
 
 ---
 
@@ -31,9 +34,9 @@ signal setup) before dispatching.
 
 | Mode | Invocation | What runs | Brain used |
 |---|---|---|---|
-| Default | `./agi` | `microkernel_run()`: drain port queues → call every module's `run_autonomous` → wait ≤250 ms, forever (`microkernel.c`) | Cognition singleton (#1) via `cognition_run` |
-| Interactive | `./agi -i` | Blocking `fgets` REPL (`run_interactive` in `main.c`); the microkernel loop never runs; ~25 commands + chat path | Cognition singleton (#1) |
-| AGI mode | `./agi -a` | Second independent REPL (`agi.c`, `agi_entry_point`), own command set and signal handlers; ignores the microkernel it just initialized | **Stack-local** Cognition (#2, `agi.c`) |
+| Default | `./agi` | `reactor_loop()`: block until a message or timer arrives → drain port queues into handlers → call every module's `run_autonomous` → fire due timers; a 250 ms heartbeat timer bounds housekeeping latency (`reactor.c`, `kernel.c`) | Cognition singleton (#1) via `cognition_run` |
+| Interactive | `./agi -i` | Blocking `fgets` REPL (`run_interactive` in `main.c`); the kernel loop never runs; ~25 commands + chat path | Cognition singleton (#1) |
+| AGI mode | `./agi -a` | Second independent REPL (`agi.c`, `agi_entry_point`), own command set and signal handlers; ignores the kernel it just initialized | **Stack-local** Cognition (#2, `agi.c`) |
 
 A third Cognition (#3) lives in `think.c`. A fourth cognition-like struct,
 `AGICore` (`core.h`, `static AGICore core` in `main.c`), backs the
@@ -49,13 +52,19 @@ no callers — a second dead registration path).
 
 1. **Bootstrap** — prints only.
 2. **Memory** — `context_init()`.
-3. **Modules** — `microkernel_init()` → `module_registry_register_all()` →
+3. **Modules** — `kernel_init()` → `module_registry_register_all()` →
    `scanner_init()` + `scanner_scan_all()` (reads the CWD source tree every
    startup into a 128-file/512-function index whose query APIs have zero
    callers) → `semantic_web_init()` + `ecc_init()` →
-   `module_registry_init_all()` → `inference_init()` + `planning_init()` +
+   `module_registry_init_all()` (lookup/init chains are generated from
+   `x_macros.h` into `module_registry_chains.inc`; freshness is enforced
+   at build time) → `inference_init()` + `planning_init()` +
    `meta_init()` (these three are initialized **twice** — once via the
-   registry chain, once here).
+   registry chain, once here) → first-message-path wiring:
+   `working_memory`'s real handler is installed, its port is subscribed
+   to the `port_queue_depth` and `process_rss_kb` sensors, and the
+   router table is seeded (four nervous-system channels +
+   sensors→working_memory).
 4. **Network** — prints only. No sockets exist anywhere in the tree.
 5. **Ready** — prints only.
 
@@ -70,23 +79,35 @@ inside `knowledge_init`), `core_init`, a **second** `cognition_init`,
 
 ### Autonomous loop (default mode)
 
-Unconditional round-robin. Each cycle of `microkernel_poll_once(250)`:
+Event-driven since 2026-12-06 (issue #13). `main` arms a 250 ms
+heartbeat timer and calls `reactor_loop()`, which repeats:
 
-1. Drain every port queue into each module's `handle_message` — which is
-   `dummy_handler` for all 278 modules (see §4), so drained messages are
-   discarded.
-2. Call **all 278** `run_autonomous(state)` in registration order. No
-   scheduling, priority, or budget: `Module.has_work` (`module.h`) exists
-   but is set to `NULL` at creation and never consulted; `module_run()` has
-   zero callers.
-3. Wait `250 − elapsed` ms on the global condvar. Shutdown is a
-   `sig_atomic_t` flag observed within ≤250 ms (PR #2 fixed the earlier
-   busy-spin / wrong-handle / Ctrl+C defects).
+1. `kernel_poll_once(timeout)` where `timeout` is the time until the
+   next timer deadline (−1 = block until a message arrives):
+   - Drain every port queue into each module's `handle_message`. All
+     modules still get the registry's `dummy_handler` **except**
+     `working_memory`, which has a real handler (see below).
+   - Call **all 286** `run_autonomous(state)` in registration order.
+     Still no scheduling, priority, or budget: `Module.has_work`
+     (`module.h`) exists but is set to `NULL` at creation and never
+     consulted; `module_run()` has zero callers.
+   - Block on the global condvar for the remainder of the timeout. A
+     `port_send` wakes it immediately — reaction latency is no longer
+     capped by a 250 ms tick.
+2. `timer_fire_due()` — expired timers send `MSG_TIMER` to their ports
+   (the heartbeat's `MSG_TIMER` lands on the reactor's own port and is
+   absorbed; the wake is the point).
 
-`cognition_run` → `cognition_cycle` runs every cycle and re-perceives
-`last_observation` — the same string, forever (`cognition.c`, first stage
-of `cognition_cycle`). Default mode therefore "thinks" about a stale
-observation four times a second indefinitely.
+The loop exits on `reactor_request_stop()` or the kernel shutdown flag
+(Ctrl+C sets the flag; observed within one heartbeat, ≤250 ms).
+`kernel_run()` (the old fixed-250 ms poll loop) remains in `kernel.c`
+as the fallback but is no longer called by `main`.
+
+`cognition_run` → `cognition_cycle` still runs on every sweep and
+re-perceives `last_observation` — the same string, forever
+(`cognition.c`, first stage of `cognition_cycle`). The heartbeat
+preserves that cadence; fixing the stale re-perception is cognition
+work, not loop work.
 
 ### Interactive path (`-i`)
 
@@ -95,21 +116,40 @@ then `cognition_perceive(cog, input)`, then `cognition_cycle(cog)` — which
 perceives `last_observation` again internally. **Every chat line is
 perceived twice.** Display commands (`stats`, `wm`, `episodic`, …) read
 singleton state directly. `stats` shows the cognition singleton;
-`microstats` shows microkernel counters.
+`microstats` shows kernel counters (including router verdicts).
 
-### Message/port system: zero traffic
+### Message/port system: first real traffic (2026-12-06)
 
 The port layer is fully implemented and tested (`port.c`: 320 ports,
 64-message ring queues, 256-byte messages, per-port mutex+condvar, global
-wait handle, lost-wakeup-safe predicate waits) — and carries nothing:
+wait handle, lost-wakeup-safe predicate waits). As of the emergent
+coding run it carries its first production traffic (issue #12):
 
-- All 278 modules are registered with the same `dummy_handler`
-  (`module_registry.c`) that discards messages.
-- Production senders: **0**. The only caller of `port_send` /
-  `microkernel_send` outside `port.c`/`microkernel.c` is
-  `tests/test_runtime.c`. `microkernel_send`/`broadcast` exist only as
-  unused macros (`module_server.h`).
-- Real coupling is direct function calls on `*_module_state()` singletons.
+- **One fabric.** The kernel polls the same global `PortManager`
+  (`get_port_manager()`) that sensors/timer/accumulators send on.
+  (Before 2026-12-06 the kernel kept a private manager and every
+  production send went to an uninitialized one.)
+- **One real receiver.** `working_memory_handle_message` replaces
+  `dummy_handler` for `working_memory` (installed via
+  `kernel_set_module_handler`): `MSG_NOTIFY` float payloads (sensor
+  readings) become chunks named `sensor:<sender-port>`; `MSG_REQUEST`
+  string payloads are stored as named chunks; anything else is
+  absorbed. Every other module still has `dummy_handler`.
+- **Real senders.** `sensors_run` pushes `MSG_NOTIFY` to subscriber
+  ports on threshold-crossing change; `init.c` subscribes
+  `working_memory` to `port_queue_depth` and `process_rss_kb`.
+  `timer_fire_due` sends `MSG_TIMER` (heartbeat + any armed timers).
+  Proven end-to-end by `tests/test_message_path.c`.
+- **Router in the send path.** Every successful enqueue passes a
+  router verdict (port send hook installed by `kernel_init`):
+  allowed / undeclared / denied, counted in `KernelStats` and shown
+  by `microstats`. During migration all three are delivered
+  (NERVOUS_SYSTEM.md §4.6); denials are also logged. The table is
+  seeded with the four nervous-system channels +
+  sensors→working_memory.
+- Most coupling is still direct function calls on `*_module_state()`
+  singletons; the message fabric is additive, not yet the primary
+  path.
 
 ### Reward channel: write-only
 
@@ -161,17 +201,17 @@ state can't be attributed to a brain, and `stats` shows different brains in
   **24 of 280 modules silently never registered** (incl. `api`, `config`,
   `alignment`). That specific failure is fixed; the silent-failure mode
   survives in the strcmp chains below.
-- **State lookup and init are hand-written strcmp chains:**
-  `module_registry_lookup_state` and `module_registry_init_by_name` in
-  `module_registry.c` (274 entries each). **6 registered modules are
-  missing from both** — `autonomous`, `complaints`, `counterfactual`,
-  `health`, `theory_of_mind`, `working_memory` — so their microkernel state
-  stays NULL, their init never runs, and their `run` functions silently
-  no-op in the loop (yet `main.c` uses four of them directly on
-  zero-initialized state). Error-handling tranche 1 (on current main) makes
-  this visible at runtime; wiring them is tranche 2. Missing the strcmp
-  arms when adding a module compiles fine and fails silently — see the
-  add-a-module checklist in `AGENTS.md`.
+- **State lookup and init are generated strcmp chains** (since
+  2026-12-06, issues #10/#16): `module_registry_lookup_state` and
+  `module_registry_init_by_name` live in `module_registry_chains.inc`,
+  generated by `build_support/gen_registry_chains.py` from `x_macros.h`
+  and verified fresh on every build by `check_source_manifest.py`. All
+  286 registered modules have both arms — including the six that were
+  silently unwired before (`autonomous`, `complaints`,
+  `counter_factual`, `health`, `theory_of_mind`, `working_memory`).
+  Seven modules have irregular accessor names, pinned in the
+  generator's `OVERRIDES` table. Adding a module no longer needs
+  hand-edited chains; see the add-a-module checklist in `AGENTS.md`.
 - **Two module systems share vocabulary:** `MicrokernelModule`
   (`handle_message`/`run_autonomous`/`state` — what the loop runs) vs
   `Module` (`init`/`run`/`cleanup`/`has_work` — what `xxx_module()`
@@ -216,7 +256,7 @@ state. "I saved but it forgot" is structural, not a bug to find.
 | Add/remove/rename a `.c` file | `build_support/sources.txt` **and** `build_support/sources.mk` must agree with each other and with the root `*.c` set, or `make` fails at the manifest gate (`build_support/check_source_manifest.py`). |
 | Change a save format | The owning store file (`knowledge.c`, `memory.c`, `persistence.c`, `semantic_web.c`, `knowledge_graph.c`) + update the table in §5 of this file. Prefer the kg pattern (escaped, validated, atomic). |
 | Wire a store into the live path | Check the caller-count table in §3 first — if it says 0, you are wiring dead code; say so in the PR. `kg_*` wiring is tracked as its own issue. |
-| Change port/transport behavior | `port.c`/`port.h` (queues, waits) and `microkernel.c` (dispatch). Note: nothing sends messages in production today; transport changes are test-verified only (`tests/test_runtime.c`, `tests/test_microkernel.c`). |
+| Change port/transport behavior | `port.c`/`port.h` (queues, waits, send hook) and `kernel.c` (dispatch, router hook). Production traffic exists (sensors→working_memory, timers); verify with `tests/test_runtime.c`, `tests/test_kernel.c`, `tests/test_message_path.c`. |
 | Add a test | New file in `tests/`, a build rule + `TEST_BINS` entry in `Makefile`, run line in the `test` target. Assert-based, in the style of `tests/test_knowledge_graph.c`. |
 | Change build flags / CI | `Makefile` (one-shot compile of all sources; no incremental build) and `.github/workflows/ci.yml` (3 jobs: build-and-test incl. scripted interactive exercise, sanitizers, windows-msvc build-only). |
 | Understand a module's real status | The 2026-12-05 module review verdicts (25 sound / 95 needs-work / 29 rewrite / 162 dead-or-dummy) — summarized in `EVALUATION.md`; per-module detail in the review's group files. Do not trust the module's name. |
@@ -276,7 +316,7 @@ make        # manifest check, then ONE-SHOT compile of all 310 .c files
 make test   # 7 assert-based binaries (see below)
 make clean  # removes binary, test binaries, and SOME state files (not semantic_web.dat)
 ./agi -i    # interactive REPL
-./agi       # autonomous poll loop (Ctrl+C to stop)
+./agi       # event-driven reactor loop (Ctrl+C to stop)
 ./agi -a    # AGI-mode REPL (separate brain — see §1)
 build.bat   # Windows/MSVC build (build only; CI runs no tests on Windows)
 ```
@@ -287,14 +327,15 @@ build.bat   # Windows/MSVC build (build only; CI runs no tests on Windows)
   no object files, no incremental build; every build recompiles
   everything. Warning-free at `-Wall -Wextra -Wpedantic` is the standing
   bar.
-- **`make test`** runs `test_knowledge_graph`, `test_runtime`,
-  `test_microkernel`, `test_memory`, `test_model_provider`,
-  `test_ltm_truncated`, and `test_smoke` (scripted `./agi -i` sessions).
-  Between them they link **9 of 310 files** (~5% of LOC): knowledge_graph,
-  port, microkernel, memory, module, context, model_provider,
-  long_term_memory, resource. The other 301 files are compile-checked
-  only — changing most modules has **no safety net**; verify by scripted
-  interactive runs and say so in the PR.
+- **`make test`** runs 16 test binaries (`test_knowledge_graph`,
+  `test_runtime`, `test_kernel`, `test_memory`, `test_model_provider`,
+  `test_ltm_truncated`, `test_clock_timer`, `test_neuron_synapse`,
+  `test_calibration`, `test_accumulators`, `test_codegen`,
+  `test_reactor`, `test_router`, `test_metacognition`, `test_sensors`,
+  `test_message_path`) and `test_smoke` (scripted `./agi -i` sessions).
+  Between them they link roughly 20 of 318 files. The other ~298 files
+  are compile-checked only — changing most modules has **no safety
+  net**; verify by scripted interactive runs and say so in the PR.
 - **CI** (`.github/workflows/ci.yml`): `build-and-test` (schema syntax
   check → `make` → scripted interactive exercise with grepped strings +
   restart-recall → `make test` → `make clean`), `sanitizers` (same test
