@@ -5,6 +5,7 @@
 #include "counter_factual.h"
 #include "curiosity.h"
 #include "cognition.h"
+#include "think.h"
 #include <string.h>
 #include <stdio.h>
 #include <math.h>
@@ -561,6 +562,21 @@ static int test_cognition_evidence_and_prediction_flow(void) {
     return 0;
 }
 
+
+static int test_think_uses_canonical_cognition(void) {
+    Cognition* canonical = cognition_module_state();
+    ThinkState* think = think_module_state();
+    if (!canonical || !think) return 1;
+
+    int before = canonical->perceptions;
+    char output[THINK_OUTPUT_SIZE] = {0};
+    if (think_process(think, "steam causes cloud", output, sizeof(output)) != 0)
+        return 2;
+    if (canonical->perceptions != before + 1) return 3;
+    if (output[0] == '\0') return 4;
+    return 0;
+}
+
 static int tests_registered = 0;
 
 int cognitive_tests_register_all(void) {
@@ -598,6 +614,7 @@ int cognitive_tests_register_all(void) {
     test_register(ts, "edge_cases_null_inputs", test_edge_empty_inputs);
     test_register(ts, "prediction_outcome_scoring", test_prediction_outcome_scoring);
     test_register(ts, "cognition_evidence_prediction_flow", test_cognition_evidence_and_prediction_flow);
+    test_register(ts, "think_uses_canonical_cognition", test_think_uses_canonical_cognition);
 
     return 0;
 }
