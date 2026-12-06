@@ -32,10 +32,10 @@ drives structure; it has not yet been migrated into the cognition model.
 1. `init_run()` initializes the module registry. The knowledge and semantic
    web modules perform their own startup loading during this phase.
 2. `state_manager_bind()` binds the canonical singleton pointers.
-3. `state_manager_load()` loads existing `memory.dat`, `wm.dat`,
-   `episodes.dat`, and `counterfactuals.dat` snapshots. Missing files are
-   expected on first run and are reported separately from malformed or
-   unreadable files.
+3. `state_manager_load()` initializes the long-term resource store once,
+   then loads existing `memory.dat`, `wm.dat`, `episodes.dat`, and
+   `counterfactuals.dat` snapshots. Missing files are expected on first run
+   and are reported separately from malformed or unreadable files.
 4. The interactive `save` and `load` commands use the same coordinator.
 5. Normal shutdown and return from `-a` mode call `state_manager_save()`.
    Save failures are reported with a per-store bit mask rather than being
@@ -54,8 +54,10 @@ The coordinator currently saves seven stores:
 | 6 | Long-term resource memory | `ltm.dat` |
 
 Semantic-web loading still occurs inside its module initializer. Knowledge
-is also initialized there, then explicitly reloaded by the coordinator when
-its snapshot exists so the interactive `load` command restores taught facts.
+is also initialized there, then explicitly reloaded by `state_manager_reload()`
+when its snapshot exists so the interactive `load` command restores taught
+facts. The LTM loader treats a missing file as an empty store and is attempted
+only once per process.
 
 ## Failure semantics and limitations
 
