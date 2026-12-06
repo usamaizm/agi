@@ -35,11 +35,22 @@ void attention_run(void* state) {
     if (!a) return;
 
     if (a->item_count < 0 || a->item_count > MAX_ATTENTION_ITEMS) return;
+    if (a->current_focus < -1 || a->current_focus >= a->item_count)
+        a->current_focus = -1;
+    if (!isfinite(a->attention_decay))
+        a->attention_decay = 0.95f;
+    a->attention_decay = fminf(1.0f, fmaxf(0.0f, a->attention_decay));
+    if (!isfinite(a->inhibition_factor))
+        a->inhibition_factor = 0.2f;
+    a->inhibition_factor = fminf(1.0f, fmaxf(0.0f, a->inhibition_factor));
+    if (!isfinite(a->current_attention_span))
+        a->current_attention_span = 1.0f;
     a->current_attention_span *= a->attention_decay;
     if (a->current_attention_span < 0.2f) a->current_attention_span = 0.2f;
     for (int i = 0; i < a->item_count; i++) attention_compute_salience(a, i);
     if (a->current_focus >= 0 && a->current_focus < a->item_count) {
-        a->items[a->current_focus].focus_count++;
+        if (a->items[a->current_focus].focus_count < INT_MAX)
+            a->items[a->current_focus].focus_count++;
         a->items[a->current_focus].last_focused = time(NULL);
     }
     /* Focus changes are evidence-driven and deterministic, never random. */
