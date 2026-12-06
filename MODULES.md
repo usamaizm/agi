@@ -8,7 +8,7 @@ every build by `check_source_manifest.py` (issue #17).
 
 - Registered modules: **286** (284 with a `.c` file)
 - With a header comment (`.c` or `.h`): **24**
-- Linked into a `make test` binary: **19**
+- Linked into a `make test` binary: **14**
 - Zero external references (see method note): **151**
 
 **Method note.** *Ext refs* counts other root `.c` files containing
@@ -31,7 +31,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `alignment` | ✓ | ✓ | 84 | — | — | 1 |
 | `api` | ✓ | ✓ | 111 | — | — | 0 |
 | `aspirations` | ✓ | ✓ | 83 | — | — | 0 |
-| `attention` | ✓ | ✓ | 249 | — | — | 4 |
+| `attention` | ✓ | ✓ | 250 | — | ✓ | 4 |
 | `audit` | ✓ | ✓ | 101 | — | — | 2 |
 | `autonomous` | ✓ | ✓ | 128 | — | — | 1 |
 | `awareness` | ✓ | ✓ | 126 | — | — | 2 |
@@ -47,8 +47,8 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `cleanup` | ✓ | ✓ | 122 | — | — | 4 |
 | `cli` | ✓ | ✓ | 173 | — | — | 0 |
 | `clock` | ✓ | ✓ | 143 | ✓ | ✓ | 11 |
-| `code_generation` | ✓ | ✓ | 387 | ✓ | ✓ | 0 |
-| `cognition` | ✓ | ✓ | 675 | — | ✓ | 5 |
+| `code_generation` | ✓ | ✓ | 387 | ✓ | — | 0 |
+| `cognition` | ✓ | ✓ | 675 | — | — | 5 |
 | `command` | ✓ | ✓ | 157 | — | — | 2 |
 | `compile` | ✓ | ✓ | 104 | — | — | 0 |
 | `compiler` | ✓ | ✓ | 89 | — | — | 0 |
@@ -92,7 +92,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `ethics` | ✓ | ✓ | 130 | — | — | 0 |
 | `evaluator` | ✓ | ✓ | 102 | — | — | 0 |
 | `event` | ✓ | ✓ | 101 | — | — | 9 |
-| `event_bus` | ✓ | ✓ | 204 | ✓ | ✓ | 2 |
+| `event_bus` | ✓ | ✓ | 204 | ✓ | — | 2 |
 | `event_log` | ✓ | ✓ | 123 | — | — | 0 |
 | `events` | ✓ | ✓ | 121 | ✓ | — | 1 |
 | `evolve` | ✓ | ✓ | 430 | — | — | 2 |
@@ -141,16 +141,16 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `ipv4` | ✓ | ✓ | 103 | — | — | 0 |
 | `ipv6` | ✓ | ✓ | 103 | — | — | 0 |
 | `jump` | ✓ | ✓ | 91 | — | — | 0 |
-| `knowledge` | ✓ | ✓ | 496 | ✓ | — | 37 |
+| `knowledge` | ✓ | ✓ | 496 | ✓ | ✓ | 37 |
 | `knowledge_graph` | ✓ | ✓ | 501 | ✓ | ✓ | 0 |
 | `language` | ✓ | ✓ | 294 | — | — | 6 |
 | `learn` | ✓ | ✓ | 136 | — | — | 10 |
-| `learning` | ✓ | ✓ | 315 | — | — | 15 |
+| `learning` | ✓ | ✓ | 315 | — | — | 14 |
 | `link` | ✓ | ✓ | 112 | — | — | 12 |
 | `links` | ✓ | ✓ | 139 | — | — | 0 |
 | `localization` | ✓ | ✓ | 590 | — | — | 0 |
 | `log` | ✓ | ✓ | 114 | — | — | 9 |
-| `logging` | ✓ | ✓ | 129 | ✓ | ✓ | 0 |
+| `logging` | ✓ | ✓ | 129 | ✓ | — | 0 |
 | `logic` | ✓ | ✓ | 179 | — | — | 1 |
 | `logs` | ✓ | ✓ | 122 | — | — | 0 |
 | `macro` | ✓ | ✓ | 87 | — | — | 4 |
@@ -158,9 +158,9 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `macro_definitions` | ✓ | ✓ | 84 | — | — | 0 |
 | `macros` | ✓ | ✓ | 117 | — | — | 1 |
 | `make` | ✓ | ✓ | 121 | — | — | 2 |
-| `memory` | ✓ | ✓ | 297 | ✓ | ✓ | 51 |
+| `memory` | ✓ | ✓ | 314 | ✓ | ✓ | 51 |
 | `memset` | ✓ | ✓ | 72 | — | — | 0 |
-| `message` | ✓ | ✓ | 93 | — | — | 6 |
+| `message` | ✓ | ✓ | 93 | — | ✓ | 6 |
 | `messages` | ✓ | ✓ | 115 | — | — | 1 |
 | `messaging` | ✓ | ✓ | 114 | — | — | 0 |
 | `messenger` | ✓ | ✓ | 142 | — | — | 0 |
@@ -208,7 +208,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `propagation` | ✓ | ✓ | 131 | — | — | 0 |
 | `reactor` | ✓ | ✓ | 230 | ✓ | ✓ | 3 |
 | `read` | ✓ | ✓ | 161 | — | — | 4 |
-| `reasoning` | ✓ | ✓ | 557 | — | — | 13 |
+| `reasoning` | ✓ | ✓ | 562 | — | — | 13 |
 | `recall` | ✓ | ✓ | 86 | — | — | 6 |
 | `receive` | ✓ | ✓ | 161 | — | — | 1 |
 | `registry` | ✓ | ✓ | 139 | ✓ | — | 7 |
@@ -222,20 +222,20 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `review` | ✓ | ✓ | 98 | — | — | 2 |
 | `reviews` | ✓ | ✓ | 85 | — | — | 0 |
 | `router` | ✓ | ✓ | 212 | ✓ | ✓ | 3 |
-| `run` | ✓ | ✓ | 151 | — | — | 15 |
+| `run` | ✓ | ✓ | 151 | — | ✓ | 15 |
 | `running` | ✓ | ✓ | 98 | — | — | 0 |
 | `safety` | ✓ | ✓ | 147 | — | — | 1 |
 | `scan` | ✓ | ✓ | 130 | — | — | 4 |
 | `scanning` | ✓ | ✓ | 151 | — | — | 0 |
 | `scheduler` | ✓ | ✓ | 110 | — | — | 0 |
 | `scope` | ✓ | ✓ | 91 | — | — | 0 |
-| `self` | ✓ | ✓ | 131 | — | — | 20 |
+| `self` | ✓ | ✓ | 131 | — | — | 19 |
 | `self_awareness` | ✓ | ✓ | 122 | — | — | 0 |
 | `self_improvement_proposal` | — | ✓ | 42 | — | — | 1 |
 | `self_preservation` | ✓ | ✓ | 152 | — | — | 0 |
 | `semantic_memory` | ✓ | ✓ | 119 | — | — | 0 |
 | `send` | ✓ | ✓ | 100 | — | — | 3 |
-| `sense` | ✓ | ✓ | 79 | ✓ | ✓ | 2 |
+| `sense` | ✓ | ✓ | 79 | ✓ | — | 2 |
 | `sensors` | ✓ | ✓ | 346 | ✓ | ✓ | 0 |
 | `server` | ✓ | ✓ | 135 | — | — | 0 |
 | `shell` | ✓ | ✓ | 213 | — | — | 0 |
@@ -259,7 +259,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `switch` | ✓ | ✓ | 109 | — | — | 0 |
 | `symbol` | ✓ | ✓ | 95 | — | — | 3 |
 | `symbols` | ✓ | ✓ | 96 | — | — | 0 |
-| `synapse` | ✓ | ✓ | 150 | ✓ | ✓ | 0 |
+| `synapse` | ✓ | ✓ | 150 | ✓ | — | 0 |
 | `task` | ✓ | ✓ | 102 | — | — | 3 |
 | `tasks` | ✓ | ✓ | 75 | — | — | 0 |
 | `tcp` | ✓ | ✓ | 125 | — | — | 0 |
@@ -270,8 +270,8 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `theory_of_mind` | ✓ | ✓ | 226 | — | — | 2 |
 | `think` | ✓ | ✓ | 162 | — | — | 3 |
 | `thinking` | ✓ | ✓ | 169 | — | — | 1 |
-| `time` | — | — | 0 | — | ✓ | 12 |
-| `timer` | ✓ | ✓ | 192 | ✓ | ✓ | 1 |
+| `time` | — | — | 0 | — | — | 12 |
+| `timer` | ✓ | ✓ | 192 | ✓ | — | 1 |
 | `token` | ✓ | ✓ | 90 | — | — | 4 |
 | `token_paste` | ✓ | ✓ | 100 | — | — | 0 |
 | `tokens` | ✓ | ✓ | 111 | — | — | 0 |
@@ -298,7 +298,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `warning` | ✓ | ✓ | 105 | — | — | 2 |
 | `warnings` | ✓ | ✓ | 121 | — | — | 1 |
 | `weak` | ✓ | ✓ | 96 | — | — | 0 |
-| `working_memory` | ✓ | ✓ | 344 | ✓ | ✓ | 5 |
+| `working_memory` | ✓ | ✓ | 344 | ✓ | — | 5 |
 | `world_model` | ✓ | ✓ | 123 | — | — | 0 |
 | `write` | ✓ | ✓ | 171 | — | — | 3 |
 | `x` | ✓ | ✓ | 64 | — | — | 46 |
