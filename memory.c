@@ -9,6 +9,20 @@
 
 static MemoryState memory_state;
 
+static int contains_case_insensitive(const char* text, const char* query) {
+    if (!text || !query || query[0] == '\0') return 0;
+    size_t query_length = strlen(query);
+    for (const char* p = text; *p; ++p) {
+        size_t i = 0;
+        while (i < query_length && p[i] &&
+               tolower((unsigned char)p[i]) == tolower((unsigned char)query[i])) {
+            ++i;
+        }
+        if (i == query_length) return 1;
+    }
+    return 0;
+}
+
 void memory_init(void* state) {
     MemoryState* mem = (MemoryState*)state;
     if (!mem) return;
@@ -48,7 +62,10 @@ Module* memory_module(void) {
 
 bool memory_store(MemoryState* mem, const char* content, MemoryType type, float importance) {
     if (!mem || !content || content[0] == '\0' ||
-        (type != MEMORY_STM && type != MEMORY_LTM) || !isfinite(importance)) {
+        strlen(content) >= MAX_MEMORY_SIZE ||
+        (type != MEMORY_STM && type != MEMORY_LTM) || !isfinite(importance) ||
+        mem->stm_count < 0 || mem->ltm_count < 0 ||
+        mem->stm_count + mem->ltm_count > MAX_MEMORIES) {
         return false;
     }
 
@@ -56,8 +73,7 @@ bool memory_store(MemoryState* mem, const char* content, MemoryType type, float 
     if (importance > 1.0f) importance = 1.0f;
 
     char normalized[MAX_MEMORY_SIZE];
-    strncpy(normalized, content, sizeof(normalized) - 1);
-    normalized[sizeof(normalized) - 1] = '\0';
+    memcpy(normalized, content, strlen(content) + 1);
 
     for (int i = 0; i < MAX_MEMORIES; ++i) {
         MemoryItem* item = &mem->items[i];
@@ -94,27 +110,39 @@ bool memory_store(MemoryState* mem, const char* content, MemoryType type, float 
 }
 
 MemoryItem* memory_retrieve(MemoryState* mem, const char* content) {
-    if (!mem || !content || content[0] == '\0') return NULL;
+    if (!mem || !content || content[0] == '\0' ||
+        mem->stm_count < 0 || mem->ltm_count < 0 ||
+        mem->stm_count + mem->ltm_count > MAX_MEMORIES) return NULL;
 
     MemoryItem* best = NULL;
-    float best_score = -1.0f;
+    int best_exact = -1;
     for (int i = 0; i < MAX_MEMORIES; ++i) {
         MemoryItem* item = &mem->items[i];
-        if (!item->active || strstr(item->content, content) == NULL) continue;
+        if (!item->active || !contains_case_insensitive(item->content, content)) continue;
 
-        /* Exact matches outrank partial matches. Among partial matches,
-         * prefer durable, important, recently used memories. */
-        float score = strcmp(item->content, content) == 0 ? 2.0f : 1.0f;
-        score += 0.5f * item->importance;
-        if (item->type == MEMORY_LTM) score += 0.1f;
+        int exact = strcmp(item->content, content) == 0;
         uint32_t age = mem->current_time >= item->timestamp
-            ? mem->current_time - item->timestamp : 0;
-        score += 0.2f / (1.0f + (float)age);
-        score += 0.01f * (float)(item->access_count < 100 ? item->access_count : 100);
+            ? mem->current_time - item->timestamp : UINT32_MAX;
 
-        if (!best || score > best_score) {
+        /* Lexicographic ranking makes exactness absolute: no amount of
+         * importance, durability, recency, or popularity can outrank it. */
+        int better = !best || exact > best_exact;
+        if (!better && exact == best_exact) {
+            if (item->importance > best->importance) better = 1;
+            else if (item->importance == best->importance) {
+                if (item->type == MEMORY_LTM && best->type != MEMORY_LTM) better = 1;
+                else if (item->type == best->type) {
+                    uint32_t best_age = mem->current_time >= best->timestamp
+                        ? mem->current_time - best->timestamp : UINT32_MAX;
+                    if (age < best_age) better = 1;
+                    else if (age == best_age && item->access_count > best->access_count)
+                        better = 1;
+                }
+            }
+        }
+        if (better) {
             best = item;
-            best_score = score;
+            best_exact = exact;
         }
     }
 
