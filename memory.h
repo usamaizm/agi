@@ -1,6 +1,14 @@
 #ifndef MEMORY_H
 #define MEMORY_H
 
+/*
+ * memory.h — episodic-style record store (binary memory.dat).
+ *
+ * One of the five stores wired into save_all_stores. Note the
+ * naming trap: STM/LTM enum tags here are unrelated to the
+ * short_term_memory/long_term_memory modules (AGENTS.md).
+ */
+
 #include <stdbool.h>
 #include <stdint.h>
 #include "module.h"

@@ -4,15 +4,16 @@
 
 This document records an evidence-conscious assessment of the repository. It distinguishes source presence and design intent from demonstrated behavior.
 
-The current repository documents a supported prototype centered on a knowledge-graph persistence/reasoning core and an interactive microkernel entry point. The CI workflow currently runs schema validation, the Make build, an interactive exercise of the prototype (teach/relations/stats/microstats/model/save with restart recall), the component test suites (knowledge graph, runtime ports, microkernel, memory, model provider), a sanitizers job (ASan+UBSan), and an MSVC build job. A successful CI run establishes only that those configured checks passed for that revision; it does not validate every source file or every registered module.
+The current repository documents a supported prototype centered on a knowledge-graph persistence/reasoning core and an interactive kernel entry point. The CI workflow currently runs schema validation, the Make build, an interactive exercise of the prototype (teach/relations/stats/microstats/model/save with restart recall), the component test suites (17 binaries: knowledge graph, runtime ports, kernel, reactor, router, memory, model provider, timers, neuron/synapse, calibration, accumulators, code generation, metacognition, sensors, message path, checked allocation, LTM truncation), a sanitizers job (ASan+UBSan), and an MSVC build job. The whole-project assessment (docs/PROJECT_ASSESSMENT.md) is the current verdict + roadmap; this file is the verified-baseline record. A successful CI run establishes only that those configured checks passed for that revision; it does not validate every source file or every registered module.
 
 ## Demonstrated baseline
 
 - A C11-oriented Make build is configured.
 - A knowledge-graph test target exists and is run in CI.
 - Knowledge-graph persistence and bounded reasoning are the best-documented tested core.
-- The tested `kg_*` knowledge-graph core currently has no production callers; the interactive path runs on separate, less-tested stores, so the knowledge-graph tests do not cover interactive behavior.
-- The repository contains a broader set of microkernel and cognitive-module experiments.
+- The tested `kg_*` knowledge-graph core is wired as the `knowledge_graph` module (PR #30) and callable from `code_generation` KG ops, but no production path in `main` queries it yet and `kg_save`/`kg_load` remain unwired (draft PR #34); the interactive path still runs on separate, less-tested stores, so the knowledge-graph tests do not cover interactive behavior.
+- Since 2026-12-06 the port fabric carries first production traffic (sensors → working_memory, event-bus bridge, router policy on every send, reactor loop as default) — proven by `tests/test_message_path.c`. 284 of 286 modules still run `dummy_handler`; see docs/PROTOCOLS.md for the honest boundary.
+- The repository contains a broader set of kernel and cognitive-module experiments.
 
 ## Tested compiler and platform matrix
 
@@ -47,8 +48,8 @@ Static source inspection has identified areas that need targeted investigation a
 2. Port lifecycle, synchronization, condition-variable correctness, and resource cleanup — addressed on this base; regression coverage still expanding.
 3. Module registration capacity versus the number of declared registrations, including visibility of registration failures — addressed on this base; regression coverage still expanding.
 4. The broad Makefile source wildcard was replaced by a CI-validated source manifest (ROADMAP Stage 1); separating supported build inputs from experimental files remains open.
-5. Coverage gaps between the module registry and the configured test target.
-6. Command-loop consistency and checking persistence operation results.
+5. Coverage gaps between the module registry and the configured test target (17 test binaries link ~20 of 318 files).
+6. Command-loop consistency and checking persistence operation results — save-on-exit and per-store result reporting landed 2026-12-06; cognition persistence and kg wiring remain open (docs/PERSISTENCE.md).
 7. Windows build reproducibility and error handling.
 
 These are audit findings to validate and address, not a claim that all have been reproduced by runtime tests in this environment.
@@ -68,4 +69,4 @@ A module should graduate from experimental to supported only after contract test
 
 ## Next priorities
 
-See [ROADMAP.md](ROADMAP.md), especially runtime stabilization, module introspection, provenance, and controlled self-improvement. The design for safe experimentation and promotion is in [SELF_IMPROVEMENT.md](SELF_IMPROVEMENT.md).
+See [ROADMAP.md](ROADMAP.md) and the sequenced lanes in [docs/PROJECT_ASSESSMENT.md](docs/PROJECT_ASSESSMENT.md) (neutralize fabricated diagnostics first; then draft-PR resolution, one-brain cognition upgrade, self-improvement loop closure via a bench harness). The design for safe experimentation and promotion is in [SELF_IMPROVEMENT.md](SELF_IMPROVEMENT.md).

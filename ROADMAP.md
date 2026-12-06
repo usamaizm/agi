@@ -2,6 +2,11 @@
 
 This roadmap is provisional. It describes engineering milestones, not a promise that the system will achieve artificial general intelligence. Completion requires implementation, tests, documentation, and reviewable evidence.
 
+> **Currency note (2026-12-06).** GitHub issues are the source of truth
+> for work tracking (see TODO.md for the mirror); the sequenced
+> evolution lanes are in docs/PROJECT_ASSESSMENT.md §8. Checkboxes below
+> were re-verified against the tree on 2026-12-06.
+
 ## Stage 0 — Reproducible baseline
 
 - [x] Establish a canonical Makefile build path targeting C11.
@@ -19,7 +24,7 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 - [x] Synchronize per-port queues and test multi-producer/multi-consumer delivery, queue limits, and resource cleanup (destruction still requires quiescent callers).
 - [x] Make module registration capacity explicit and report every registration failure.
 - [x] Release module ports on unregister and reuse freed module/port slots (unregister currently requires a quiescent event loop).
-- [ ] Make shutdown/cleanup idempotent across concurrent callers and verify complete teardown.
+- [ ] Make shutdown/cleanup idempotent across concurrent callers and verify complete teardown. *(Partial 2026-12-06: save-on-exit + generated cleanup chain run at shutdown; concurrent-caller idempotency unverified.)*
 - [x] Add regression tests for lifecycle, message delivery, timeouts, saturation, and concurrent delivery.
 - [x] Replace the unrestricted source wildcard with an explicit, CI-validated prototype source manifest (experimental modules are still listed until they are split into separate targets).
 - [ ] Separate interfaces from experimental implementations.
@@ -28,6 +33,7 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 ## Stage 2 — Introspection and capability inventory
 
 - [x] Define a versioned JSON Schema for module manifests (runtime manifest validation remains open).
+- [x] Generated module index (MODULES.md) with build-time freshness gate (issue #17, 2026-12-06).
 - [ ] Record module identity, interface/implementation versions, dependencies, capabilities, maturity, permissions, and resource budgets.
 - [ ] Expose runtime state and health through a read-only diagnostic interface.
 - [ ] Detect duplicate modules, missing dependencies, incompatible versions, and dependency cycles.
@@ -37,7 +43,7 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 
 - [x] Add checked save/load results for semantic knowledge and persistent memory, including bounded input validation.
 - [x] Add bounded persistent memory retrieval, consolidation, and restart persistence to the interactive prototype.
-- [ ] Standardize error handling across supported modules.
+- [ ] Standardize error handling across supported modules. *(Partial: agi_status convention defined in docs/ERROR_HANDLING.md, adopted in 16 files; migration is per-module as touched — issue #10.)*
 - [ ] Add structured diagnostics and stable error codes.
 - [ ] Track provenance for persisted facts and derived conclusions.
 - [ ] Represent confidence and uncertainty without confusing them with truth.
@@ -49,6 +55,7 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 - [x] Define and test a provider-neutral callback interface for external language-model adapters (no concrete provider is configured yet).
 - [x] Connect exact-match taught response rules to the interactive language path and verify persistence across restart.
 - [x] Connect cognition-cycle observations to the bounded persistent memory store.
+- [x] First real message path + event-driven reactor loop (2026-12-06, issues #12/#13 — narrow: 2 real handlers, 284 modules still on dummy_handler).
 - [ ] Integrate language, memory, attention, planning, learning, and reasoning behind fully tested interfaces.
 - [ ] Keep each capability optional and independently replaceable.
 - [ ] Measure capability-specific performance and limitations.

@@ -1,6 +1,15 @@
 #ifndef KNOWLEDGE_H
 #define KNOWLEDGE_H
 
+/*
+ * knowledge.h — taught-fact store (the `teach:`/`know:` path).
+ *
+ * Flat subject/relation facts taught interactively. Persists to
+ * knowledge.dat (text) via save_all_stores in main.c; loads in
+ * knowledge_init. Distinct from semantic_web and kg_* — three
+ * stores, three owners (docs/PERSISTENCE.md).
+ */
+
 #include "module.h"
 
 #define MAX_FACTS 256

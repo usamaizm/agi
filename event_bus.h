@@ -1,6 +1,16 @@
 #ifndef EVENT_BUS_H
 #define EVENT_BUS_H
 
+/*
+ * event_bus.h — typed event log with a port-fabric bridge.
+ *
+ * In-memory ring of (type, source, payload) events. Fabric ->
+ * bus: MSG_NOTIFY/MSG_BROADCAST become PERCEPT_RECEIVED,
+ * MSG_ERROR becomes ERROR_RAISED. Bus -> fabric: publish also
+ * notifies subscribed ports (self-subscription rejected so the
+ * bridge cannot loop). See docs/PROTOCOLS.md §4.
+ */
+
 #include "module.h"
 #include "port.h"
 

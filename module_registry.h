@@ -1,6 +1,17 @@
 #ifndef MODULE_REGISTRY_H
 #define MODULE_REGISTRY_H
 
+/*
+ * module_registry.h — port-name defines + registry API.
+ *
+ * PORT_<NAME> defines are the single source of module names;
+ * x_macros.h lists the modules. The lookup/init/cleanup chains
+ * are GENERATED from those two files by
+ * build_support/gen_registry_chains.py into
+ * module_registry_chains.inc — never hand-edit the chains
+ * (issues #10/#16). Freshness is enforced on every build.
+ */
+
 
 
 

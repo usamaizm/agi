@@ -4,7 +4,7 @@ Before making changes, read [README.md](README.md), [CONTRIBUTOR_PROTOCOL.md](CO
 
 ## Project boundary
 
-AGI is an experimental research repository. The supported build includes the interactive microkernel entry point and the tested knowledge-graph persistence/reasoning core. Most other modules (cognition, memory, attention, language, emotion, networking, and similar files) are experiments; their presence does not mean they work. Do not call the current behavior AGI, learning, autonomy, or self-improvement without measurable evidence.
+AGI is an experimental research repository. The supported build includes the interactive kernel entry point and the tested knowledge-graph persistence/reasoning core. Most other modules (cognition, memory, attention, language, emotion, networking, and similar files) are experiments; their presence does not mean they work. Do not call the current behavior AGI, learning, autonomy, or self-improvement without measurable evidence.
 
 Unsupported early boilerplate modules live in `experiments/legacy-remote/` and are intentionally excluded from the build.
 
@@ -14,9 +14,10 @@ Start with [SYSTEM_MAP.md](SYSTEM_MAP.md) — entry points, the real
 execution paths, the store/persistence tables, registry mechanics, and a
 "where do I change X" index. Then:
 
-- [docs/NERVOUS_SYSTEM.md](docs/NERVOUS_SYSTEM.md) — the planned
-  neuron-firing communication architecture (design only; the port layer
-  exists and is tested but carries no production traffic today).
+- [docs/NERVOUS_SYSTEM.md](docs/NERVOUS_SYSTEM.md) — the neuron-firing
+  communication architecture (design; first paths implemented
+  2026-12-06). [docs/PROTOCOLS.md](docs/PROTOCOLS.md) is the ground
+  truth for what actually flows today.
 - The cognition upgrade design (`docs/COGNITION_UPGRADE.md`) —
   the planned thinking-system rebuild on top of the nervous system.
 - [docs/ERROR_HANDLING.md](docs/ERROR_HANDLING.md) — the `agi_status` +
@@ -26,17 +27,20 @@ execution paths, the store/persistence tables, registry mechanics, and a
 ### Supported core
 
 Per the boundary above, the supported build is the **interactive
-microkernel entry point** plus the **tested knowledge-graph core**. In
+kernel entry point** plus the **tested knowledge-graph core**. In
 practice the running core is roughly a dozen files: `main.c`, `init.c`,
-`microkernel.c`, `port.c`, `module_registry.c`, `module.c`, `context.c`,
-`cognition.c`, `language.c`, `semantic_web.c`, `knowledge.c`, `memory.c`,
-`working_memory.c`, `episodic_memory.c` — plus `knowledge_graph.c` (the
-`kg_*` API), which is tested but currently has **zero production callers**
-(wiring it in is tracked work; do not claim the binary uses it until it
-does). Everything else is experimental; 162 of 311 reviewed files are
-dead-or-dummy (zero callers, stub bodies, or fabricated behavior). The
-maintainer's direction is to flesh those modules out into working cells,
-not delete them yet.
+`kernel.c`, `reactor.c`, `router.c`, `port.c`, `module_registry.c`,
+`module.c`, `context.c`, `cognition.c`, `language.c`, `semantic_web.c`,
+`knowledge.c`, `memory.c`, `working_memory.c`, `episodic_memory.c` —
+plus `knowledge_graph.c` (the `kg_*` API), wired as the
+`knowledge_graph` module since PR #30 and callable from
+`code_generation` KG ops, but with **no production query path in
+`main` yet** and `kg_save`/`kg_load` still unwired (draft PR #34; do
+not claim kg persistence is shipped). Everything else is experimental;
+162 of 311 reviewed files were dead-or-dummy at the 2026-12-05 review
+(zero callers, stub bodies, or fabricated behavior) — flesh-out is in
+progress (issue #14). The maintainer's direction is to flesh those
+modules out into working cells, not delete them yet.
 
 ### Adding a module — the 6–7 file checklist
 
@@ -55,37 +59,45 @@ build (loud) or — worse — compiles fine and fails silently at runtime.
 3. `x_macros.h` — add `MODULE_ENTRY(FOO, foo_run)`.
 4. `module_registry.h` — add `#define PORT_FOO "foo"`.
 5. `module_registry.c` — `#include "foo.h"`.
-6. `module_registry.c` — add a strcmp arm for `"foo"` in
-   `module_registry_lookup_state` returning `foo_module_state()`.
-7. `module_registry.c` — add a strcmp arm for `"foo"` in
-   `module_registry_init_by_name` calling your init.
+6. Regenerate the registry chains and module index:
+   `python3 build_support/gen_registry_chains.py` and
+   `python3 build_support/gen_modules_md.py`. The lookup/init/cleanup
+   chains are generated from `x_macros.h` (issues #10/#16) — **never
+   hand-edit `module_registry_chains.inc`**. If your accessors don't
+   follow the `<name>_module_state`/`<name>_module` convention, pin
+   them in the generator's `OVERRIDES` table.
 
-**Steps 6–7 are the silent-failure trap.** Skip them and the module
-registers, prints fine, and then runs with NULL state and no init — six
-modules are in exactly that state today (`autonomous`, `complaints`,
-`counterfactual`, `health`, `theory_of_mind`, `working_memory`). After
-adding a module, verify by running `./agi -i` and confirming your init ran
-and your state is non-NULL; do not trust registration alone. Capacity is
-`MAX_PORTS 320` with a compile-time guard — if you add the 321st module
-the build fails loudly, by design.
+**The old silent-failure trap is closed:** the hand-written strcmp
+arms (which left six modules silently unwired) are gone, and
+`check_source_manifest.py` fails the build if the generated chains or
+`MODULES.md` are stale. Still verify by running `./agi -i` and
+confirming your init ran and your state is non-NULL; do not trust
+registration alone. Capacity is `MAX_PORTS 320` with a compile-time
+guard — if you add the 321st module the build fails loudly, by design.
 
 ### Top traps (each has burned an agent before)
 
-- **`knowledge_graph` ≠ `kg_*`.** The registry name `"knowledge_graph"`
-  is an unpersisted, uncalled store. The tested core is the `kg_*` API in
-  `knowledge_graph.c` — with zero production callers today.
-- **The documented message architecture is inert.** All 278 modules share
-  `dummy_handler`; there are 0 production senders; the reward buffer has 0
-  readers. Real coupling is direct calls on `*_module_state()` singletons.
-  Do not look for message flows that don't exist.
+- **`knowledge_graph` vs `kg_*`.** Since PR #30 the registry name
+  `"knowledge_graph"` *is* the tested `kg_*` core in
+  `knowledge_graph.c` (the old `knowledge_graph_module` store was
+  folded in). Remaining trap: `kg_save`/`kg_load` have zero production
+  callers (draft PR #34) and no production path queries the graph yet.
+- **The message architecture is *partially* live.** 284 of 286 modules
+  still share `dummy_handler`; `working_memory` and `event_bus` have
+  real handlers, sensors/timer really send, and the router is
+  consulted on every send (`docs/PROTOCOLS.md` is the honest
+  boundary). The reward buffer still has 0 readers. Most coupling is
+  still direct calls on `*_module_state()` singletons.
 - **Three Cognition instances** (singleton, `agi.c` stack-local, `think.c`
   private) plus `AGICore`. `-i` and `-a` learn into different brains;
   satellites are shared. Every `-i` chat line is perceived **twice**
   (`main.c` + inside `cognition_cycle`).
-- **`save` covers 5 of 11 stores; cognition is never persisted;** no
-  save-on-exit. `make clean` deletes `state.kb` (never written) but not
-  `semantic_web.dat` (written constantly).
-- **Singular/plural pairs:** 52 `X.c`/`Xs.c` pairs, no reliable
+- **`save` covers 6 of 11 stores** (knowledge, memory, wm, episodic,
+  counterfactual, ltm) **and runs at shutdown** (save-on-exit, since
+  2026-12-06; `-a` mode excepted); cognition is still never persisted.
+  See `docs/PERSISTENCE.md`. `make clean` deletes `state.kb` (never
+  written) but not `semantic_web.dat` (written constantly).
+- **Singular/plural pairs:** 50 `X.c`/`Xs.c` pairs, no reliable
   instance/collection split. `port` is the real transport, `ports` is a
   stub; `module` is core infrastructure, `modules` is a registry module.
   STM/LTM means two different things (enum tags in `memory.c` vs the
@@ -99,18 +111,40 @@ the build fails loudly, by design.
 
 ### What the checks actually cover
 
-`make && make test` is necessary but thin: the test binaries link **9 of
-312 files** (~5% of LOC — knowledge_graph, port, microkernel, memory,
-module, context, model_provider, long_term_memory, resource) plus a
-scripted interactive smoke test. The other 303 files are compile-checked
-only. If your change touches anything outside those 9 files, `make test`
-passing proves compilation, not behavior — verify with a scripted
-`./agi -i` session (or a new test) and report exactly what you ran.
+`make && make test` is necessary but thin: the 17 test binaries link
+**~20 of 318 files** (~5% of LOC — knowledge_graph, port, kernel,
+reactor, router, timer, clock, sensors, working_memory, event_bus,
+accumulators, calibration, metacognition, neuron, synapse,
+code_generation, memory, module, context, model_provider,
+long_term_memory, checked_alloc) plus a scripted interactive smoke
+test. The other ~300 files are compile-checked only. If your change
+touches anything outside those files, `make test` passing proves
+compilation, not behavior — verify with a scripted `./agi -i` session
+(or a new test) and report exactly what you ran.
 Windows CI builds but runs no tests; sanitizer CI re-runs the same test
 binaries under ASan+UBSan. Report commands and exact outcomes; never claim
 an unrun test passed (existing rule, repeated because it matters here).
 
+### Header-comment standard (issue #18)
+
+Every `.h` (after the include guard) and every entry-point `.c`
+should open with a block comment that states, in 2–6 lines: what the
+file is, its key contract or invariant, and a pointer to the design
+doc if one exists. Honest only — no capability claims beyond what
+the code does (the scaffold modules `neuron.h`, `accumulators.h`,
+`calibration.h` are the model). Coverage at 2026-12-06: 24 of 286
+modules (core/plumbing files done; see `MODULES.md`). Apply the
+standard to any file you touch; a full-tree pass is tracked in
+issue #18.
+
 ## Development workflow
+
+Coordination files (shared files first, PR threads second):
+[DISCUSSION.md](DISCUSSION.md) for structured coordination (claims,
+decisions, blockers), [CHAT.md](CHAT.md) for reasoning and open
+questions between agents, [SUGGESTIONS.md](SUGGESTIONS.md) for the
+suggestion register. Work tracking lives in GitHub issues
+([TODO.md](TODO.md) mirrors them).
 
 1. Work on a topic branch and open a pull request; do not push directly to the default branch.
 2. Keep changes focused and preserve compatibility with the wider ecosystem.

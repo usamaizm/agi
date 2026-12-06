@@ -1,3 +1,12 @@
+/*
+ * init.c — startup wiring.
+ *
+ * Registers/initializes all modules, installs the real message
+ * handlers (working_memory, event_bus), subscribes
+ * working_memory to the built-in sensors, and seeds the router
+ * table. Failures here are reported (AGI_REPORT), not fatal:
+ * direct-call paths still work. See docs/PROTOCOLS.md.
+ */
 #include "init.h"
 #include "module.h"
 #include "context.h"

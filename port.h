@@ -1,6 +1,17 @@
 #ifndef PORT_H
 #define PORT_H
 
+/*
+ * port.h — in-process port queues: the one shipping transport.
+ *
+ * Each module owns a bounded FIFO queue; port_send copies the
+ * payload in, stamps a monotonic ts_ns, and wakes waiters. Full
+ * queues refuse the send and count the drop (port_dropped).
+ * Message is pointer-free by design so a future transport can
+ * serialize it unchanged (docs/PHY_EVALUATION.md). Payload
+ * conventions per MessageType: docs/PROTOCOLS.md.
+ */
+
 #include <stddef.h>
 #include <stdint.h>
 #include <time.h>

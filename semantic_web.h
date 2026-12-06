@@ -1,6 +1,15 @@
 #ifndef SEMANTIC_WEB_H
 #define SEMANTIC_WEB_H
 
+/*
+ * semantic_web.h — node/relation web with save-on-mutation.
+ *
+ * One of the live knowledge stores (distinct from knowledge.c
+ * facts and the kg_* triple store). Persists to
+ * semantic_web.dat on every mutation (5 call sites) and loads
+ * at init. See docs/PERSISTENCE.md.
+ */
+
 #include "error.h"
 
 #define MAX_WEB_NODES 2048
