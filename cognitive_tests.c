@@ -511,6 +511,56 @@ static int test_prediction_outcome_scoring(void) {
     return 0;
 }
 
+
+static int test_cognition_evidence_and_prediction_flow(void) {
+    Cognition c;
+    memset(&c, 0, sizeof(c));
+    cognition_init(&c);
+
+    c.relation_count = 1;
+    strcpy(c.relations[0].from, "rain");
+    strcpy(c.relations[0].to, "wet");
+    strcpy(c.relations[0].type, "causal");
+    c.relations[0].strength = 0.5f;
+    c.relations[0].observed = 4;
+    c.hypo_count = 1;
+    strcpy(c.hypotheses[0].hypothesis, "rain causes wet");
+    c.hypotheses[0].confidence = 0.5f;
+    c.hypotheses[0].supporting = 1;
+    c.last_observation[0] = '\0';
+
+    cognition_learn(&c);
+    if (c.relations[0].strength != 0.5f ||
+        c.hypotheses[0].confidence != 0.5f) return 1;
+
+    strcpy(c.last_observation, "rain was observed");
+    cognition_act(&c);
+    if (!c.prediction_pending ||
+        strcmp(c.last_prediction, "If rain then wet") != 0) return 2;
+    if (cognition_get_accuracy(&c) >= 0.0f) return 3;
+
+    cognition_record_prediction_outcome(&c, "If rain then wet", false);
+    if (c.prediction_pending || cognition_get_accuracy(&c) != 0.0f) return 4;
+
+    c.relation_count = 2;
+    strcpy(c.relations[0].from, "rain");
+    strcpy(c.relations[0].to, "wet");
+    strcpy(c.relations[0].type, "causal");
+    c.relations[0].strength = 0.5f;
+    strcpy(c.relations[1].from, "wet");
+    strcpy(c.relations[1].to, "slippery");
+    strcpy(c.relations[1].type, "causal");
+    c.relations[1].strength = 0.5f;
+    cognition_reason(&c);
+    if (c.relation_count != 3 ||
+        strcmp(c.relations[2].type, "inferred") != 0 ||
+        fabsf(c.relations[2].strength - 0.225f) > 0.0001f) return 5;
+    cognition_reason(&c);
+    if (c.relation_count != 3) return 6;
+
+    return 0;
+}
+
 static int tests_registered = 0;
 
 int cognitive_tests_register_all(void) {
@@ -547,6 +597,7 @@ int cognitive_tests_register_all(void) {
     test_register(ts, "curiosity_learned_tick", test_curiosity_learned_tick);
     test_register(ts, "edge_cases_null_inputs", test_edge_empty_inputs);
     test_register(ts, "prediction_outcome_scoring", test_prediction_outcome_scoring);
+    test_register(ts, "cognition_evidence_prediction_flow", test_cognition_evidence_and_prediction_flow);
 
     return 0;
 }
