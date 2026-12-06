@@ -5,49 +5,52 @@
 #include <string.h>
 #include <stdlib.h>
 #include <time.h>
+#include <math.h>
 
 void reasoning_infer(ReasoningState* r, const char* premise, const char* conclusion, float confidence) {
-    if (!r || !premise || !conclusion || r->inference_count >= MAX_INFERENCES) return;
+    if (!r || !premise || !conclusion || premise[0] == '\0' ||
+        conclusion[0] == '\0' || !isfinite(confidence) ||
+        r->inference_count < 0 || r->inference_count >= MAX_INFERENCES) return;
     
     strncpy(r->inferences[r->inference_count].premise, premise, 63);
     r->inferences[r->inference_count].premise[63] = '\0';
     strncpy(r->inferences[r->inference_count].conclusion, conclusion, 63);
     r->inferences[r->inference_count].conclusion[63] = '\0';
+    if (confidence < 0.0f) confidence = 0.0f;
+    if (confidence > 1.0f) confidence = 1.0f;
     r->inferences[r->inference_count].confidence = confidence;
     r->inferences[r->inference_count].timestamp = time(NULL);
     r->inference_count++;
 }
 
 void reasoning_draw_conclusions(ReasoningState* r) {
-    if (!r) return;
-    
-    KnowledgeState* k = knowledge_module_state();
-    AIState* ai = ai_module_state();
-    
-    if (k && k->fact_count > 5) {
-        reasoning_infer(r, "knowledge_exists", "learning_is_working", 0.8f);
-    }
-    
-    if (ai && ai->training_iterations > 100) {
-        reasoning_infer(r, "training_completed", "ai_is_learning", 0.7f);
-    }
-    
-    if (k && ai && k->fact_count > 20 && ai->total_error < 1.0f) {
-        reasoning_infer(r, "high_knowledge_low_error", "self_improving", 0.9f);
-    }
-    
-    if (r->inference_count > 0 && r->conclusion_count < MAX_CONCLUSIONS) {
-        for (int i = 0; i < r->inference_count && r->conclusion_count < MAX_CONCLUSIONS; i++) {
-            if (r->inferences[i].confidence > 0.6f) {
-                strncpy(r->conclusions[r->conclusion_count].conclusion, 
-                        r->inferences[i].conclusion, 63);
-                r->conclusions[r->conclusion_count].conclusion[63] = '\0';
-                r->conclusions[r->conclusion_count].confidence = r->inferences[i].confidence;
-                r->conclusions[r->conclusion_count].source_inference = i;
-                r->conclusions[r->conclusion_count].timestamp = time(NULL);
-                r->conclusion_count++;
+    if (!r || r->inference_count < 0 || r->inference_count > MAX_INFERENCES ||
+        r->conclusion_count < 0 || r->conclusion_count > MAX_CONCLUSIONS) return;
+
+    /* Conclusions may only originate in explicit, recorded inferences.
+     * Fact counts and training-iteration counts are not evidence for claims. */
+    for (int i = 0; i < r->inference_count && r->conclusion_count < MAX_CONCLUSIONS; i++) {
+        const Inference* inference = &r->inferences[i];
+        if (!isfinite(inference->confidence) || inference->confidence <= 0.6f ||
+            inference->premise[0] == '\0' || inference->conclusion[0] == '\0') continue;
+
+        int exists = 0;
+        for (int j = 0; j < r->conclusion_count; j++) {
+            if (r->conclusions[j].source_inference == i ||
+                strcmp(r->conclusions[j].conclusion, inference->conclusion) == 0) {
+                exists = 1;
+                break;
             }
         }
+        if (exists) continue;
+
+        Conclusion* conclusion = &r->conclusions[r->conclusion_count++];
+        strncpy(conclusion->conclusion, inference->conclusion,
+                sizeof(conclusion->conclusion) - 1);
+        conclusion->conclusion[sizeof(conclusion->conclusion) - 1] = '\0';
+        conclusion->confidence = inference->confidence;
+        conclusion->source_inference = i;
+        conclusion->timestamp = time(NULL);
     }
 }
 
@@ -77,6 +80,8 @@ void reasoning_build_chain(ReasoningState* r) {
 
 void reasoning_init(void* state) {
     ReasoningState* r = (ReasoningState*)state;
+    if (!r) return;
+    memset(r, 0, sizeof(*r));
     r->thought_count = 0;
     r->current_thought = 0;
     r->inference_count = 0;
