@@ -46,7 +46,7 @@ static void run_cognition_pipeline(ThinkState* t, const char* input) {
 }
 
 int think_process(ThinkState* t, const char* input, char* output, int output_size) {
-    if (!t || !input || !output || output_size <= 0) return -1;
+    if (!t || !think_cog || !input || !output || output_size <= 0) return -1;
     if (t->result_count >= MAX_THINK_RESULTS) return -1;
 
     ThinkResult* r = &t->results[t->result_count];
