@@ -148,7 +148,7 @@ int main(void) {
         "[AGI] Stats:",
         "Cycles:",
         "Learned relations:",
-        "Cognitive state saved.",
+        "Application state saved",
         "Goodbye!",
     };
     failures += run_session(
@@ -158,7 +158,7 @@ int main(void) {
         sizeof(teach_expected) / sizeof(teach_expected[0]));
 
     static const char *const load_expected[] = {
-        "Cognitive state loaded.",
+        "Application state loaded",
         "Episodic memory:",
         "Working memory (",
         "Goodbye!",
