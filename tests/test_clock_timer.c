@@ -31,8 +31,10 @@ int main(void) {
     assert(port >= 0);
     timer_init(timer_module_state());
     assert(timer_next_deadline_ms() == -1);
+    assert(timer_active_count() == 0);
 
     int id = timer_set(30, port, "ping", 5);
+    assert(timer_active_count() == 1);
     assert(id > 0);
     long rem = timer_next_deadline_ms();
     assert(rem >= 0 && rem <= 30);

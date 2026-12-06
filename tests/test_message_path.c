@@ -109,6 +109,22 @@ int main(void) {
     assert(stats->router_undeclared >= 1);  /* system MSG_REQUEST */
     assert(stats->router_denied == 1);      /* system MSG_ERROR */
 
+    /* Drop counter: a full queue refuses sends and counts them
+     * (plumbing; previously silent). Drain first, then fill. */
+    assert(kernel_poll_once(0) == 0);
+    int wm_port = kernel_get_port("working_memory");
+    assert(port_dropped(get_port_manager(), wm_port) == 0);
+    int filled = 0;
+    while (kernel_send(-1, "working_memory", "filler", sizeof("filler"),
+                       MSG_REQUEST) == 0) {
+        filled++;
+        assert(filled <= MAX_MESSAGES);
+    }
+    assert(filled == MAX_MESSAGES);
+    assert(port_dropped(get_port_manager(), wm_port) == 1);
+    assert(port_dropped(get_port_manager(), -1) == -1);
+    assert(kernel_poll_once(0) == 0);       /* drain for clean exit */
+
     kernel_shutdown();
     printf("test_message_path: OK\n");
     return 0;
