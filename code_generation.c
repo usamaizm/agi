@@ -1,6 +1,8 @@
 #include "code_generation.h"
 #include "accumulators.h"
 #include "arch.h"
+#include "knowledge_graph.h"
+#include <stdlib.h>
 #include <string.h>
 
 static CodeGenerationState state = {0};
@@ -55,6 +57,8 @@ agi_status codegen_validate(const CodegenProgram* p) {
                 ok = instr.arg >= 0 && instr.arg < p->code_len;
                 break;
             case CG_OP_ACC_READ:
+            case CG_OP_KG_QUERY:
+            case CG_OP_KG_ASSERT:
                 ok = instr.arg >= 0 && instr.arg < p->string_count;
                 break;
             case CG_OP_NOP:
@@ -65,8 +69,6 @@ agi_status codegen_validate(const CodegenProgram* p) {
             case CG_OP_NEG:
             case CG_OP_CMP_LT:
             case CG_OP_EMIT:
-            case CG_OP_KG_QUERY:
-            case CG_OP_KG_ASSERT:
             case CG_OP_HALT:
                 ok = 1;
                 break;
@@ -97,6 +99,25 @@ static agi_status stack_pop(float* stack, int* sp, float* value_out) {
     }
     *value_out = stack[--(*sp)];
     return AGI_OK;
+}
+
+/* Split a "subject|predicate|object" spec into its three fields.
+ * Exactly two separators are required; fields may be empty (the
+ * caller decides whether empty is a wildcard or an error).
+ * Returns 0 on success, -1 on a malformed spec. */
+static int parse_triple(const char* spec, char* s, char* pred, char* o, size_t cap) {
+    const char* first = strchr(spec, '|');
+    if (!first) return -1;
+    const char* second = strchr(first + 1, '|');
+    if (!second || strchr(second + 1, '|')) return -1;
+    size_t ns = (size_t)(first - spec);
+    size_t np = (size_t)(second - (first + 1));
+    size_t no = strlen(second + 1);
+    if (ns >= cap || np >= cap || no >= cap) return -1;
+    memcpy(s, spec, ns);         s[ns] = '\0';
+    memcpy(pred, first + 1, np); pred[np] = '\0';
+    memcpy(o, second + 1, no);   o[no] = '\0';
+    return 0;
 }
 
 agi_status codegen_interpret(const CodegenProgram* p, const CodegenInputs* in,
@@ -194,9 +215,38 @@ agi_status codegen_interpret(const CodegenProgram* p, const CodegenInputs* in,
                 st = stack_push(stack, &sp, accumulator_get(p->strings[instr.arg]));
                 if (st != AGI_OK) return st;
                 break;
-            case CG_OP_KG_QUERY:
-            case CG_OP_KG_ASSERT:
-                return AGI_REPORT(AGI_ERR_STATE, "codegen_interpret: kg core not wired yet (issue #11)");
+            case CG_OP_KG_QUERY: {
+                /* strings[arg] = "subject|predicate|object"; empty
+                 * predicate/object are wildcards, subject is
+                 * required (kg_query requires it). Pushes 1.0 when
+                 * a matching triple exists, else 0.0. */
+                char s[CODEGEN_STRING_MAX], pred[CODEGEN_STRING_MAX], o[CODEGEN_STRING_MAX];
+                if (parse_triple(p->strings[instr.arg], s, pred, o, sizeof(s)) != 0 ||
+                    s[0] == '\0') {
+                    return AGI_REPORT(AGI_ERR_INVALID, "codegen_interpret: bad KG_QUERY triple spec");
+                }
+                char* hit = kg_query(s, pred[0] ? pred : NULL, o[0] ? o : NULL);
+                float exists = hit ? 1.0f : 0.0f;
+                free(hit);
+                st = stack_push(stack, &sp, exists);
+                if (st != AGI_OK) return st;
+                break;
+            }
+            case CG_OP_KG_ASSERT: {
+                /* All three fields required; pushes 1.0 on success.
+                 * A failed kg_add is an error, never a faked 0. */
+                char s[CODEGEN_STRING_MAX], pred[CODEGEN_STRING_MAX], o[CODEGEN_STRING_MAX];
+                if (parse_triple(p->strings[instr.arg], s, pred, o, sizeof(s)) != 0 ||
+                    s[0] == '\0' || pred[0] == '\0' || o[0] == '\0') {
+                    return AGI_REPORT(AGI_ERR_INVALID, "codegen_interpret: bad KG_ASSERT triple spec");
+                }
+                if (kg_add(s, pred, o) != 0) {
+                    return AGI_REPORT(AGI_ERR_STATE, "codegen_interpret: kg_add failed");
+                }
+                st = stack_push(stack, &sp, 1.0f);
+                if (st != AGI_OK) return st;
+                break;
+            }
             case CG_OP_HALT:
                 state.programs_interpreted++;
                 return AGI_OK;
