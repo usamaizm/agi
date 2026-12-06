@@ -5,7 +5,7 @@
 #include <time.h>
 #include <string.h>
 #include <ctype.h>
-#include "microkernel.h"
+#include "kernel.h"
 #include "memory_safety.h"
 #include "port.h"
 #include "init.h"
@@ -21,9 +21,10 @@
 #include "attention.h"
 #include "working_memory.h"
 #include "episodic_memory.h"
-#include "counterfactual.h"
+#include "counter_factual.h"
 #include "curiosity.h"
-#include "cognitive_tests.h"
+#include "tests.h"
+#include "test.h"
 #include "persistence.h"
 #include "theory_of_mind.h"
 #include "autonomous.h"
@@ -40,7 +41,7 @@ static AGICore core;
 void sigint_handler(int sig) {
     (void)sig;
     running = 0;
-    microkernel_request_shutdown();
+    kernel_request_shutdown();
 }
 
 static void print_prompt(void) {
@@ -82,7 +83,7 @@ static void run_interactive(void) {
                 printf("       help           - Show this help\n");
                 printf("       quit           - Exit the chat\n");
                 printf("       stats          - Show cognitive statistics\n");
-                printf("       microstats     - Show microkernel statistics\n");
+                printf("       microstats     - Show kernel statistics\n");
                 printf("       model          - Show active language model provider\n");
                 printf("       know           - Show what I learned\n");
                 printf("       teach: <x> = <y> - Learn new response\n");
@@ -141,7 +142,7 @@ static void run_interactive(void) {
                 printf("       Goals: %d\n", cog->goal_count);
                 printf("       WM chunks: %d\n", cognition_wm_count(cog));
                 printf("       Episodes: %d\n", cognition_episodic_count(cog));
-                printf("       Counterfactuals: %d\n", cognition_counterfactual_count(cog));
+                printf("       CounterFactuals: %d\n", cognition_counterfactual_count(cog));
                 printf("       Curiosity: %.0f%%\n", cognition_curiosity_drive(cog) * 100);
                 printf("       Attention: %.0f%%\n", cognition_attention_span(cog) * 100);
                 continue;
@@ -225,11 +226,11 @@ static void run_interactive(void) {
             }
 
             if (strcmp(io->input, "counterfactuals") == 0) {
-                CounterfactualState* cs = counterfactual_module_state();
-                printf("[AGI] Counterfactuals: %d generated, %d useful (utility: %.0f%%)\n",
-                       counterfactual_count(cs),
+                CounterFactualState* cs = counter_factual_module_state();
+                printf("[AGI] CounterFactuals: %d generated, %d useful (utility: %.0f%%)\n",
+                       counter_factual_count(cs),
                        cs ? cs->useful_count : 0,
-                       counterfactual_get_utility(cs) * 100);
+                       counter_factual_get_utility(cs) * 100);
                 for (int i = 0; i < (cs ? cs->scenario_count : 0) && i < 5; i++) {
                     printf("       [%.0f%%] %s\n", cs->scenarios[i].confidence * 100, cs->scenarios[i].antecedent);
                 }
@@ -253,9 +254,9 @@ static void run_interactive(void) {
             }
 
             if (strcmp(io->input, "microstats") == 0) {
-                const MicrokernelStats* s = microkernel_get_stats();
+                const KernelStats* s = kernel_get_stats();
                 if (s) {
-                    printf("[AGI] Microkernel Stats:\n");
+                    printf("[AGI] Kernel Stats:\n");
                     printf("       Uptime: %ld ms\n", s->tick_count);
                     printf("       Messages: %ld\n", s->total_messages);
                     printf("       Wakeups: %ld\n", s->total_wakeups);
@@ -267,7 +268,7 @@ static void run_interactive(void) {
             }
 
             if (strcmp(io->input, "run_tests") == 0) {
-                cognitive_tests_register_all();
+                tests_register_all();
                 TestState* ts = test_module_state();
                 test_run_all(ts);
                 continue;
@@ -278,12 +279,12 @@ static void run_interactive(void) {
                 int memory_result = memory_save(memory_module_state(), NULL);
                 int wm_result = wm_save(working_memory_module_state(), NULL);
                 int episodic_result = episodic_save(episodic_memory_module_state(), NULL);
-                int counterfactual_result = counterfactual_save(counterfactual_module_state(), NULL);
-                if (knowledge_result == 0 && memory_result == 0 && wm_result == 0 && episodic_result == 0 && counterfactual_result == 0) {
+                int counter_factual_result = counter_factual_save(counter_factual_module_state(), NULL);
+                if (knowledge_result == 0 && memory_result == 0 && wm_result == 0 && episodic_result == 0 && counter_factual_result == 0) {
                     printf("[AGI] Cognitive state saved.\n");
                 } else {
                     fprintf(stderr, "[AGI] Save incomplete (knowledge=%d memory=%d working=%d episodic=%d counterfactual=%d).\n",
-                            knowledge_result, memory_result, wm_result, episodic_result, counterfactual_result);
+                            knowledge_result, memory_result, wm_result, episodic_result, counter_factual_result);
                 }
                 continue;
             }
@@ -293,12 +294,12 @@ static void run_interactive(void) {
                 int memory_result = memory_load(memory_module_state(), NULL);
                 int wm_result = wm_load(working_memory_module_state(), NULL);
                 int episodic_result = episodic_load(episodic_memory_module_state(), NULL);
-                int counterfactual_result = counterfactual_load(counterfactual_module_state(), NULL);
-                if (knowledge_result == 0 && memory_result == 0 && wm_result == 0 && episodic_result == 0 && counterfactual_result == 0) {
+                int counter_factual_result = counter_factual_load(counter_factual_module_state(), NULL);
+                if (knowledge_result == 0 && memory_result == 0 && wm_result == 0 && episodic_result == 0 && counter_factual_result == 0) {
                     printf("[AGI] Cognitive state loaded.\n");
                 } else {
                     fprintf(stderr, "[AGI] Load incomplete (knowledge=%d memory=%d working=%d episodic=%d counterfactual=%d).\n",
-                            knowledge_result, memory_result, wm_result, episodic_result, counterfactual_result);
+                            knowledge_result, memory_result, wm_result, episodic_result, counter_factual_result);
                 }
                 continue;
             }
@@ -420,7 +421,7 @@ static void run_interactive(void) {
 
 int main(int argc, char* argv[]) {
     printf("=========================================\n");
-    printf("  AGI Microkernel v0.3.0\n");
+    printf("  AGI Kernel v0.3.0\n");
     printf("  Hurd-inspired Server Architecture\n");
     printf("=========================================\n\n");
 
@@ -432,7 +433,7 @@ int main(int argc, char* argv[]) {
     (void)memory_load(memory_module_state(), NULL);
     (void)wm_load(working_memory_module_state(), NULL);
     (void)episodic_load(episodic_memory_module_state(), NULL);
-    (void)counterfactual_load(counterfactual_module_state(), NULL);
+    (void)counter_factual_load(counter_factual_module_state(), NULL);
 
     core_init(&core);
     printf("[Core] Beliefs, drives, goals\n");
@@ -453,15 +454,15 @@ int main(int argc, char* argv[]) {
     } else if (interactive) {
         run_interactive();
     } else {
-        printf("\n[Microkernel] Running (event-driven, no ticks)...\n");
-        printf("[Microkernel] Use './agi -i' to chat interactively.\n");
-        printf("[Microkernel] Use './agi -a' for AGI mode.\n");
-        printf("[Microkernel] Ctrl+C to stop.\n\n");
+        printf("\n[Kernel] Running (event-driven, no ticks)...\n");
+        printf("[Kernel] Use './agi -i' to chat interactively.\n");
+        printf("[Kernel] Use './agi -a' for AGI mode.\n");
+        printf("[Kernel] Ctrl+C to stop.\n\n");
 
-        microkernel_run();
+        kernel_run();
     }
 
-    printf("\n[Microkernel] Shutting down...\n");
-    printf("[Microkernel] Done.\n");
+    printf("\n[Kernel] Shutting down...\n");
+    printf("[Kernel] Done.\n");
     return 0;
 }

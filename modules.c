@@ -1,7 +1,6 @@
 #include "modules.h"
-#include "microkernel.h"
-
 #include "kernel.h"
+
 #include "server.h"
 #include "context.h"
 
@@ -9,7 +8,7 @@
 #include "brain.h"
 #include "identity.h"
 #include "knowledge.h"
-#include "knowledge_graph_module.h"
+#include "knowledge_graph.h"
 #include "cognition.h"
 #include "vocabulary.h"
 #include "reasoning.h"

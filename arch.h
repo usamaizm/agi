@@ -8,7 +8,7 @@
  * the system: CPU family, pointer width, endianness, OS family, and
  * which monotonic-clock backend clock.c is using.
  *
- * Infrastructure, not a registered module (the port.c / microkernel.c
+ * Infrastructure, not a registered module (the port.c / kernel.c
  * precedent): there is no run_autonomous behavior to schedule, and
  * registering a no-op module would be a shell.
  *

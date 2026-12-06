@@ -1,5 +1,5 @@
 #include "vitals.h"
-#include "microkernel.h"
+#include "kernel.h"
 #include "ai.h"
 #include "knowledge.h"
 #include "brain.h"
@@ -40,7 +40,7 @@ void vitals_run(void* state) {
     KnowledgeState* k = knowledge_module_state();
     BrainState* b = brain_module_state();
 
-    const MicrokernelStats* s = microkernel_get_stats();
+    const KernelStats* s = kernel_get_stats();
     v->uptime_hours = s ? (float)s->tick_count / 3600000.0f : 0.0f;
 
     if (s && s->total_wakeups > 0) {

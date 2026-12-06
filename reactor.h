@@ -5,23 +5,23 @@
  * reactor.h — the event loop and supervision.
  *
  * Evolution research §16.1: ONE loop. reactor_loop() drives
- * microkernel_poll_once() with a timeout derived from the next timer
+ * kernel_poll_once() with a timeout derived from the next timer
  * deadline, fires due timers, and repeats. It does not create a
- * second competing loop: microkernel_run() remains for the current
+ * second competing loop: kernel_run() remains for the current
  * entry points until main switches to reactor_loop() (the loop flip
  * is docs/NERVOUS_SYSTEM.md §6.4 step 3, tracked by issue #13).
- * Handler registration stays with microkernel_register_module();
+ * Handler registration stays with kernel_register_module();
  * reactor invents no parallel registry. Scheduler keeps policy
  * (priorities/intervals); reactor is mechanism.
  *
- * Supervision: microkernel_poll_once() discards handle_message
+ * Supervision: kernel_poll_once() discards handle_message
  * return values today, so reactor cannot observe handler failures
  * until the one-line hook in INTEGRATION.md lands
  * (reactor_note_handler_result). The supervision logic itself is
  * complete: consecutive failures -> logical restart (init re-run via
  * an installed hook; install module_registry_init_by_name) ->
  * escalation (unregister from dispatch + broadcast notice).
- * Escalation uses microkernel_unregister_module() because no generic
+ * Escalation uses kernel_unregister_module() because no generic
  * Module*-by-name accessor exists to set Module.active.
  *
  * reactor_run(void*) is the module-contract step (one non-blocking

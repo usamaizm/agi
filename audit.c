@@ -1,20 +1,20 @@
-#include "audit_log.h"
+#include "audit.h"
 #include "context.h"
 #include <string.h>
 #include <time.h>
 #include <stdlib.h>
 
-static AuditLogState state = {0};
+static AuditState state = {0};
 
-void audit_log_init(void* state_ptr) {
-    AuditLogState* al = (AuditLogState*)state_ptr;
+void audit_init(void* state_ptr) {
+    AuditState* al = (AuditState*)state_ptr;
     if (!al) return;
-    memset(al, 0, sizeof(AuditLogState));
+    memset(al, 0, sizeof(AuditState));
     al->next_id = 1;
 }
 
-void audit_log_run(void* state_ptr) {
-    AuditLogState* al = (AuditLogState*)state_ptr;
+void audit_run(void* state_ptr) {
+    AuditState* al = (AuditState*)state_ptr;
     SystemContext* ctx = agi_context();
     if (!al || !ctx) return;
     if (al->record_count > 0 && rand() % 100 < 10) {
@@ -22,17 +22,17 @@ void audit_log_run(void* state_ptr) {
     }
 }
 
-void audit_log_cleanup(void* state_ptr) {
+void audit_cleanup(void* state_ptr) {
     (void)state_ptr;
 }
 
-int audit_log_record(AuditLogState* al, const char* source, const char* action, const char* result) {
+int audit_record(AuditState* al, const char* source, const char* action, const char* result) {
     if (!al || !source || !action || !result) return -1;
-    if (al->record_count >= AUDIT_LOG_MAX_RECORDS) {
+    if (al->record_count >= AUDIT_MAX_RECORDS) {
         al->dropped++;
         return -1;
     }
-    AuditLogRecord* r = &al->records[al->record_count++];
+    AuditRecord* r = &al->records[al->record_count++];
     r->id = al->next_id++;
     strncpy(r->source, source, sizeof(r->source) - 1);
     r->source[sizeof(r->source) - 1] = '\0';
@@ -44,23 +44,23 @@ int audit_log_record(AuditLogState* al, const char* source, const char* action, 
     return r->id;
 }
 
-const AuditLogRecord* audit_log_latest(AuditLogState* al) {
+const AuditRecord* audit_latest(AuditState* al) {
     if (!al || al->record_count == 0) return NULL;
     return &al->records[al->record_count - 1];
 }
 
-int audit_log_count(AuditLogState* al) {
+int audit_count(AuditState* al) {
     return al ? al->record_count : 0;
 }
 
-AuditLogState* audit_log_module_state(void) {
+AuditState* audit_module_state(void) {
     return &state;
 }
 
-Module* audit_log_module(void) {
+Module* audit_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "audit_log", &state, audit_log_init, audit_log_run, audit_log_cleanup);
+        module_create(&m, "audit", &state, audit_init, audit_run, audit_cleanup);
     }
     return &m;
 }

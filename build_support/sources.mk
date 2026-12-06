@@ -8,14 +8,11 @@ AGI_SOURCES := \
     alert.c \
     alertness.c \
     alignment.c \
-    anonymous_struct.c \
-    anonymous_structs.c \
     api.c \
     arch.c \
     aspirations.c \
     attention.c \
-    attention_router.c \
-    audit_log.c \
+    audit.c \
     autonomous.c \
     awareness.c \
     backup.c \
@@ -24,8 +21,7 @@ AGI_SOURCES := \
     branch.c \
     calendar.c \
     calibration.c \
-    capability_registry.c \
-    capability_test.c \
+    capabilities.c \
     case_range.c \
     clamp.c \
     cleanup.c \
@@ -39,26 +35,24 @@ AGI_SOURCES := \
     compiler.c \
     compiling.c \
     complaints.c \
-    complex_num.c \
+    complex_numbers.c \
     compound.c \
-    compound_literal.c \
     compounds.c \
     config.c \
     confusion.c \
     consciousness.c \
     consolidation.c \
-    const.c \
     construct.c \
     constructor.c \
+    consts.c \
     container.c \
     containers.c \
     context.c \
     contract.c \
     contracts.c \
-    controlled_experiment.c \
     core.c \
     counter.c \
-    counterfactual.c \
+    counter_factual.c \
     create.c \
     creativity.c \
     curiosity.c \
@@ -85,7 +79,9 @@ AGI_SOURCES := \
     event.c \
     event_bus.c \
     event_log.c \
+    events.c \
     evolve.c \
+    experiments.c \
     faith.c \
     feature_flag.c \
     feature_flags.c \
@@ -135,7 +131,6 @@ AGI_SOURCES := \
     kernel.c \
     knowledge.c \
     knowledge_graph.c \
-    knowledge_graph_module.c \
     language.c \
     learn.c \
     learning.c \
@@ -165,7 +160,6 @@ AGI_SOURCES := \
     metaprogramming.c \
     metric.c \
     metrics.c \
-    microkernel.c \
     model_provider.c \
     module.c \
     module_manifest.c \
@@ -218,6 +212,7 @@ AGI_SOURCES := \
     recall.c \
     receive.c \
     reflexes.c \
+    registry.c \
     reproduction.c \
     resource.c \
     resource_budget.c \
@@ -229,7 +224,6 @@ AGI_SOURCES := \
     review.c \
     reviews.c \
     router.c \
-    routing_table.c \
     run.c \
     running.c \
     safety.c \
@@ -281,6 +275,7 @@ AGI_SOURCES := \
     terminal.c \
     test.c \
     test_main.c \
+    tests.c \
     theory_of_mind.c \
     think.c \
     thinking.c \
@@ -298,6 +293,8 @@ AGI_SOURCES := \
     type.c \
     types.c \
     unused.c \
+    value.c \
+    values.c \
     variable.c \
     variables.c \
     vision.c \

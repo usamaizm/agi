@@ -128,9 +128,9 @@ int main(void) {
     clean_state_files();
 
     static const char *const startup_expected[] = {
-        "AGI Microkernel v0.3.0",
+        "AGI Kernel v0.3.0",
         "[Interactive Mode]",
-        "[Microkernel] Done.",
+        "[Kernel] Done.",
     };
     failures += run_session("startup-eof", "", startup_expected,
                             sizeof(startup_expected) /

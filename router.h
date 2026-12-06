@@ -27,7 +27,7 @@
  *   them and picks the highest-priority allowed signal instead.
  *
  * Router decides; it does not transport. Delivery is
- * microkernel_send()/port_send() at the call site once router has
+ * kernel_send()/port_send() at the call site once router has
  * selected a target. The rule type is RouterRule (not RoutingRule)
  * so this header can coexist with routing_table.h until that module
  * is deleted.

@@ -6,7 +6,7 @@
 
 #define WM_FILE "wm.dat"
 #define EPISODIC_FILE "episodes.dat"
-#define COUNTERFACTUAL_FILE "counterfactuals.dat"
+#define COUNTER_FACTUAL_FILE "counterfactuals.dat"
 
 int wm_save(const WorkingMemory* wm, const char* filepath) {
     if (!wm) return -1;
@@ -192,9 +192,9 @@ int episodic_load(EpisodicMemoryState* em, const char* filepath) {
     return 0;
 }
 
-int counterfactual_save(const CounterfactualState* cs, const char* filepath) {
+int counter_factual_save(const CounterFactualState* cs, const char* filepath) {
     if (!cs) return -1;
-    const char* path = filepath ? filepath : COUNTERFACTUAL_FILE;
+    const char* path = filepath ? filepath : COUNTER_FACTUAL_FILE;
     FILE* f = fopen(path, "w");
     if (!f) return -1;
 
@@ -216,22 +216,22 @@ int counterfactual_save(const CounterfactualState* cs, const char* filepath) {
     return 0;
 }
 
-int counterfactual_load(CounterfactualState* cs, const char* filepath) {
+int counter_factual_load(CounterFactualState* cs, const char* filepath) {
     if (!cs) return -1;
-    const char* path = filepath ? filepath : COUNTERFACTUAL_FILE;
+    const char* path = filepath ? filepath : COUNTER_FACTUAL_FILE;
     FILE* f = fopen(path, "r");
     if (!f) return -1;
 
-    counterfactual_init(cs);
+    counter_factual_init(cs);
 
     char line[256];
     if (!fgets(line, sizeof(line), f)) { fclose(f); return -1; }
     int count = atoi(line);
-    if (count > COUNTERFACTUAL_MAX_SCENARIOS) count = COUNTERFACTUAL_MAX_SCENARIOS;
+    if (count > COUNTER_FACTUAL_MAX_SCENARIOS) count = COUNTER_FACTUAL_MAX_SCENARIOS;
 
     for (int i = 0; i < count; i++) {
         if (!fgets(line, sizeof(line), f)) break;
-        Counterfactual* cf = &cs->scenarios[i];
+        CounterFactual* cf = &cs->scenarios[i];
         char* tok = strtok(line, "|\n");
         if (tok) safe_strcpy(cf->antecedent, tok, sizeof(cf->antecedent));
         tok = strtok(NULL, "|\n");

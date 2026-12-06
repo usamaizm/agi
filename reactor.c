@@ -1,5 +1,5 @@
 #include "reactor.h"
-#include "microkernel.h"
+#include "kernel.h"
 #include "timer.h"
 #include <stdio.h>
 #include <string.h>
@@ -31,7 +31,7 @@ void reactor_loop_n(long max_iterations) {
     long done = 0;
     while (!state.stop_requested && (max_iterations < 0 || done < max_iterations)) {
         long timeout_ms = timer_next_deadline_ms();   /* -1 = block until a message */
-        microkernel_poll_once(timeout_ms);
+        kernel_poll_once(timeout_ms);
         timer_fire_due();
         state.iterations++;
         done++;
@@ -44,7 +44,7 @@ void reactor_loop(void) {
 
 void reactor_request_stop(void) {
     state.stop_requested = 1;
-    microkernel_shutdown();   /* wakes the global wait handle poll_once blocks on */
+    kernel_shutdown();   /* wakes the global wait handle poll_once blocks on */
 }
 
 static SupervisedModule* supervision_entry(const char* module_name, int create) {
@@ -97,10 +97,10 @@ void reactor_note_handler_result(const char* module_name, int result) {
         state.restarts_total++;
     } else {
         /* Escalation: remove from dispatch and tell everyone. */
-        microkernel_unregister_module(e->name);
+        kernel_unregister_module(e->name);
         char notice[64];
         snprintf(notice, sizeof(notice), "reactor: module disabled: %s", e->name);
-        microkernel_broadcast(-1, notice, strlen(notice) + 1);
+        kernel_broadcast(-1, notice, strlen(notice) + 1);
         fprintf(stderr, "[REACTOR] disabled module '%s' after %d restarts\n", e->name, e->restarts);
         e->disabled = 1;
         state.escalations_total++;
