@@ -346,3 +346,25 @@ Sequencing constraints: the nervous-system migration runs **handlers/senders →
 ---
 
 *Companion documents: `research-cog-architectures.md`, `research-memory-affect.md` (research notes with full sources); `nervous-system-design.md` (the substrate this composes with); module review + system analysis (2026-12-05, goal hidden_files). Prepared by Muse (AI assistant), self-declared, working through the maintainer's account; design only, nothing pushed.*
+
+
+## Implementation status — cognitive foundations branch
+
+The following corrections are implemented in `upgrade/cognitive-core-foundations` and are covered by regression tests (CI must pass before they are treated as verified):
+
+- Attention now records bottom-up stimuli without automatically giving the latest token the spotlight. It ranks all tracked candidates, uses a decaying inhibition-of-return penalty, returns spotlight items in salience order, and validates non-finite feature values and corrupted focus state.
+- Memory retrieval is lexicographically ranked: exact match first, then importance, durability, recency, and access count. Matching is case-insensitive. Exactness cannot be outweighed by popularity or importance. Overlong stored strings are rejected rather than silently truncated.
+- Reasoning no longer invents conclusions from knowledge counts, AI error counters, random timer events, or random module actions. A conclusion is created only from a recorded inference above the configured threshold.
+- Evidence is explicitly linked to one hypothesis and marked as supporting or contradicting it. Unscoped evidence cannot verify an arbitrary hypothesis. Verification recomputes support and contradiction counts, so new counter-evidence can revoke a previously verified hypothesis.
+- Deduction requires a currently verified hypothesis. Induction requires multiple supporting observations for the same hypothesis. Abduction, analogy, and causal inference now fail closed until their missing candidate/evidence structures exist; the former implementations merely reworded unrelated strings.
+- Inference chains now require linked premise/conclusion edges. Their strength is the product of the confidence values along the chain, not an average of unrelated statements.
+- Strategy effectiveness starts neutral. The old self-scoring loop that treated a strategy's own confidence as proof of its success has been removed.
+
+### Remaining work (not represented as complete)
+
+- Cognition still has legacy random selection, unconditional confidence/strength increases, and an uncalibrated prediction score. Its observation lifecycle must be coordinated with PR #33 before changing that module here.
+- The reasoning module still needs a prediction registry with outcome scoring, provenance identifiers, source independence, and explicit candidate sets for abductive/analogical reasoning.
+- Memory still needs provenance-aware records, consolidation semantics, a crash-safe writer (tracked separately in PR #40), and integration with the canonical knowledge substrate (PR #53).
+- Attention still needs a production consumer path into working memory and reasoning; its current interface remains a direct-call API.
+- These changes do not establish AGI, consciousness, neutrality, or emergence. Those are research goals requiring operational definitions and reproducible evaluation.
+
