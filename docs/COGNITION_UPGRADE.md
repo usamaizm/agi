@@ -1,6 +1,6 @@
 # Cognition upgrade design — a thinking system for agi
 
-> **Status (2026-12-06): design only, nothing implemented yet.**
+> **Status (2026-12-06): partially implemented in the cognitive-core-foundations branch.**
 > Grounded in the pre-rename tree (read `kernel.c` for
 > `microkernel.c`). The substrate it composes with now exists
 > (reactor loop, first message paths — see `docs/PROTOCOLS.md`), and
@@ -12,7 +12,7 @@
 > `docs/PROJECT_ASSESSMENT.md`.
 
 
-**Status:** design document, drafted 2026-12-05 at the maintainer's direction ("the cognition module needs to be heavily upgraded"). Design only — no code changes. Base: `origin/main` @ `f335dcf`. Every current-code claim cites the file it was verified in; every research claim cites a source URL.
+**Status:** architectural blueprint, drafted 2026-12-05 at the maintainer's direction. A first implementation slice now makes attention selection deterministic, ranks memory retrieval, and requires explicit recorded inferences before reasoning promotes conclusions. The broader architecture below remains a target design, not an implemented system. Base: `origin/main` @ `f335dcf`. Every current-code claim cites the file it was verified in; every research claim cites a source URL.
 
 **Vision constraints (maintainer, 2026-12-05):** a cellular, evolving, self-improving system; values: based on truth, neutral, empathetic, sympathetic, responsive, active — "a good being." The repo's own boundary rule applies throughout (`AGENTS.md`): do not call behavior learning, autonomy, or self-improvement without measurable evidence. This design therefore ships its measurement harness *with* the mechanisms, not after them.
 
