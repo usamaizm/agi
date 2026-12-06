@@ -247,12 +247,13 @@ stores.
 | `agi.conf` | key=value | On demand | No |
 
 Traps: the seven-store coordinator does not imply a shared file format or
-cross-store atomicity. The memory and triple-store serializers have stronger
-validation/atomic-write patterns than several older stores; the working,
-episodic, counterfactual, knowledge, semantic-web, and long-term-memory
-formats still need consistent versioning, strict validation, and atomic
-replacement. "I saved but it forgot" remains a structural risk until those
-contracts converge.
+cross-store atomicity. The memory loader validates into a candidate before
+replacing live state, but its writer still truncates in place (tracked in PR
+#40). The `kg_*` triple-store writer is the stronger atomic-write example;
+the working, episodic, counterfactual, knowledge, semantic-web, and
+long-term-memory formats still need consistent versioning, strict validation,
+and atomic replacement. "I saved but it forgot" remains a structural risk
+until those contracts converge.
 
 ## 6. Where do I change X?
 
