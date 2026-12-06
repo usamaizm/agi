@@ -27,6 +27,7 @@ jobs:
           grep -F 'Language model provider: none' <<< "$first"
           grep -F 'Application state saved' <<< "$first"
           test -s semantic_web.dat
+          test -s ltm.dat
           second="$(printf 'memory\nsky\nquit\n' | ./agi -i)"
           printf '%s\n' "$second"
           grep -F 'water causes fire' <<< "$second"
