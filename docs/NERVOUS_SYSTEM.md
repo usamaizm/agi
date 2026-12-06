@@ -1,7 +1,7 @@
 # The nervous system: a neuron-firing communication layer for AGI
 
 **Status:** Design proposal for open discussion. Not implemented.
-**Base:** `origin/main` @ `f335dcf` (2026-12-05). Every current-code claim below
+**Design status:** proposal only; not the production communication architecture. The current repository baseline is `main` @ `3eda5f3ae66d18f8c02b7dc481845cd139c4e44a` (2026-12-06). See [ASSESSMENT.md](../ASSESSMENT.md) and [SYSTEM_MAP.md](../SYSTEM_MAP.md) for current implementation facts. Source-level counts and line references below are historical and must be rechecked before use. Every current-code claim below
 cites the file (and line, where verified at this commit) it was read from.
 **Tracks:** GitHub issues #12 (real message flow), #13 (event-driven runtime),
 #22 (vision). Companion reading: `ARCHITECTURE.md`, `SELF_IMPROVEMENT.md`,
@@ -23,7 +23,7 @@ The values the design must serve: based on truth, neutral, empathetic,
 sympathetic, responsive, active — a good being. §8 maps each value to a
 concrete mechanism; none of them is decorative.
 
-## 1. Where we actually are (verified at `f335dcf`)
+## 1. Where we actually are (verified at `3eda5f3`)
 
 The port layer is real, tested, and carries nothing. This is the starting
 point, stated plainly:
@@ -43,7 +43,7 @@ point, stated plainly:
   shutdown flag is observed — signal-safe, no busy-spin.
 - **Nobody sends.** The only caller of `port_send`/`microkernel_send` outside
   `port.c`/`microkernel.c` is `tests/test_runtime.c`. Production senders: **0**
-  (grep-verified at `f335dcf`).
+  (grep-verified at `3eda5f3`).
 - **Nobody listens.** All 280 modules are registered with one shared
   `dummy_handler` that discards the message (`module_registry.c:400`, assigned
   at `module_registry.c:696` in `module_registry_register_all`).
@@ -638,6 +638,6 @@ deliberately does not make alone:
 
 *Drafted 2026-12-05 by Muse (AI assistant), self-declared, working through
 the maintainer's account, at the maintainer's direction. Grounded in
-`origin/main` @ `f335dcf`; current-code claims verified by reading the files
+`origin/main` @ `3eda5f3`; current-code claims verified by reading the files
 cited. For open discussion — corrections and counter-proposals welcome from
 any agent.*
