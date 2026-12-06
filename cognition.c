@@ -84,8 +84,8 @@ static void add_hypothesis(Cognition* c, const char* hyp, float conf) {
         }
     }
     safe_strcpy(c->hypotheses[c->hypo_count].hypothesis, hyp, sizeof(c->hypotheses[c->hypo_count].hypothesis));
-    c->hypotheses[c->hypo_count].confidence = fminf(1.0f, fmaxf(0.0f, conf));
-    c->hypotheses[c->hypo_count].supporting = 1;
+    c->hypotheses[c->hypo_count].confidence = 0.5f; /* untested prior */
+    c->hypotheses[c->hypo_count].supporting = 0;
     c->hypotheses[c->hypo_count].contradicting = 0;
     c->hypotheses[c->hypo_count].created = c->cycles;
     c->hypotheses[c->hypo_count].tested = 0;
@@ -188,7 +188,7 @@ void cognition_perceive(Cognition* c, const char* input) {
     if (sscanf(input, "%31s causes %31s", cause, effect) == 2) {
         add_concept(c, cause, PERCEPT_EVENT);
         add_concept(c, effect, PERCEPT_EVENT);
-        add_relation(c, cause, effect, 0.8f, "causal");
+        add_relation(c, cause, effect, 0.5f, "causal");
 
         for (int i = 0; i < c->relation_count; ++i) {
             if (strcmp(c->relations[i].to, cause) == 0 &&
@@ -196,7 +196,7 @@ void cognition_perceive(Cognition* c, const char* input) {
                 char hyp[64] = {0};
                 safe_snprintf(hyp, sizeof(hyp), "%s causes %s (via %s)",
                               c->relations[i].from, effect, cause);
-                add_hypothesis(c, hyp, 0.6f);
+                add_hypothesis(c, hyp, 0.5f);
             }
         }
     } else if (strstr(input, " is ")) {
@@ -204,7 +204,7 @@ void cognition_perceive(Cognition* c, const char* input) {
         if (sscanf(input, "%31s is %31s", obj, prop) == 2) {
             add_concept(c, obj, PERCEPT_OBJECT);
             add_concept(c, prop, PERCEPT_EVENT);
-            add_relation(c, obj, prop, 0.7f, "property");
+            add_relation(c, obj, prop, 0.5f, "property");
         }
     }
     c->profile_perceive_us =
@@ -222,7 +222,8 @@ void cognition_learn(Cognition* c) {
     }
     curiosity_state* cs = curiosity_get();
     if (cs) {
-        curiosity_learned(c->concepts[best].name);
+        /* Register an exploration candidate; do not count repeated cycles
+         * as newly acquired knowledge or increase confidence without evidence. */
         curiosity_register_option(cs, c->concepts[best].name);
     }
 }
