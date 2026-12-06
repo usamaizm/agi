@@ -123,6 +123,18 @@ def generate():
         "    return -1;",
         "}",
         "",
+        "int module_registry_cleanup_by_name(const char* name) {",
+        "    if (!name) return -1;",
+    ]
+    for name, _ in entries:
+        _, module_fn = accessors_for(name)
+        lines.append(
+            f'    if (strcmp(name, "{name}") == 0) {{ Module* m = {module_fn}(); module_cleanup(m); return 0; }}'
+        )
+    lines += [
+        "    return -1;",
+        "}",
+        "",
     ]
     return "\n".join(lines)
 
