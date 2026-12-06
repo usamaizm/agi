@@ -95,14 +95,31 @@ bool memory_store(MemoryState* mem, const char* content, MemoryType type, float 
 
 MemoryItem* memory_retrieve(MemoryState* mem, const char* content) {
     if (!mem || !content || content[0] == '\0') return NULL;
+
+    MemoryItem* best = NULL;
+    float best_score = -1.0f;
     for (int i = 0; i < MAX_MEMORIES; ++i) {
         MemoryItem* item = &mem->items[i];
-        if (item->active && strstr(item->content, content) != NULL) {
-            if (item->access_count < INT_MAX) ++item->access_count;
-            return item;
+        if (!item->active || strstr(item->content, content) == NULL) continue;
+
+        /* Exact matches outrank partial matches. Among partial matches,
+         * prefer durable, important, recently used memories. */
+        float score = strcmp(item->content, content) == 0 ? 2.0f : 1.0f;
+        score += 0.5f * item->importance;
+        if (item->type == MEMORY_LTM) score += 0.1f;
+        uint32_t age = mem->current_time >= item->timestamp
+            ? mem->current_time - item->timestamp : 0;
+        score += 0.2f / (1.0f + (float)age);
+        score += 0.01f * (float)(item->access_count < 100 ? item->access_count : 100);
+
+        if (!best || score > best_score) {
+            best = item;
+            best_score = score;
         }
     }
-    return NULL;
+
+    if (best && best->access_count < INT_MAX) ++best->access_count;
+    return best;
 }
 
 void memory_consolidate(MemoryState* mem) {
