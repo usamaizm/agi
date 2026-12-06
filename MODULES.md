@@ -158,7 +158,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `macro_definitions` | ✓ | ✓ | 84 | — | — | 0 |
 | `macros` | ✓ | ✓ | 117 | — | — | 1 |
 | `make` | ✓ | ✓ | 121 | — | — | 2 |
-| `memory` | ✓ | ✓ | 342 | ✓ | ✓ | 51 |
+| `memory` | ✓ | ✓ | 425 | ✓ | ✓ | 51 |
 | `memset` | ✓ | ✓ | 72 | — | — | 0 |
 | `message` | ✓ | ✓ | 93 | — | — | 6 |
 | `messages` | ✓ | ✓ | 115 | — | — | 1 |
@@ -300,7 +300,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `weak` | ✓ | ✓ | 96 | — | — | 0 |
 | `working_memory` | ✓ | ✓ | 344 | ✓ | ✓ | 5 |
 | `world_model` | ✓ | ✓ | 123 | — | — | 0 |
-| `write` | ✓ | ✓ | 171 | — | — | 3 |
+| `write` | ✓ | ✓ | 171 | — | — | 4 |
 | `x` | ✓ | ✓ | 64 | — | — | 46 |
 | `x_macro` | ✓ | ✓ | 96 | — | — | 0 |
 | `x_macros` | ✓ | ✓ | 461 | — | — | 0 |
