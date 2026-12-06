@@ -381,6 +381,16 @@ extern Module* x_macros_module(void);
 
 #include "api.h"
 #include "config.h"
+#include "reactor.h"
+#include "clock.h"
+#include "timer.h"
+#include "neuron.h"
+#include "synapse.h"
+#include "metacognition.h"
+#include "calibration.h"
+#include "accumulators.h"
+#include "code_generation.h"
+#include "router.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -674,6 +684,16 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "weak") == 0) return weak_module_state();
     if (strcmp(name, "api") == 0) return api_module_state();
     if (strcmp(name, "config") == 0) return config_module_state();
+    if (strcmp(name, "reactor") == 0) return reactor_module_state();
+    if (strcmp(name, "clock") == 0) return clock_module_state();
+    if (strcmp(name, "timer") == 0) return timer_module_state();
+    if (strcmp(name, "neuron") == 0) return neuron_module_state();
+    if (strcmp(name, "synapse") == 0) return synapse_module_state();
+    if (strcmp(name, "metacognition") == 0) return metacognition_module_state();
+    if (strcmp(name, "calibration") == 0) return calibration_module_state();
+    if (strcmp(name, "accumulators") == 0) return accumulators_module_state();
+    if (strcmp(name, "code_generation") == 0) return code_generation_module_state();
+    if (strcmp(name, "router") == 0) return router_module_state();
     return NULL;
 }
 
@@ -984,6 +1004,16 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "weak") == 0) { Module* m = weak_module(); module_init(m); return 0; }
     if (strcmp(name, "api") == 0) { Module* m = api_module(); module_init(m); return 0; }
     if (strcmp(name, "config") == 0) { Module* m = config_module(); module_init(m); return 0; }
+    if (strcmp(name, "reactor") == 0) { Module* m = reactor_module(); module_init(m); return 0; }
+    if (strcmp(name, "clock") == 0) { Module* m = clock_module(); module_init(m); return 0; }
+    if (strcmp(name, "timer") == 0) { Module* m = timer_module(); module_init(m); return 0; }
+    if (strcmp(name, "neuron") == 0) { Module* m = neuron_module(); module_init(m); return 0; }
+    if (strcmp(name, "synapse") == 0) { Module* m = synapse_module(); module_init(m); return 0; }
+    if (strcmp(name, "metacognition") == 0) { Module* m = metacognition_module(); module_init(m); return 0; }
+    if (strcmp(name, "calibration") == 0) { Module* m = calibration_module(); module_init(m); return 0; }
+    if (strcmp(name, "accumulators") == 0) { Module* m = accumulators_module(); module_init(m); return 0; }
+    if (strcmp(name, "code_generation") == 0) { Module* m = code_generation_module(); module_init(m); return 0; }
+    if (strcmp(name, "router") == 0) { Module* m = router_module(); module_init(m); return 0; }
     return -1;
 }
 

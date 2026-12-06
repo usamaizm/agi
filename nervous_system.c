@@ -46,6 +46,11 @@ int nervous_system_add_channel(NervousSystemState* ns, const char* source, const
     ch->type = type;
     ch->intensity = 0.0f;
     ch->enabled = 1;
+    ch->weight = 1.0f;
+    ch->reflex = 0;
+    ch->last_pre_ms = 0;
+    ch->last_post_ms = 0;
+    ch->stdp_enabled = 0;
     return ns->channel_count - 1;
 }
 

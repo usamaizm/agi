@@ -10,6 +10,7 @@
 #include "inference.h"
 #include "planning.h"
 #include "meta.h"
+#include "reactor.h"
 #include <stdio.h>
 #include <time.h>
 #include <string.h>
@@ -46,6 +47,7 @@ static int init_phase_modules(void) {
     AGI_REPORT(semantic_web_init(), "init: loading semantic web");
     ecc_init();
     int init_failures = module_registry_init_all();
+    reactor_set_restart_hook(module_registry_init_by_name);
     if (init_failures > 0) {
         fprintf(stderr, "[Init] %d registered module(s) could not be initialized (see above); continuing.\n",
                 init_failures);

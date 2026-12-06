@@ -1,0 +1,157 @@
+#include "calibration.h"
+#include "clock.h"
+#include <stdio.h>
+#include <string.h>
+
+static CalibrationState state = {0};
+
+void calibration_init(void* state_ptr) {
+    CalibrationState* s = (CalibrationState*)state_ptr;
+    if (!s) return;
+    memset(s, 0, sizeof(CalibrationState));
+}
+
+void calibration_run(void* state_ptr) {
+    (void)state_ptr;   /* pure measurement: nothing periodic to do */
+}
+
+void calibration_cleanup(void* state_ptr) {
+    (void)state_ptr;
+}
+
+static agi_status append_record(long prediction_id, float confidence, int outcome,
+                                const char* source_module, int persist) {
+    if (confidence < 0.0f || confidence > 1.0f || (outcome != 0 && outcome != 1) ||
+        !source_module) {
+        return AGI_REPORT(AGI_ERR_INVALID, "calibration_record: bad confidence/outcome/source");
+    }
+    if (state.count >= CALIBRATION_MAX_RECORDS) {
+        state.dropped_full++;
+        return AGI_REPORT(AGI_ERR_FULL, "calibration_record: ledger full");
+    }
+    CalibrationRecord* r = &state.records[state.count++];
+    r->prediction_id = prediction_id;
+    r->confidence = confidence;
+    r->outcome = outcome;
+    strncpy(r->source, source_module, sizeof(r->source) - 1);
+    r->source[sizeof(r->source) - 1] = '\0';
+    r->recorded_ms = clock_now_ms();
+
+    if (persist && state.persist_path[0] != '\0') {
+        FILE* f = fopen(state.persist_path, "a");
+        if (!f) return AGI_REPORT(AGI_ERR_IO, "calibration_record: cannot open persist file");
+        int written = fprintf(f, "%ld %.6f %d %s\n", r->prediction_id,
+                              (double)r->confidence, r->outcome, r->source);
+        int closed = fclose(f);
+        if (written < 0 || closed != 0) {
+            return AGI_REPORT(AGI_ERR_IO, "calibration_record: persist write failed");
+        }
+    }
+    return AGI_OK;
+}
+
+agi_status calibration_record(long prediction_id, float confidence, int outcome, const char* source_module) {
+    return append_record(prediction_id, confidence, outcome, source_module, 1);
+}
+
+float calibration_brier(void) {
+    if (state.count == 0) return -1.0f;
+    double sum = 0.0;
+    for (int i = 0; i < state.count; i++) {
+        double d = (double)state.records[i].confidence - (double)state.records[i].outcome;
+        sum += d * d;
+    }
+    return (float)(sum / state.count);
+}
+
+float calibration_brier_for(const char* source_module) {
+    if (!source_module) return -1.0f;
+    double sum = 0.0;
+    long n = 0;
+    for (int i = 0; i < state.count; i++) {
+        if (strcmp(state.records[i].source, source_module) != 0) continue;
+        double d = (double)state.records[i].confidence - (double)state.records[i].outcome;
+        sum += d * d;
+        n++;
+    }
+    return n == 0 ? -1.0f : (float)(sum / n);
+}
+
+int calibration_reliability(float* bins_out, int bin_count) {
+    if (!bins_out || bin_count <= 0) return 0;
+    for (int b = 0; b < bin_count; b++) {
+        double sum = 0.0;
+        long n = 0;
+        for (int i = 0; i < state.count; i++) {
+            int idx = (int)(state.records[i].confidence * (float)bin_count);
+            if (idx >= bin_count) idx = bin_count - 1;   /* confidence 1.0 lands in the last bin */
+            if (idx != b) continue;
+            sum += state.records[i].outcome;
+            n++;
+        }
+        bins_out[b] = n == 0 ? -1.0f : (float)(sum / n);
+    }
+    return bin_count;
+}
+
+long calibration_count(void) {
+    return state.count;
+}
+
+long calibration_count_for(const char* source_module) {
+    if (!source_module) return 0;
+    long n = 0;
+    for (int i = 0; i < state.count; i++) {
+        if (strcmp(state.records[i].source, source_module) == 0) n++;
+    }
+    return n;
+}
+
+agi_status calibration_set_persist_path(const char* path) {
+    if (!path) {
+        state.persist_path[0] = '\0';
+        return AGI_OK;
+    }
+    if (strlen(path) >= sizeof(state.persist_path)) {
+        return AGI_REPORT(AGI_ERR_INVALID, "calibration_set_persist_path: path too long");
+    }
+    strncpy(state.persist_path, path, sizeof(state.persist_path) - 1);
+    state.persist_path[sizeof(state.persist_path) - 1] = '\0';
+    return AGI_OK;
+}
+
+agi_status calibration_load(void) {
+    if (state.persist_path[0] == '\0') {
+        return AGI_REPORT(AGI_ERR_STATE, "calibration_load: no persist path set");
+    }
+    FILE* f = fopen(state.persist_path, "r");
+    if (!f) return AGI_REPORT(AGI_ERR_IO, "calibration_load: cannot open persist file");
+    char line[256];
+    agi_status result = AGI_OK;
+    while (fgets(line, sizeof(line), f)) {
+        long id;
+        float conf;
+        int outcome;
+        char source[CALIBRATION_SOURCE_MAX];
+        if (sscanf(line, "%ld %f %d %31s", &id, &conf, &outcome, source) != 4) {
+            result = AGI_REPORT(AGI_ERR_IO, "calibration_load: malformed line");
+            break;
+        }
+        result = append_record(id, conf, outcome, source, 0);
+        if (result != AGI_OK) break;
+    }
+    fclose(f);
+    return result;
+}
+
+CalibrationState* calibration_module_state(void) {
+    return &state;
+}
+
+Module* calibration_module(void) {
+    static Module m = {0};
+    if (!m.name[0]) {
+        module_create(&m, "calibration", &state, calibration_init, calibration_run, calibration_cleanup);
+    }
+    return &m;
+}

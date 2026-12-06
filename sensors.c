@@ -1,40 +1,130 @@
 #include "sensors.h"
 #include "sense.h"
-#include "module.h"
-#include <stdlib.h>
-#include <time.h>
+#include "clock.h"
+#include "port.h"
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#ifndef _WIN32
+#include <poll.h>
+#include <sys/resource.h>
+#include <unistd.h>
+#endif
+
+#define SENSOR_MAX_SUBSCRIPTIONS 4
+#define SENSOR_STDIN_LINE_MAX 512
+
+typedef struct {
+    SensorReadFn read_fn;
+    void* ctx;
+    float precision;
+    int has_source;
+    int sub_port[SENSOR_MAX_SUBSCRIPTIONS];
+    float sub_threshold[SENSOR_MAX_SUBSCRIPTIONS];
+    float sub_last_value[SENSOR_MAX_SUBSCRIPTIONS];
+    int sub_count;
+} SensorSource;
 
 static SensorsState sensors_state = {0};
-static Module m = {0};
+static SensorSource sources[8] = {0};
+static int watched_port = -1;
+static char stdin_line[SENSOR_STDIN_LINE_MAX] = {0};
 
-static float rand01(void) { return (float)rand() / (float)RAND_MAX; }
+static Sensor* find_sensor(int id, int* index_out) {
+    for (int i = 0; i < sensors_state.count; i++) {
+        if (sensors_state.sensors[i].id == id) {
+            if (index_out) *index_out = i;
+            return &sensors_state.sensors[i];
+        }
+    }
+    return NULL;
+}
+
+static float queue_depth_read(void* ctx) {
+    (void)ctx;
+    PortManager* pm = get_port_manager();
+    if (watched_port >= 0) return (float)port_available(pm, watched_port);
+    int total = 0;
+    for (int i = 0; i < pm->port_count; i++) total += port_available(pm, i);
+    return (float)total;
+}
+
+static float rss_read(void* ctx) {
+    (void)ctx;
+#ifndef _WIN32
+    struct rusage ru;
+    if (getrusage(RUSAGE_SELF, &ru) != 0) return 0.0f;
+    return (float)ru.ru_maxrss;   /* KB on Linux, bytes on macOS */
+#else
+    return 0.0f;   /* unimplemented on Windows; precision 0 says so */
+#endif
+}
+
+static float stdin_read(void* ctx) {
+    (void)ctx;
+#ifndef _WIN32
+    struct pollfd pfd;
+    pfd.fd = STDIN_FILENO;
+    pfd.events = POLLIN;
+    pfd.revents = 0;
+    if (poll(&pfd, 1, 0) > 0 && (pfd.revents & POLLIN)) {
+        if (fgets(stdin_line, sizeof(stdin_line), stdin)) {
+            return (float)strlen(stdin_line);
+        }
+    }
+#endif
+    return (float)strlen(stdin_line);   /* last line (or 0); never blocks */
+}
 
 void sensors_init(void* state) {
-    (void)state;
-    srand((unsigned)time(NULL));
-    
-    sensors_state.count = 3;
-    sensors_state.sensors[0] = (Sensor){1, "camera_front", 0, 0.0f, 0};
-    sensors_state.sensors[1] = (Sensor){2, "lidar_top", 1, 0.0f, 0};
-    sensors_state.sensors[2] = (Sensor){3, "gyro", 2, 0.0f, 0};
+    SensorsState* s = (SensorsState*)state;
+    if (!s) return;
+    memset(s, 0, sizeof(SensorsState));
+    memset(sources, 0, sizeof(sources));
+    stdin_line[0] = '\0';
+
+    /* Legacy seed entries: no device attached, no source. Their
+     * value stays 0 and last_updated stays 0 ("never read"). */
+    s->sensors[0] = (Sensor){1, "camera_front", 0, 0.0f, 0};
+    s->sensors[1] = (Sensor){2, "lidar_top", 1, 0.0f, 0};
+    s->sensors[2] = (Sensor){3, "gyro", 2, 0.0f, 0};
+    s->count = 3;
+
+    sensor_register("port_queue_depth", 100, queue_depth_read, NULL);
+    sensor_register("process_rss_kb", 101, rss_read, NULL);
+#ifdef _WIN32
+    int rss_index = -1;
+    Sensor* rss = find_sensor(5, &rss_index);
+    if (rss && rss_index >= 0) sources[rss_index].precision = 0.0f;
+#endif
 }
 
 void sensors_run(void* state) {
     (void)state;
-    float sum = 0.0f;
+    float fresh_sum = 0.0f;
+    int fresh_count = 0;
+    PortManager* pm = get_port_manager();
+    int from_port = port_find(pm, "sensors");   /* -1 (system) when unregistered */
     for (int i = 0; i < sensors_state.count; i++) {
-        float v = rand01();
+        SensorSource* src = &sources[i];
+        if (!src->has_source) continue;
+        float v = src->read_fn(src->ctx);
         sensors_state.sensors[i].value = v;
-        sensors_state.sensors[i].last_updated = time(NULL);
-        sum += v;
+        sensors_state.sensors[i].last_updated = clock_now_ms();
+        fresh_sum += v;
+        fresh_count++;
+        for (int k = 0; k < src->sub_count; k++) {
+            if (fabsf(v - src->sub_last_value[k]) >= src->sub_threshold[k]) {
+                port_send(pm, from_port, src->sub_port[k], &v, sizeof(v), MSG_NOTIFY);
+                src->sub_last_value[k] = v;
+            }
+        }
     }
-    float avg = sensors_state.count ? (sum / sensors_state.count) : 0.0f;
-    
-    sense_update_value(avg);
-    
-    SystemContext* ctx = agi_context();
-    if (ctx && avg > 0.7f) {
-        emit_action(ctx, 1, avg * 0.2f, 60);
+    /* sense tracks the average of FRESH readings only. When nothing
+     * was read, sense is left alone — no fabricated average. */
+    if (fresh_count > 0) {
+        sense_update_value(fresh_sum / (float)fresh_count);
     }
 }
 
@@ -42,15 +132,115 @@ void sensors_cleanup(void* state) {
     (void)state;
 }
 
+agi_status sensor_register(const char* name, int type, SensorReadFn read_fn, void* ctx) {
+    if (!name || name[0] == '\0' || strlen(name) >= 32 || !read_fn) {
+        return AGI_REPORT(AGI_ERR_INVALID, "sensor_register: bad name or read_fn");
+    }
+    for (int i = 0; i < sensors_state.count; i++) {
+        if (strcmp(sensors_state.sensors[i].name, name) == 0) {
+            sources[i].read_fn = read_fn;
+            sources[i].ctx = ctx;
+            sources[i].has_source = 1;
+            return AGI_OK;   /* re-registering updates the source */
+        }
+    }
+    if (sensors_state.count >= 8) {
+        return AGI_REPORT(AGI_ERR_FULL, "sensor_register: sensor table full");
+    }
+    int idx = sensors_state.count;
+    int max_id = 0;
+    for (int i = 0; i < sensors_state.count; i++) {
+        if (sensors_state.sensors[i].id > max_id) max_id = sensors_state.sensors[i].id;
+    }
+    Sensor* s = &sensors_state.sensors[idx];
+    memset(s, 0, sizeof(*s));
+    s->id = max_id + 1;
+    strncpy(s->name, name, sizeof(s->name) - 1);
+    s->name[sizeof(s->name) - 1] = '\0';
+    s->type = type;
+    memset(&sources[idx], 0, sizeof(SensorSource));
+    sources[idx].read_fn = read_fn;
+    sources[idx].ctx = ctx;
+    sources[idx].precision = 1.0f;
+    sources[idx].has_source = 1;
+    sensors_state.count++;
+    return AGI_OK;
+}
+
+agi_status sensor_read(int id, float* value_out, long* timestamp_ms_out, float* precision_out) {
+    int idx = -1;
+    Sensor* s = find_sensor(id, &idx);
+    if (!s || idx < 0) {
+        return AGI_REPORT(AGI_ERR_NOT_FOUND, "sensor_read: unknown sensor id");
+    }
+    SensorSource* src = &sources[idx];
+    if (!src->has_source) {
+        if (value_out) *value_out = s->value;
+        if (timestamp_ms_out) *timestamp_ms_out = s->last_updated;
+        if (precision_out) *precision_out = 0.0f;
+        return AGI_REPORT(AGI_ERR_STATE, "sensor_read: no source attached");
+    }
+    float v = src->read_fn(src->ctx);
+    s->value = v;
+    s->last_updated = clock_now_ms();
+    if (value_out) *value_out = v;
+    if (timestamp_ms_out) *timestamp_ms_out = s->last_updated;
+    if (precision_out) *precision_out = src->precision;
+    return AGI_OK;
+}
+
+agi_status sensor_subscribe(int id, int port, float change_threshold) {
+    int idx = -1;
+    Sensor* s = find_sensor(id, &idx);
+    if (!s || idx < 0) {
+        return AGI_REPORT(AGI_ERR_NOT_FOUND, "sensor_subscribe: unknown sensor id");
+    }
+    if (port < 0 || change_threshold < 0.0f) {
+        return AGI_REPORT(AGI_ERR_INVALID, "sensor_subscribe: bad port or threshold");
+    }
+    SensorSource* src = &sources[idx];
+    if (src->sub_count >= SENSOR_MAX_SUBSCRIPTIONS) {
+        return AGI_REPORT(AGI_ERR_FULL, "sensor_subscribe: subscription table full");
+    }
+    int k = src->sub_count++;
+    src->sub_port[k] = port;
+    src->sub_threshold[k] = change_threshold;
+    src->sub_last_value[k] = s->value;
+    return AGI_OK;
+}
+
+agi_status sensor_set_precision(int id, float precision) {
+    int idx = -1;
+    Sensor* s = find_sensor(id, &idx);
+    if (!s || idx < 0) {
+        return AGI_REPORT(AGI_ERR_NOT_FOUND, "sensor_set_precision: unknown sensor id");
+    }
+    if (precision < 0.0f) precision = 0.0f;
+    if (precision > 1.0f) precision = 1.0f;
+    sources[idx].precision = precision;
+    return AGI_OK;
+}
+
+void sensors_watch_port(int port) {
+    watched_port = port;
+}
+
+agi_status sensors_register_stdin(void) {
+    return sensor_register("stdin_line", 102, stdin_read, NULL);
+}
+
+const char* sensors_last_stdin_line(void) {
+    return stdin_line;
+}
+
 SensorsState* sensors_module_state(void) {
     return &sensors_state;
 }
 
 Module* sensors_module(void) {
-    static int initialized = 0;
-    if (!initialized) {
+    static Module m = {0};
+    if (!m.name[0]) {
         module_create(&m, "sensors", &sensors_state, sensors_init, sensors_run, sensors_cleanup);
-        initialized = 1;
     }
     return &m;
 }

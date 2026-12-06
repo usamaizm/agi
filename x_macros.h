@@ -389,5 +389,15 @@ MODULE_ENTRY(WEAK,               weak_run)
 
 MODULE_ENTRY(API,                api_run)
 MODULE_ENTRY(CONFIG,             config_run)
+MODULE_ENTRY(REACTOR,            reactor_run)
+MODULE_ENTRY(CLOCK,              clock_run)
+MODULE_ENTRY(TIMER,              timer_run)
+MODULE_ENTRY(NEURON,             neuron_run)
+MODULE_ENTRY(SYNAPSE,            synapse_run)
+MODULE_ENTRY(METACOGNITION,      metacognition_run)
+MODULE_ENTRY(CALIBRATION,        calibration_run)
+MODULE_ENTRY(ACCUMULATORS,       accumulators_run)
+MODULE_ENTRY(CODE_GENERATION,    code_generation_run)
+MODULE_ENTRY(ROUTER,             router_run)
 
 #undef MODULE_ENTRY
