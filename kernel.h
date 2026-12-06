@@ -18,6 +18,13 @@ typedef struct {
     long idle_cycles;
     long total_execution_us;
     long tick_count;
+    /* Router verdicts on kernel_send (NERVOUS_SYSTEM.md §4.6):
+     * allowed = a rule permits; undeclared = no rule (delivered,
+     * counted); denied = an explicit deny rule (delivered and
+     * logged during migration, counted). */
+    long router_allowed;
+    long router_undeclared;
+    long router_denied;
 } KernelStats;
 
 int kernel_init(void);

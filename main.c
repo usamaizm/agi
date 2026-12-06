@@ -261,6 +261,8 @@ static void run_interactive(void) {
                     printf("       Messages: %ld\n", s->total_messages);
                     printf("       Wakeups: %ld\n", s->total_wakeups);
                     printf("       Idle cycles: %ld\n", s->idle_cycles);
+                    printf("       Router: %ld allowed, %ld undeclared, %ld denied\n",
+                           s->router_allowed, s->router_undeclared, s->router_denied);
                 } else {
                     printf("[AGI] Stats not available\n");
                 }

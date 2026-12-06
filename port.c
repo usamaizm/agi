@@ -284,6 +284,11 @@ int port_destroy(PortManager* pm, int port_id) {
     return 0;
 }
 
+void port_set_send_hook(PortManager* pm, PortSendHook hook) {
+    if (!pm) return;
+    pm->send_hook = hook;
+}
+
 int port_find(PortManager* pm, const char* name) {
     if (!pm || !name || !pm->manager_lock_handle) return -1;
     WaitHandle* lock = (WaitHandle*)pm->manager_lock_handle;
@@ -335,6 +340,7 @@ static int port_send_internal(PortManager* pm, int from_port, int to_port,
     wait_handle_unlock(port_lock);
 
     wait_handle_signal(pm->global_wait_handle);
+    if (pm->send_hook) pm->send_hook(from_port, to_port, type);
     return 0;
 }
 

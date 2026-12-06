@@ -42,12 +42,21 @@ struct Port {
     int has_waiters;
 };
 
+/* Optional observer invoked after every successful enqueue on this
+ * manager (outside all locks). The kernel installs its router-policy
+ * check here so every sender — kernel_send and direct port_send
+ * alike — passes the same choke point. NULL (default) = no hook. */
+typedef void (*PortSendHook)(int from_port, int to_port, MessageType type);
+
 typedef struct {
     Port ports[MAX_PORTS];
     int port_count;
     void* global_wait_handle;
     void* manager_lock_handle;
+    PortSendHook send_hook;
 } PortManager;
+
+void port_set_send_hook(PortManager* pm, PortSendHook hook);
 
 void port_manager_init(PortManager* pm);
 void port_manager_destroy(PortManager* pm);

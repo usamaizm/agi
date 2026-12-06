@@ -68,6 +68,11 @@ void router_run(void* state);
 void router_cleanup(void* state);
 
 int router_allow(RouterState* r, const char* source, const char* target, const char* signal_type, int allowed, int advisory_only);
+/* Three-way verdict for the send path: 1 = a rule allows (advisory
+ * rules always allow), 0 = a rule explicitly denies, -1 = no rule
+ * (undeclared connection). A rule whose signal_type is "*" matches
+ * any signal type. First matching rule decides. */
+int router_lookup(RouterState* r, const char* source, const char* target, const char* signal_type);
 int router_is_allowed(RouterState* r, const char* source, const char* target, const char* signal_type);
 int router_add_signal(RouterState* r, const char* source, const char* target, float priority);
 const char* router_select(RouterState* r);

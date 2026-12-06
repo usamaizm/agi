@@ -75,16 +75,21 @@ int router_allow(RouterState* r, const char* source, const char* target, const c
     return r->rule_count - 1;
 }
 
-int router_is_allowed(RouterState* r, const char* source, const char* target, const char* signal_type) {
-    if (!r || !source || !target || !signal_type) return 0;
+int router_lookup(RouterState* r, const char* source, const char* target, const char* signal_type) {
+    if (!r || !source || !target || !signal_type) return -1;
     for (int i = 0; i < r->rule_count; i++) {
         RouterRule* rule = &r->rules[i];
         if (strcmp(rule->source, source) == 0 && strcmp(rule->target, target) == 0 &&
-            strcmp(rule->signal_type, signal_type) == 0) {
-            return rule->advisory_only || rule->allowed;
+            (strcmp(rule->signal_type, "*") == 0 ||
+             strcmp(rule->signal_type, signal_type) == 0)) {
+            return (rule->advisory_only || rule->allowed) ? 1 : 0;
         }
     }
-    return 0;
+    return -1;
+}
+
+int router_is_allowed(RouterState* r, const char* source, const char* target, const char* signal_type) {
+    return router_lookup(r, source, target, signal_type) == 1;
 }
 
 int router_add_signal(RouterState* r, const char* source, const char* target, float priority) {

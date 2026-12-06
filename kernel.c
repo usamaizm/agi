@@ -1,6 +1,7 @@
 #include "kernel.h"
 #include "init.h"
 #include "reactor.h"
+#include "router.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -30,6 +31,8 @@ static long system_tick = 0;
 static volatile sig_atomic_t shutdown_requested = 0;
 static KernelStats stats = {0};
 
+static void kernel_router_hook(int from_port, int to_port, MessageType type);
+
 static long now_ms(void) {
 #ifdef _WIN32
     LARGE_INTEGER freq, count;
@@ -51,6 +54,7 @@ int kernel_init(void) {
     port_manager_destroy(get_port_manager());
     port_manager_init(get_port_manager());
     if (!get_port_manager()->global_wait_handle) return -1;
+    port_set_send_hook(get_port_manager(), kernel_router_hook);
     module_count = 0;
     system_tick = now_ms();
     shutdown_requested = 0;
@@ -99,6 +103,54 @@ int kernel_unregister_module(const char* name) {
         }
     }
     return -1;
+}
+
+static const char* message_type_name(MessageType type) {
+    switch (type) {
+        case MSG_REQUEST:   return "MSG_REQUEST";
+        case MSG_RESPONSE:  return "MSG_RESPONSE";
+        case MSG_BROADCAST: return "MSG_BROADCAST";
+        case MSG_NOTIFY:    return "MSG_NOTIFY";
+        case MSG_ERROR:     return "MSG_ERROR";
+        case MSG_TIMER:     return "MSG_TIMER";
+        case MSG_SHUTDOWN:  return "MSG_SHUTDOWN";
+        case MSG_NONE:      return "MSG_NONE";
+        default:            return "MSG_UNKNOWN";
+    }
+}
+
+/* Router consultation on the send path (issue #12,
+ * NERVOUS_SYSTEM.md §4.6), installed as the port manager's send
+ * hook so every sender — kernel_send and direct port_send alike —
+ * passes the same choke point. The routing table declares intended
+ * connections; a send along an undeclared connection is still
+ * delivered during migration but counted, so the table converges
+ * to truth. An explicit deny rule is counted and logged — also
+ * still delivered for now; flipping deny to drop is a later,
+ * deliberate step once the table is complete. */
+static void kernel_router_hook(int from_port, int to_port, MessageType type) {
+    const char* source = "system";
+    const char* target = "unknown";
+    PortManager* pm = get_port_manager();
+    if (pm && from_port >= 0 && from_port < MAX_PORTS &&
+        pm->ports[from_port].name[0] != '\0') {
+        source = pm->ports[from_port].name;
+    }
+    if (pm && to_port >= 0 && to_port < MAX_PORTS &&
+        pm->ports[to_port].name[0] != '\0') {
+        target = pm->ports[to_port].name;
+    }
+    int verdict = router_lookup(router_module_state(), source, target,
+                                message_type_name(type));
+    if (verdict > 0) {
+        stats.router_allowed++;
+    } else if (verdict == 0) {
+        stats.router_denied++;
+        fprintf(stderr, "[Router] denied send %s -> %s (%s); delivered anyway during migration\n",
+                source, target, message_type_name(type));
+    } else {
+        stats.router_undeclared++;
+    }
 }
 
 int kernel_send(int from_port, const char* to_module, const void* data, size_t size, MessageType type) {
