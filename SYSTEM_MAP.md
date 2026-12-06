@@ -35,9 +35,10 @@ signal setup) before dispatching.
 | Interactive | `./agi -i` | Blocking `fgets` REPL (`run_interactive` in `main.c`); the microkernel loop never runs; ~25 commands + chat path | Cognition singleton (#1) |
 | AGI mode | `./agi -a` | Second independent REPL (`agi.c`, `agi_entry_point`), own command set and signal handlers; ignores the microkernel it just initialized | **Stack-local** Cognition (#2, `agi.c`) |
 
-A third Cognition (#3) lives in `think.c`. A fourth cognition-like struct,
-`AGICore` (`core.h`, `static AGICore core` in `main.c`), backs the
-`beliefs`/`drives` commands and shares nothing with the other three.
+The runtime, `-i`, `-a`, and `think.c` now share the canonical cognition
+singleton exposed by `cognition_module_state()`. A separate legacy
+`AGICore` (`core.h`, `static AGICore core` in `main.c`) still backs the
+`beliefs`/`drives` commands and has not been migrated into that model.
 
 Dead entry points that look live: `test_main_main()` (`test_main.c`, no
 callers, not a test binary) and `register_all_modules()` (`module_server.c`,
@@ -59,12 +60,14 @@ no callers — a second dead registration path).
 4. **Network** — prints only. No sockets exist anywhere in the tree.
 5. **Ready** — prints only.
 
-Back in `main()`: four persistence auto-loads with results explicitly
-discarded (`(void)memory_load(...)`, `wm_load`, `episodic_load`,
-`counterfactual_load` — `knowledge_load` is *not* among them; it happens
-inside `knowledge_init`), `core_init`, a **second** `cognition_init`,
-`srand`, signal handlers, mode dispatch. There is no shutdown path:
-`module_cleanup` has zero callers, no save-on-exit.
+Back in `main()`: `state_manager_bind()` binds the canonical module-owned
+stores, then `state_manager_load()` loads existing memory, working-memory,
+episodic, and counterfactual snapshots. Knowledge and semantic-web loading
+still happens in their module initializers. The interactive `save`/`load`
+commands and normal/`-a` shutdown all use `state_manager_save()`. Cognition
+is initialized by the registry once; entry points no longer create or reset
+private cognition instances. The coordinator reports per-store failures but
+does not provide a cross-store transaction.
 
 ## 2. The real execution paths
 
@@ -128,7 +131,7 @@ excluded) tell the real story:
 | Store | Owner / access | Production callers | Persisted? |
 |---|---|---|---|
 | `semantic_web` | free-standing global (`semantic_web.c`) | **59** — the de-facto brain; `language_run` learns + generates from it every chat turn | `semantic_web.dat`, rewritten on nearly every mutation |
-| `cognition` concepts/relations | singleton (`cognition_module_state()`) | 4 entry points; hub that writes into wm/episodic/memory/counterfactual/attention/ToM singletons | **Never** — no save function exists |
+| `cognition` concepts/relations | canonical singleton (`cognition_module_state()`), shared by runtime, `-i`, `-a`, and `think` | multiple entry points; writes into wm/episodic/memory/counterfactual/attention/ToM singletons | **Not yet** — canonical ownership is fixed, serialization remains open |
 | `knowledge` (flat facts) | singleton (`knowledge.c`) | `teach:` writes; ~25 modules read `fact_count` directly | `knowledge.dat` (facts only) |
 | `memory` (STM/LTM-tagged items) | singleton (`memory.c`) | 2 — cognition records every event; `recall` fallback | `memory.dat`, transactional load |
 | `working_memory`, `episodic_memory` | singletons | 4–5, cognition only | `wm.dat`, `episodes.dat` via `persistence.c` |
@@ -139,14 +142,14 @@ excluded) tell the real story:
 | STM/LTM/`resource` cache | free-standing (`short_term_memory.c`, `long_term_memory.c`, `resource.c`) | **0** — `stm_init`/`ltm_init` never called in production | `ltm.dat` (never written in production) |
 | `AGICore` beliefs/drives | `static` in `main.c` | `beliefs`/`drives` commands | No |
 
-One user utterance fans out to **four unconnected stores** (semantic_web,
-cognition concepts, episodic+memory, knowledge via `teach:`), and almost
-nothing cross-reads: a taught fact is invisible to chat generation; a
-cognition relation is invisible to knowledge/semantic_web. "Concept" and
-"relation" are each implemented 5–7 times with incompatible structs. The
-three Cognition instances share the same satellite singletons, so satellite
-state can't be attributed to a brain, and `stats` shows different brains in
-`-i` vs `-a`.
+One user utterance still fans out to multiple unconnected stores
+(semantic_web, cognition concepts, episodic+memory, and knowledge via
+`teach:`), and almost nothing cross-reads: a taught fact is not generally
+available to chat generation; a cognition relation is invisible to
+knowledge/semantic_web. "Concept" and "relation" are implemented multiple
+times with incompatible structs. The divergent `Cognition` instances have
+been consolidated, but `AGICore` and several independent knowledge stores
+remain separate.
 
 ## 4. Registry mechanics
 
@@ -161,17 +164,12 @@ state can't be attributed to a brain, and `stats` shows different brains in
   **24 of 280 modules silently never registered** (incl. `api`, `config`,
   `alignment`). That specific failure is fixed; the silent-failure mode
   survives in the strcmp chains below.
-- **State lookup and init are hand-written strcmp chains:**
-  `module_registry_lookup_state` and `module_registry_init_by_name` in
-  `module_registry.c` (274 entries each). **6 registered modules are
-  missing from both** — `autonomous`, `complaints`, `counterfactual`,
-  `health`, `theory_of_mind`, `working_memory` — so their microkernel state
-  stays NULL, their init never runs, and their `run` functions silently
-  no-op in the loop (yet `main.c` uses four of them directly on
-  zero-initialized state). Error-handling tranche 1 (on current main) makes
-  this visible at runtime; wiring them is tranche 2. Missing the strcmp
-  arms when adding a module compiles fine and fails silently — see the
-  add-a-module checklist in `AGENTS.md`.
+- **Registry lookup/init chains are generated:** `x_macros.h` is the
+  inventory source and `build_support/gen_registry_chains.py` generates
+  `module_registry_chains.inc`; the source-manifest check rejects stale
+  generated output. The six previously missing state/init integrations
+  were added and merged. Keep the generator and its freshness check in sync
+  when changing module registration.
 - **Two module systems share vocabulary:** `MicrokernelModule`
   (`handle_message`/`run_autonomous`/`state` — what the loop runs) vs
   `Module` (`init`/`run`/`cleanup`/`has_work` — what `xxx_module()`
@@ -182,11 +180,13 @@ state can't be attributed to a brain, and `stats` shows different brains in
 
 ## 5. Persistence files
 
-All paths are CWD-relative. `save`/`load` (`main.c`) cover **5 of 11
-stores** (knowledge, memory, wm, episodic, counterfactual) and now report
-per-store results instead of claiming success unconditionally.
-**Cognition itself is never persisted.** No save-on-exit. Startup
-auto-loads 4 stores, discarding results.
+All paths are CWD-relative. `state_manager.c` is the application lifecycle
+coordinator. It binds canonical module-owned state and coordinates six
+stores: knowledge, memory, working memory, episodic memory, counterfactual
+memory, and semantic web. Startup distinguishes missing first-run files
+from load failures; explicit `save`/`load` and shutdown use the same
+coordinator. Cognition state is not yet serialized, and the coordinator is
+best-effort rather than an atomic transaction across stores.
 
 | File | Format | Written when | Checked? |
 |---|---|---|---|
@@ -199,10 +199,12 @@ auto-loads 4 stores, discarding results.
 | `agi_backup.dat` | Header only | Periodic | Decorative — `backup_restore` is a stub; contains no store data |
 | `agi.conf` | key=value | On demand | No |
 
-Traps: `make clean` deletes `state.kb` (never written by current code) but
-**not** `semantic_web.dat` (written constantly). Only kg uses atomic
-rename; the rest truncate-in-place, so a crash mid-save destroys prior
-state. "I saved but it forgot" is structural, not a bug to find.
+Traps: the six-store coordinator does not imply a shared file format or
+cross-store atomicity. The memory and triple-store serializers have stronger
+validation/atomic-write patterns than several older stores; the working,
+episodic, counterfactual, knowledge, and semantic-web formats still need
+consistent versioning, strict validation, and atomic replacement. "I saved
+but it forgot" remains a structural risk until those contracts converge.
 
 ## 6. Where do I change X?
 
@@ -236,13 +238,14 @@ state. "I saved but it forgot" is structural, not a bug to find.
   core is the `kg_*` API in `knowledge_graph.c` (`kg_init`/`kg_load`/
   `kg_save`/`kg_add`/`kg_query`/`kg_cleanup`) — which has **zero production
   callers**. This is the single most dangerous naming trap in the tree.
-- **Three Cognition instances** (singleton, `agi.c` stack-local, `think.c`
-  private) plus `AGICore`. `-i` and `-a` learn into different brains;
-  satellites are shared, so state can't be attributed.
+- **One canonical Cognition instance** is now shared by the runtime,
+  `-i`, `-a`, and `think`. `AGICore` remains a separate legacy beliefs /
+  drives model; cognition state is not yet persisted.
 - **Registered ≠ running, saved ≠ persisted, initialized ≠ initialized
-  once.** 6 modules are silently unwired (§4); init is repeated
-  (cognition ×2, inference/planning/meta ×2); cleanup never runs; `save`
-  covers 5 of 11 stores; cognition is never persisted.
+  once.** Registry chains are generated and the six missing state/init
+  integrations are merged. Some initialization duplication remains
+  (inference/planning/meta); the state coordinator covers six stores but
+  is not transactional, and cognition itself is not yet persisted.
 - **Name collisions:** 52 singular/plural pairs (`X.c`/`Xs.c`) = 104 files
   (33% of the tree), each pair two separately-registered modules with no
   reliable instance/collection split. Worst traps: `port` (real transport)
@@ -274,7 +277,7 @@ state. "I saved but it forgot" is structural, not a bug to find.
 ```sh
 make        # manifest check, then ONE-SHOT compile of all 310 .c files
 make test   # 7 assert-based binaries (see below)
-make clean  # removes binary, test binaries, and SOME state files (not semantic_web.dat)
+make clean  # removes binary, test binaries, and configured generated state files
 ./agi -i    # interactive REPL
 ./agi       # autonomous poll loop (Ctrl+C to stop)
 ./agi -a    # AGI-mode REPL (separate brain — see §1)
