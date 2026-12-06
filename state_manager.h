@@ -33,7 +33,8 @@ enum {
     STATE_STORE_WORKING_MEMORY  = 1u << 2,
     STATE_STORE_EPISODIC        = 1u << 3,
     STATE_STORE_COUNTERFACTUAL  = 1u << 4,
-    STATE_STORE_SEMANTIC_WEB    = 1u << 5
+    STATE_STORE_SEMANTIC_WEB    = 1u << 5,
+    STATE_STORE_LTM             = 1u << 6
 };
 
 typedef struct {
