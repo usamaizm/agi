@@ -48,7 +48,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `cli` | ✓ | ✓ | 173 | — | — | 0 |
 | `clock` | ✓ | ✓ | 143 | ✓ | ✓ | 11 |
 | `code_generation` | ✓ | ✓ | 387 | ✓ | ✓ | 0 |
-| `cognition` | ✓ | ✓ | 693 | — | ✓ | 7 |
+| `cognition` | ✓ | ✓ | 693 | — | ✓ | 6 |
 | `command` | ✓ | ✓ | 157 | — | — | 2 |
 | `compile` | ✓ | ✓ | 104 | — | — | 0 |
 | `compiler` | ✓ | ✓ | 89 | — | — | 0 |
