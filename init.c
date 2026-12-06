@@ -71,6 +71,7 @@ static int init_phase_modules(void) {
         struct { const char* sensor; float threshold; } subs[] = {
             { "port_queue_depth", 1.0f },
             { "process_rss_kb", 1024.0f },
+            { "port_drops_total", 1.0f },   /* any new drop is news */
         };
         for (size_t i = 0; i < sizeof(subs) / sizeof(subs[0]); i++) {
             int sid = sensor_id_by_name(subs[i].sensor);

@@ -8,15 +8,20 @@
  * enumerated instructions over a float stack. The capability list is
  * EMPTY: no file I/O, no network, no process control, no native code
  * emission, no executable memory. A program can compute, read
- * accumulators, and emit output values — nothing else. KG
- * query/assert ops are enumerated but return AGI_ERR_STATE until the
- * kg core is wired into the binary (issue #11); they never fake
- * results.
+ * accumulators, query/assert knowledge-graph triples, and emit
+ * output values — nothing else.
  *
  * Every program carries an experiment_id referencing its
  * schemas/experiment-record.schema.json record. codegen_interpret()
  * refuses programs without one (test harnesses pass a test id). No
  * record, no run — SELF_IMPROVEMENT.md's gates are load-bearing.
+ *
+ * KG ops (wired to the kg_* core once issue #11 landed):
+ * strings[arg] holds "subject|predicate|object". KG_QUERY treats
+ * empty predicate/object as wildcards (subject required) and
+ * pushes 1.0/0.0 for existence. KG_ASSERT requires all three
+ * fields and pushes 1.0 on success. Malformed specs and failed
+ * adds are errors — never faked results.
  *
  * This module absorbs the compiler/compile/compiling trio, which are
  * counter-only (compile_execute fabricates output_size). Retiring
@@ -55,8 +60,8 @@ typedef enum {
     CG_OP_JZ,           /* pop; if == 0 jump to arg */
     CG_OP_EMIT,         /* pop -> outputs */
     CG_OP_ACC_READ,     /* arg = string index (accumulator name); push value */
-    CG_OP_KG_QUERY,     /* not wired yet (issue #11) -> AGI_ERR_STATE */
-    CG_OP_KG_ASSERT,    /* not wired yet (issue #11) -> AGI_ERR_STATE */
+    CG_OP_KG_QUERY,     /* arg = string index "s|p|o"; push 1.0/0.0 existence */
+    CG_OP_KG_ASSERT,    /* arg = string index "s|p|o"; all fields required */
     CG_OP_HALT
 } CodegenOp;
 

@@ -66,8 +66,8 @@ tests/test_calibration: tests/test_calibration.c calibration.c clock.c module.c 
 tests/test_accumulators: tests/test_accumulators.c accumulators.c clock.c port.c module.c context.c accumulators.h clock.h port.h module.h context.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_accumulators.c accumulators.c clock.c port.c module.c context.c -o $@ $(LDLIBS)
 
-tests/test_codegen: tests/test_codegen.c code_generation.c accumulators.c arch.c clock.c port.c module.c context.c code_generation.h accumulators.h arch.h clock.h port.h module.h context.h error.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_codegen.c code_generation.c accumulators.c arch.c clock.c port.c module.c context.c -o $@ $(LDLIBS)
+tests/test_codegen: tests/test_codegen.c code_generation.c accumulators.c arch.c clock.c port.c module.c context.c knowledge_graph.c code_generation.h accumulators.h arch.h clock.h port.h module.h context.h error.h knowledge_graph.h
+	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_codegen.c code_generation.c accumulators.c arch.c clock.c port.c module.c context.c knowledge_graph.c -o $@ $(LDLIBS)
 
 tests/test_reactor: tests/test_reactor.c reactor.c kernel.c logging.c timer.c clock.c port.c module.c context.c router.c reactor.h kernel.h timer.h clock.h port.h module.h context.h error.h router.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_reactor.c reactor.c kernel.c logging.c timer.c clock.c port.c module.c context.c router.c -o $@ $(LDLIBS)
@@ -78,11 +78,11 @@ tests/test_router: tests/test_router.c router.c module.c context.c router.h modu
 tests/test_metacognition: tests/test_metacognition.c metacognition.c calibration.c clock.c module.c context.c metacognition.h calibration.h clock.h module.h context.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_metacognition.c metacognition.c calibration.c clock.c module.c context.c -o $@ $(LDLIBS)
 
-tests/test_sensors: tests/test_sensors.c sensors.c sense.c clock.c port.c module.c context.c sensors.h sensor.h sense.h clock.h port.h module.h context.h error.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_sensors.c sensors.c sense.c clock.c port.c module.c context.c -o $@ $(LDLIBS)
+tests/test_sensors: tests/test_sensors.c sensors.c sense.c clock.c port.c module.c context.c accumulators.c sensors.h sensor.h sense.h clock.h port.h module.h context.h error.h accumulators.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_sensors.c sensors.c sense.c clock.c port.c module.c context.c accumulators.c -o $@ $(LDLIBS)
 
-tests/test_message_path: tests/test_message_path.c kernel.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c kernel.h reactor.h timer.h clock.h module.h context.h port.h sensors.h sensor.h sense.h working_memory.h error.h router.h checked_alloc.h event_bus.h protocols.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_message_path.c kernel.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c -o $@ $(LDLIBS)
+tests/test_message_path: tests/test_message_path.c kernel.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c accumulators.c kernel.h reactor.h timer.h clock.h module.h context.h port.h sensors.h sensor.h sense.h working_memory.h error.h router.h checked_alloc.h event_bus.h protocols.h accumulators.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_message_path.c kernel.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c accumulators.c -o $@ $(LDLIBS)
 
 tests/test_checked_alloc: tests/test_checked_alloc.c checked_alloc.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_checked_alloc.c -o $@

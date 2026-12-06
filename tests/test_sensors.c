@@ -1,4 +1,5 @@
 #include "sensors.h"
+#include "accumulators.h"
 #include "port.h"
 #include <assert.h>
 #include <math.h>
@@ -19,10 +20,12 @@ int main(void) {
     int port = port_create(pm, "test_sensor_target");
     assert(port >= 0);
 
+    accumulators_init(accumulators_module_state());
     sensors_init(sensors_module_state());
     SensorsState* ss = sensors_module_state();
-    /* 3 legacy seeds (no source) + port_queue_depth + process_rss_kb */
-    assert(ss->count == 5);
+    /* 3 legacy seeds (no source) + port_queue_depth + process_rss_kb
+     * + port_drops_total */
+    assert(ss->count == 6);
 
     /* unattached legacy sensor: honest staleness, no fabricated value */
     float v;
@@ -33,8 +36,8 @@ int main(void) {
 
     /* register a real (test) source */
     assert(sensor_register("fake", 200, fake_read, NULL) == AGI_OK);
-    assert(ss->count == 6);
-    int fake_id = ss->sensors[5].id;
+    assert(ss->count == 7);
+    int fake_id = ss->sensors[6].id;
     fake_value = 0.42f;
     assert(sensor_read(fake_id, &v, &ts, &precision) == AGI_OK);
     assert(feq(v, 0.42f, 0.001f));
@@ -74,6 +77,29 @@ int main(void) {
     assert(qid > 0);
     assert(sensor_read(qid, &v, &ts, &precision) == AGI_OK);
     assert(v >= 0.0f);
+
+    /* homeostatic twin: the fake sensor's accumulator tracks its
+     * reading after a run (leak over ~0ms is negligible here) */
+    assert(accumulator_find("fake") != NULL);
+    fake_value = 0.60f;
+    sensors_run(sensors_module_state());
+    assert(feq(accumulator_get("fake"), 0.60f, 0.01f));
+
+    /* port_drops_total: force a drop on the target port, then the
+     * built-in reports it */
+    int did = -1;
+    for (int i = 0; i < ss->count; i++) {
+        if (strcmp(ss->sensors[i].name, "port_drops_total") == 0) did = ss->sensors[i].id;
+    }
+    assert(did > 0);
+    float one = 1.0f;
+    for (int i = 0; i < MAX_MESSAGES + 1; i++) {
+        port_send(pm, -1, port, &one, sizeof(one), MSG_NOTIFY);
+    }
+    assert(port_dropped(pm, port) >= 1);
+    sensors_run(sensors_module_state());
+    assert(sensor_read(did, &v, &ts, &precision) == AGI_OK);
+    assert(v >= 1.0f);
 
     port_manager_destroy(pm);
     printf("test_sensors: OK\n");

@@ -1,5 +1,6 @@
 #include "sensors.h"
 #include "sense.h"
+#include "accumulators.h"
 #include "clock.h"
 #include "port.h"
 #include <math.h>
@@ -50,6 +51,25 @@ static float queue_depth_read(void* ctx) {
     return (float)total;
 }
 
+/* Homeostatic twin: a regulated variable tracking a sensor's
+ * reading level (setpoint 0, ~1.4s half-life leak). Idempotent. */
+static void ensure_sensor_accumulator(const char* name) {
+    if (!accumulator_find(name)) {
+        accumulator_create(name, 0.0f, 0.0005f, -1e9f, 1e9f);
+    }
+}
+
+static float drops_read(void* ctx) {
+    (void)ctx;
+    PortManager* pm = get_port_manager();
+    long total = 0;
+    for (int i = 0; i < pm->port_count; i++) {
+        long d = port_dropped(pm, i);
+        if (d > 0) total += d;
+    }
+    return (float)total;
+}
+
 static float rss_read(void* ctx) {
     (void)ctx;
 #ifndef _WIN32
@@ -93,6 +113,7 @@ void sensors_init(void* state) {
 
     sensor_register("port_queue_depth", 100, queue_depth_read, NULL);
     sensor_register("process_rss_kb", 101, rss_read, NULL);
+    sensor_register("port_drops_total", 103, drops_read, NULL);
 #ifdef _WIN32
     int rss_index = -1;
     Sensor* rss = find_sensor(5, &rss_index);
@@ -112,6 +133,16 @@ void sensors_run(void* state) {
         float v = src->read_fn(src->ctx);
         sensors_state.sensors[i].value = v;
         sensors_state.sensors[i].last_updated = clock_now_ms();
+        /* Feed the homeostatic layer: the sensor's accumulator
+         * tracks its reading level and leaks toward 0 when the
+         * sensor goes quiet — staleness made visible. Values are
+         * only what was measured (accumulators.h). Creation is
+         * lazy: registry init order runs sensors_init before
+         * accumulators_init (which memsets), so register-time
+         * creation alone would be wiped. */
+        ensure_sensor_accumulator(sensors_state.sensors[i].name);
+        accumulator_add(sensors_state.sensors[i].name,
+                        v - accumulator_get(sensors_state.sensors[i].name));
         fresh_sum += v;
         fresh_count++;
         for (int k = 0; k < src->sub_count; k++) {
@@ -164,6 +195,7 @@ agi_status sensor_register(const char* name, int type, SensorReadFn read_fn, voi
     sources[idx].precision = 1.0f;
     sources[idx].has_source = 1;
     sensors_state.count++;
+    ensure_sensor_accumulator(name);
     return AGI_OK;
 }
 
