@@ -180,7 +180,7 @@ excluded) tell the real story:
 | `kg_*` triple store | plain library (`knowledge_graph.c`, `kg_*` API) | **0** — only `tests/test_knowledge_graph.c` calls it | Escaped TSV, atomic save (tests only) |
 | `knowledge_graph_module` | singleton, registered as `"knowledge_graph"` | 0 (registry lookup only) | No |
 | `semantic_memory` | singleton | **0** — registered, stays empty forever | No |
-| STM/LTM/`resource` cache | free-standing (`short_term_memory.c`, `long_term_memory.c`, `resource.c`) | **0** — `stm_init`/`ltm_init` never called in production | `ltm.dat` (never written in production) |
+| STM/LTM/`resource` cache | free-standing (`short_term_memory.c`, `long_term_memory.c`, `resource.c`) | `ltm_init`/`ltm_save` now called by state manager; `ltm_store` still has no production producer | `ltm.dat` (coordinator writes snapshot; store remains empty unless producers are wired) |
 | `AGICore` beliefs/drives | `static` in `main.c` | `beliefs`/`drives` commands | No |
 
 One user utterance still fans out to multiple unconnected stores
@@ -241,7 +241,7 @@ stores.
 | `memory.dat` | Text header + length-prefixed items | `save` only | Yes — transactional load (candidate-swap) |
 | `wm.dat`, `episodes.dat`, `counterfactuals.dat` | Pipe-delimited text (`persistence.c`) | `save` only | **No** — unchecked writes; a `\|` in content corrupts records |
 | `semantic_web.dat` | Pipe-delimited text, edges as raw array indices | **On nearly every mutation** (whole-file rewrite) | **No** — void return, silent fopen failure |
-| `ltm.dat` | Raw binary, native-endian | Never in production (`ltm_close` uncalled) | No |
+| `ltm.dat` | Raw binary, native-endian | `state_manager_save()`; loaded once by `state_manager_load()` | No — legacy format and writer are not atomic |
 | kg path (caller-supplied) | Escaped TSV, `# AGI-KG 1` header | Tests only | **Yes — atomic mkstemp+fsync+rename, rollback load (the gold standard)** |
 | `agi_backup.dat` | Header only | Periodic | Decorative — `backup_restore` is a stub; contains no store data |
 | `agi.conf` | key=value | On demand | No |
