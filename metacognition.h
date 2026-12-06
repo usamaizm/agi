@@ -25,7 +25,7 @@
  */
 
 #include "module.h"
-#include "agi_error.h"
+#include "error.h"
 #include <stdbool.h>
 #include <stddef.h>
 

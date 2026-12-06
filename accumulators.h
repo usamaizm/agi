@@ -27,7 +27,7 @@
  */
 
 #include "module.h"
-#include "agi_error.h"
+#include "error.h"
 
 #define ACCUMULATOR_MAX 64
 #define ACCUMULATOR_NAME_MAX 32

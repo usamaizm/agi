@@ -25,7 +25,7 @@
  */
 
 #include "module.h"
-#include "agi_error.h"
+#include "error.h"
 
 #define CALIBRATION_MAX_RECORDS 4096
 #define CALIBRATION_SOURCE_MAX 32

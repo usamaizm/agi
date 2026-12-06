@@ -2,7 +2,7 @@
 #define LONG_TERM_MEMORY_H
 
 #include "resource.h"
-#include "agi_error.h"
+#include "error.h"
 
 #define LTM_FILE "ltm.dat"
 

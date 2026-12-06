@@ -1,6 +1,6 @@
 #include "module.h"
 #include "context.h"
-#include "agi_error.h"
+#include "error.h"
 #include <stdio.h>
 #include <string.h>
 

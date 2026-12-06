@@ -20,7 +20,7 @@
 
 #include "module.h"
 #include "port.h"
-#include "agi_error.h"
+#include "error.h"
 #include <stddef.h>
 
 #define TIMER_MAX 128

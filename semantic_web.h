@@ -1,7 +1,7 @@
 #ifndef SEMANTIC_WEB_H
 #define SEMANTIC_WEB_H
 
-#include "agi_error.h"
+#include "error.h"
 
 #define MAX_WEB_NODES 2048
 #define MAX_WEB_EDGES 64
