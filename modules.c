@@ -35,7 +35,6 @@
 #include "intuition.h"
 #include "confusion.h"
 #include "consolidation.h"
-#include "meta_reasoning.h"
 #include "thinking.h"
 #include "gut.h"
 

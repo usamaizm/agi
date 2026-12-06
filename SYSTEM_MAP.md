@@ -15,9 +15,9 @@ only, not implemented).
 > before relying on them. If a PR changes entry points, stores, persistence,
 > or registry mechanics, update this file in the same PR.
 
-**Scale:** 312 `.c` + 313 `.h` = 625 source files, all in the repo root
-(flat layout). 280 registered modules. ~280 `*_module_state()` global
-singletons. Tests link 9 of 312 files. 309 of 312 `.c` files have no header
+**Scale:** 310 `.c` + 312 `.h` = 622 source files, all in the repo root
+(flat layout). 278 registered modules. ~280 `*_module_state()` global
+singletons. Tests link 9 of 310 files. 307 of 310 `.c` files have no header
 comment — infer a file's role from its `*State` struct and its callers, not
 from its name (names systematically overclaim; see "Warnings").
 
@@ -26,7 +26,7 @@ from its name (names systematically overclaim; see "Warnings").
 ## 1. Entry points and modes
 
 One `main()` (end of `main.c`), three modes by `argv[1]`. **All modes pay
-full startup first** (280-module registration + init, persistence loads,
+full startup first** (278-module registration + init, persistence loads,
 signal setup) before dispatching.
 
 | Mode | Invocation | What runs | Brain used |
@@ -73,9 +73,9 @@ inside `knowledge_init`), `core_init`, a **second** `cognition_init`,
 Unconditional round-robin. Each cycle of `microkernel_poll_once(250)`:
 
 1. Drain every port queue into each module's `handle_message` — which is
-   `dummy_handler` for all 280 modules (see §4), so drained messages are
+   `dummy_handler` for all 278 modules (see §4), so drained messages are
    discarded.
-2. Call **all 280** `run_autonomous(state)` in registration order. No
+2. Call **all 278** `run_autonomous(state)` in registration order. No
    scheduling, priority, or budget: `Module.has_work` (`module.h`) exists
    but is set to `NULL` at creation and never consulted; `module_run()` has
    zero callers.
@@ -103,7 +103,7 @@ The port layer is fully implemented and tested (`port.c`: 320 ports,
 64-message ring queues, 256-byte messages, per-port mutex+condvar, global
 wait handle, lost-wakeup-safe predicate waits) — and carries nothing:
 
-- All 280 modules are registered with the same `dummy_handler`
+- All 278 modules are registered with the same `dummy_handler`
   (`module_registry.c`) that discards messages.
 - Production senders: **0**. The only caller of `port_send` /
   `microkernel_send` outside `port.c`/`microkernel.c` is
@@ -150,11 +150,11 @@ state can't be attributed to a brain, and `stats` shows different brains in
 
 ## 4. Registry mechanics
 
-- **Inventory = one X-macro list:** 280 `MODULE_ENTRY(TOKEN, run_fn)` lines
+- **Inventory = one X-macro list:** 278 `MODULE_ENTRY(TOKEN, run_fn)` lines
   in `x_macros.h`. The same list generates the `ModuleID` enum, the
   `module_port_names[]` table, and the registration calls. Port name
-  strings come from 280 `PORT_*` defines in `module_registry.h`.
-- **Capacity:** `MAX_PORTS 320` (`port.h`) — 40 free slots — guarded by a
+  strings come from 278 `PORT_*` defines in `module_registry.h`.
+- **Capacity:** `MAX_PORTS 320` (`port.h`) — 42 free slots — guarded by a
   compile-time typedef check in `module_registry.c`, and the `REG` macro
   now reports registration failures to stderr (PR #2). Historical note:
   before PR #2 the cap was 256 and registration failure was ignored, so
@@ -225,7 +225,7 @@ state. "I saved but it forgot" is structural, not a bug to find.
 
 - **The documented architecture is inert.** Microkernel + ports + message
   passing + reward feedback + module manifests: none of it carries
-  traffic. 280/280 modules share `dummy_handler`; 0 production senders;
+  traffic. 278/278 modules share `dummy_handler`; 0 production senders;
   reward buffer has 0 readers; `schemas/*.json` are consumed by **no code**
   (CI only syntax-checks them — see `.github/workflows/ci.yml`);
   `module_manifest.c` is an unvalidated string table. Real coupling is
@@ -272,7 +272,7 @@ state. "I saved but it forgot" is structural, not a bug to find.
 ## 8. Build and test — commands and what they actually cover
 
 ```sh
-make        # manifest check, then ONE-SHOT compile of all 312 .c files
+make        # manifest check, then ONE-SHOT compile of all 310 .c files
 make test   # 7 assert-based binaries (see below)
 make clean  # removes binary, test binaries, and SOME state files (not semantic_web.dat)
 ./agi -i    # interactive REPL
@@ -290,9 +290,9 @@ build.bat   # Windows/MSVC build (build only; CI runs no tests on Windows)
 - **`make test`** runs `test_knowledge_graph`, `test_runtime`,
   `test_microkernel`, `test_memory`, `test_model_provider`,
   `test_ltm_truncated`, and `test_smoke` (scripted `./agi -i` sessions).
-  Between them they link **9 of 312 files** (~5% of LOC): knowledge_graph,
+  Between them they link **9 of 310 files** (~5% of LOC): knowledge_graph,
   port, microkernel, memory, module, context, model_provider,
-  long_term_memory, resource. The other 303 files are compile-checked
+  long_term_memory, resource. The other 301 files are compile-checked
   only — changing most modules has **no safety net**; verify by scripted
   interactive runs and say so in the PR.
 - **CI** (`.github/workflows/ci.yml`): `build-and-test` (schema syntax

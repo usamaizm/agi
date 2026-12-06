@@ -38,8 +38,6 @@
 #define PORT_NERVOUS_SYSTEM "nervous_system"
 #define PORT_COGNITION "cognition"
 #define PORT_REASONING "reasoning"
-#define PORT_ADVANCED_REASONING "advanced_reasoning"
-#define PORT_META_REASONING "meta_reasoning"
 #define PORT_THINKING "thinking"
 #define PORT_THINK "think"
 #define PORT_ATTENTION "attention"

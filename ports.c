@@ -34,7 +34,6 @@ void ports_init(void* state) {
     ports_register(p, "motor");
     ports_register(p, "emotion");
     ports_register(p, "consolidation");
-    ports_register(p, "meta_reasoning");
     ports_register(p, "brain");
     ports_register(p, "soul");
     ports_register(p, "heart");
