@@ -20,6 +20,7 @@ static Cognition cognition_state = {0};
 
 void cognition_init(void* state) {
     Cognition* c = (Cognition*)state;
+    if (!c) return;
     memset(c, 0, sizeof(Cognition));
     c->curiosity_level = 0.5f;
     c->learning_rate = 0.1f;
@@ -177,7 +178,11 @@ void cognition_drive_curiosity(Cognition* c) {
 }
 
 void cognition_perceive(Cognition* c, const char* input) {
+    if (!c || !input) return;
+    clock_t t_start = clock();
     safe_strcpy(c->last_observation, input, sizeof(c->last_observation));
+    c->perceptions++;
+    c->observation_pending = true;
 
     cognition_process_with_attention(c, input);
 
@@ -202,6 +207,7 @@ void cognition_perceive(Cognition* c, const char* input) {
             add_relation(c, obj, prop, 0.7f, "property");
         }
     }
+    c->profile_perceive_us = (long)((clock() - t_start) * 1000000 / CLOCKS_PER_SEC);
 }
 
 void cognition_learn(Cognition* c) {
@@ -345,17 +351,14 @@ void cognition_act(Cognition* c) {
 
 void cognition_run(void* state) {
     Cognition* c = (Cognition*)state;
-    if (c) cognition_cycle(c);
+    if (c && c->observation_pending) cognition_cycle(c);
 }
 
 void cognition_cycle(Cognition* c) {
+    if (!c) return;
     clock_t t_start, t_end;
+    c->observation_pending = false;
     c->cycles++;
-
-    t_start = clock();
-    cognition_perceive(c, c->last_observation[0] ? c->last_observation : "system cycle");
-    t_end = clock();
-    c->profile_perceive_us = (long)((t_end - t_start) * 1000000 / CLOCKS_PER_SEC);
 
     t_start = clock();
     cognition_learn(c);

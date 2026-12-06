@@ -135,6 +135,7 @@ static void run_interactive(void) {
             if (strcmp(io->input, "stats") == 0) {
                 printf("[AGI] Stats:\n");
                 printf("       Cycles: %d\n", cog->cycles);
+                printf("       Perceptions: %d\n", cog->perceptions);
                 printf("       Concepts: %d\n", cog->concept_count);
                 printf("       Relations: %d\n", cog->relation_count);
                 printf("       Hypotheses: %d\n", cog->hypo_count);
