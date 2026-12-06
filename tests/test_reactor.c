@@ -1,5 +1,5 @@
 #include "reactor.h"
-#include "microkernel.h"
+#include "kernel.h"
 #include "timer.h"
 #include "clock.h"
 #include "port.h"
@@ -39,26 +39,26 @@ static void busy_wait_ms(long ms) {
 }
 
 int main(void) {
-    assert(microkernel_init() == 0);
+    assert(kernel_init() == 0);
     reactor_init(reactor_module_state());
     timer_init(timer_module_state());
 
-    MicrokernelModule mod = {0};
+    KernelModule mod = {0};
     mod.handle_message = test_handler;
     mod.run_autonomous = test_run;
     mod.state = NULL;
-    int port = microkernel_register_module("reactor_test_mod", &mod);
+    int port = kernel_register_module("reactor_test_mod", &mod);
     assert(port >= 0);
 
     /* idle reactor: ~0 wakeups while nothing happens */
     pthread_t th;
     assert(pthread_create(&th, NULL, loop_thread, NULL) == 0);
     busy_wait_ms(300);
-    const MicrokernelStats* st = microkernel_get_stats();
+    const KernelStats* st = kernel_get_stats();
     assert(st->total_wakeups <= 3);   /* initial iteration(s), then blocked */
 
     /* a sent message is dispatched promptly */
-    assert(microkernel_send(port, "reactor_test_mod", "hi", 3, MSG_NOTIFY) == 0);
+    assert(kernel_send(port, "reactor_test_mod", "hi", 3, MSG_NOTIFY) == 0);
     busy_wait_ms(100);
     assert(handled == 1);
 
@@ -85,9 +85,9 @@ int main(void) {
     for (int i = 0; i < 10; i++) reactor_note_handler_result("reactor_test_mod", -1);
     sup = reactor_supervision_for("reactor_test_mod");
     assert(sup && sup->disabled == 1);
-    assert(microkernel_get_port("reactor_test_mod") < 0);
+    assert(kernel_get_port("reactor_test_mod") < 0);
 
-    microkernel_shutdown();
+    kernel_shutdown();
     printf("test_reactor: OK\n");
     return 0;
 }
