@@ -30,6 +30,8 @@ int main(void) {
     assert(memory_store(&memory, "sky", MEMORY_STM, 0.1f));
     memory.items[0].importance = 1.0f;
     memory.items[0].type = MEMORY_LTM;
+    memory.stm_count--;
+    memory.ltm_count++;
     memory.items[0].access_count = INT_MAX;
     MemoryItem* exact = memory_retrieve(&memory, "sky");
     assert(exact != NULL && strcmp(exact->content, "sky") == 0);
