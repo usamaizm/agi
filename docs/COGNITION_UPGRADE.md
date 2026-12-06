@@ -362,9 +362,28 @@ The following corrections are implemented in `upgrade/cognitive-core-foundations
 
 ### Remaining work (not represented as complete)
 
-- Cognition still has legacy random selection, unconditional confidence/strength increases, and an uncalibrated prediction score. Its observation lifecycle must be coordinated with PR #33 before changing that module here.
+- Cognition's main loop no longer re-perceives stale observations, invents random hypotheses, randomly selects predictions, or raises confidence/strength merely because cycles elapsed. Observed relation and untested-hypothesis priors are neutral; prediction accuracy stays uncalibrated until an explicit outcome is recorded. The observation lifecycle changes are now incorporated from the work tracked in PR #33.
 - The reasoning module still needs a prediction registry with outcome scoring, provenance identifiers, source independence, and explicit candidate sets for abductive/analogical reasoning.
 - Memory still needs provenance-aware records, consolidation semantics, a crash-safe writer (tracked separately in PR #40), and integration with the canonical knowledge substrate (PR #53).
 - Attention still needs a production consumer path into working memory and reasoning; its current interface remains a direct-call API.
 - These changes do not establish AGI, consciousness, neutrality, or emergence. Those are research goals requiring operational definitions and reproducible evaluation.
 
+
+
+### Additional cognition and self-modification safeguards
+
+- Each perception increments an explicit counter and sets a pending-observation flag. The module run callback only starts a cycle for a pending observation; a cycle no longer perceives the same stored text again.
+- Episodic recording occurs once per new observation, not once per subsequent reasoning tick.
+- Curiosity registers a deterministic candidate rather than randomly selecting a concept or counting every repeated cycle as new knowledge.
+- Causal relations and untested hypotheses begin with neutral priors. Repeated observations do not silently increase relation strength or hypothesis confidence.
+- Predictions are created only when a causal antecedent is present in the current observation. Their accuracy is unknown until `cognition_record_prediction_outcome()` receives an explicit outcome; user sentiment words and the current observation are not treated as prediction evaluation.
+- Theory-of-mind beliefs are no longer fabricated by assigning random beliefs to random agents.
+- The evolution module no longer uses concept/relation counts or appreciation as a capability fitness score, and it cannot mutate live cognition state. Automatic self-modification is disabled until external benchmark scores, candidate isolation, regression gates, and rollback are implemented.
+
+### Remaining cognition work
+
+- The goal and plan tables still contain a small hardcoded starter objective and a static two-step plan. They need goal lifecycle, success criteria, dependency tracking, plan execution, and explicit completion/failure feedback.
+- Prediction scoring currently supports one pending prediction at a time and has no persistent provenance or evaluation horizon. A multi-prediction registry with source independence and calibrated scoring is still required.
+- The cognition singleton, `-a` local instance, and `think.c` state ownership still need to be unified; this branch changes the observation lifecycle but does not solve all instance duplication.
+- The theory-of-mind module needs evidence-backed belief updates before it is reconnected to cognition.
+- Self-improvement remains a design goal, not an enabled runtime capability. It must operate on isolated candidate versions, run reproducible benchmarks and safety tests, and support rollback before any candidate can replace live code.
