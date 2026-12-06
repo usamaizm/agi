@@ -72,14 +72,48 @@ int main(void) {
     assert(codegen_interpret(&acc, &in, &out3, 100) == AGI_OK);
     assert(out3.count == 1 && feq(out3.values[0], 7.5f, 0.001f));
 
-    /* KG ops are enumerated but not wired (issue #11): honest error */
+    /* KG ops wired to the kg_* core (issue #11 closed):
+     * strings[arg] = "subject|predicate|object". */
     CodegenProgram kg;
     codegen_program_init(&kg, "test-codegen-5");
-    kg.code[0] = (CodegenInstr){CG_OP_KG_QUERY, 0};
-    kg.code[1] = (CodegenInstr){CG_OP_HALT, 0};
-    kg.code_len = 2;
+    strcpy(kg.strings[0], "alice|knows|bob");
+    strcpy(kg.strings[1], "alice|knows|");
+    strcpy(kg.strings[2], "alice|knows|carol");
+    kg.string_count = 3;
+    kg.code[0] = (CodegenInstr){CG_OP_KG_ASSERT, 0};
+    kg.code[1] = (CodegenInstr){CG_OP_EMIT, 0};
+    kg.code[2] = (CodegenInstr){CG_OP_KG_QUERY, 1};   /* wildcard object */
+    kg.code[3] = (CodegenInstr){CG_OP_EMIT, 0};
+    kg.code[4] = (CodegenInstr){CG_OP_KG_QUERY, 2};   /* no such triple */
+    kg.code[5] = (CodegenInstr){CG_OP_EMIT, 0};
+    kg.code[6] = (CodegenInstr){CG_OP_HALT, 0};
+    kg.code_len = 7;
     assert(codegen_validate(&kg) == AGI_OK);
-    assert(codegen_interpret(&kg, &in, &out3, 100) == AGI_ERR_STATE);
+    CodegenOutputs out_kg = {{0}, 0};
+    assert(codegen_interpret(&kg, &in, &out_kg, 100) == AGI_OK);
+    assert(out_kg.count == 3);
+    assert(feq(out_kg.values[0], 1.0f, 0.001f));   /* assert ok */
+    assert(feq(out_kg.values[1], 1.0f, 0.001f));   /* query hit */
+    assert(feq(out_kg.values[2], 0.0f, 0.001f));   /* query miss */
+
+    /* Malformed specs are errors, never faked results. */
+    CodegenProgram kg_bad;
+    codegen_program_init(&kg_bad, "test-codegen-5b");
+    strcpy(kg_bad.strings[0], "|knows|bob");       /* empty subject */
+    strcpy(kg_bad.strings[1], "alice|knows|");     /* assert: empty object */
+    strcpy(kg_bad.strings[2], "no-separators");
+    kg_bad.string_count = 3;
+    kg_bad.code[0] = (CodegenInstr){CG_OP_KG_QUERY, 0};
+    kg_bad.code[1] = (CodegenInstr){CG_OP_HALT, 0};
+    kg_bad.code_len = 2;
+    assert(codegen_interpret(&kg_bad, &in, &out_kg, 100) == AGI_ERR_INVALID);
+    kg_bad.code[0] = (CodegenInstr){CG_OP_KG_ASSERT, 1};
+    assert(codegen_interpret(&kg_bad, &in, &out_kg, 100) == AGI_ERR_INVALID);
+    kg_bad.code[0] = (CodegenInstr){CG_OP_KG_QUERY, 2};
+    assert(codegen_interpret(&kg_bad, &in, &out_kg, 100) == AGI_ERR_INVALID);
+    /* KG op with out-of-range string arg fails validation. */
+    kg_bad.code[0] = (CodegenInstr){CG_OP_KG_QUERY, 9};
+    assert(codegen_validate(&kg_bad) == AGI_ERR_INVALID);
 
     /* division by zero is an error, not infinity */
     CodegenProgram div;
