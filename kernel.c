@@ -278,6 +278,10 @@ void kernel_request_shutdown(void) {
     shutdown_requested = 1;
 }
 
+int kernel_shutdown_requested(void) {
+    return shutdown_requested;
+}
+
 void kernel_shutdown(void) {
     kernel_request_shutdown();
     port_notify(get_port_manager(), -1);

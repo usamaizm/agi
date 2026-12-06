@@ -68,6 +68,11 @@ void reactor_cleanup(void* state);
 void reactor_loop(void);
 void reactor_loop_n(long max_iterations);   /* bounded loop for tests; <0 = until stop */
 void reactor_request_stop(void);
+/* Arm a periodic MSG_TIMER to the reactor's own port so the loop
+ * wakes at least every interval_ms for housekeeping even when no
+ * traffic arrives. Returns the timer id, or 0 if the reactor port
+ * does not exist yet. */
+int reactor_arm_heartbeat(long interval_ms);
 void reactor_note_handler_result(const char* module_name, int result);
 void reactor_set_failure_threshold(const char* module_name, int threshold);
 void reactor_set_restart_hook(int (*restart_fn)(const char* module_name));

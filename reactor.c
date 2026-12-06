@@ -29,13 +29,24 @@ void reactor_cleanup(void* state_ptr) {
 
 void reactor_loop_n(long max_iterations) {
     long done = 0;
-    while (!state.stop_requested && (max_iterations < 0 || done < max_iterations)) {
+    while (!state.stop_requested && !kernel_shutdown_requested() &&
+           (max_iterations < 0 || done < max_iterations)) {
         long timeout_ms = timer_next_deadline_ms();   /* -1 = block until a message */
         kernel_poll_once(timeout_ms);
         timer_fire_due();
         state.iterations++;
         done++;
     }
+}
+
+int reactor_arm_heartbeat(long interval_ms) {
+    int port = kernel_get_port("reactor");
+    if (port < 0) return 0;
+    /* The MSG_TIMER lands on the reactor's own port and is absorbed
+     * by its handler; the wake is the point — it bounds how long
+     * housekeeping (the run_autonomous sweep) can starve while the
+     * loop otherwise blocks until the next message. */
+    return timer_set_periodic(interval_ms, port, "heartbeat", sizeof("heartbeat"));
 }
 
 void reactor_loop(void) {

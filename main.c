@@ -6,6 +6,7 @@
 #include <string.h>
 #include <ctype.h>
 #include "kernel.h"
+#include "reactor.h"
 #include "memory_safety.h"
 #include "port.h"
 #include "init.h"
@@ -456,12 +457,18 @@ int main(int argc, char* argv[]) {
     } else if (interactive) {
         run_interactive();
     } else {
-        printf("\n[Kernel] Running (event-driven, no ticks)...\n");
+        printf("\n[Kernel] Running (event-driven reactor loop)...\n");
         printf("[Kernel] Use './agi -i' to chat interactively.\n");
         printf("[Kernel] Use './agi -a' for AGI mode.\n");
         printf("[Kernel] Ctrl+C to stop.\n\n");
 
-        kernel_run();
+        /* Event-driven default (issue #13): block until a message
+         * or timer arrives instead of polling every 250 ms. The
+         * 250 ms heartbeat preserves the old housekeeping cadence
+         * (the run_autonomous sweep) while message wakes are
+         * immediate. kernel_run() remains as the fallback loop. */
+        reactor_arm_heartbeat(250);
+        reactor_loop();
     }
 
     printf("\n[Kernel] Shutting down...\n");
