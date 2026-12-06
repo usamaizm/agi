@@ -26,6 +26,7 @@ jobs:
           grep -F 'Kernel Stats:' <<< "$first"
           grep -F 'Language model provider: none' <<< "$first"
           grep -F 'Cognitive state saved.' <<< "$first"
+          test -s knowledge_graph.dat
           second="$(printf 'memory\nsky\nquit\n' | ./agi -i)"
           printf '%s\n' "$second"
           grep -F 'water causes fire' <<< "$second"

@@ -317,6 +317,7 @@ int kg_save(const char *filename) {
 #include <time.h>
 
 static KnowledgeGraphState kg_module_state = {0};
+static bool kg_store_loaded = false;
 
 void knowledge_graph_add_node(KnowledgeGraphState* kg, const char* id, const char* label) {
     if (!kg || !id || !label) return;
@@ -373,7 +374,25 @@ void knowledge_graph_init(void* state) {
     kg->edge_count = 0;
     kg->last_update = time(NULL);
 
-    kg_init();
+    if (kg_init() != 0) {
+        fprintf(stderr, "[Knowledge Graph] Failed to initialize triple storage.\n");
+        return;
+    }
+
+    if (!kg_store_loaded) {
+        int load_result = kg_load("knowledge_graph.dat");
+        if (load_result < 0) {
+            fprintf(stderr, "[Knowledge Graph] Could not load knowledge_graph.dat; starting with an empty graph.\n");
+        }
+        kg_store_loaded = true;
+    }
+    for (size_t i = 0; i < triple_count; ++i) {
+        if (strcmp(triples[i].predicate, "label") == 0) {
+            kg->node_count++;
+        } else {
+            kg->edge_count++;
+        }
+    }
 
     knowledge_graph_add_node(kg, "self", "I");
     knowledge_graph_add_node(kg, "learn", "learning");
@@ -425,6 +444,9 @@ void knowledge_graph_run(void* state) {
 void knowledge_graph_cleanup(void* state) {
     KnowledgeGraphState* kg = (KnowledgeGraphState*)state;
     if (kg) {
+        if (kg_save("knowledge_graph.dat") != 0) {
+            fprintf(stderr, "[Knowledge Graph] Failed to save knowledge_graph.dat.\n");
+        }
         printf("[Knowledge Graph] Nodes: %d, Edges: %d\n", kg->node_count, kg->edge_count);
     }
 }

@@ -14,6 +14,7 @@
 #include "io.h"
 #include "language.h"
 #include "knowledge.h"
+#include "knowledge_graph.h"
 #include "memory.h"
 #include "model_provider.h"
 #include "cognition.h"
@@ -280,11 +281,14 @@ static void run_interactive(void) {
                 int wm_result = wm_save(working_memory_module_state(), NULL);
                 int episodic_result = episodic_save(episodic_memory_module_state(), NULL);
                 int counter_factual_result = counter_factual_save(counter_factual_module_state(), NULL);
-                if (knowledge_result == 0 && memory_result == 0 && wm_result == 0 && episodic_result == 0 && counter_factual_result == 0) {
+                int knowledge_graph_result = kg_save("knowledge_graph.dat");
+                if (knowledge_result == 0 && memory_result == 0 && wm_result == 0 && episodic_result == 0 &&
+                    counter_factual_result == 0 && knowledge_graph_result == 0) {
                     printf("[AGI] Cognitive state saved.\n");
                 } else {
-                    fprintf(stderr, "[AGI] Save incomplete (knowledge=%d memory=%d working=%d episodic=%d counterfactual=%d).\n",
-                            knowledge_result, memory_result, wm_result, episodic_result, counter_factual_result);
+                    fprintf(stderr, "[AGI] Save incomplete (knowledge=%d memory=%d working=%d episodic=%d counterfactual=%d knowledge_graph=%d).\n",
+                            knowledge_result, memory_result, wm_result, episodic_result,
+                            counter_factual_result, knowledge_graph_result);
                 }
                 continue;
             }
