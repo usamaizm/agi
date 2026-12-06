@@ -25,7 +25,8 @@ jobs:
           grep -F 'water --causal--> fire' <<< "$first"
           grep -F 'Kernel Stats:' <<< "$first"
           grep -F 'Language model provider: none' <<< "$first"
-          grep -F 'Cognitive state saved.' <<< "$first"
+          grep -F 'Application state saved' <<< "$first"
+          test -s semantic_web.dat
           second="$(printf 'memory\nsky\nquit\n' | ./agi -i)"
           printf '%s\n' "$second"
           grep -F 'water causes fire' <<< "$second"
