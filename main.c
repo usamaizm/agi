@@ -169,10 +169,15 @@ static void run_interactive(void) {
             if (strcmp(io->input, "stats") == 0) {
                 printf("[AGI] Stats:\n");
                 printf("       Cycles: %d\n", cog->cycles);
+                printf("       Perceptions: %d\n", cog->perceptions);
                 printf("       Concepts: %d\n", cog->concept_count);
                 printf("       Relations: %d\n", cog->relation_count);
                 printf("       Hypotheses: %d\n", cog->hypo_count);
-                printf("       Accuracy: %.0f%%\n", cognition_get_accuracy(cog) * 100);
+                if (cog->prediction_accuracy >= 0.0f)
+                    printf("       Accuracy: %.0f%% (%d scored)\n",
+                           cognition_get_accuracy(cog) * 100, cog->predictions_scored);
+                else
+                    printf("       Accuracy: uncalibrated (0 scored)\n");
                 printf("       Goals: %d\n", cog->goal_count);
                 printf("       WM chunks: %d\n", cognition_wm_count(cog));
                 printf("       Episodes: %d\n", cognition_episodic_count(cog));
