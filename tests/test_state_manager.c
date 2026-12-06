@@ -33,13 +33,13 @@ int memory_load(MemoryState *state, const char *path) {
     (void)state; (void)path; ++load_calls[1]; return load_memory_result;
 }
 int wm_load(WorkingMemory *state, const char *path) {
-    (void)state; (void)path; ++load_calls[4]; return 0;
-}
-int episodic_load(EpisodicMemoryState *state, const char *path) {
     (void)state; (void)path; ++load_calls[2]; return 0;
 }
-int counter_factual_load(CounterFactualState *state, const char *path) {
+int episodic_load(EpisodicMemoryState *state, const char *path) {
     (void)state; (void)path; ++load_calls[3]; return 0;
+}
+int counter_factual_load(CounterFactualState *state, const char *path) {
+    (void)state; (void)path; ++load_calls[4]; return 0;
 }
 int knowledge_save(KnowledgeState *state) {
     (void)state; ++save_calls[0]; return 0;
@@ -97,7 +97,7 @@ int main(void) {
     assert((report.missing_mask &
             (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
              STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL)) ==
-           (STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
+           (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
             STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL));
 
     touch("knowledge.dat");
@@ -109,9 +109,9 @@ int main(void) {
     assert(state_manager_load(&state, &report) == 0);
     assert(report.failed_mask == 0);
     assert((report.loaded_mask &
-            (STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
+            (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
              STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL)) ==
-           (STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
+           (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
             STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL));
     assert(load_calls[0] == 1 && load_calls[1] == 1 &&
            load_calls[2] == 1 && load_calls[3] == 1 && load_calls[4] == 1);
