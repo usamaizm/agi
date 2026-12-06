@@ -86,7 +86,7 @@ the build fails loudly, by design.
   lifecycle fix is merged.
 - **Application persistence is coordinated by `state_manager.c`:** startup,
   explicit `save`/`load`, and shutdown must use `state_manager_load()` /
-  `state_manager_save()`. The coordinator covers six stores but is not a
+  `state_manager_save()`. The coordinator covers seven stores (including long-term resource memory) but is not a
   cross-store transaction; cognition state is not yet serialized.
 - **Singular/plural pairs:** 52 `X.c`/`Xs.c` pairs, no reliable
   instance/collection split. `port` is the real transport, `ports` is a
