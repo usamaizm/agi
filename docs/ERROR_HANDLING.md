@@ -7,7 +7,7 @@ modules adopt it as they are touched; see "Rollout" below.
 ## The one status type
 
 All fallible operations in the supported core return `agi_status`
-(`agi_error.h`):
+(`error.h`):
 
 | Value | Meaning |
 |---|---|
@@ -64,9 +64,11 @@ contract until their own migration.
 
 ## What tranche 1 changed
 
-- New `agi_error.h`: the `agi_status` enum, `agi_status_str`, and the
-  `AGI_REPORT` reporting helper (header-only, so test binaries that link
-  individual `.c` files need no build changes).
+- The convention lives in `error.h` (originally a standalone
+  `agi_error.h` in tranche 1; consolidated into the error module
+  2026-12-05): the `agi_status` enum, `agi_status_str`, and the
+  `AGI_REPORT` reporting helper (still header-only, so test binaries
+  that link individual `.c` files need no build changes).
 - `ltm_init` / `ltm_save` (long_term_memory): `void` → `agi_status`; every
   `fwrite` and the `fclose` are now checked; a truncated/corrupt store file
   is `AGI_ERR_IO` instead of silently empty.

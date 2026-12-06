@@ -30,7 +30,7 @@
  */
 
 #include "module.h"
-#include "agi_error.h"
+#include "error.h"
 
 #define CODEGEN_MAX_CODE 256
 #define CODEGEN_MAX_CONSTANTS 64

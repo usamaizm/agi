@@ -10,7 +10,7 @@ static ErrorState error_state = {0};
 void error_init(void* state) {
     ErrorState* e = (ErrorState*)state;
     e->active = false;
-    e->code = 0;
+    e->code = AGI_OK;
     e->message[0] = '\0';
     e->timestamp = 0;
 }
@@ -28,11 +28,11 @@ void error_run(void* state) {
 void error_cleanup(void* state) {
     ErrorState* e = (ErrorState*)state;
     if (e && e->active) {
-        printf("[Error] Last error: %s (code %d)\n", e->message, e->code);
+        printf("[Error] Last error: %s (code %d)\n", e->message, (int)e->code);
     }
 }
 
-void error_set(ErrorState* e, int code, const char* msg) {
+void error_set(ErrorState* e, agi_status code, const char* msg) {
     if (!e || !msg) return;
     e->code = code;
     strncpy(e->message, msg, MAX_ERROR_MSG - 1);
@@ -44,7 +44,7 @@ void error_set(ErrorState* e, int code, const char* msg) {
 void error_clear(ErrorState* e) {
     if (!e) return;
     e->active = false;
-    e->code = 0;
+    e->code = AGI_OK;
     e->message[0] = '\0';
 }
 
@@ -52,8 +52,8 @@ const char* error_get_message(ErrorState* e) {
     return e ? e->message : "";
 }
 
-int error_get_code(ErrorState* e) {
-    return e ? e->code : -1;
+agi_status error_get_code(ErrorState* e) {
+    return e ? e->code : AGI_ERR_INVALID;
 }
 
 bool error_has_error(ErrorState* e) {

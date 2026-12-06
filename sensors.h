@@ -30,7 +30,7 @@
 
 #include "sensor.h"
 #include "module.h"
-#include "agi_error.h"
+#include "error.h"
 
 typedef struct {
     Sensor sensors[8];

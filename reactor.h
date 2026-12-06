@@ -35,7 +35,7 @@
  */
 
 #include "module.h"
-#include "agi_error.h"
+#include "error.h"
 
 #define REACTOR_MAX_SUPERVISED 64
 #define REACTOR_NAME_MAX 32
