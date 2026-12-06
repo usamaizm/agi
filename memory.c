@@ -254,24 +254,38 @@ int memory_save(const MemoryState* mem, const char* filepath) {
     const char* path = filepath ? filepath : MEMORY_FILE;
     if (path[0] == '\0') return -1;
 
+    int active_count = 0;
+    int stm_count = 0;
+    int ltm_count = 0;
+    for (int i = 0; i < MAX_MEMORIES; ++i) {
+        const MemoryItem* item = &mem->items[i];
+        if (!item->active) continue;
+        if (item->type == MEMORY_STM) ++stm_count;
+        else if (item->type == MEMORY_LTM) ++ltm_count;
+        else return -1;
+        if (!memchr(item->content, '\0', sizeof(item->content))) return -1;
+        if (!isfinite(item->importance) || item->importance < 0.0f ||
+            item->importance > 1.0f || item->timestamp > mem->current_time ||
+            item->access_count < 0) return -1;
+        ++active_count;
+    }
+    if (stm_count != mem->stm_count || ltm_count != mem->ltm_count) return -1;
+
     char* temporary = NULL;
     FILE* file = memory_open_temp(path, &temporary);
     if (!file) return -1;
 
-    int active_count = 0;
-    for (int i = 0; i < MAX_MEMORIES; ++i) {
-        if (mem->items[i].active) active_count++;
-    }
-
-    int ok = 1;
-    if (fwrite(&mem->current_time, sizeof(mem->current_time), 1, file) != 1) ok = 0;
-    if (ok && fwrite(&mem->stm_count, sizeof(mem->stm_count), 1, file) != 1) ok = 0;
-    if (ok && fwrite(&mem->ltm_count, sizeof(mem->ltm_count), 1, file) != 1) ok = 0;
-    if (ok && fwrite(&active_count, sizeof(active_count), 1, file) != 1) ok = 0;
-
+    int ok = fprintf(file, "AGI_MEMORY 1\n%u\n%d\n",
+                     mem->current_time, active_count) >= 0;
     for (int i = 0; ok && i < MAX_MEMORIES; ++i) {
-        if (!mem->items[i].active) continue;
-        if (fwrite(&mem->items[i], sizeof(MemoryItem), 1, file) != 1) ok = 0;
+        const MemoryItem* item = &mem->items[i];
+        if (!item->active) continue;
+        size_t length = strlen(item->content);
+        if (fprintf(file, "%d %.9g %u %d %zu\n", (int)item->type,
+                    item->importance, item->timestamp, item->access_count,
+                    length) < 0 ||
+            fwrite(item->content, 1, length, file) != length ||
+            fputc('\n', file) == EOF) ok = 0;
     }
 
     int result = memory_commit_temp(file, temporary, path, ok);
