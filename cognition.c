@@ -76,6 +76,7 @@ static void add_relation(Cognition* c, const char* from, const char* to, float s
 }
 
 static void add_hypothesis(Cognition* c, const char* hyp, float conf) {
+    (void)conf;
     if (!c || !hyp || hyp[0] == '\0' || !isfinite(conf) ||
         c->hypo_count < 0 || c->hypo_count >= MAX_HYPOS) return;
     for (int i = 0; i < c->hypo_count; i++) {
