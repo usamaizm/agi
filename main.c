@@ -134,6 +134,7 @@ static void run_interactive(void) {
                 printf("       tom            - Show theory of mind state\n");
                 printf("       profile        - Show cognition cycle profiling\n");
                 printf("       learn <file>   - Autonomous learning from file\n");
+                printf("       feedback: good|bad - Record explicit feedback\n");
                 continue;
             }
 
