@@ -156,7 +156,7 @@ int state_manager_save(AGIState *state, StatePersistenceReport *report) {
         { STATE_STORE_EPISODIC, episodic_save(state->episodic_memory, NULL) },
         { STATE_STORE_COUNTERFACTUAL, counter_factual_save(state->counter_factual, NULL) },
         { STATE_STORE_SEMANTIC_WEB, semantic_web_save() },
-        { STATE_STORE_LTM, (ltm_save() == AGI_OK) ? 0 : -1 }
+        { STATE_STORE_LTM, (ltm_init_attempted && ltm_init_status == AGI_OK && ltm_save() == AGI_OK) ? 0 : -1 }
     };
 
     uint32_t failures = 0;
