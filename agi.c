@@ -104,7 +104,11 @@ int agi_entry_point(int argc, char* argv[]) {
             printf("  Hypotheses:  %d\n", cog.hypo_count);
             printf("  Goals:       %d\n", cog.goal_count);
             printf("  Plans:       %d\n", cog.plan_count);
-            printf("  Accuracy:    %.0f%%\n", cognition_get_accuracy(&cog) * 100);
+            if (cog.prediction_accuracy >= 0.0f)
+                printf("  Accuracy:    %.0f%% (%d scored)\n",
+                       cognition_get_accuracy(&cog) * 100, cog.predictions_scored);
+            else
+                printf("  Accuracy:    uncalibrated (0 scored)\n");
             printf("  Curiosity:   %.0f%%\n", cog.curiosity_level * 100);
             printf("=========================================\n");
             continue;
