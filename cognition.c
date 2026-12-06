@@ -353,6 +353,7 @@ void cognition_run(void* state) {
 void cognition_cycle(Cognition* c) {
     if (!c) return;
     clock_t t_start, t_end;
+    bool has_observation = c->observation_pending;
     c->observation_pending = false;
     if (c->cycles < INT_MAX) ++c->cycles;
 
@@ -367,8 +368,10 @@ void cognition_cycle(Cognition* c) {
     c->profile_wm_us = (long)((t_end - t_start) * 1000000 / CLOCKS_PER_SEC);
 
     t_start = clock();
-    cognition_record_episodic(c, c->last_observation, 0.3f);
-    memory_run(memory_module_state());
+    if (has_observation) {
+        cognition_record_episodic(c, c->last_observation, 0.3f);
+        memory_run(memory_module_state());
+    }
     t_end = clock();
     c->profile_episodic_us = (long)((t_end - t_start) * 1000000 / CLOCKS_PER_SEC);
 
