@@ -3,6 +3,8 @@
 #include "router.h"
 #include "sensors.h"
 #include "working_memory.h"
+#include "event_bus.h"
+#include "protocols.h"
 #include "port.h"
 
 #include <assert.h>
@@ -20,6 +22,30 @@ static float test_reading = 0.0f;
 static float test_read(void* ctx) {
     (void)ctx;
     return test_reading;
+}
+
+static int client_responses = 0;
+static uintptr_t client_corr = 0;
+static char client_response_payload[64] = {0};
+static int client_notifies = 0;
+static char client_notify_payload[64] = {0};
+
+static int client_handler(const Message* msg) {
+    if (msg->type == MSG_RESPONSE) {
+        client_responses++;
+        client_corr = msg->user_data;
+        size_t n = msg->size < sizeof(client_response_payload) - 1
+                       ? msg->size : sizeof(client_response_payload) - 1;
+        memcpy(client_response_payload, msg->data, n);
+        client_response_payload[n] = '\0';
+    } else if (msg->type == MSG_NOTIFY) {
+        client_notifies++;
+        size_t n = msg->size < sizeof(client_notify_payload) - 1
+                       ? msg->size : sizeof(client_notify_payload) - 1;
+        memcpy(client_notify_payload, msg->data, n);
+        client_notify_payload[n] = '\0';
+    }
+    return 0;
 }
 
 static WMChunk* find_chunk(WorkingMemory* wm, const char* name) {
@@ -124,6 +150,46 @@ int main(void) {
     assert(port_dropped(get_port_manager(), wm_port) == 1);
     assert(port_dropped(get_port_manager(), -1) == -1);
     assert(kernel_poll_once(0) == 0);       /* drain for clean exit */
+
+    /* Protocols (docs/PROTOCOLS.md): request/response with
+     * correlation ids, and the event-bus pub/sub bridge. */
+    KernelModule bus_mod = {0};
+    bus_mod.handle_message = event_bus_handle_message;
+    assert(kernel_register_module("event_bus", &bus_mod) >= 0);
+    event_bus_init(event_bus_module_state());
+
+    KernelModule client_mod = {0};
+    client_mod.handle_message = client_handler;
+    int client_port = kernel_register_module("test_client", &client_mod);
+    assert(client_port >= 0);
+    assert(event_bus_subscribe(event_bus_module_state(), client_port) == 0);
+    assert(event_bus_subscribe(event_bus_module_state(),
+                               kernel_get_port("event_bus")) == -1);  /* no self-loop */
+
+    assert(proto_request(client_port, "working_memory", "remember-me",
+                         sizeof("remember-me"), 42) == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(find_chunk(wm, "remember-me") != NULL);
+    assert(client_responses == 1);
+    assert(client_corr == 42);
+    assert(strcmp(client_response_payload, "remember-me") == 0);
+
+    /* The store published MEMORY_STORED; the bus notified us. */
+    const EventBusEvent* latest = event_bus_latest(event_bus_module_state());
+    assert(latest != NULL);
+    assert(latest->type == EVENT_BUS_MEMORY_STORED);
+    assert(strcmp(latest->source, "working_memory") == 0);
+    assert(strcmp(latest->payload, "remember-me") == 0);
+    assert(client_notifies >= 1);
+    assert(strcmp(client_notify_payload, "remember-me") == 0);
+
+    /* Fabric -> bus: MSG_ERROR becomes ERROR_RAISED. */
+    assert(kernel_send(-1, "event_bus", "boom", sizeof("boom"), MSG_ERROR) == 0);
+    assert(kernel_poll_once(0) == 0);
+    latest = event_bus_latest(event_bus_module_state());
+    assert(latest != NULL);
+    assert(latest->type == EVENT_BUS_ERROR_RAISED);
+    assert(strcmp(latest->payload, "boom") == 0);
 
     kernel_shutdown();
     printf("test_message_path: OK\n");
