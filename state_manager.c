@@ -9,7 +9,8 @@
 #include <errno.h>
 
 /* 1 = readable file exists, 0 = absent, -1 = inaccessible/other error. */
-static int ltm_initialized;
+static int ltm_init_attempted;
+static agi_status ltm_init_status = AGI_OK;
 
 static int state_file_status(const char *path) {
     errno = 0;
@@ -66,15 +67,16 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
 
     /* Knowledge and semantic web are initialized by their modules. */
     if (report) report->loaded_mask |= STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB;
-    if (!ltm_initialized) {
-        if (ltm_init() != AGI_OK) {
-            failures |= STATE_STORE_LTM;
-            if (report) report->failed_mask |= STATE_STORE_LTM;
-        } else {
-            ltm_initialized = 1;
-        }
+    if (!ltm_init_attempted) {
+        ltm_init_status = ltm_init();
+        ltm_init_attempted = 1;
     }
-    if (ltm_initialized && report) report->loaded_mask |= STATE_STORE_LTM;
+    if (ltm_init_status == AGI_OK) {
+        if (report) report->loaded_mask |= STATE_STORE_LTM;
+    } else {
+        failures |= STATE_STORE_LTM;
+        if (report) report->failed_mask |= STATE_STORE_LTM;
+    }
     for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); ++i) {
         int file_status = state_file_status(files[i].path);
         if (file_status == 0) {
