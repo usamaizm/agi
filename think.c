@@ -31,8 +31,8 @@ static void run_cognition_pipeline(ThinkState* t, const char* input) {
     KnowledgeState* know = knowledge_module_state();
     BrainState* brain = brain_module_state();
 
-    cognition_perceive(&think_cog, input);
-    cognition_cycle(&think_cog);
+    cognition_perceive(think_cog, input);
+    cognition_cycle(think_cog);
 
     if (reason) {
         reasoning_run(reason);
@@ -63,7 +63,7 @@ int think_process(ThinkState* t, const char* input, char* output, int output_siz
 
     run_cognition_pipeline(t, input);
 
-    const char* prediction = cognition_get_prediction(&think_cog);
+    const char* prediction = cognition_get_prediction(think_cog);
     if (prediction) {
         strncpy(r->output, prediction, THINK_OUTPUT_SIZE - 1);
         r->output[THINK_OUTPUT_SIZE - 1] = '\0';
