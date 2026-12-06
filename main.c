@@ -289,7 +289,7 @@ static void run_interactive(void) {
 
             if (strcmp(io->input, "load") == 0) {
                 StatePersistenceReport report;
-                if (state_manager_load(&app_state, &report) == 0) {
+                if (state_manager_reload(&app_state, &report) == 0) {
                     printf("[AGI] Application state loaded (stores=0x%02x, first-run missing=0x%02x).\n",
                            (unsigned int)report.loaded_mask,
                            (unsigned int)report.missing_mask);
