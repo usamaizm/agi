@@ -299,8 +299,10 @@ void evolve_apply_genes(EvolveState* e, void* cog) {
 
 void evolve_enable_self_evolution(EvolveState* e, bool enable) {
     if (!e) return;
-    e->self_evolve_enabled = enable;
-    printf("[Evolve] Self-evolution %s\n", enable ? "ENABLED" : "disabled");
+    e->self_evolve_enabled = false;
+    printf("[Evolve] Automatic self-modification remains disabled; "
+           "external benchmark and rollback gates are required.\n");
+    (void)enable;
 }
 
 void evolve_run(void* state) {
