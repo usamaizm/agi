@@ -29,6 +29,7 @@ AGI_SOURCES := \
     clock.c \
     code_generation.c \
     cognition.c \
+    cognition_persistence.c \
     cognitive_tests.c \
     command.c \
     compile.c \
