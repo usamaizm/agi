@@ -2,14 +2,12 @@
 #define REASONING_H
 
 #include "module.h"
-#include "knowledge.h"
-#include "ai.h"
 #include <stdbool.h>
 #include <stddef.h>
 
 #define MAX_THOUGHTS 64
 #define MAX_CONCLUSIONS 32
-#define MAX_INFERENCES 32 /* must match knowledge.h */
+#define MAX_INFERENCES 32 /* bounded inference capacity */
 #define MAX_CHAINS 8
 
 typedef enum {
