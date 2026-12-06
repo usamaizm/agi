@@ -48,7 +48,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `cli` | ✓ | ✓ | 173 | — | — | 0 |
 | `clock` | ✓ | ✓ | 143 | ✓ | ✓ | 11 |
 | `code_generation` | ✓ | ✓ | 387 | ✓ | ✓ | 0 |
-| `cognition` | ✓ | ✓ | 693 | — | ✓ | 6 |
+| `cognition` | ✓ | ✓ | 693 | — | ✓ | 7 |
 | `command` | ✓ | ✓ | 157 | — | — | 2 |
 | `compile` | ✓ | ✓ | 104 | — | — | 0 |
 | `compiler` | ✓ | ✓ | 89 | — | — | 0 |
@@ -268,7 +268,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `test` | ✓ | ✓ | 155 | — | — | 5 |
 | `tests` | ✓ | ✓ | 189 | ✓ | — | 2 |
 | `theory_of_mind` | ✓ | ✓ | 226 | — | — | 1 |
-| `think` | ✓ | ✓ | 162 | — | — | 3 |
+| `think` | ✓ | ✓ | 160 | — | — | 4 |
 | `thinking` | ✓ | ✓ | 169 | — | — | 1 |
 | `time` | — | — | 0 | — | ✓ | 12 |
 | `timer` | ✓ | ✓ | 192 | ✓ | ✓ | 1 |
