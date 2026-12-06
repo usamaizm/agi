@@ -1,5 +1,14 @@
 # Controlled self-improvement
 
+> **Status (2026-12-06): design + scaffolding, loop not implemented.**
+> Real today: the experiment-record schema, `code_generation` stage 1
+> (IR + validator + step-budgeted interpreter that refuses programs
+> without an experiment id), and the `calibration` honesty ledger.
+> Not implemented: `experiments`/`evaluator` have zero production
+> callers, there is no bench harness, and nothing promotes or rolls
+> back automatically. Closing the loop is Lane C in
+> docs/PROJECT_ASSESSMENT.md; the measurement bar is CONCEPTS CU-11.
+
 ## Goal
 
 Build an auditable process through which the system can identify limitations, propose changes, test hypotheses, and recommend improvements. The process must not silently rewrite or promote its trusted runtime.

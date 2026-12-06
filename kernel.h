@@ -1,6 +1,17 @@
 #ifndef KERNEL_H
 #define KERNEL_H
 
+/*
+ * kernel.h — module registry, message dispatch, supervision stats.
+ *
+ * The kernel owns the module table (one port per module), drains
+ * ports into handle_message callbacks each poll, sweeps
+ * run_autonomous callbacks, and consults the router on every send
+ * via the port send hook. kernel_poll_once is the unit of work;
+ * reactor_loop (reactor.c) drives it event-driven in default mode.
+ * See SYSTEM_MAP.md and docs/PROTOCOLS.md.
+ */
+
 #include "port.h"
 #include "module.h"
 

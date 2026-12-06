@@ -1,6 +1,14 @@
 #ifndef SENSE_H
 #define SENSE_H
 
+/*
+ * sense.h — aggregate of fresh sensor readings.
+ *
+ * Tracks the average of readings actually taken this tick;
+ * when nothing was read, the value is left alone — no
+ * fabricated average. Fed by sensors_run.
+ */
+
 #include "module.h"
 #include <stdbool.h>
 #include <time.h>

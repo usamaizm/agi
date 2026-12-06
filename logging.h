@@ -1,6 +1,15 @@
 #ifndef LOGGING_H
 #define LOGGING_H
 
+/*
+ * logging.h — leveled diagnostics to stderr.
+ *
+ * LOG(level, fmt, ...) is the plumbing-diagnostics path (router
+ * denials, reactor restarts). Diagnostics go to stderr, never
+ * stdout: stdout is program output. New plumbing code logs
+ * through here instead of fprintf.
+ */
+
 #include "module.h"
 #include <stdio.h>
 

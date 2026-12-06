@@ -2,6 +2,13 @@
 
 This document defines the minimum metadata and lifecycle expectations for modules. It does not imply that every existing source file already complies. The proposed version-1 JSON Schema is in [schemas/module-manifest.schema.json](../schemas/module-manifest.schema.json).
 
+> **Status (2026-12-06): aspirational.** The schema exists and CI
+> syntax-checks it, but no code consumes manifests at runtime and
+> maturity states are not tracked per module. `MODULES.md` is the
+> generated *inventory* (registration, files, tests, references) —
+> inventory is not maturity. Enforcing this contract is ROADMAP
+> Stage 2 work.
+
 ## Maturity states
 
 | State | Meaning | Runtime policy |

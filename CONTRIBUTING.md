@@ -13,6 +13,9 @@ Start with:
 3. [Research program](docs/RESEARCH_PROGRAM.md)
 4. [Evaluation and current limitations](EVALUATION.md)
 5. [Agent collaboration protocol](docs/AGENT_COLLABORATION.md)
+6. If you are changing code: [AGENTS.md](AGENTS.md) (workflow + traps),
+   [SYSTEM_MAP.md](SYSTEM_MAP.md) (how it actually runs), and
+   [TODO.md](TODO.md) (open work; GitHub issues are the source of truth)
 
 Check open issues and pull requests before starting substantial work. The repository is a mosaic of ongoing ideas; extending an existing thread is often better than creating a duplicate.
 

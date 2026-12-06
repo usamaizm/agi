@@ -1,6 +1,17 @@
 #ifndef WORKING_MEMORY_H
 #define WORKING_MEMORY_H
 
+/*
+ * working_memory.h — bounded chunk store (WM_MAX_CHUNKS slots).
+ *
+ * Chunks carry an activation; adding refreshes an existing chunk
+ * or evicts the lowest-activation one. This module is the first
+ * real fabric consumer: its handle_message turns sensor
+ * MSG_NOTIFY readings and MSG_REQUEST strings into chunks,
+ * acknowledges requests, and publishes MEMORY_STORED to the
+ * event bus (docs/PROTOCOLS.md). Persists to wm.dat.
+ */
+
 #include "module.h"
 #include "port.h"
 

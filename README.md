@@ -45,8 +45,8 @@ This repository is **not currently an AGI system**. It contains a C-based protot
 
 | Area | Current position |
 |---|---|
-| Knowledge representation | A bounded knowledge-graph core with persistence and tests |
-| Runtime | A modular C microkernel prototype with lifecycle and message-transport tests |
+| Knowledge representation | A bounded, tested knowledge-graph core, wired as a module; its persistence is not yet in the application path |
+| Runtime | A modular C kernel with an event-driven reactor loop and a first real message path (sensors → working memory), with lifecycle and transport tests |
 | Memory | A bounded persistent memory component; not a complete semantic or autobiographical memory |
 | Interactive learning | Exact-match taught rules; not open-ended machine learning |
 | Language integration | Provider-neutral interface; no model provider is configured by default |
@@ -64,8 +64,9 @@ New visitors can follow this path:
 2. **See the system direction:** [Architecture and engineering principles](ARCHITECTURE.md)
 3. **Explore the research questions:** [Research program](docs/RESEARCH_PROGRAM.md)
 4. **Explore the mathematical inspirations:** [Mathematical and structural foundations](docs/MATHEMATICAL_FOUNDATIONS.md)
-5. **Understand the current evidence:** [System evaluation](EVALUATION.md)
-6. **Find a way to help:** [Contributing guide](CONTRIBUTING.md)
+5. **Understand the current evidence:** [System evaluation](EVALUATION.md) and [Project assessment](docs/PROJECT_ASSESSMENT.md)
+6. **See how it actually runs:** [System map](SYSTEM_MAP.md) and the [module index](MODULES.md)
+7. **Find a way to help:** [Contributing guide](CONTRIBUTING.md) and the [TODO mirror](TODO.md)
 
 ## Research directions
 
@@ -155,12 +156,15 @@ For detailed build assumptions and limitations, see [Evaluation](EVALUATION.md) 
 | Path | What belongs here |
 |---|---|
 | VISION.md | Founding purpose, principles, and north-star objective |
+| SYSTEM_MAP.md | How the system actually runs today (entry points, stores, registry) |
+| MODULES.md | Generated per-module index (freshness-checked on every build) |
+| TODO.md | At-a-glance mirror of the open GitHub issues (issues are the source of truth) |
 | ARCHITECTURE.md | System boundaries, layering, and engineering invariants |
 | ROADMAP.md | Staged engineering milestones and open work |
 | EVALUATION.md | Verified behavior, limitations, and evidence standards |
 | SELF_IMPROVEMENT.md | Proposed controlled improvement lifecycle |
 | OPINION_NEUTRALITY.md | Neutrality contract for opinions, objectives, and evaluation |
-| docs/ | Research program, mathematical foundations, module contracts, and collaboration protocols |
+| docs/ | Research program, mathematical foundations, module contracts, protocols, persistence, concepts, project assessment, and collaboration protocols |
 | schemas/ | Versioned machine-readable module and experiment schemas |
 | tests/ | Automated tests for supported component contracts |
 | experiments/ | Exploratory and legacy work, clearly separated from supported behavior |
@@ -207,7 +211,7 @@ The near-term engineering priorities are:
 - Build isolated experiment execution with resource limits.
 - Introduce reviewed promotion and rollback for candidate improvements.
 
-See the full [engineering roadmap](ROADMAP.md). A roadmap item is a plan until code, tests, documentation, and evidence demonstrate completion.
+See the full [engineering roadmap](ROADMAP.md) and the sequenced lanes in [Project assessment](docs/PROJECT_ASSESSMENT.md). A roadmap item is a plan until code, tests, documentation, and evidence demonstrate completion.
 
 ## Principles and boundaries
 

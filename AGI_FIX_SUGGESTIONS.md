@@ -1,5 +1,12 @@
 # AGI System Fix Suggestions
 
+> **Status (2026-12-06): historical suggestions, not the current plan.**
+> Kept for provenance. Current work is tracked in GitHub issues
+> (TODO.md mirrors them) and sequenced in docs/PROJECT_ASSESSMENT.md.
+> Several suggestions below predate the 2026-12-05 module review and
+> the 2026-12-06 emergent run; verify against the current tree before
+> acting on any of them.
+
 Based on my analysis of the AGI system, here are specific suggestions for improvement:
 
 ## 1. Natural Language Processing Improvements

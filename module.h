@@ -1,6 +1,16 @@
 #ifndef MODULE_H
 #define MODULE_H
 
+/*
+ * module.h — the Module contract every registered module fills.
+ *
+ * A module is: a name, a state pointer, init/run/cleanup
+ * callbacks, and (via the kernel) a handle_message. run is the
+ * run_autonomous signature the loop sweeps. Modules that cannot
+ * say what signals they consume, at what threshold they fire,
+ * and what they emit are not done (docs/NERVOUS_SYSTEM.md §10).
+ */
+
 #include <stdbool.h>
 
 #define MODULE_NAME_MAX 32
