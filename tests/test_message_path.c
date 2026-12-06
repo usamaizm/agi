@@ -1,5 +1,6 @@
 #include "kernel.h"
 #include "reactor.h"
+#include "router.h"
 #include "sensors.h"
 #include "working_memory.h"
 #include "port.h"
@@ -44,8 +45,15 @@ int main(void) {
 
     sensors_init(sensors_module_state());
     working_memory_init(working_memory_module_state());
+    router_init(router_module_state());
     WorkingMemory* wm = working_memory_module_state();
     assert(wm_count(wm) == 0);
+
+    /* Router in the send path (issue #12): declare the sensor path,
+     * explicitly deny system MSG_ERROR, leave the rest undeclared. */
+    RouterState* router = router_module_state();
+    assert(router_allow(router, "sensors", "working_memory", "MSG_NOTIFY", 1, 0) == 0);
+    assert(router_allow(router, "system", "working_memory", "MSG_ERROR", 0, 0) == 1);
 
     /* A controllable sensor, subscribed by working_memory's port. */
     assert(sensor_register("test_gauge", 200, test_read, NULL) == AGI_OK);
@@ -83,7 +91,9 @@ int main(void) {
     assert(wm_count(wm) == 2);
     assert(find_chunk(wm, "hello world") != NULL);
 
-    /* Unknown type: absorbed, not a handler failure. */
+    /* Unknown type: absorbed, not a handler failure. The send is
+     * explicitly denied by rule, yet still delivered during
+     * migration (NERVOUS_SYSTEM.md §4.6) — and counted. */
     assert(kernel_send(-1, "working_memory", "x", sizeof("x"), MSG_ERROR) == 0);
     assert(kernel_poll_once(0) == 0);
     assert(wm_count(wm) == 2);
@@ -91,6 +101,13 @@ int main(void) {
     assert(sup != NULL);
     assert(sup->handler_calls >= 4);
     assert(sup->handler_failures == 0);
+
+    /* Router verdicts: sensor sends allowed by rule, the system
+     * MSG_REQUEST undeclared (delivered anyway), MSG_ERROR denied. */
+    const KernelStats* stats = kernel_get_stats();
+    assert(stats->router_allowed >= 2);     /* two sensor deliveries */
+    assert(stats->router_undeclared >= 1);  /* system MSG_REQUEST */
+    assert(stats->router_denied == 1);      /* system MSG_ERROR */
 
     kernel_shutdown();
     printf("test_message_path: OK\n");
