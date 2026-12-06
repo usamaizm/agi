@@ -213,18 +213,18 @@ int memory_save(const MemoryState* mem, const char* filepath) {
         if (mem->items[i].active) ++active_count;
     }
 
-    int ok = fprintf(file, "AGI_MEMORY 1\\n%u\\n%d\\n",
+    int ok = fprintf(file, "AGI_MEMORY 1\n%u\n%d\n",
                      (unsigned int)mem->current_time, active_count) >= 0;
     for (int i = 0; ok && i < MAX_MEMORIES; ++i) {
         const MemoryItem* item = &mem->items[i];
         if (!item->active) continue;
         size_t length = strlen(item->content);
         if (length >= MAX_MEMORY_SIZE ||
-            fprintf(file, "%d %.9g %u %d %zu\\n",
+            fprintf(file, "%d %.9g %u %d %zu\n",
                     (int)item->type, (double)item->importance,
                     (unsigned int)item->timestamp, item->access_count, length) < 0 ||
             fwrite(item->content, 1, length, file) != length ||
-            fputc('\\n', file) == EOF) {
+            fputc('\n', file) == EOF) {
             ok = 0;
         }
     }
