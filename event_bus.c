@@ -1,4 +1,5 @@
 #include "event_bus.h"
+#include <stdio.h>
 #include <string.h>
 #include <time.h>
 
@@ -42,7 +43,58 @@ int event_bus_publish(EventBusState* bus, EventBusType type, const char* source,
     }
     e->timestamp = time(NULL);
     e->handled = 0;
+
+    /* Notify fabric subscribers (best-effort: a full subscriber
+     * queue drops the notice, counted by the port's drop counter). */
+    PortManager* pm = get_port_manager();
+    int from_port = port_find(pm, "event_bus");
+    for (int i = 0; i < bus->sub_count; i++) {
+        port_send(pm, from_port, bus->sub_ports[i], e->payload,
+                  strlen(e->payload) + 1, MSG_NOTIFY);
+    }
     return e->id;
+}
+
+int event_bus_subscribe(EventBusState* bus, int port) {
+    if (!bus || port < 0 || bus->sub_count >= EVENT_BUS_MAX_SUBSCRIBERS) return -1;
+    if (port == port_find(get_port_manager(), "event_bus")) return -1;   /* no self-loop */
+    for (int i = 0; i < bus->sub_count; i++) {
+        if (bus->sub_ports[i] == port) return 0;   /* already subscribed */
+    }
+    bus->sub_ports[bus->sub_count++] = port;
+    return 0;
+}
+
+int event_bus_handle_message(const Message* msg) {
+    if (!msg) return -1;
+    EventBusType type;
+    if (msg->type == MSG_ERROR) {
+        type = EVENT_BUS_ERROR_RAISED;
+    } else if (msg->type == MSG_NOTIFY || msg->type == MSG_BROADCAST) {
+        type = EVENT_BUS_PERCEPT_RECEIVED;
+    } else {
+        return 0;   /* absorbed */
+    }
+
+    const char* source = "system";
+    PortManager* pm = get_port_manager();
+    if (pm && msg->from_port >= 0 && msg->from_port < MAX_PORTS &&
+        pm->ports[msg->from_port].name[0] != '\0') {
+        source = pm->ports[msg->from_port].name;
+    }
+
+    char payload[EVENT_BUS_MAX_PAYLOAD];
+    if (msg->type == MSG_NOTIFY && msg->size == sizeof(float)) {
+        float v;
+        memcpy(&v, msg->data, sizeof(v));
+        snprintf(payload, sizeof(payload), "%.3f", (double)v);
+    } else {
+        size_t n = msg->size < sizeof(payload) - 1 ? msg->size : sizeof(payload) - 1;
+        memcpy(payload, msg->data, n);
+        payload[n] = '\0';
+    }
+    event_bus_publish(&state, type, source, payload);
+    return 0;
 }
 
 int event_bus_mark_handled(EventBusState* bus, int id) {

@@ -14,6 +14,7 @@
 #include "sensors.h"
 #include "working_memory.h"
 #include "router.h"
+#include "event_bus.h"
 #include <stdio.h>
 #include <time.h>
 #include <string.h>
@@ -77,6 +78,14 @@ static int init_phase_modules(void) {
                 AGI_REPORT(AGI_ERR_STATE, "init: sensor subscription for working_memory failed");
             }
         }
+    }
+
+    /* Event-bus bridge (docs/PROTOCOLS.md): fabric traffic into
+     * the bus becomes typed events; bus publishes notify fabric
+     * subscribers. working_memory already publishes MEMORY_STORED
+     * on every chunk store. */
+    if (kernel_set_module_handler("event_bus", event_bus_handle_message) != 0) {
+        AGI_REPORT(AGI_ERR_STATE, "init: could not install event_bus message handler");
     }
 
     /* Seed the routing table (issue #12, NERVOUS_SYSTEM.md §4.6):

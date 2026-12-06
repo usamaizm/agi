@@ -32,6 +32,9 @@ int kernel_register_module(const char* name, KernelModule* mod);
 /* Unregister only while the event loop is quiescent; callers must stop/join dispatch first. */
 int kernel_unregister_module(const char* name);
 int kernel_send(int from_port, const char* to_module, const void* data, size_t size, MessageType type);
+/* kernel_send with a user_data word (request/response correlation
+ * ids ride here — see docs/PROTOCOLS.md). */
+int kernel_send_typed(int from_port, const char* to_module, const void* data, size_t size, MessageType type, uintptr_t user_data);
 int kernel_broadcast(int from_port, const void* data, size_t size);
 
 int kernel_poll_once(long timeout_ms);

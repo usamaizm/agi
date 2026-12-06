@@ -1,5 +1,7 @@
 #include "working_memory.h"
 #include "memory_safety.h"
+#include "protocols.h"
+#include "event_bus.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -222,6 +224,8 @@ int working_memory_handle_message(const Message* msg) {
         snprintf(chunk_name, sizeof(chunk_name), "sensor:%s", from);
         float activation = (v > 0.0f) ? v / (1.0f + v) : 0.1f;
         wm_add_chunk(wm, chunk_name, activation);
+        event_bus_publish(event_bus_module_state(), EVENT_BUS_MEMORY_STORED,
+                          "working_memory", chunk_name);
         return 0;
     }
 
@@ -232,6 +236,12 @@ int working_memory_handle_message(const Message* msg) {
         chunk_name[n] = '\0';
         if (chunk_name[0] != '\0') {
             wm_add_chunk(wm, chunk_name, 0.7f);
+            event_bus_publish(event_bus_module_state(), EVENT_BUS_MEMORY_STORED,
+                              "working_memory", chunk_name);
+            /* Acknowledge with the stored name, echoing the
+             * request's correlation id (docs/PROTOCOLS.md). */
+            int self_port = port_find(get_port_manager(), "working_memory");
+            proto_respond(self_port, msg, chunk_name, strlen(chunk_name) + 1);
         }
         return 0;
     }
