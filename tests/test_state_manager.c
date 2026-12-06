@@ -93,11 +93,11 @@ int main(void) {
     assert(state_manager_load(&state, &report) == 0);
     assert(report.failed_mask == 0);
     assert(report.loaded_mask ==
-           STATE_STORE_SEMANTIC_WEB);
+           (STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB));
     assert((report.missing_mask &
-            (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
+            (STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
              STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL)) ==
-           (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
+           (STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
             STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL));
 
     touch("knowledge.dat");
@@ -106,7 +106,7 @@ int main(void) {
     touch("episodes.dat");
     touch("counterfactuals.dat");
     load_memory_result = 0;
-    assert(state_manager_load(&state, &report) == 0);
+    assert(state_manager_reload(&state, &report) == 0);
     assert(report.failed_mask == 0);
     assert((report.loaded_mask &
             (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
@@ -117,7 +117,7 @@ int main(void) {
            load_calls[2] == 1 && load_calls[3] == 1 && load_calls[4] == 1);
 
     load_memory_result = -1;
-    assert(state_manager_load(&state, &report) == -1);
+    assert(state_manager_reload(&state, &report) == -1);
     assert(report.failed_mask == STATE_STORE_MEMORY);
 
     save_episodic_result = -1;
