@@ -1,10 +1,10 @@
 #include "state_manager.h"
 
-#include "knowledge_graph.h"
 #include "persistence.h"
 #include "semantic_web.h"
 
 #include <stdio.h>
+#include <stddef.h>
 
 static int state_file_exists(const char *path) {
     FILE *file = fopen(path, "rb");
@@ -59,6 +59,7 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
         report->loaded_mask |= STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB;
     }
 
+    uint32_t failures = 0;
     for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); ++i) {
         if (!state_file_exists(files[i].path)) {
             if (report) report->missing_mask |= files[i].bit;
@@ -85,12 +86,13 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
 
         if (result == 0) {
             if (report) report->loaded_mask |= files[i].bit;
-        } else if (report) {
-            report->failed_mask |= files[i].bit;
+        } else {
+            failures |= files[i].bit;
+            if (report) report->failed_mask |= files[i].bit;
         }
     }
 
-    return report && report->failed_mask ? -1 : 0;
+    return failures ? -1 : 0;
 }
 
 int state_manager_save(AGIState *state, StatePersistenceReport *report) {
