@@ -164,7 +164,7 @@ int attention_select_next(AttentionState* a) {
     for (int i = 0; i < a->item_count; i++) {
         attention_compute_salience(a, i);
         float score = a->items[i].salience;
-        if (i == a->current_focus) score -= a->inhibition_factor;
+        if (i != a->current_focus && a->items[i].focus_count > 0) score -= a->inhibition_factor;
         if (score > best_score) {
             best_score = score;
             best = i;
