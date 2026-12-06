@@ -278,10 +278,10 @@ static void run_interactive(void) {
             if (strcmp(io->input, "save") == 0) {
                 StatePersistenceReport report;
                 if (state_manager_save(&app_state, &report) == 0) {
-                    printf("[AGI] Application state saved (stores=0x%02x).\\n",
+                    printf("[AGI] Application state saved (stores=0x%02x).\n",
                            (unsigned int)report.saved_mask);
                 } else {
-                    fprintf(stderr, "[AGI] Save incomplete (failed stores=0x%02x).\\n",
+                    fprintf(stderr, "[AGI] Save incomplete (failed stores=0x%02x).\n",
                             (unsigned int)report.failed_mask);
                 }
                 continue;
@@ -290,11 +290,11 @@ static void run_interactive(void) {
             if (strcmp(io->input, "load") == 0) {
                 StatePersistenceReport report;
                 if (state_manager_load(&app_state, &report) == 0) {
-                    printf("[AGI] Application state loaded (stores=0x%02x, first-run missing=0x%02x).\\n",
+                    printf("[AGI] Application state loaded (stores=0x%02x, first-run missing=0x%02x).\n",
                            (unsigned int)report.loaded_mask,
                            (unsigned int)report.missing_mask);
                 } else {
-                    fprintf(stderr, "[AGI] Load incomplete (failed stores=0x%02x).\\n",
+                    fprintf(stderr, "[AGI] Load incomplete (failed stores=0x%02x).\n",
                             (unsigned int)report.failed_mask);
                 }
                 continue;
@@ -427,12 +427,12 @@ int main(int argc, char* argv[]) {
     }
 
     if (state_manager_bind(&app_state) != 0) {
-        fprintf(stderr, "[Main] Could not bind canonical application state.\\n");
+        fprintf(stderr, "[Main] Could not bind canonical application state.\n");
         return 1;
     }
     StatePersistenceReport startup_report;
     if (state_manager_load(&app_state, &startup_report) != 0) {
-        fprintf(stderr, "[Main] Persisted store validation failed (0x%02x).\\n",
+        fprintf(stderr, "[Main] Persisted store validation failed (0x%02x).\n",
                 (unsigned int)startup_report.failed_mask);
     }
 
@@ -453,7 +453,7 @@ int main(int argc, char* argv[]) {
         int result = agi_entry_point(argc - 1, argv + 1);
         StatePersistenceReport shutdown_report;
         if (state_manager_save(&app_state, &shutdown_report) != 0) {
-            fprintf(stderr, "[Main] Shutdown save incomplete (0x%02x).\\n",
+            fprintf(stderr, "[Main] Shutdown save incomplete (0x%02x).\n",
                     (unsigned int)shutdown_report.failed_mask);
         }
         return result;
@@ -471,7 +471,7 @@ int main(int argc, char* argv[]) {
     printf("\n[Kernel] Shutting down...\n");
     StatePersistenceReport shutdown_report;
     if (state_manager_save(&app_state, &shutdown_report) != 0) {
-        fprintf(stderr, "[Main] Shutdown save incomplete (0x%02x).\\n",
+        fprintf(stderr, "[Main] Shutdown save incomplete (0x%02x).\n",
                 (unsigned int)shutdown_report.failed_mask);
     }
     printf("[Kernel] Done.\n");
