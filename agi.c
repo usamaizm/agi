@@ -57,9 +57,9 @@ int agi_entry_point(int argc, char* argv[]) {
     printf("[AGI] Learning: Tell me causes like 'rain causes wet'\n");
 
 #ifdef _WIN32
-     srand((unsigned)GetTickCount());
+     /* Deterministic cognition does not need a process-wide random seed. */
 #else
-     srand((unsigned)time(NULL));
+     /* Deterministic cognition does not need a process-wide random seed. */
 #endif
      signal(SIGINT, agi_sigint_handler);
      signal(SIGTERM, agi_sigint_handler);
@@ -68,7 +68,8 @@ int agi_entry_point(int argc, char* argv[]) {
     if (evolve) {
         evolve_init(evolve);
         evolve_enable_self_evolution(evolve, true);
-        printf("[AGI] Evolution enabled. Population: %d\n", evolve->population_size);
+        printf("[AGI] Candidate evolution is disabled until benchmark and rollback gates exist. Population: %d\n",
+               evolve->population_size);
     }
 
     ReasoningState* reasoning = reasoning_module_state();
@@ -117,7 +118,7 @@ int agi_entry_point(int argc, char* argv[]) {
         if (strcmp(input, "evolve on") == 0) {
             if (evolve) {
                 evolve_enable_self_evolution(evolve, true);
-                printf("[AGI] Self-evolution enabled!\n");
+                printf("[AGI] Automatic self-modification remains disabled pending benchmark and rollback gates.\n");
             }
             continue;
         }
@@ -217,7 +218,10 @@ int agi_entry_point(int argc, char* argv[]) {
             }
         } else if (strstr(input, "cause") && strstr(input, "?")) {
             if (cog->relation_count > 0) {
-                int idx = rand() % cog->relation_count;
+                int idx = 0;
+                for (int i = 1; i < cog->relation_count; ++i) {
+                    if (cog->relations[i].strength > cog->relations[idx].strength) idx = i;
+                }
                 printf("[AGI] I know %s %s %s\n",
                        cog->relations[idx].from,
                        cog->relations[idx].type,
@@ -225,7 +229,7 @@ int agi_entry_point(int argc, char* argv[]) {
             } else {
                 printf("[AGI] Tell me what causes what. E.g., 'fire causes heat'\n");
             }
-        } else if (cog->hypo_count > 0 && rand() % 2 == 0) {
+        } else if (cog->prediction_pending) {
             printf("[AGI] I realized: %s\n", cognition_get_prediction(cog));
         } else if (cog->relation_count >= 2) {
             printf("[AGI] I've learned %d cause-effect relations. ",
