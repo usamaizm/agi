@@ -1,6 +1,5 @@
 AGI_SOURCES := \
     adapt.c \
-    advanced_reasoning.c \
     agent.c \
     agents.c \
     agi.c \
@@ -157,7 +156,6 @@ AGI_SOURCES := \
     messaging.c \
     messenger.c \
     meta.c \
-    meta_reasoning.c \
     metaprogramming.c \
     metric.c \
     metrics.c \

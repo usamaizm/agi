@@ -47,6 +47,18 @@ typedef struct {
 #define MAX_ADVANCED_CONCLUSIONS 8
 #define MAX_EVIDENCE 32
 
+/* Strategy tracking (folded in from the former meta_reasoning module,
+ * 2026-12-05 consolidation): which reasoning mode works best, learned
+ * from conclusion confidence over time. */
+#define MAX_STRATEGIES 8
+
+typedef struct {
+    char name[32];
+    float effectiveness;
+    int use_count;
+    long last_used;
+} ReasoningStrategy;
+
 typedef struct {
     char premise[64];
     char conclusion[64];
@@ -92,6 +104,13 @@ typedef struct {
     float induction_threshold;
     int total_reasonings;
     int successful_reasonings;
+
+    /* Strategy tracking (former meta_reasoning state). */
+    ReasoningStrategy strategies[MAX_STRATEGIES];
+    int strategy_count;
+    int active_strategy;
+    float meta_confidence;
+    long last_evaluation;
 } ReasoningState;
 
 void reasoning_init(void* state);

@@ -74,7 +74,7 @@ the build fails loudly, by design.
 - **`knowledge_graph` ≠ `kg_*`.** The registry name `"knowledge_graph"`
   is an unpersisted, uncalled store. The tested core is the `kg_*` API in
   `knowledge_graph.c` — with zero production callers today.
-- **The documented message architecture is inert.** All 280 modules share
+- **The documented message architecture is inert.** All 278 modules share
   `dummy_handler`; there are 0 production senders; the reward buffer has 0
   readers. Real coupling is direct calls on `*_module_state()` singletons.
   Do not look for message flows that don't exist.

@@ -17,7 +17,7 @@
 #include "cognition.h"
 #include "safety.h"
 #include "evolve.h"
-#include "advanced_reasoning.h"
+#include "reasoning.h"
 #include "world_map.h"
 #include "object_library.h"
 
@@ -71,8 +71,8 @@ int agi_entry_point(int argc, char* argv[]) {
         printf("[AGI] Evolution enabled. Population: %d\n", evolve->population_size);
     }
 
-    AdvancedReasoningState* advanced_reasoning = advanced_reasoning_module_state();
-    if (advanced_reasoning) advanced_reasoning_init(advanced_reasoning);
+    ReasoningState* reasoning = reasoning_module_state();
+    if (reasoning) reasoning_init(reasoning);
 
     world_init();
     object_library_init();

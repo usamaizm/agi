@@ -36,7 +36,6 @@
 #include "intuition.h"
 #include "confusion.h"
 #include "consolidation.h"
-#include "meta_reasoning.h"
 #include "thinking.h"
 #include "gut.h"
 
@@ -48,7 +47,6 @@
 #include "attention.h"
 #include "void.h"
 
-#include "advanced_reasoning.h"
 #include "programming.h"
 #include "stream.h"
 

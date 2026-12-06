@@ -36,8 +36,6 @@
 #include "nervous_system.h"
 #include "cognition.h"
 #include "reasoning.h"
-#include "advanced_reasoning.h"
-#include "meta_reasoning.h"
 #include "thinking.h"
 #include "think.h"
 #include "attention.h"
@@ -432,8 +430,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "nervous_system") == 0) return nervous_system_module_state();
     if (strcmp(name, "cognition") == 0) return cognition_module_state();
     if (strcmp(name, "reasoning") == 0) return reasoning_module_state();
-    if (strcmp(name, "advanced_reasoning") == 0) return advanced_reasoning_module_state();
-    if (strcmp(name, "meta_reasoning") == 0) return meta_reasoning_module_state();
     if (strcmp(name, "thinking") == 0) return thinking_module_state();
     if (strcmp(name, "think") == 0) return think_module_state();
     if (strcmp(name, "attention") == 0) return attention_module_state();
@@ -744,8 +740,6 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "nervous_system") == 0) { Module* m = nervous_system_module(); module_init(m); return 0; }
     if (strcmp(name, "cognition") == 0) { Module* m = cognition_module(); module_init(m); return 0; }
     if (strcmp(name, "reasoning") == 0) { Module* m = reasoning_module(); module_init(m); return 0; }
-    if (strcmp(name, "advanced_reasoning") == 0) { Module* m = advanced_reasoning_module(); module_init(m); return 0; }
-    if (strcmp(name, "meta_reasoning") == 0) { Module* m = meta_reasoning_module(); module_init(m); return 0; }
     if (strcmp(name, "thinking") == 0) { Module* m = thinking_module(); module_init(m); return 0; }
     if (strcmp(name, "think") == 0) { Module* m = think_module(); module_init(m); return 0; }
     if (strcmp(name, "attention") == 0) { Module* m = attention_module(); module_init(m); return 0; }

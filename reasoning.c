@@ -84,6 +84,48 @@ void reasoning_init(void* state) {
     r->chain_count = 0;
     r->reasoning_depth = 0.5f;
     r->logic_confidence = 0.5f;
+
+    /* Hypothesis/evidence side (formerly advanced_reasoning_init). */
+    r->hypothesis_count = 0;
+    r->active_hypothesis = -1;
+    r->adv_conclusion_count = 0;
+    r->evidence_count = 0;
+    r->current_reasoning_mode = REASONING_DEDUCTIVE;
+    r->deduction_threshold = 0.8f;
+    r->induction_threshold = 0.6f;
+    r->total_reasonings = 0;
+    r->successful_reasonings = 0;
+
+    /* Strategy tracking (formerly meta_reasoning_init). */
+    r->strategy_count = 4;
+    r->active_strategy = 0;
+    r->meta_confidence = 0.5f;
+    r->last_evaluation = time(NULL);
+
+    strncpy(r->strategies[0].name, "deductive", 31);
+    r->strategies[0].name[31] = '\0';
+    r->strategies[0].effectiveness = 0.7f;
+    r->strategies[0].use_count = 0;
+    r->strategies[0].last_used = time(NULL);
+
+    strncpy(r->strategies[1].name, "inductive", 31);
+    r->strategies[1].name[31] = '\0';
+    r->strategies[1].effectiveness = 0.6f;
+    r->strategies[1].use_count = 0;
+    r->strategies[1].last_used = time(NULL);
+
+    strncpy(r->strategies[2].name, "abductive", 31);
+    r->strategies[2].name[31] = '\0';
+    r->strategies[2].effectiveness = 0.5f;
+    r->strategies[2].use_count = 0;
+    r->strategies[2].last_used = time(NULL);
+
+    strncpy(r->strategies[3].name, "analogical", 31);
+    r->strategies[3].name[31] = '\0';
+    r->strategies[3].effectiveness = 0.55f;
+    r->strategies[3].use_count = 0;
+    r->strategies[3].last_used = time(NULL);
+
     reasoning_think(r, "initialized");
     reasoning_think(r, "ready_to_reason");
 }
@@ -123,10 +165,95 @@ void reasoning_run(void* state) {
         }
         r->logic_confidence /= (r->conclusion_count + 1);
     }
+
+    /* High-certainty conclusions drive action (formerly
+     * advanced_reasoning_run). */
+    if (r->adv_conclusion_count > 0) {
+        float avg_certainty = 0.0f;
+        for (int i = 0; i < r->adv_conclusion_count; i++) {
+            avg_certainty += r->adv_conclusions[i].certainty;
+        }
+        avg_certainty /= r->adv_conclusion_count;
+
+        if (avg_certainty > 0.7f) {
+            emit_action(ctx, 1, avg_certainty * 0.15f, 10);
+        }
+    }
+
+    /* Strategy evaluation (formerly meta_reasoning_run): periodically
+     * score the active strategy against conclusion confidence, switch
+     * to a better one when it wins by a margin, and track overall
+     * meta-confidence from knowledge/AI progress. */
+    if (r->strategy_count > 0) {
+        AIState* ai = ai_module_state();
+        long now = time(NULL);
+
+        if (now - r->last_evaluation > 20) {
+            r->last_evaluation = now;
+
+            if (r->conclusion_count > 0) {
+                float avg_confidence = 0.0f;
+                for (int i = 0; i < r->conclusion_count; i++) {
+                    avg_confidence += r->conclusions[i].confidence;
+                }
+                avg_confidence /= r->conclusion_count;
+
+                r->strategies[r->active_strategy].effectiveness =
+                    0.7f * r->strategies[r->active_strategy].effectiveness + 0.3f * avg_confidence;
+
+                if (r->strategies[r->active_strategy].effectiveness > 1.0f)
+                    r->strategies[r->active_strategy].effectiveness = 1.0f;
+                if (r->strategies[r->active_strategy].effectiveness < 0.1f)
+                    r->strategies[r->active_strategy].effectiveness = 0.1f;
+            }
+
+            int best_idx = 0;
+            float best_eff = r->strategies[0].effectiveness;
+            for (int i = 1; i < r->strategy_count; i++) {
+                if (r->strategies[i].effectiveness > best_eff) {
+                    best_eff = r->strategies[i].effectiveness;
+                    best_idx = i;
+                }
+            }
+
+            if (best_idx != r->active_strategy && r->strategies[best_idx].effectiveness > r->strategies[r->active_strategy].effectiveness + 0.1f) {
+                r->active_strategy = best_idx;
+
+                emit_action(ctx, 1, 0.3f, 4);
+            }
+
+            if (ai && k) {
+                float knowledge_progress = (float)k->fact_count / MAX_FACTS;
+                float ai_performance = 1.0f - ai->total_error / 10.0f;
+                if (ai_performance < 0) ai_performance = 0;
+
+                r->meta_confidence = 0.8f * r->meta_confidence + 0.2f * (knowledge_progress + ai_performance) / 2.0f;
+            }
+        }
+
+        if (r->strategies[r->active_strategy].effectiveness > 0.6f) {
+            emit_action(ctx, 1, r->strategies[r->active_strategy].effectiveness * 0.2f, 4);
+        }
+
+        r->strategies[r->active_strategy].use_count++;
+        r->strategies[r->active_strategy].last_used = now;
+    }
 }
 
 void reasoning_cleanup(void* state) {
-    (void)state;
+    ReasoningState* r = (ReasoningState*)state;
+    if (r) {
+        printf("[Reasoning] Hypotheses: %d, Conclusions: %d, Evidence: %d\n",
+               r->hypothesis_count, r->adv_conclusion_count, r->evidence_count);
+        printf("[Reasoning] Total reasonings: %d, Success rate: %.2f%%\n",
+               r->total_reasonings,
+               r->total_reasonings > 0 ? (r->successful_reasonings * 100.0f / r->total_reasonings) : 0);
+        if (r->strategy_count > 0) {
+            printf("[Reasoning] Active strategy: %s (eff: %.2f)\n",
+                   r->strategies[r->active_strategy].name,
+                   r->strategies[r->active_strategy].effectiveness);
+        }
+    }
 }
 
 int reasoning_add_hypothesis(ReasoningState* r, const char* claim, float confidence) {

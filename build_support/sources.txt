@@ -1,5 +1,4 @@
 adapt.c
-advanced_reasoning.c
 agent.c
 agents.c
 agi.c
@@ -156,7 +155,6 @@ messages.c
 messaging.c
 messenger.c
 meta.c
-meta_reasoning.c
 metaprogramming.c
 metric.c
 metrics.c
