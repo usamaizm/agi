@@ -158,6 +158,7 @@ For detailed build assumptions and limitations, see [Evaluation](EVALUATION.md) 
 | ARCHITECTURE.md | System boundaries, layering, and engineering invariants |
 | ROADMAP.md | Staged engineering milestones and open work |
 | EVALUATION.md | Verified behavior, limitations, and evidence standards |
+| STATE_LIFECYCLE.md | Canonical application state ownership and coordinated persistence lifecycle |
 | SELF_IMPROVEMENT.md | Proposed controlled improvement lifecycle |
 | OPINION_NEUTRALITY.md | Neutrality contract for opinions, objectives, and evaluation |
 | docs/ | Research program, mathematical foundations, module contracts, and collaboration protocols |

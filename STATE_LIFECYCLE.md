@@ -1,0 +1,109 @@
+# State ownership and persistence lifecycle
+
+This document describes the implemented application-state lifecycle. It is
+intentionally narrower than the long-term architecture: it records what the
+current code actually coordinates and what remains unresolved.
+
+## Canonical state root
+
+`AGIState` in `state_manager.h` is the application-level root for the
+supported cognition and memory stores. `state_manager_bind()` obtains
+borrowed pointers from the existing `*_module_state()` accessors:
+
+- cognition
+- knowledge
+- bounded persistent memory
+- working memory
+- episodic memory
+- counterfactual memory
+
+The module implementations remain the owners of their storage. The root
+does not allocate shadow copies or transfer ownership. Application lifecycle
+code should use the bound root instead of inventing another instance.
+
+The runtime, interactive `-i` mode, AGI `-a` mode, and `think` pipeline now
+share the cognition module singleton. Do not instantiate a local `Cognition`
+or call `cognition_init()` from an entry point. Module initialization is the
+single initialization point. `AGICore` remains a separate legacy beliefs /
+drives structure; it has not yet been migrated into the cognition model.
+
+## Lifecycle
+
+1. `init_run()` initializes the module registry. The knowledge and semantic
+   web modules perform their own startup loading during this phase.
+2. `state_manager_bind()` binds the canonical singleton pointers.
+3. `state_manager_load()` initializes the long-term resource store once,
+   then loads existing `memory.dat`, `wm.dat`, `episodes.dat`, and
+   `counterfactuals.dat` snapshots. Missing files are expected on first run
+   and are reported separately from malformed or unreadable files.
+4. The interactive `save` and `load` commands use the same coordinator.
+5. Normal shutdown and return from `-a` mode call `state_manager_save()`.
+   Save failures are reported with a per-store bit mask rather than being
+   silently discarded.
+
+The coordinator currently saves seven stores:
+
+| Bit | Store | File / owner |
+|---|---|---|
+| 0 | Knowledge facts | `knowledge.dat` |
+| 1 | Bounded persistent memory | `memory.dat` |
+| 2 | Working memory | `wm.dat` |
+| 3 | Episodic memory | `episodes.dat` |
+| 4 | Counterfactual memory | `counterfactuals.dat` |
+| 5 | Semantic web | `semantic_web.dat` |
+| 6 | Long-term resource memory | `ltm.dat` |
+
+Semantic-web loading still occurs inside its module initializer. Knowledge
+is also initialized there, then explicitly reloaded by `state_manager_reload()`
+when its snapshot exists so the interactive `load` command restores taught
+facts. The LTM loader treats a missing file as an empty store and is attempted
+only once per process.
+
+## Failure semantics and limitations
+
+This is a coordinated best-effort lifecycle, **not a cross-store transaction**.
+Each store still owns its serialization format and write behavior. If one
+store fails to save, the other stores are still attempted and the report
+identifies the failure. The coordinator does not roll back stores that were
+already written.
+
+The following work remains deliberately open:
+
+- Cognition's concepts, relations, hypotheses, goals, plans, and profiling
+  state are not yet serialized. The canonical singleton removes divergent
+  brains within a process, but does not make the cognition model durable.
+- The knowledge store currently persists facts, not all patterns,
+  associations, categories, and inference metadata.
+- Working-memory, episodic, counterfactual, knowledge, and semantic-web
+  serializers still need a common versioned, validated, atomic file contract.
+  The memory loader validates into a candidate before replacing live state,
+  but its writer still truncates in place (tracked separately in PR #40).
+  The `kg_*` graph writer is the stronger atomic-write example; the whole
+  application does not yet share those guarantees.
+- The tested `kg_*` triple store and the registered
+  `knowledge_graph_module` are not yet one authoritative knowledge source.
+  Do not treat graph persistence as integrated until its lifecycle wiring and
+  tests are merged.
+- `AGICore` beliefs/drives remain separate and are not part of the saved
+  state root.
+- There is no multi-process locking or thread-safety guarantee for these
+  singleton stores. The current coordinator assumes one application process
+  owns the files.
+
+## Adding a store
+
+When adding a persistent store:
+
+1. Decide which module owns its in-memory state and expose one canonical
+   state accessor.
+2. Add a borrowed pointer to `AGIState`; do not create another copy.
+3. Add a store bit and include it in load/save reporting.
+4. Treat a missing file as a normal first-run state, but treat malformed
+   existing data as a load failure.
+5. Add tests for round-trip, malformed/truncated input, failed writes, and
+   first-run behavior.
+6. Update this document and the persistence table in `SYSTEM_MAP.md`.
+
+Avoid adding persistence calls directly to new REPL branches or scattered
+module callbacks. Route application lifecycle operations through the
+coordinator.
