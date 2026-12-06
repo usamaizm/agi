@@ -1,78 +1,88 @@
-# AGI Engineering Roadmap
+# AGI engineering roadmap
 
-This roadmap is provisional. It describes engineering milestones, not a promise that the system will achieve artificial general intelligence. Completion requires implementation, tests, documentation, and reviewable evidence.
+**Snapshot:** 2026-12-06  
+**Baseline:** `3eda5f3ae66d18f8c02b7dc481845cd139c4e44a`  
+**Purpose:** staged engineering work, not a promise of AGI. A checkbox is complete only when implementation, tests, documentation, and reviewable evidence exist.
+
+The sequence follows blockers in [ASSESSMENT.md](ASSESSMENT.md). Reliability and integration take priority over adding more named modules.
 
 ## Stage 0 — Reproducible baseline
 
-- [x] Establish a canonical Makefile build path targeting C11.
-- [x] Document initial compiler, Make, and POSIX requirements.
-- [x] Build from a clean checkout in GitHub Actions.
-- [x] Record supported prototype limitations in the README.
-- [x] Add automated CI and focused knowledge-graph tests.
-- [x] Add CI for Linux build/startup, component tests, ASan/UBSan, and an MSVC build.
-- [ ] Publish and continuously test an exact compiler/platform matrix.
-- [ ] Separate supported build inputs from experimental source files.
+- [x] C11-oriented Make build and explicit source manifests.
+- [x] Ubuntu CI build and interactive smoke test.
+- [x] Component tests for selected graph, runtime, memory, provider, and systems components.
+- [x] ASan/UBSan test job.
+- [x] Windows/MSVC compile job.
+- [ ] Publish an exact supported compiler/platform matrix.
+- [ ] Expand smoke tests to cover advertised commands and startup modes.
+- [ ] Make schema validation enforce contracts, not merely JSON syntax (PR #32 is open).
 
-## Stage 1 — Stabilize runtime and module boundaries
+## Stage 1 — Registry and lifecycle correctness (highest priority)
 
-- [x] Fix global event waiting, timeout handling, wakeups, and signal-driven shutdown semantics.
-- [x] Synchronize per-port queues and test multi-producer/multi-consumer delivery, queue limits, and resource cleanup (destruction still requires quiescent callers).
-- [x] Make module registration capacity explicit and report every registration failure.
-- [x] Release module ports on unregister and reuse freed module/port slots (unregister currently requires a quiescent event loop).
-- [ ] Make shutdown/cleanup idempotent across concurrent callers and verify complete teardown.
-- [x] Add regression tests for lifecycle, message delivery, timeouts, saturation, and concurrent delivery.
-- [x] Replace the unrestricted source wildcard with an explicit, CI-validated prototype source manifest (experimental modules are still listed until they are split into separate targets).
-- [ ] Separate interfaces from experimental implementations.
-- [ ] Add focused unit and contract tests before modules enter the supported build.
+- [ ] Resolve the six registered modules missing state lookup and init dispatch.
+- [ ] Test that every X-macro registration has valid state lookup, initializer, and lifecycle policy.
+- [ ] Generate registry tables from one canonical manifest or validate all derived tables.
+- [ ] Define startup policy for required versus optional module failures.
+- [ ] Add deterministic cleanup and shutdown tests, including partial initialization.
+- [ ] Expose module state transitions and diagnostic reasons.
 
-## Stage 2 — Introspection and capability inventory
+## Stage 2 — One supported runtime path and real message flow
 
-- [x] Define a versioned JSON Schema for module manifests (runtime manifest validation remains open).
-- [ ] Record module identity, interface/implementation versions, dependencies, capabilities, maturity, permissions, and resource budgets.
-- [ ] Expose runtime state and health through a read-only diagnostic interface.
-- [ ] Detect duplicate modules, missing dependencies, incompatible versions, and dependency cycles.
-- [ ] Distinguish discovered, validated, initialized, active, degraded, stopped, and retired states.
+- [ ] Define one canonical application lifecycle and state owner across default, interactive, and autonomous modes.
+- [ ] Define message envelope, ownership, routing, backpressure, timeout, cancellation, and delivery semantics.
+- [ ] Implement one production vertical slice with real producer, typed message, registered consumer, handler, and observable result.
+- [ ] Test concurrency, queue saturation, delivery guarantees, and shutdown.
+- [ ] Replace placeholder handlers only when each module has a real message contract.
+- [ ] Adopt event-driven scheduling only after measured benefits and fairness rules are established.
 
-## Stage 3 — Reliable core and knowledge provenance
+## Stage 3 — Canonical knowledge and memory
 
-- [x] Add checked save/load results for semantic knowledge and persistent memory, including bounded input validation.
-- [x] Add bounded persistent memory retrieval, consolidation, and restart persistence to the interactive prototype.
-- [ ] Standardize error handling across supported modules.
-- [ ] Add structured diagnostics and stable error codes.
-- [ ] Track provenance for persisted facts and derived conclusions.
-- [ ] Represent confidence and uncertainty without confusing them with truth.
-- [ ] Add deterministic tests for malformed input, corruption, resource exhaustion, and recovery.
-- [ ] Define explicit interfaces for model and external-service adapters.
+- [ ] Inventory every store, owner, API, caller, file format, and durability guarantee.
+- [ ] Choose canonical knowledge identifiers, record types, provenance, uncertainty, and conflict semantics.
+- [ ] Define relationships among flat facts, semantic web, cognition state, graph triples, working memory, episodic memory, and long-term memory.
+- [ ] Migrate incrementally through adapters and compatibility tests; preserve existing research data.
+- [ ] Add complete restart tests for supported stores and define corruption/recovery behavior.
+- [ ] Add deletion, retention, and schema-version migration policies.
+- [ ] Ensure all modes have intentional and documented state ownership.
 
 ## Stage 4 — Cognitive capability integration
 
-- [x] Define and test a provider-neutral callback interface for external language-model adapters (no concrete provider is configured yet).
-- [x] Connect exact-match taught response rules to the interactive language path and verify persistence across restart.
-- [x] Connect cognition-cycle observations to the bounded persistent memory store.
-- [ ] Integrate language, memory, attention, planning, learning, and reasoning behind fully tested interfaces.
-- [ ] Keep each capability optional and independently replaceable.
-- [ ] Measure capability-specific performance and limitations.
-- [ ] Add end-to-end tests for supported workflows.
-- [ ] Document safety boundaries and human oversight requirements.
+- [ ] Correct and test one-input/one-perception lifecycle (PR #33 is open).
+- [ ] Define explicit contracts for language, perception, attention, memory, reasoning, and planning.
+- [ ] Connect capabilities through the supported runtime path rather than hidden singleton coupling.
+- [ ] Keep external model providers optional, replaceable, bounded, and disabled unless configured.
+- [ ] Add capability-specific tests, held-out evaluations, and resource budgets.
+- [ ] Report narrow capability results without generalizing beyond measured tasks.
 
-## Stage 5 — Controlled self-improvement
+## Stage 5 — Persistence and reliability
 
-- [x] Define versioned JSON Schemas for module manifests and experiment records.
-- [ ] Establish stable baselines, held-out tests, and regression suites.
-- [ ] Run candidate experiments in disposable, resource-limited isolation.
-- [ ] Preserve failed and inconclusive results.
-- [ ] Require human review for promotion into trusted runtime.
-- [ ] Add versioned promotion, monitoring, and rollback.
-- [ ] Prevent candidates from changing their own permissions, objectives, evaluation criteria, or audit records.
+- [ ] Define a versioned application-state format and migration strategy.
+- [ ] Make save/load status consistent across stores.
+- [ ] Test missing, malformed, truncated, partial-write, disk-full, and interrupted-shutdown cases.
+- [ ] Add crash-recovery and restart tests for the supported workflow.
+- [ ] Ensure cleanup and `make clean` cover every generated artifact.
+- [ ] Integrate graph persistence only after review and end-to-end validation (PR #34 is open).
 
-## Stage 6 — Evaluation and ecosystem readiness
+## Stage 6 — Safety and controlled experimentation
 
-- [ ] Publish reproducible evaluation tasks and baselines.
-- [ ] Track regressions, uncertainty, and failure modes over time.
-- [ ] Test supported integrations against the ecosystem contract.
-- [ ] Review security, privacy, and misuse risks before broader deployment.
-- [ ] Make capability claims only at the level supported by independent evidence.
+- [ ] Define a threat model for modules, adapters, model output, user input, and candidate code.
+- [ ] Enforce least privilege, bounded resources, and explicit data access.
+- [ ] Run experiments in disposable isolation without production credentials or trusted-state write access.
+- [ ] Store experiment results in versioned, tamper-evident records.
+- [ ] Prevent candidates from changing their own permissions, objectives, evaluation criteria, or audit history.
+- [ ] Require human review before promotion into trusted runtime.
+- [ ] Implement rollback and post-promotion monitoring before automated promotion.
 
-## Release criteria
+## Stage 7 — Research and evaluation
 
-A milestone is complete only when its implementation, tests, documentation, and limitations are present in the repository. No milestone should be described as achieving AGI without a clear, independently reviewable evaluation standard.
+- [ ] Establish reproducible benchmark suites with baselines, fixtures, held-out tests, and declared metrics.
+- [ ] Track regressions, uncertainty, failure cases, and resource consumption.
+- [ ] Invite independent review and replication; preserve negative and inconclusive results.
+- [ ] Evaluate research hypotheses against simpler alternatives.
+- [ ] Publish only capability claims supported by reproducible, appropriately scoped evidence.
+
+## Definition of done
+
+A milestone is complete only when behavior is implemented and reachable; interfaces, ownership, dependencies, and failure semantics are explicit; tests cover success and important failures; resource and security implications are reviewed; CI runs relevant tests; documentation matches the implementation; and the result is reproducible from a clean checkout.
+
+No roadmap milestone, module count, or passing build should be described as AGI achievement.
