@@ -96,8 +96,8 @@ static void run_interactive(void) {
                 printf("       curiosity      - Show curiosity state\n");
                 printf("       recall <query> - Recall memories matching query\n");
                 printf("       run_tests      - Run cognitive module tests\n");
-                printf("       save           - Save knowledge and memory state to disk\n");
-                printf("       load           - Load saved knowledge and memory state\n");
+                printf("       save           - Save supported application state to disk\n");
+                printf("       load           - Load supported application state snapshots\n");
                 printf("       tom            - Show theory of mind state\n");
                 printf("       profile        - Show cognition cycle profiling\n");
                 printf("       learn <file>   - Autonomous learning from file\n");
