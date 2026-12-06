@@ -140,10 +140,10 @@ int main(void) {
     assert((report.saved_mask &
             (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY |
              STATE_STORE_WORKING_MEMORY | STATE_STORE_COUNTERFACTUAL |
-             STATE_STORE_SEMANTIC_WEB)) ==
+             STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM)) ==
            (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY |
             STATE_STORE_WORKING_MEMORY | STATE_STORE_COUNTERFACTUAL |
-            STATE_STORE_SEMANTIC_WEB));
+            STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM));
     for (int i = 0; i < 7; ++i) assert(save_calls[i] == 1);
 
     remove_snapshots();
