@@ -7,6 +7,7 @@
 #include "cognition.h"
 #include <string.h>
 #include <stdio.h>
+#include <math.h>
 
 static int test_attention_focus_and_shift(void) {
     AttentionState a;
