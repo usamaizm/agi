@@ -41,7 +41,7 @@ drives structure; it has not yet been migrated into the cognition model.
    Save failures are reported with a per-store bit mask rather than being
    silently discarded.
 
-The coordinator currently saves six stores:
+The coordinator currently saves seven stores:
 
 | Bit | Store | File / owner |
 |---|---|---|
@@ -51,6 +51,7 @@ The coordinator currently saves six stores:
 | 3 | Episodic memory | `episodes.dat` |
 | 4 | Counterfactual memory | `counterfactuals.dat` |
 | 5 | Semantic web | `semantic_web.dat` |
+| 6 | Long-term resource memory | `ltm.dat` |
 
 Semantic-web loading still occurs inside its module initializer. Knowledge
 is also initialized there, then explicitly reloaded by the coordinator when
