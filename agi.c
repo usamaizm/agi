@@ -53,7 +53,7 @@ int agi_entry_point(int argc, char* argv[]) {
 
     Cognition* cog = cognition_module_state();
     if (!cog) {
-        fprintf(stderr, "[AGI] Canonical cognition state is unavailable.\\n");
+        fprintf(stderr, "[AGI] Canonical cognition state is unavailable.\n");
         return 1;
     }
     printf("[AGI] I am awake. I think, therefore I am.\n");
