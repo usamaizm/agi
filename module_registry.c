@@ -421,6 +421,8 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "feature_flag") == 0) return feature_flag_module_state();
     if (strcmp(name, "feature_flags") == 0) return feature_flags_module_state();
     if (strcmp(name, "telemetry") == 0) return telemetry_module_state();
+    if (strcmp(name, "complaints") == 0) return complaints_module_state();
+    if (strcmp(name, "health") == 0) return health_module_state();
     if (strcmp(name, "health_check") == 0) return health_check_module_state();
     if (strcmp(name, "health_checks") == 0) return health_checks_module_state();
     if (strcmp(name, "snapshot") == 0) return snapshot_module_state();
@@ -438,6 +440,10 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "thinking") == 0) return thinking_module_state();
     if (strcmp(name, "think") == 0) return think_module_state();
     if (strcmp(name, "attention") == 0) return attention_module_state();
+    if (strcmp(name, "working_memory") == 0) return working_memory_module_state();
+    if (strcmp(name, "counter_factual") == 0) return counter_factual_module_state();
+    if (strcmp(name, "theory_of_mind") == 0) return theory_of_mind_module_state();
+    if (strcmp(name, "autonomous") == 0) return autonomous_module_state();
     if (strcmp(name, "vocabulary") == 0) return vocabulary_module_state();
     if (strcmp(name, "language") == 0) return language_module_state();
     if (strcmp(name, "knowledge") == 0) return knowledge_module_state();
@@ -739,6 +745,8 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "feature_flag") == 0) { Module* m = feature_flag_module(); module_init(m); return 0; }
     if (strcmp(name, "feature_flags") == 0) { Module* m = feature_flags_module(); module_init(m); return 0; }
     if (strcmp(name, "telemetry") == 0) { Module* m = telemetry_module(); module_init(m); return 0; }
+    if (strcmp(name, "complaints") == 0) { Module* m = complaints_module(); module_init(m); return 0; }
+    if (strcmp(name, "health") == 0) { Module* m = health_module(); module_init(m); return 0; }
     if (strcmp(name, "health_check") == 0) { Module* m = health_check_module(); module_init(m); return 0; }
     if (strcmp(name, "health_checks") == 0) { Module* m = health_checks_module(); module_init(m); return 0; }
     if (strcmp(name, "snapshot") == 0) { Module* m = snapshot_module(); module_init(m); return 0; }
@@ -756,6 +764,10 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "thinking") == 0) { Module* m = thinking_module(); module_init(m); return 0; }
     if (strcmp(name, "think") == 0) { Module* m = think_module(); module_init(m); return 0; }
     if (strcmp(name, "attention") == 0) { Module* m = attention_module(); module_init(m); return 0; }
+    if (strcmp(name, "working_memory") == 0) { Module* m = working_memory_module(); module_init(m); return 0; }
+    if (strcmp(name, "counter_factual") == 0) { Module* m = counter_factual_module(); module_init(m); return 0; }
+    if (strcmp(name, "theory_of_mind") == 0) { Module* m = theory_of_mind_module(); module_init(m); return 0; }
+    if (strcmp(name, "autonomous") == 0) { Module* m = autonomous_module(); module_init(m); return 0; }
     if (strcmp(name, "vocabulary") == 0) { Module* m = vocabulary_module(); module_init(m); return 0; }
     if (strcmp(name, "language") == 0) { Module* m = language_module(); module_init(m); return 0; }
     if (strcmp(name, "knowledge") == 0) { Module* m = knowledge_module(); module_init(m); return 0; }
