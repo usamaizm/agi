@@ -103,10 +103,7 @@ void think_run(void* state) {
     ThinkState* t = (ThinkState*)state;
     SystemContext* ctx = agi_context();
     if (!t || !ctx) return;
-
-    if (!t->processing && t->depth > 0 && t->depth % 10 == 0) {
-        t->focus_level = 0.5f + ((float)rand() / RAND_MAX) * 0.5f;
-    }
+    /* Focus is changed by explicit cognitive signals, never by random drift. */
 }
 
 void think_cleanup(void* state) {
