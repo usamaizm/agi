@@ -238,7 +238,8 @@ int reasoning_add_evidence(ReasoningState* r, const char* description, float wei
 int reasoning_add_evidence_for_hypothesis(ReasoningState* r, int hypothesis_index,
                                           const char* description, float weight,
                                           bool supports) {
-    if (!r || hypothesis_index < 0 || hypothesis_index >= r->hypothesis_count) return -1;
+    if (!valid_counts(r) || hypothesis_index < 0 ||
+        hypothesis_index >= r->hypothesis_count) return -1;
     int index = reasoning_add_evidence(r, description, weight);
     if (index < 0) return -1;
     r->evidence[index].hypothesis_index = hypothesis_index;
