@@ -179,7 +179,7 @@ void cognition_drive_curiosity(Cognition* c) {
 
 void cognition_perceive(Cognition* c, const char* input) {
     if (!c || !input) return;
-    clock_t t_start = clock();
+    clock_t started = clock();
     safe_strcpy(c->last_observation, input, sizeof(c->last_observation));
     if (c->perceptions < INT_MAX) ++c->perceptions;
     c->observation_pending = true;
@@ -192,10 +192,12 @@ void cognition_perceive(Cognition* c, const char* input) {
         add_concept(c, effect, PERCEPT_EVENT);
         add_relation(c, cause, effect, 0.8f, "causal");
 
-        for (int i = 0; i < c->relation_count; i++) {
-            if (strcmp(c->relations[i].to, cause) == 0 && strcmp(c->relations[i].type, "causal") == 0) {
+        for (int i = 0; i < c->relation_count; ++i) {
+            if (strcmp(c->relations[i].to, cause) == 0 &&
+                strcmp(c->relations[i].type, "causal") == 0) {
                 char hyp[64] = {0};
-                safe_snprintf(hyp, sizeof(hyp), "%s causes %s (via %s)", c->relations[i].from, effect, cause);
+                safe_snprintf(hyp, sizeof(hyp), "%s causes %s (via %s)",
+                              c->relations[i].from, effect, cause);
                 add_hypothesis(c, hyp, 0.6f);
             }
         }
@@ -207,79 +209,68 @@ void cognition_perceive(Cognition* c, const char* input) {
             add_relation(c, obj, prop, 0.7f, "property");
         }
     }
+    c->profile_perceive_us =
+        (long)((clock() - started) * 1000000 / CLOCKS_PER_SEC);
 }
 
 void cognition_learn(Cognition* c) {
-    for (int i = 0; i < c->relation_count; i++) {
-        if (c->relations[i].observed > 2) {
-            c->relations[i].strength = fminf(1.0f, c->relations[i].strength + 0.05f);
-        }
-    }
-    for (int i = 0; i < c->hypo_count; i++) {
-        if (c->hypotheses[i].supporting > c->hypotheses[i].contradicting) {
-            c->hypotheses[i].confidence = fminf(1.0f, c->hypotheses[i].confidence + 0.1f);
-        }
-    }
+    if (!c || c->concept_count <= 0 || c->concept_count > MAX_CONCEPTS) return;
 
-    WorkingMemory* wm = working_memory_module_state();
-    if (wm && c->concept_count > 0) {
-        int idx = rand() % c->concept_count;
-        curiosity_learned(c->concepts[idx].name);
-        curiosity_register_option(curiosity_get(), c->concepts[idx].name);
+    /* Repeated cycles are not independent evidence. Do not silently increase
+     * relation strength or hypothesis confidence just because time passed. */
+    int best = 0;
+    for (int i = 1; i < c->concept_count; ++i) {
+        if (c->concepts[i].activation > c->concepts[best].activation) best = i;
+    }
+    curiosity_state* cs = curiosity_get();
+    if (cs) {
+        curiosity_learned(c->concepts[best].name);
+        curiosity_register_option(cs, c->concepts[best].name);
     }
 }
 
 void cognition_reason(Cognition* c) {
+    if (!c || c->relation_count < 0 || c->relation_count > MAX_RELATIONS) return;
     int inferences = 0;
-    for (int i = 0; i < c->relation_count && inferences < 3; i++) {
-        for (int j = 0; j < c->relation_count && inferences < 3; j++) {
-            if (strcmp(c->relations[i].to, c->relations[j].from) == 0 &&
-                strcmp(c->relations[i].type, "causal") == 0 &&
-                strcmp(c->relations[j].type, "causal") == 0) {
-                char hyp[64];
-                snprintf(hyp, 64, "%s causes %s", c->relations[i].from, c->relations[j].to);
-                int found = 0;
-                for (int k = 0; k < c->relation_count; k++) {
-                    if (strcmp(c->relations[k].from, c->relations[i].from) == 0 &&
-                        strcmp(c->relations[k].to, c->relations[j].to) == 0) found = 1;
-                }
-                if (!found) {
-                    add_relation(c, c->relations[i].from, c->relations[j].to, 0.4f, "inferred");
-                    EpisodicMemoryState* em = episodic_memory_module_state();
-                    if (em) {
-                        char event[128];
-                        safe_snprintf(event, sizeof(event), "inferred: %s -> %s", c->relations[i].from, c->relations[j].to);
-                        episodic_memory_record(em, "reasoning", event, 0.6f);
-                    }
-                    inferences++;
+    for (int i = 0; i < c->relation_count && inferences < 3; ++i) {
+        const Relation* left = &c->relations[i];
+        if (strcmp(left->type, "causal") != 0 ||
+            !isfinite(left->strength) || left->strength <= 0.0f) continue;
+        for (int j = 0; j < c->relation_count && inferences < 3; ++j) {
+            const Relation* right = &c->relations[j];
+            if (strcmp(left->to, right->from) != 0 ||
+                strcmp(right->type, "causal") != 0 ||
+                !isfinite(right->strength) || right->strength <= 0.0f) continue;
+
+            int found = 0;
+            for (int k = 0; k < c->relation_count; ++k) {
+                if (strcmp(c->relations[k].from, left->from) == 0 &&
+                    strcmp(c->relations[k].to, right->to) == 0) {
+                    found = 1;
+                    break;
                 }
             }
-        }
-    }
+            if (found) continue;
 
-    if (c->hypo_count > 0 && c->hypo_count < MAX_HYPOS) {
-        int idx = rand() % c->hypo_count;
-        char new_hyp[64] = {0};
-        safe_snprintf(new_hyp, sizeof(new_hyp), "If %s then %s", c->hypotheses[idx].hypothesis, c->last_observation);
-        add_hypothesis(c, new_hyp, 0.3f);
-    }
+            float strength = fminf(1.0f,
+                fmaxf(0.0f, left->strength * right->strength * 0.9f));
+            if (strength <= 0.0f) continue;
+            add_relation(c, left->from, right->to, strength, "inferred");
 
-    EpisodicMemoryState* em = episodic_memory_module_state();
-    if (em && em->episode_count > 0 && rand() % 100 < 15) {
-        char recalled[256];
-        episodic_memory_replay(em, recalled, sizeof(recalled));
-        char* colon = strchr(recalled, ']');
-        if (colon && *(colon + 1) == ' ') {
-            char* event_start = colon + 2;
-            while (*event_start == ' ') event_start++;
-            if (*event_start) {
-                add_concept(c, event_start, PERCEPT_EVENT);
+            EpisodicMemoryState* em = episodic_memory_module_state();
+            if (em) {
+                char event[128];
+                safe_snprintf(event, sizeof(event), "inferred: %s -> %s",
+                              left->from, right->to);
+                episodic_memory_record(em, "reasoning", event, strength);
             }
+            ++inferences;
         }
     }
 }
 
 void cognition_goal(Cognition* c) {
+    if (!c) return;
     if (c->goal_count == 0) {
         safe_strcpy(c->goals[0].goal_text, "Understand cause-effect patterns", sizeof(c->goals[0].goal_text));
         c->goals[0].priority = 0.8f;
@@ -310,6 +301,7 @@ void cognition_goal(Cognition* c) {
 }
 
 void cognition_plan(Cognition* c) {
+    if (!c) return;
     if (c->plan_count == 0 && c->goal_count > 0) {
         c->plans[0].step_count = 2;
         safe_strcpy(c->plans[0].steps[0].step_text, "Observe patterns", sizeof(c->plans[0].steps[0].step_text));
