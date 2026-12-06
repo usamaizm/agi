@@ -6,6 +6,18 @@
 #include <math.h>
 #include <limits.h>
 #include <ctype.h>
+#include <errno.h>
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <process.h>
+#include <io.h>
+#define memory_getpid _getpid
+#else
+#include <unistd.h>
+#define memory_getpid getpid
+#endif
 
 static MemoryState memory_state;
 
@@ -134,10 +146,66 @@ void memory_update_time(MemoryState* mem, uint32_t time_value) {
 
 #define MEMORY_FILE "memory.dat"
 
+/* Save beside the destination so the final rename stays on one filesystem. */
+static unsigned long memory_temp_counter;
+
+static FILE* memory_open_temp(const char* path, char** temp_path) {
+    size_t path_length = strlen(path);
+    if (path_length > SIZE_MAX - 80) return NULL;
+
+    size_t allocation = path_length + 80;
+    char* candidate = (char*)malloc(allocation);
+    if (!candidate) return NULL;
+
+    for (unsigned int attempt = 0; attempt < 100; ++attempt) {
+        unsigned long counter = ++memory_temp_counter;
+        int written = snprintf(candidate, allocation, "%s.tmp.%ld.%lu",
+                               path, (long)memory_getpid(), counter);
+        if (written < 0 || (size_t)written >= allocation) break;
+
+        FILE* file = fopen(candidate, "wbx");
+        if (file) {
+            *temp_path = candidate;
+            return file;
+        }
+        if (errno != EEXIST) break;
+    }
+
+    free(candidate);
+    return NULL;
+}
+
+static int memory_commit_temp(FILE* file, const char* temporary,
+                              const char* destination, int write_ok) {
+    int ok = write_ok;
+    if (ok && fflush(file) != 0) ok = 0;
+#ifdef _WIN32
+    if (ok && _commit(_fileno(file)) != 0) ok = 0;
+#else
+    if (ok && fsync(fileno(file)) != 0) ok = 0;
+#endif
+    if (fclose(file) != 0) ok = 0;
+
+    if (ok) {
+#ifdef _WIN32
+        if (!MoveFileExA(temporary, destination,
+                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+            ok = 0;
+        }
+#else
+        if (rename(temporary, destination) != 0) ok = 0;
+#endif
+    }
+
+    if (!ok) (void)remove(temporary);
+    return ok ? 0 : -1;
+}
+
 int memory_save(const MemoryState* mem, const char* filepath) {
     if (!mem) return -1;
     const char* path = filepath ? filepath : MEMORY_FILE;
-    FILE* file = fopen(path, "wb");
+    char* temporary = NULL;
+    FILE* file = memory_open_temp(path, &temporary);
     if (!file) return -1;
 
     int active_count = 0;
@@ -145,24 +213,25 @@ int memory_save(const MemoryState* mem, const char* filepath) {
         if (mem->items[i].active) ++active_count;
     }
 
-    int ok = fprintf(file, "AGI_MEMORY 1\n%u\n%d\n",
+    int ok = fprintf(file, "AGI_MEMORY 1\\n%u\\n%d\\n",
                      (unsigned int)mem->current_time, active_count) >= 0;
     for (int i = 0; ok && i < MAX_MEMORIES; ++i) {
         const MemoryItem* item = &mem->items[i];
         if (!item->active) continue;
         size_t length = strlen(item->content);
         if (length >= MAX_MEMORY_SIZE ||
-            fprintf(file, "%d %.9g %u %d %zu\n",
+            fprintf(file, "%d %.9g %u %d %zu\\n",
                     (int)item->type, (double)item->importance,
                     (unsigned int)item->timestamp, item->access_count, length) < 0 ||
             fwrite(item->content, 1, length, file) != length ||
-            fputc('\n', file) == EOF) {
+            fputc('\\n', file) == EOF) {
             ok = 0;
         }
     }
 
-    if (fclose(file) != 0) ok = 0;
-    return ok ? 0 : -1;
+    int result = memory_commit_temp(file, temporary, path, ok);
+    free(temporary);
+    return result;
 }
 
 int memory_load(MemoryState* mem, const char* filepath) {
