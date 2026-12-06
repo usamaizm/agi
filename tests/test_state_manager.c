@@ -22,12 +22,13 @@ static int ltm_init_result;
 static int ltm_save_result;
 static int ltm_init_calls;
 static int cognition_load_calls;
+static int cognition_save_calls;
 static int load_calls[5];
 static int save_calls[8];
 
 Cognition *cognition_module_state(void) { return &cognition; }
 int cognition_load(Cognition *state, const char *path) { (void)state; (void)path; ++cognition_load_calls; return 0; }
-int cognition_save(const Cognition *state, const char *path) { (void)state; (void)path; ++save_calls[0]; return 0; }
+int cognition_save(const Cognition *state, const char *path) { (void)state; (void)path; ++cognition_save_calls; return 0; }
 KnowledgeState *knowledge_module_state(void) { return &knowledge; }
 MemoryState *memory_module_state(void) { return &memory; }
 WorkingMemory *working_memory_module_state(void) { return &working; }
@@ -151,7 +152,8 @@ int main(void) {
            (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY |
             STATE_STORE_WORKING_MEMORY | STATE_STORE_COUNTERFACTUAL |
             STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM));
-    for (int i = 0; i < 8; ++i) assert(save_calls[i] == 1);
+    for (int i = 0; i < 7; ++i) assert(save_calls[i] == 1);
+    assert(cognition_save_calls == 1);
 
     remove_snapshots();
     return 0;
