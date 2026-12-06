@@ -49,6 +49,9 @@ int state_manager_bind(AGIState *state);
 /* Load existing snapshots. Missing files are normal on first startup. */
 int state_manager_load(AGIState *state, StatePersistenceReport *report);
 
+/* Reload user-editable knowledge on an explicit interactive load. */
+int state_manager_reload(AGIState *state, StatePersistenceReport *report);
+
 /* Save all stores that currently expose a supported persistence API. */
 int state_manager_save(AGIState *state, StatePersistenceReport *report);
 
