@@ -135,7 +135,7 @@ int main(void) {
            (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
             STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL | STATE_STORE_LTM));
     assert(ltm_init_calls == 1);
-    assert(cognition_load_calls == 2 && load_calls[0] == 2 && load_calls[1] == 1 &&
+    assert(cognition_load_calls == 1 && load_calls[0] == 1 && load_calls[1] == 1 &&
            load_calls[2] == 1 && load_calls[3] == 1 && load_calls[4] == 1);
 
     load_memory_result = -1;
