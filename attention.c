@@ -56,6 +56,7 @@ void attention_cleanup(void* state) {
 
 int attention_focus(AttentionState* a, const char* target, float priority) {
     if (!a || !target || target[0] == '\0' || !isfinite(priority)) return -1;
+    priority = fminf(1.0f, fmaxf(0.0f, priority));
 
     for (int i = 0; i < a->item_count; i++) {
         if (strcmp(a->items[i].target, target) == 0) {
@@ -73,7 +74,6 @@ int attention_focus(AttentionState* a, const char* target, float priority) {
 
     AttentionItem* item = &a->items[a->item_count++];
     safe_strcpy(item->target, target, sizeof(item->target));
-    priority = fminf(1.0f, fmaxf(0.0f, priority));
     item->priority = priority;
     item->salience = priority;
     item->novelty = 0.5f;
