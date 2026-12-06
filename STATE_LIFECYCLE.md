@@ -76,8 +76,10 @@ The following work remains deliberately open:
   associations, categories, and inference metadata.
 - Working-memory, episodic, counterfactual, knowledge, and semantic-web
   serializers still need a common versioned, validated, atomic file contract.
-  The memory and knowledge-graph implementations are stronger examples, but
-  the whole application does not yet share their guarantees.
+  The memory loader validates into a candidate before replacing live state,
+  but its writer still truncates in place (tracked separately in PR #40).
+  The `kg_*` graph writer is the stronger atomic-write example; the whole
+  application does not yet share those guarantees.
 - The tested `kg_*` triple store and the registered
   `knowledge_graph_module` are not yet one authoritative knowledge source.
   Do not treat graph persistence as integrated until its lifecycle wiring and
