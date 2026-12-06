@@ -20,8 +20,9 @@ int main(void) {
 
     int second = attention_focus(&state, "urgent:contradiction", 0.3f);
     assert(second == 1);
-    attention_bottom_up(&state, "urgent:contradiction", 0.8f, 0.8f);
+    attention_bottom_up(&state, "urgent:contradiction", 1.0f, 1.0f);
     assert(state.items[second].salience > state.items[first].salience);
+    assert(state.current_focus == second);
 
     /* Selection is repeatable and does not depend on global rand() state. */
     int selected = attention_select_next(&state);
