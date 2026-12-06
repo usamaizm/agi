@@ -58,6 +58,22 @@ int main(void) {
     assert(r.current_target[0] == '\0');
     assert(router_is_allowed(&r, "vision", "cognition", "sensory") == 1);
 
+    /* three-way lookup: allow / explicit deny / undeclared */
+    assert(router_lookup(&r, "vision", "cognition", "sensory") == 1);
+    assert(router_lookup(&r, "hearing", "cognition", "sensory") == 0);
+    assert(router_lookup(&r, "nobody", "nowhere", "sensory") == -1);
+    assert(router_lookup(&r, "evaluator", "cognition", "feedback") == 1);  /* advisory allows */
+
+    /* wildcard signal_type matches any type; first match still decides */
+    RouterState w;
+    router_init(&w);
+    assert(router_allow(&w, "sensors", "working_memory", "*", 1, 0) == 0);
+    assert(router_lookup(&w, "sensors", "working_memory", "MSG_NOTIFY") == 1);
+    assert(router_lookup(&w, "sensors", "working_memory", "MSG_TIMER") == 1);
+    assert(router_is_allowed(&w, "sensors", "working_memory", "anything") == 1);
+    assert(router_allow(&w, "sensors", "working_memory", "MSG_ERROR", 0, 0) == 1);
+    assert(router_lookup(&w, "sensors", "working_memory", "MSG_ERROR") == 1);  /* wildcard rule is first */
+
     /* capacity */
     RouterState big;
     router_init(&big);

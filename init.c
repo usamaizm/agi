@@ -13,6 +13,7 @@
 #include "reactor.h"
 #include "sensors.h"
 #include "working_memory.h"
+#include "router.h"
 #include <stdio.h>
 #include <time.h>
 #include <string.h>
@@ -77,6 +78,17 @@ static int init_phase_modules(void) {
             }
         }
     }
+
+    /* Seed the routing table (issue #12, NERVOUS_SYSTEM.md §4.6):
+     * the four declared nervous-system channels plus the first real
+     * path. Undeclared sends are still delivered and counted, so
+     * this table can grow toward truth without breaking traffic. */
+    RouterState* router = router_module_state();
+    router_allow(router, "vision", "cognition", "*", 1, 0);
+    router_allow(router, "hearing", "cognition", "*", 1, 0);
+    router_allow(router, "cognition", "motor", "*", 1, 0);
+    router_allow(router, "evaluator", "cognition", "*", 1, 0);
+    router_allow(router, "sensors", "working_memory", "MSG_NOTIFY", 1, 0);
     return 0;
 }
 
