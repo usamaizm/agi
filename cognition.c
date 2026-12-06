@@ -154,9 +154,7 @@ void cognition_generate_counterfactuals(Cognition* c) {
     for (int i = 0; i < c->relation_count && i < 3; i++) {
         if (strcmp(c->relations[i].type, "causal") == 0) {
             int idx = counter_factual_generate_from_relation(cs, c->relations[i].from, c->relations[i].to);
-            if (idx >= 0 && c->prediction_accuracy > 0.6f) {
-                counter_factual_mark_useful(cs, idx);
-            }
+            (void)idx; /* usefulness needs a prediction-specific outcome */
         }
     }
 }
