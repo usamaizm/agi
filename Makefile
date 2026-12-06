@@ -84,6 +84,7 @@ $(TEST_SMOKE_BIN): tests/test_smoke.c | $(TARGET)
 
 check-source-manifest:
 	python3 build_support/check_source_manifest.py
+	python3 build_support/check_module_registry.py
 
 clean:
 	rm -f $(TARGET) $(TEST_BINS) $(TEST_SMOKE_BIN) state.kb ltm.dat agi_log.txt knowledge.dat semantic_web.dat memory.dat wm.dat episodes.dat counterfactuals.dat

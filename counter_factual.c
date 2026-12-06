@@ -123,7 +123,7 @@ CounterFactualState* counter_factual_module_state(void) {
 Module* counter_factual_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "counterfactual", &cf_state, counter_factual_init, counter_factual_run, counter_factual_cleanup);
+        module_create(&m, "counter_factual", &cf_state, counter_factual_init, counter_factual_run, counter_factual_cleanup);
     }
     return &m;
 }
