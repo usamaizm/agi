@@ -52,9 +52,9 @@ The coordinator currently saves six stores:
 | 4 | Counterfactual memory | `counterfactuals.dat` |
 | 5 | Semantic web | `semantic_web.dat` |
 
-Knowledge and semantic-web loading still occurs inside their module
-initializers. The coordinator records them as initialized; it does not load
-them a second time.
+Semantic-web loading still occurs inside its module initializer. Knowledge
+is also initialized there, then explicitly reloaded by the coordinator when
+its snapshot exists so the interactive `load` command restores taught facts.
 
 ## Failure semantics and limitations
 
