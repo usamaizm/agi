@@ -23,7 +23,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 |---|:-:|:-:|---:|:-:|:-:|---:|
 | `accumulators` | ✓ | ✓ | 291 | ✓ | ✓ | 1 |
 | `adapt` | ✓ | ✓ | 160 | — | — | 2 |
-| `agent` | ✓ | ✓ | 112 | — | — | 3 |
+| `agent` | ✓ | ✓ | 112 | — | — | 2 |
 | `agents` | ✓ | ✓ | 124 | — | — | 0 |
 | `ai` | ✓ | ✓ | 797 | — | — | 22 |
 | `alert` | ✓ | ✓ | 111 | — | — | 0 |
@@ -48,7 +48,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `cli` | ✓ | ✓ | 173 | — | — | 0 |
 | `clock` | ✓ | ✓ | 143 | ✓ | ✓ | 11 |
 | `code_generation` | ✓ | ✓ | 387 | ✓ | ✓ | 0 |
-| `cognition` | ✓ | ✓ | 675 | — | ✓ | 5 |
+| `cognition` | ✓ | ✓ | 693 | — | ✓ | 6 |
 | `command` | ✓ | ✓ | 157 | — | — | 2 |
 | `compile` | ✓ | ✓ | 104 | — | — | 0 |
 | `compiler` | ✓ | ✓ | 89 | — | — | 0 |
@@ -91,11 +91,11 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `errors` | ✓ | ✓ | 105 | — | — | 0 |
 | `ethics` | ✓ | ✓ | 130 | — | — | 0 |
 | `evaluator` | ✓ | ✓ | 102 | — | — | 0 |
-| `event` | ✓ | ✓ | 101 | — | — | 9 |
+| `event` | ✓ | ✓ | 101 | — | — | 8 |
 | `event_bus` | ✓ | ✓ | 204 | ✓ | ✓ | 2 |
 | `event_log` | ✓ | ✓ | 123 | — | — | 0 |
 | `events` | ✓ | ✓ | 121 | ✓ | — | 1 |
-| `evolve` | ✓ | ✓ | 430 | — | — | 2 |
+| `evolve` | ✓ | ✓ | 397 | — | — | 2 |
 | `experiments` | ✓ | ✓ | 122 | — | — | 0 |
 | `faith` | ✓ | ✓ | 261 | — | — | 0 |
 | `feature_flag` | ✓ | ✓ | 87 | — | — | 0 |
@@ -107,7 +107,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `format` | ✓ | ✓ | 103 | — | — | 2 |
 | `function` | ✓ | ✓ | 98 | — | — | 6 |
 | `functions` | ✓ | ✓ | 96 | — | — | 0 |
-| `goal` | ✓ | ✓ | 210 | — | — | 15 |
+| `goal` | ✓ | ✓ | 210 | — | — | 14 |
 | `goals` | ✓ | ✓ | 204 | — | — | 0 |
 | `gut` | ✓ | ✓ | 143 | — | — | 0 |
 | `header_file` | ✓ | ✓ | 91 | — | — | 1 |
@@ -229,7 +229,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `scanning` | ✓ | ✓ | 151 | — | — | 0 |
 | `scheduler` | ✓ | ✓ | 110 | — | — | 0 |
 | `scope` | ✓ | ✓ | 91 | — | — | 0 |
-| `self` | ✓ | ✓ | 131 | — | — | 19 |
+| `self` | ✓ | ✓ | 131 | — | — | 18 |
 | `self_awareness` | ✓ | ✓ | 122 | — | — | 0 |
 | `self_improvement_proposal` | — | ✓ | 42 | — | — | 1 |
 | `self_preservation` | ✓ | ✓ | 152 | — | — | 0 |
@@ -267,7 +267,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `terminal` | ✓ | ✓ | 126 | — | — | 0 |
 | `test` | ✓ | ✓ | 155 | — | — | 5 |
 | `tests` | ✓ | ✓ | 189 | ✓ | — | 2 |
-| `theory_of_mind` | ✓ | ✓ | 226 | — | — | 2 |
+| `theory_of_mind` | ✓ | ✓ | 226 | — | — | 1 |
 | `think` | ✓ | ✓ | 162 | — | — | 3 |
 | `thinking` | ✓ | ✓ | 169 | — | — | 1 |
 | `time` | — | — | 0 | — | ✓ | 12 |
