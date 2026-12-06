@@ -62,18 +62,19 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
 
     report_reset(report);
 
+    uint32_t failures = 0;
+
     /* Knowledge and semantic web are initialized by their modules. */
     if (report) report->loaded_mask |= STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB;
     if (!ltm_initialized) {
         if (ltm_init() != AGI_OK) {
+            failures |= STATE_STORE_LTM;
             if (report) report->failed_mask |= STATE_STORE_LTM;
-            return -1;
+        } else {
+            ltm_initialized = 1;
         }
-        ltm_initialized = 1;
     }
-    if (report) report->loaded_mask |= STATE_STORE_LTM;
-
-    uint32_t failures = 0;
+    if (ltm_initialized && report) report->loaded_mask |= STATE_STORE_LTM;
     for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); ++i) {
         int file_status = state_file_status(files[i].path);
         if (file_status == 0) {
