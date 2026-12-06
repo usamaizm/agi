@@ -14,11 +14,6 @@ jobs:
         run: |
           python -m json.tool schemas/module-manifest.schema.json > /dev/null
           python -m json.tool schemas/experiment-record.schema.json > /dev/null
-      - name: Diagnose generated module index drift
-        run: |
-          cp MODULES.md /tmp/MODULES.md.before
-          python3 build_support/gen_modules_md.py
-          diff -u /tmp/MODULES.md.before MODULES.md || true
       - name: Build the runnable AGI prototype
         run: make
       - name: Exercise interactive learning, reasoning, statistics, and persistence
