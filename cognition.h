@@ -101,6 +101,8 @@ typedef struct {
     float prediction_accuracy;
     
     int cycles;
+    int perceptions;
+    bool observation_pending;
     float appreciation;
 
     long profile_perceive_us;
