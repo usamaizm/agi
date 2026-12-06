@@ -38,46 +38,40 @@ dead-or-dummy (zero callers, stub bodies, or fabricated behavior). The
 maintainer's direction is to flesh those modules out into working cells,
 not delete them yet.
 
-### Adding a module — the 6–7 file checklist
+### Adding a module — generated registry checklist
 
-Registration is **not** one edit. Missing any step below either breaks the
-build (loud) or — worse — compiles fine and fails silently at runtime.
+Registration is driven by `x_macros.h`; state lookup and initialization
+chains are generated into `module_registry_chains.inc`. Do not hand-edit
+the generated include or add manual strcmp arms.
 
-1. `foo.c` / `foo.h` — implement `foo_module_state()` (returns the
-   singleton state) and `foo_run(void* state)` (the `run_autonomous`
-   signature the loop calls). Follow the `agi_status` convention for new
-   fallible functions.
+1. `foo.c` / `foo.h` — implement the state accessor, initializer, and
+   `foo_run(void *state)` using the established module contracts.
 2. `build_support/sources.txt` **and** `build_support/sources.mk` — add
-   `foo.c` to **both**. The manifest gate
-   (`build_support/check_source_manifest.py`) requires both files to agree
-   with each other and with the root `*.c` set; miss one and nothing
-   builds.
+   `foo.c` to both. The manifest gate checks both lists against the root
+   source set.
 3. `x_macros.h` — add `MODULE_ENTRY(FOO, foo_run)`.
 4. `module_registry.h` — add `#define PORT_FOO "foo"`.
-5. `module_registry.c` — `#include "foo.h"`.
-6. `module_registry.c` — add a strcmp arm for `"foo"` in
-   `module_registry_lookup_state` returning `foo_module_state()`.
-7. `module_registry.c` — add a strcmp arm for `"foo"` in
-   `module_registry_init_by_name` calling your init.
+5. `module_registry.c` — include `foo.h`. Add an accessor override to
+   `build_support/gen_registry_chains.py` only if the normal naming
+   convention cannot derive the state accessor.
 
-**Steps 6–7 are the silent-failure trap.** Skip them and the module
-registers, prints fine, and then runs with NULL state and no init — six
-modules are in exactly that state today (`autonomous`, `complaints`,
-`counterfactual`, `health`, `theory_of_mind`, `working_memory`). After
-adding a module, verify by running `./agi -i` and confirming your init ran
-and your state is non-NULL; do not trust registration alone. Capacity is
-`MAX_PORTS 320` with a compile-time guard — if you add the 321st module
-the build fails loudly, by design.
+Run `python3 build_support/gen_registry_chains.py` after changing the
+inventory, then run `python3 build_support/check_source_manifest.py`.
+The build gate rejects stale generated output. Verify the module's state
+is non-NULL and its initializer ran; registration alone is not proof that
+the module behaves correctly. Capacity is `MAX_PORTS 320` with a
+compile-time guard.
 
 ### Top traps (each has burned an agent before)
 
 - **`knowledge_graph` ≠ `kg_*`.** The registry name `"knowledge_graph"`
   is an unpersisted, uncalled store. The tested core is the `kg_*` API in
   `knowledge_graph.c` — with zero production callers today.
-- **The documented message architecture is inert.** All 278 modules share
-  `dummy_handler`; there are 0 production senders; the reward buffer has 0
-  readers. Real coupling is direct calls on `*_module_state()` singletons.
-  Do not look for message flows that don't exist.
+- **Message passing is only partially integrated.** The port/router path has
+  one real receiver (`working_memory`) and a small number of producers
+  (sensors/timers); most modules still use `dummy_handler`, and the reward
+  buffer still has no readers. Do not mistake this first path for a
+  repository-wide event-driven architecture.
 - **Cognition ownership is canonicalized:** the runtime, `-i`, `-a`,
   and `think` use `cognition_module_state()`. Do not add local or static
   shadow `Cognition` objects or reinitialize the singleton from an entry
