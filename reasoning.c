@@ -22,8 +22,10 @@ static int valid_counts(const ReasoningState* r) {
 
 void reasoning_infer(ReasoningState* r, const char* premise, const char* conclusion, float confidence) {
     if (!r || !premise || !conclusion || premise[0] == '\0' ||
-        conclusion[0] == '\0' || !isfinite(confidence) ||
-        r->inference_count < 0 || r->inference_count >= MAX_INFERENCES) return;
+        conclusion[0] == '\0' || strlen(premise) >= sizeof(r->inferences[0].premise) ||
+        strlen(conclusion) >= sizeof(r->inferences[0].conclusion) ||
+        !isfinite(confidence) || r->inference_count < 0 ||
+        r->inference_count >= MAX_INFERENCES) return;
     
     strncpy(r->inferences[r->inference_count].premise, premise, 63);
     r->inferences[r->inference_count].premise[63] = '\0';
@@ -153,13 +155,13 @@ void reasoning_init(void* state) {
 
     strncpy(r->strategies[0].name, "deductive", 31);
     r->strategies[0].name[31] = '\0';
-    r->strategies[0].effectiveness = 0.7f;
+    r->strategies[0].effectiveness = 0.5f;
     r->strategies[0].use_count = 0;
     r->strategies[0].last_used = time(NULL);
 
     strncpy(r->strategies[1].name, "inductive", 31);
     r->strategies[1].name[31] = '\0';
-    r->strategies[1].effectiveness = 0.6f;
+    r->strategies[1].effectiveness = 0.5f;
     r->strategies[1].use_count = 0;
     r->strategies[1].last_used = time(NULL);
 
@@ -171,7 +173,7 @@ void reasoning_init(void* state) {
 
     strncpy(r->strategies[3].name, "analogical", 31);
     r->strategies[3].name[31] = '\0';
-    r->strategies[3].effectiveness = 0.55f;
+    r->strategies[3].effectiveness = 0.5f;
     r->strategies[3].use_count = 0;
     r->strategies[3].last_used = time(NULL);
 
