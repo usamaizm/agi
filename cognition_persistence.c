@@ -6,6 +6,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <io.h>
+#include <windows.h>
+#else
+#include <unistd.h>
+#endif
 
 #define COG_SNAPSHOT_VERSION 1u
 #define COG_SNAPSHOT_LIMIT 32768u
@@ -147,15 +153,24 @@ int cognition_save(const Cognition *c,const char *path) {
     put_bytes(&h,magic,8);put_u32(&h,COG_SNAPSHOT_VERSION);put_u32(&h,(uint32_t)w.at);put_u32(&h,checksum(payload,w.at));
     int ok=fwrite(header,1,sizeof header,f)==sizeof header &&
            fwrite(payload,1,w.at,f)==w.at && fflush(f)==0;
+#ifdef _WIN32
+    if(ok && _commit(_fileno(f)) != 0) ok=0;
+#else
+    if(ok && fsync(fileno(f)) != 0) ok=0;
+#endif
     if(fclose(f)!=0) ok=0;
+    #ifdef _WIN32
+    if(ok && !MoveFileExA(tmp,path,MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)) ok=0;
+#else
     if(ok && rename(tmp,path)!=0) ok=0;
+#endif
     if(!ok) remove(tmp);
     free(tmp); return ok?0:-1;
 }
 int cognition_load(Cognition *c,const char *path) {
     if(!c||!path||sizeof(float)!=4) return -1;
     FILE *f=fopen(path,"rb"); if(!f) return -1;
-    unsigned char header[20],magic[8],payload[COG_SNAPSHOT_LIMIT];
+    unsigned char header[20]={0},magic[8]={0},payload[COG_SNAPSHOT_LIMIT];
     int ok=fread(header,1,sizeof header,f)==sizeof header;
     Reader h={header,sizeof header,0,0}; get_bytes(&h,magic,8);
     uint32_t version=get_u32(&h),length=get_u32(&h),sum=get_u32(&h);
