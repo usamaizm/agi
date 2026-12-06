@@ -2,6 +2,7 @@
 #define WORKING_MEMORY_H
 
 #include "module.h"
+#include "port.h"
 
 #define WM_MAX_CHUNKS 9
 #define WM_CHUNK_NAME_MAX 48
@@ -61,6 +62,20 @@ void wm_chunk_items(WorkingMemory* wm, const char* name, const char* sub1, const
 const char* wm_get_most_active(WorkingMemory* wm);
 int wm_count(WorkingMemory* wm);
 float wm_get_load(WorkingMemory* wm);
+
+/* First real receiver on the message fabric (issue #12).
+ * Conventions:
+ *  - MSG_NOTIFY with a float payload = a sensor reading (what
+ *    sensors.c sends on subscription change). Stored as a chunk
+ *    named "sensor:<sender-port>" with activation v/(1+v)
+ *    (saturating, in (0,1)); non-positive readings get a 0.1 floor
+ *    so the signal still registers.
+ *  - MSG_REQUEST with a string payload = "remember this": stored
+ *    as a chunk named by the payload text, activation 0.7.
+ *  - Anything else is absorbed: unknown traffic is not a handler
+ *    failure (the reactor counts nonzero returns as failures).
+ * Returns 0 on success, -1 only for a NULL message. */
+int working_memory_handle_message(const Message* msg);
 
 WorkingMemory* working_memory_module_state(void);
 Module* working_memory_module(void);

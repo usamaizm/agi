@@ -11,6 +11,8 @@
 #include "planning.h"
 #include "meta.h"
 #include "reactor.h"
+#include "sensors.h"
+#include "working_memory.h"
 #include <stdio.h>
 #include <time.h>
 #include <string.h>
@@ -55,6 +57,26 @@ static int init_phase_modules(void) {
     inference_init();
     planning_init();
     meta_init();
+
+    /* First real message path (issue #12): working_memory receives
+     * sensor readings over the port fabric instead of the registry's
+     * dummy_handler. Subscriptions are additive — a failure here is
+     * reported, not fatal, because direct-call paths still work. */
+    if (kernel_set_module_handler("working_memory", working_memory_handle_message) != 0) {
+        AGI_REPORT(AGI_ERR_STATE, "init: could not install working_memory message handler");
+    } else {
+        int wm_port = kernel_get_port("working_memory");
+        struct { const char* sensor; float threshold; } subs[] = {
+            { "port_queue_depth", 1.0f },
+            { "process_rss_kb", 1024.0f },
+        };
+        for (size_t i = 0; i < sizeof(subs) / sizeof(subs[0]); i++) {
+            int sid = sensor_id_by_name(subs[i].sensor);
+            if (sid < 0 || sensor_subscribe(sid, wm_port, subs[i].threshold) != AGI_OK) {
+                AGI_REPORT(AGI_ERR_STATE, "init: sensor subscription for working_memory failed");
+            }
+        }
+    }
     return 0;
 }
 

@@ -204,3 +204,37 @@ Module* working_memory_module(void) {
     }
     return &m;
 }
+
+int working_memory_handle_message(const Message* msg) {
+    if (!msg) return -1;
+    WorkingMemory* wm = working_memory_module_state();
+
+    if (msg->type == MSG_NOTIFY && msg->size >= sizeof(float)) {
+        float v;
+        memcpy(&v, msg->data, sizeof(v));
+        const char* from = "unknown";
+        PortManager* pm = get_port_manager();
+        if (pm && msg->from_port >= 0 && msg->from_port < MAX_PORTS &&
+            pm->ports[msg->from_port].name[0] != '\0') {
+            from = pm->ports[msg->from_port].name;
+        }
+        char chunk_name[WM_CHUNK_NAME_MAX];
+        snprintf(chunk_name, sizeof(chunk_name), "sensor:%s", from);
+        float activation = (v > 0.0f) ? v / (1.0f + v) : 0.1f;
+        wm_add_chunk(wm, chunk_name, activation);
+        return 0;
+    }
+
+    if (msg->type == MSG_REQUEST && msg->size > 0) {
+        char chunk_name[WM_CHUNK_NAME_MAX];
+        size_t n = msg->size < sizeof(chunk_name) - 1 ? msg->size : sizeof(chunk_name) - 1;
+        memcpy(chunk_name, msg->data, n);
+        chunk_name[n] = '\0';
+        if (chunk_name[0] != '\0') {
+            wm_add_chunk(wm, chunk_name, 0.7f);
+        }
+        return 0;
+    }
+
+    return 0;   /* absorbed: unknown traffic is not a handler failure */
+}

@@ -33,6 +33,10 @@ void kernel_run(void);
 int kernel_get_port(const char* module_name);
 long kernel_get_tick(void);
 void kernel_set_module_state(const char* name, void* state);
+/* Replace a registered module's message handler (default: the
+ * registry's dummy_handler). Returns 0 on success, -1 if the module
+ * is not registered. */
+int kernel_set_module_handler(const char* name, int (*handler)(const Message* msg));
 int kernel_module_count(void);
 const char* kernel_module_name(int index);
 

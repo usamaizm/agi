@@ -44,6 +44,7 @@ void sensors_run(void* state);
 void sensors_cleanup(void* state);
 
 agi_status sensor_register(const char* name, int type, SensorReadFn read_fn, void* ctx);
+int sensor_id_by_name(const char* name);   /* sensor id, or -1 if unknown */
 agi_status sensor_read(int id, float* value_out, long* timestamp_ms_out, float* precision_out);
 agi_status sensor_subscribe(int id, int port, float change_threshold);
 agi_status sensor_set_precision(int id, float precision);
