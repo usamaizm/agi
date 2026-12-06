@@ -21,11 +21,12 @@ static int save_semantic_result;
 static int ltm_init_result;
 static int ltm_save_result;
 static int ltm_init_calls;
+static int cognition_load_calls;
 static int load_calls[5];
 static int save_calls[8];
 
 Cognition *cognition_module_state(void) { return &cognition; }
-int cognition_load(Cognition *state, const char *path) { (void)state; (void)path; ++load_calls[0]; return 0; }
+int cognition_load(Cognition *state, const char *path) { (void)state; (void)path; ++cognition_load_calls; return 0; }
 int cognition_save(const Cognition *state, const char *path) { (void)state; (void)path; ++save_calls[0]; return 0; }
 KnowledgeState *knowledge_module_state(void) { return &knowledge; }
 MemoryState *memory_module_state(void) { return &memory; }
@@ -133,7 +134,7 @@ int main(void) {
            (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
             STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL | STATE_STORE_LTM));
     assert(ltm_init_calls == 1);
-    assert(load_calls[0] == 2 && load_calls[1] == 1 &&
+    assert(cognition_load_calls == 2 && load_calls[0] == 2 && load_calls[1] == 1 &&
            load_calls[2] == 1 && load_calls[3] == 1 && load_calls[4] == 1);
 
     load_memory_result = -1;
