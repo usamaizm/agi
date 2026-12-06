@@ -18,7 +18,7 @@ artificial general intelligence. Keep this page welcoming, accurate, and easy to
   <img src="https://img.shields.io/badge/Stage-Research%20Prototype-orange" alt="Research prototype">
 </p>
 
-[Explore the vision](VISION.md) · [Read the architecture](ARCHITECTURE.md) · [Get started](#quick-start) · [Contribute](CONTRIBUTING.md)
+[Explore the vision](VISION.md) · [Repository assessment](ASSESSMENT.md) · [Read the architecture](ARCHITECTURE.md) · [Get started](#quick-start) · [Contribute](CONTRIBUTING.md)
 
 </div>
 
@@ -40,6 +40,8 @@ It is both a **research commons** and an **experimental software project**:
 The project is intentionally exploratory. The ideas do not all fit together yet—and they do not have to. We want to discover which pieces genuinely interlock, which should remain independent, and which need to be replaced.
 
 ## Project status — research prototype
+
+See the [full repository assessment](ASSESSMENT.md) for the source-level audit, current integration gaps, CI scope, and prioritized engineering plan. The assessed baseline (2026-12-06) contains 712 tracked files, 637 C sources, 34 C headers, and 286 X-macro module registrations; these are inventory counts, not capability metrics.
 
 This repository is **not currently an AGI system**. It contains a C-based prototype, a tested knowledge-graph foundation, runtime and memory components, and a broader collection of experimental modules.
 
@@ -65,7 +67,8 @@ New visitors can follow this path:
 3. **Explore the research questions:** [Research program](docs/RESEARCH_PROGRAM.md)
 4. **Explore the mathematical inspirations:** [Mathematical and structural foundations](docs/MATHEMATICAL_FOUNDATIONS.md)
 5. **Understand the current evidence:** [System evaluation](EVALUATION.md)
-6. **Find a way to help:** [Contributing guide](CONTRIBUTING.md)
+6. **Read the full engineering assessment:** [Repository assessment](ASSESSMENT.md)
+7. **Find a way to help:** [Contributing guide](CONTRIBUTING.md)
 
 ## Research directions
 
@@ -154,6 +157,7 @@ For detailed build assumptions and limitations, see [Evaluation](EVALUATION.md) 
 
 | Path | What belongs here |
 |---|---|
+| ASSESSMENT.md | Source-level repository audit, current gaps, and prioritized next steps |
 | VISION.md | Founding purpose, principles, and north-star objective |
 | ARCHITECTURE.md | System boundaries, layering, and engineering invariants |
 | ROADMAP.md | Staged engineering milestones and open work |
