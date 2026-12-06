@@ -24,6 +24,27 @@ int main(void) {
     assert(item->access_count == 1);
     assert(memory_retrieve(&memory, NULL) == NULL);
 
+    /* Retrieval ranks all matches, preferring an exact match over a
+       longer substring match regardless of insertion order. */
+    assert(memory_store(&memory, "sky", MEMORY_STM, 0.1f));
+    MemoryItem* exact = memory_retrieve(&memory, "sky");
+    assert(exact != NULL && strcmp(exact->content, "sky") == 0);
+
+    /* A more important, durable matching memory outranks a weak one. */
+    memory_init(&memory);
+    assert(memory_store(&memory, "blue sky observed", MEMORY_STM, 0.1f));
+    assert(memory_store(&memory, "blue sky observed twice", MEMORY_LTM, 0.95f));
+    MemoryItem* ranked = memory_retrieve(&memory, "blue sky");
+    assert(ranked != NULL);
+    assert(strcmp(ranked->content, "blue sky observed twice") == 0);
+
+    memory_init(&memory);
+    assert(memory_store(&memory, "the sky is blue", MEMORY_STM, 0.8f));
+    item = memory_retrieve(&memory, "sky");
+    assert(item != NULL);
+    assert(strcmp(item->content, "the sky is blue") == 0);
+    assert(item->access_count == 1);
+
     /* Re-storing an existing item updates it rather than duplicating it. */
     memory_update_time(&memory, 42);
     assert(memory_store(&memory, "the sky is blue", MEMORY_LTM, 1.5f));
