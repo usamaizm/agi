@@ -149,7 +149,7 @@ void cognition_record_episodic(Cognition* c, const char* event, float significan
 void cognition_generate_counterfactuals(Cognition* c) {
     if (!c) return;
     CounterFactualState* cs = counter_factual_module_state();
-    if (!cs) return;
+    if (!cs || c->relation_count < 0 || c->relation_count > MAX_RELATIONS) return;
 
     for (int i = 0; i < c->relation_count && i < 3; i++) {
         if (strcmp(c->relations[i].type, "causal") == 0) {
@@ -410,7 +410,7 @@ void cognition_cycle(Cognition* c) {
 }
 
 float cognition_get_appreciation(Cognition* c) {
-    return c->appreciation;
+    return c ? c->appreciation : 0.0f;
 }
 
 void cognition_handle_user_feedback(Cognition* c, const char* input) {
@@ -425,6 +425,7 @@ void cognition_handle_user_feedback(Cognition* c, const char* input) {
 }
 
 const char* cognition_appreciation_message(Cognition* c) {
+    if (!c) return "No feedback recorded";
     if (c->appreciation > 0.8f) return "I am performing excellently!";
     if (c->appreciation > 0.6f) return "I am doing well.";
     if (c->appreciation > 0.4f) return "I am learning.";
@@ -433,6 +434,7 @@ const char* cognition_appreciation_message(Cognition* c) {
 }
 
 const char* cognition_get_goal(Cognition* c) {
+    if (!c) return "No active goal";
     for (int i = 0; i < c->goal_count; i++) {
         if (c->goals[i].active) return c->goals[i].goal_text;
     }
@@ -440,6 +442,7 @@ const char* cognition_get_goal(Cognition* c) {
 }
 
 const char* cognition_get_prediction(Cognition* c) {
+    if (!c) return "No prediction yet";
     return c->last_prediction[0] ? c->last_prediction : "No prediction yet";
 }
 
