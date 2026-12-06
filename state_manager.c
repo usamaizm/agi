@@ -5,12 +5,17 @@
 
 #include <stdio.h>
 #include <stddef.h>
+#include <errno.h>
 
-static int state_file_exists(const char *path) {
+/* 1 = readable file exists, 0 = absent, -1 = inaccessible/other error. */
+static int state_file_status(const char *path) {
+    errno = 0;
     FILE *file = fopen(path, "rb");
-    if (!file) return 0;
-    fclose(file);
-    return 1;
+    if (file) {
+        if (fclose(file) != 0) return -1;
+        return 1;
+    }
+    return errno == ENOENT ? 0 : -1;
 }
 
 static void report_reset(StatePersistenceReport *report) {
@@ -59,8 +64,14 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
 
     uint32_t failures = 0;
     for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); ++i) {
-        if (!state_file_exists(files[i].path)) {
+        int file_status = state_file_status(files[i].path);
+        if (file_status == 0) {
             if (report) report->missing_mask |= files[i].bit;
+            continue;
+        }
+        if (file_status < 0) {
+            failures |= files[i].bit;
+            if (report) report->failed_mask |= files[i].bit;
             continue;
         }
 
@@ -96,7 +107,8 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
 int state_manager_reload(AGIState *state, StatePersistenceReport *report) {
     if (!state || !state->knowledge) return -1;
     int result = state_manager_load(state, report);
-    if (state_file_exists("knowledge.dat")) {
+    int knowledge_file_status = state_file_status("knowledge.dat");
+    if (knowledge_file_status > 0) {
         if (knowledge_load(state->knowledge) == 0) {
             if (report) {
                 report->loaded_mask |= STATE_STORE_KNOWLEDGE;
@@ -106,6 +118,9 @@ int state_manager_reload(AGIState *state, StatePersistenceReport *report) {
             if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
             result = -1;
         }
+    } else if (knowledge_file_status < 0) {
+        if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
+        result = -1;
     }
     return result;
 }
