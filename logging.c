@@ -28,7 +28,7 @@ void logging_cleanup_module(void* state) {
 void logging_init(LoggingState* ls) {
     if (!ls) return;
     ls->min_level = LOG_DEBUG;
-    ls->output_target = stdout;
+    ls->output_target = stderr;   /* logs are diagnostics, not program output */
     ls->written_count = 0;
     ls->buffer_size = 4096;
 }
@@ -51,7 +51,7 @@ static const char* level_string(int level) {
 
 void logging_log(int level, const char* file, int line, const char* func, const char* fmt, ...) {
     if (level < g_logging_state.min_level) return;
-    if (!g_logging_state.output_target) g_logging_state.output_target = stdout;
+    if (!g_logging_state.output_target) g_logging_state.output_target = stderr;
 
     time_t now = time(NULL);
     struct tm* tm_info = localtime(&now);

@@ -72,6 +72,14 @@ agi_status timer_cancel(int timer_id) {
     return AGI_REPORT(AGI_ERR_NOT_FOUND, "timer_cancel: unknown timer id");
 }
 
+int timer_active_count(void) {
+    int count = 0;
+    for (int i = 0; i < TIMER_MAX; i++) {
+        if (state.timers[i].active) count++;
+    }
+    return count;
+}
+
 long timer_next_deadline_ms(void) {
     long now = clock_now_ms();
     long best = -1;

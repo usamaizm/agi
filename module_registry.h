@@ -414,4 +414,10 @@ int module_registry_init_by_name(const char* name);
  * (each one is reported to stderr). 0 means every module initialized. */
 int module_registry_init_all(void);
 
+/* 0 when the module's cleanup ran, -1 when the name is unknown. */
+int module_registry_cleanup_by_name(const char* name);
+/* Run every registered module's cleanup in reverse registration
+ * order. Returns the number of modules cleaned. */
+int module_registry_cleanup_all(void);
+
 #endif

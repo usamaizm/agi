@@ -53,6 +53,7 @@ agi_status timer_cancel(int timer_id);
 /* Milliseconds until the next deadline (>= 0), or -1 when no timers
  * are armed (the caller may then block indefinitely). */
 long timer_next_deadline_ms(void);
+int timer_active_count(void);   /* armed timers right now (diagnostics) */
 void timer_fire_due(void);
 
 TimerState* timer_module_state(void);

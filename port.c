@@ -1,4 +1,5 @@
 #include "port.h"
+#include "checked_alloc.h"
 
 #include <string.h>
 #include <time.h>
@@ -28,8 +29,21 @@ PortManager* get_port_manager(void) {
     return &global_port_manager;
 }
 
+static long monotonic_ns(void) {
+#ifdef _WIN32
+    LARGE_INTEGER freq, count;
+    QueryPerformanceFrequency(&freq);
+    QueryPerformanceCounter(&count);
+    return (long)(count.QuadPart * 1000000000LL / freq.QuadPart);
+#else
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long)ts.tv_sec * 1000000000L + (long)ts.tv_nsec;
+#endif
+}
+
 static WaitHandle* wait_handle_create(void) {
-    WaitHandle* handle = (WaitHandle*)calloc(1, sizeof(*handle));
+    WaitHandle* handle = (WaitHandle*)xcalloc(1, sizeof(*handle));
     if (!handle) return NULL;
 #ifdef _WIN32
     InitializeCriticalSection(&handle->mutex);
@@ -316,6 +330,7 @@ static int port_send_internal(PortManager* pm, int from_port, int to_port,
     WaitHandle* port_lock = (WaitHandle*)port->wait_handle;
     wait_handle_lock(port_lock);
     if (port->port_id != to_port || port->message_count >= MAX_MESSAGES) {
+        if (port->port_id == to_port) port->dropped++;   /* full queue: counted, not silent */
         wait_handle_unlock(port_lock);
         return -1;
     }
@@ -328,6 +343,7 @@ static int port_send_internal(PortManager* pm, int from_port, int to_port,
     message->type = type;
     message->timestamp = (long)time(NULL);
     message->user_data = user_data;
+    message->ts_ns = monotonic_ns();
     port->queue_tail = (port->queue_tail + 1) % MAX_MESSAGES;
     ++port->message_count;
 
@@ -426,6 +442,24 @@ int port_available(PortManager* pm, int port_id) {
     int count = port->port_id == port_id ? port->message_count : 0;
     wait_handle_unlock(lock);
     return count;
+}
+
+long port_dropped(PortManager* pm, int port_id) {
+    if (!pm || !pm->manager_lock_handle) return -1;
+    WaitHandle* manager_lock = (WaitHandle*)pm->manager_lock_handle;
+    wait_handle_lock(manager_lock);
+    if (!valid_port_locked(pm, port_id)) {
+        wait_handle_unlock(manager_lock);
+        return -1;
+    }
+    Port* port = &pm->ports[port_id];
+    wait_handle_unlock(manager_lock);
+
+    WaitHandle* lock = (WaitHandle*)port->wait_handle;
+    wait_handle_lock(lock);
+    long dropped = port->port_id == port_id ? port->dropped : -1;
+    wait_handle_unlock(lock);
+    return dropped;
 }
 
 void port_clear(PortManager* pm, int port_id) {

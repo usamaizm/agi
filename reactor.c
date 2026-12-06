@@ -1,6 +1,7 @@
 #include "reactor.h"
 #include "kernel.h"
 #include "timer.h"
+#include "logging.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -22,9 +23,10 @@ void reactor_run(void* state_ptr) {
 
 void reactor_cleanup(void* state_ptr) {
     (void)state_ptr;
-    /* Save-on-exit (issue #19) hooks in here once a module cleanup
-     * chain exists. Today module_cleanup has no registry-wide
-     * caller, so there is no chain to run — documented, not faked. */
+    /* The registry-wide cleanup chain exists since 2026-12-06
+     * (module_registry_cleanup_all, generated chains); main runs
+     * it at shutdown after save-on-exit. The reactor itself holds
+     * no persistent state to flush. */
 }
 
 void reactor_loop_n(long max_iterations) {
@@ -98,11 +100,11 @@ void reactor_note_handler_result(const char* module_name, int result) {
     if (e->restarts < state.max_restarts) {
         if (restart_hook) {
             restart_hook(e->name);   /* logical restart: re-run module init */
-            fprintf(stderr, "[REACTOR] restarted module '%s' after %d consecutive handler failures\n",
-                    e->name, threshold);
+            LOG(LOG_WARN, "reactor restarted module '%s' after %d consecutive handler failures",
+                e->name, threshold);
         } else {
-            fprintf(stderr, "[REACTOR] module '%s' hit failure threshold; no restart hook installed\n",
-                    e->name);
+            LOG(LOG_WARN, "reactor: module '%s' hit failure threshold; no restart hook installed",
+                e->name);
         }
         e->restarts++;
         state.restarts_total++;
@@ -112,7 +114,7 @@ void reactor_note_handler_result(const char* module_name, int result) {
         char notice[64];
         snprintf(notice, sizeof(notice), "reactor: module disabled: %s", e->name);
         kernel_broadcast(-1, notice, strlen(notice) + 1);
-        fprintf(stderr, "[REACTOR] disabled module '%s' after %d restarts\n", e->name, e->restarts);
+        LOG(LOG_ERROR, "reactor disabled module '%s' after %d restarts", e->name, e->restarts);
         e->disabled = 1;
         state.escalations_total++;
     }
