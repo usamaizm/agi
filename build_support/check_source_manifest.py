@@ -1,7 +1,16 @@
 #!/usr/bin/env python3
-"""Verify POSIX and Windows manifests enumerate every root-level C source once."""
+"""Verify POSIX and Windows manifests enumerate every root-level C source once.
+
+Also verifies the generated module-registry chains
+(module_registry_chains.inc) are fresh against x_macros.h, so a stale
+chain fails the build instead of silently unwiring a module at
+runtime (issues #10/#16).
+"""
 from pathlib import Path
 import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import gen_registry_chains
 
 root = Path(__file__).resolve().parent.parent
 support = root / "build_support"
@@ -31,6 +40,10 @@ if len(make_sources) != len(set(make_sources)):
     errors.append("Duplicate source entries in manifest.")
 if len(windows_sources) != len(set(windows_sources)):
     errors.append("Duplicate source entries in Windows manifest.")
+
+chain_error = gen_registry_chains.check()
+if chain_error:
+    errors.append(chain_error)
 
 if errors:
     for error in errors:
