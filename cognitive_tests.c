@@ -4,6 +4,7 @@
 #include "episodic_memory.h"
 #include "counter_factual.h"
 #include "curiosity.h"
+#include "cognition.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -481,6 +482,34 @@ static int test_edge_empty_inputs(void) {
     return 0;
 }
 
+
+static int test_prediction_outcome_scoring(void) {
+    Cognition c;
+    memset(&c, 0, sizeof(c));
+    cognition_init(&c);
+    cognition_init(NULL);
+    if (cognition_get_accuracy(&c) >= 0.0f) return 1;
+
+    strcpy(c.last_prediction, "If rain then wet");
+    c.prediction_pending = true;
+    cognition_record_prediction_outcome(&c, "If rain then wet", true);
+    if (c.prediction_pending || c.predictions_scored != 1 ||
+        c.predictions_correct != 1 || cognition_get_accuracy(&c) != 1.0f) return 2;
+
+    /* A prediction cannot be scored twice. */
+    cognition_record_prediction_outcome(&c, "If rain then wet", true);
+    if (c.predictions_scored != 1) return 3;
+
+    strcpy(c.last_prediction, "If snow then cold");
+    c.prediction_pending = true;
+    cognition_record_prediction_outcome(&c, "If snow then cold", false);
+    if (c.prediction_pending || c.predictions_scored != 2 ||
+        c.predictions_correct != 1 ||
+        fabsf(cognition_get_accuracy(&c) - 0.5f) > 0.0001f) return 4;
+
+    return 0;
+}
+
 static int tests_registered = 0;
 
 int cognitive_tests_register_all(void) {
@@ -516,6 +545,7 @@ int cognitive_tests_register_all(void) {
     test_register(ts, "curiosity_update_reward", test_curiosity_update_reward);
     test_register(ts, "curiosity_learned_tick", test_curiosity_learned_tick);
     test_register(ts, "edge_cases_null_inputs", test_edge_empty_inputs);
+    test_register(ts, "prediction_outcome_scoring", test_prediction_outcome_scoring);
 
     return 0;
 }
