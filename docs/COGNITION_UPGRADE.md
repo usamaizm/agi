@@ -384,6 +384,6 @@ The following corrections are implemented in `upgrade/cognitive-core-foundations
 
 - The goal and plan tables still contain a small hardcoded starter objective and a static two-step plan. They need goal lifecycle, success criteria, dependency tracking, plan execution, and explicit completion/failure feedback.
 - Prediction scoring currently supports one pending prediction at a time and has no persistent provenance or evaluation horizon. A multi-prediction registry with source independence and calibrated scoring is still required.
-- The cognition singleton, `-a` local instance, and `think.c` state ownership still need to be unified; this branch changes the observation lifecycle but does not solve all instance duplication.
+- The interactive, `-a`, and `think.c` paths now share the canonical cognition singleton, with a regression test for the think path. The separate legacy `AGICore` belief/drive model is still not unified with `Cognition`.
 - The theory-of-mind module needs evidence-backed belief updates before it is reconnected to cognition.
 - Self-improvement remains a design goal, not an enabled runtime capability. It must operate on isolated candidate versions, run reproducible benchmarks and safety tests, and support rollback before any candidate can replace live code.
