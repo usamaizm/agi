@@ -14,16 +14,24 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <limits.h>
 #include <time.h>
 
 static Cognition cognition_state = {0};
 
 void cognition_init(void* state) {
     Cognition* c = (Cognition*)state;
+    if (!c) return;
+    Cognition* c = (Cognition*)state;
     memset(c, 0, sizeof(Cognition));
     c->curiosity_level = 0.5f;
     c->learning_rate = 0.1f;
-    c->prediction_accuracy = 0.5f;
+    c->prediction_accuracy = -1.0f;
+    c->predictions_scored = 0;
+    c->predictions_correct = 0;
+    c->prediction_pending = false;
+    c->perceptions = 0;
+    c->observation_pending = false;
     c->appreciation = 0.5f;
     c->cycles = 0;
 }
@@ -57,7 +65,6 @@ static void add_relation(Cognition* c, const char* from, const char* to, float s
     }
     for (int i = 0; i < c->relation_count; i++) {
         if (strcmp(c->relations[i].from, from) == 0 && strcmp(c->relations[i].to, to) == 0) {
-            c->relations[i].strength = fminf(1.0f, c->relations[i].strength + 0.1f);
             c->relations[i].observed++;
             return;
         }
@@ -74,7 +81,6 @@ static void add_hypothesis(Cognition* c, const char* hyp, float conf) {
     if (c->hypo_count >= MAX_HYPOS) return;
     for (int i = 0; i < c->hypo_count; i++) {
         if (strcmp(c->hypotheses[i].hypothesis, hyp) == 0) {
-            c->hypotheses[i].confidence = fminf(1.0f, c->hypotheses[i].confidence + 0.1f);
             return;
         }
     }
@@ -88,7 +94,7 @@ static void add_hypothesis(Cognition* c, const char* hyp, float conf) {
 }
 
 void cognition_process_with_attention(Cognition* c, const char* input) {
-    if (!input) return;
+    if (!c || !input) return;
     AttentionState* attn = attention_module_state();
     if (!attn) return;
 
@@ -119,6 +125,7 @@ void cognition_process_with_attention(Cognition* c, const char* input) {
 }
 
 void cognition_update_working_memory(Cognition* c) {
+    if (!c) return;
     WorkingMemory* wm = working_memory_module_state();
     if (!wm) return;
 
@@ -141,6 +148,7 @@ void cognition_record_episodic(Cognition* c, const char* event, float significan
 }
 
 void cognition_generate_counterfactuals(Cognition* c) {
+    if (!c) return;
     CounterFactualState* cs = counter_factual_module_state();
     if (!cs) return;
 
@@ -155,29 +163,27 @@ void cognition_generate_counterfactuals(Cognition* c) {
 }
 
 void cognition_drive_curiosity(Cognition* c) {
+    if (!c) return;
     curiosity_state* cs = curiosity_get();
     if (!cs) return;
 
-    c->curiosity_level = cs->drive_level;
-
+    c->curiosity_level = fminf(1.0f, fmaxf(0.0f, cs->drive_level));
     if (c->cycles % 3 == 0 && cs->known_count > 0) {
-        int ucb_idx = curiosity_select_ucb(cs);
-        if (ucb_idx >= 0 && ucb_idx < cs->known_count) {
-            float info_gain = curiosity_compute_info_gain(cs, cs->known[ucb_idx].word);
-            c->curiosity_level = fminf(1.0f, c->curiosity_level + info_gain * 0.1f);
-        }
-    }
-
-    if (cs->drive_level > 0.6f && c->concept_count > 0) {
-        int idx = rand() % c->concept_count;
-        if (curiosity_should_explore(c->concepts[idx].name)) {
-            c->learning_rate = fminf(1.0f, c->learning_rate + 0.02f);
+        int idx = curiosity_select_ucb(cs);
+        if (idx >= 0 && idx < cs->known_count) {
+            float gain = curiosity_compute_info_gain(cs, cs->known[idx].word);
+            if (isfinite(gain) && gain > 0.0f)
+                c->curiosity_level = fminf(1.0f, c->curiosity_level + gain * 0.1f);
         }
     }
 }
 
 void cognition_perceive(Cognition* c, const char* input) {
+    if (!c || !input) return;
+    clock_t t_start = clock();
     safe_strcpy(c->last_observation, input, sizeof(c->last_observation));
+    if (c->perceptions < INT_MAX) ++c->perceptions;
+    c->observation_pending = true;
 
     cognition_process_with_attention(c, input);
 
