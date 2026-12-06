@@ -1,6 +1,6 @@
 # Cognition upgrade design — a thinking system for agi
 
-**Status:** design document, drafted 2026-12-05 at the maintainer's direction ("the cognition module needs to be heavily upgraded"). Design only — no code changes. Base: `origin/main` @ `f335dcf`. Every current-code claim cites the file it was verified in; every research claim cites a source URL.
+**Status:** design document, drafted 2026-12-05 at the maintainer's direction ("the cognition module needs to be heavily upgraded"). Design only — no code changes. Baseline: the historical design snapshot is superseded for implementation status by `main` @ `3eda5f3ae66d18f8c02b7dc481845cd139c4e44a` (2026-12-06). This remains a design proposal, not shipped behavior. See [ASSESSMENT.md](../ASSESSMENT.md) and [SYSTEM_MAP.md](../SYSTEM_MAP.md) for current implementation facts; recheck source claims and line references before relying on them. Every current-code claim cites the file it was verified in; every research claim cites a source URL.
 
 **Vision constraints (maintainer, 2026-12-05):** a cellular, evolving, self-improving system; values: based on truth, neutral, empathetic, sympathetic, responsive, active — "a good being." The repo's own boundary rule applies throughout (`AGENTS.md`): do not call behavior learning, autonomy, or self-improvement without measurable evidence. This design therefore ships its measurement harness *with* the mechanisms, not after them.
 
