@@ -7,7 +7,7 @@ TARGET := agi
 include build_support/sources.mk
 SOURCES := $(AGI_SOURCES)
 HEADERS := $(wildcard *.h)
-TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path
+TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc
 TEST_SMOKE_BIN := tests/test_smoke
 
 .PHONY: all test clean check-source-manifest
@@ -33,6 +33,7 @@ test: check-source-manifest $(TEST_BINS) $(TEST_SMOKE_BIN)
 	./tests/test_metacognition
 	./tests/test_sensors
 	./tests/test_message_path
+	./tests/test_checked_alloc
 	./$(TEST_SMOKE_BIN)
 
 tests/test_knowledge_graph: tests/test_knowledge_graph.c knowledge_graph.c knowledge_graph.h
@@ -41,8 +42,8 @@ tests/test_knowledge_graph: tests/test_knowledge_graph.c knowledge_graph.c knowl
 tests/test_runtime: tests/test_runtime.c port.c port.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_runtime.c port.c -o $@ $(LDLIBS)
 
-tests/test_kernel: tests/test_kernel.c kernel.c reactor.c timer.c clock.c module.c context.c port.c router.c kernel.h reactor.h timer.h clock.h module.h context.h port.h router.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_kernel.c kernel.c reactor.c timer.c clock.c module.c context.c port.c router.c -o $@ $(LDLIBS)
+tests/test_kernel: tests/test_kernel.c kernel.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c kernel.h reactor.h timer.h clock.h module.h context.h port.h router.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_kernel.c kernel.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c -o $@ $(LDLIBS)
 
 tests/test_memory: tests/test_memory.c memory.c memory.h module.c module.h context.c context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_memory.c memory.c module.c context.c -o $@ $(LDLIBS)
@@ -68,8 +69,8 @@ tests/test_accumulators: tests/test_accumulators.c accumulators.c clock.c port.c
 tests/test_codegen: tests/test_codegen.c code_generation.c accumulators.c arch.c clock.c port.c module.c context.c code_generation.h accumulators.h arch.h clock.h port.h module.h context.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_codegen.c code_generation.c accumulators.c arch.c clock.c port.c module.c context.c -o $@ $(LDLIBS)
 
-tests/test_reactor: tests/test_reactor.c reactor.c kernel.c timer.c clock.c port.c module.c context.c router.c reactor.h kernel.h timer.h clock.h port.h module.h context.h error.h router.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_reactor.c reactor.c kernel.c timer.c clock.c port.c module.c context.c router.c -o $@ $(LDLIBS)
+tests/test_reactor: tests/test_reactor.c reactor.c kernel.c logging.c timer.c clock.c port.c module.c context.c router.c reactor.h kernel.h timer.h clock.h port.h module.h context.h error.h router.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_reactor.c reactor.c kernel.c logging.c timer.c clock.c port.c module.c context.c router.c -o $@ $(LDLIBS)
 
 tests/test_router: tests/test_router.c router.c module.c context.c router.h module.h context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_router.c router.c module.c context.c -o $@ $(LDLIBS)
@@ -80,8 +81,11 @@ tests/test_metacognition: tests/test_metacognition.c metacognition.c calibration
 tests/test_sensors: tests/test_sensors.c sensors.c sense.c clock.c port.c module.c context.c sensors.h sensor.h sense.h clock.h port.h module.h context.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_sensors.c sensors.c sense.c clock.c port.c module.c context.c -o $@ $(LDLIBS)
 
-tests/test_message_path: tests/test_message_path.c kernel.c reactor.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c kernel.h reactor.h timer.h clock.h module.h context.h port.h sensors.h sensor.h sense.h working_memory.h error.h router.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_message_path.c kernel.c reactor.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c -o $@ $(LDLIBS)
+tests/test_message_path: tests/test_message_path.c kernel.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c kernel.h reactor.h timer.h clock.h module.h context.h port.h sensors.h sensor.h sense.h working_memory.h error.h router.h checked_alloc.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_message_path.c kernel.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c -o $@ $(LDLIBS)
+
+tests/test_checked_alloc: tests/test_checked_alloc.c checked_alloc.h error.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_checked_alloc.c -o $@
 
 $(TEST_SMOKE_BIN): tests/test_smoke.c | $(TARGET)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_smoke.c -o $@

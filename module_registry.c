@@ -462,3 +462,17 @@ int module_registry_init_all(void) {
     return failures;
 }
 
+int module_registry_cleanup_all(void) {
+    int cleaned = 0;
+    int count = kernel_module_count();
+    /* Reverse registration order: teardown opposite of setup. */
+    for (int i = count - 1; i >= 0; i--) {
+        const char* mname = kernel_module_name(i);
+        if (!mname) continue;
+        if (module_registry_cleanup_by_name(mname) == 0) {
+            cleaned++;
+        }
+    }
+    return cleaned;
+}
+

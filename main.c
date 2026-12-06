@@ -28,6 +28,8 @@
 #include "test.h"
 #include "persistence.h"
 #include "theory_of_mind.h"
+#include "long_term_memory.h"
+#include "module_registry.h"
 #include "autonomous.h"
 
 #ifdef _WIN32
@@ -38,6 +40,27 @@
 
 static volatile sig_atomic_t running = 1;
 static AGICore core;
+
+/* Save every wired store. Used by the interactive "save" command
+ * and by save-on-exit at shutdown (issue #19). semantic_web saves
+ * on mutation already; the kg_* graph save is tracked separately
+ * (draft PR #34). Returns 0 when every store saved. */
+static int save_all_stores(void) {
+    int knowledge_result = knowledge_save(knowledge_module_state());
+    int memory_result = memory_save(memory_module_state(), NULL);
+    int wm_result = wm_save(working_memory_module_state(), NULL);
+    int episodic_result = episodic_save(episodic_memory_module_state(), NULL);
+    int counter_factual_result = counter_factual_save(counter_factual_module_state(), NULL);
+    int ltm_result = (ltm_save() == AGI_OK) ? 0 : -1;
+    if (knowledge_result == 0 && memory_result == 0 && wm_result == 0 &&
+        episodic_result == 0 && counter_factual_result == 0 && ltm_result == 0) {
+        return 0;
+    }
+    fprintf(stderr, "[AGI] Save incomplete (knowledge=%d memory=%d working=%d episodic=%d counterfactual=%d ltm=%d).\n",
+            knowledge_result, memory_result, wm_result, episodic_result,
+            counter_factual_result, ltm_result);
+    return -1;
+}
 
 void sigint_handler(int sig) {
     (void)sig;
@@ -278,16 +301,8 @@ static void run_interactive(void) {
             }
 
             if (strcmp(io->input, "save") == 0) {
-                int knowledge_result = knowledge_save(knowledge_module_state());
-                int memory_result = memory_save(memory_module_state(), NULL);
-                int wm_result = wm_save(working_memory_module_state(), NULL);
-                int episodic_result = episodic_save(episodic_memory_module_state(), NULL);
-                int counter_factual_result = counter_factual_save(counter_factual_module_state(), NULL);
-                if (knowledge_result == 0 && memory_result == 0 && wm_result == 0 && episodic_result == 0 && counter_factual_result == 0) {
+                if (save_all_stores() == 0) {
                     printf("[AGI] Cognitive state saved.\n");
-                } else {
-                    fprintf(stderr, "[AGI] Save incomplete (knowledge=%d memory=%d working=%d episodic=%d counterfactual=%d).\n",
-                            knowledge_result, memory_result, wm_result, episodic_result, counter_factual_result);
                 }
                 continue;
             }
@@ -472,6 +487,13 @@ int main(int argc, char* argv[]) {
     }
 
     printf("\n[Kernel] Shutting down...\n");
+    /* Save-on-exit + registry-wide cleanup (issue #19). Note: -a
+     * mode returns through agi_entry_point above and does not pass
+     * through here. */
+    if (save_all_stores() == 0) {
+        printf("[Kernel] State saved.\n");
+    }
+    printf("[Kernel] Cleaned up %d modules.\n", module_registry_cleanup_all());
     printf("[Kernel] Done.\n");
     return 0;
 }

@@ -2,6 +2,7 @@
 #include "init.h"
 #include "reactor.h"
 #include "router.h"
+#include "logging.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -146,8 +147,8 @@ static void kernel_router_hook(int from_port, int to_port, MessageType type) {
         stats.router_allowed++;
     } else if (verdict == 0) {
         stats.router_denied++;
-        fprintf(stderr, "[Router] denied send %s -> %s (%s); delivered anyway during migration\n",
-                source, target, message_type_name(type));
+        LOG(LOG_WARN, "router denied send %s -> %s (%s); delivered anyway during migration",
+            source, target, message_type_name(type));
     } else {
         stats.router_undeclared++;
     }

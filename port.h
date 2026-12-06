@@ -26,8 +26,9 @@ typedef struct {
     int from_port;
     int to_port;
     MessageType type;
-    long timestamp;
+    long timestamp;   /* wall-clock seconds (time(NULL)); legacy */
     uintptr_t user_data;
+    long ts_ns;       /* monotonic nanoseconds at enqueue; for latency measurement */
 } Message;
 
 typedef struct Port Port;
@@ -40,6 +41,7 @@ struct Port {
     int message_count;
     void* wait_handle;
     int has_waiters;
+    long dropped;   /* sends refused because the queue was full */
 };
 
 /* Optional observer invoked after every successful enqueue on this
@@ -69,6 +71,7 @@ int port_broadcast(PortManager* pm, int from_port, const void* data, size_t size
 int port_receive(PortManager* pm, int port, Message* msg);
 int port_peek(PortManager* pm, int port, Message* msg);
 int port_available(PortManager* pm, int port);
+long port_dropped(PortManager* pm, int port);   /* full-queue refusals; -1 if bad port */
 void port_clear(PortManager* pm, int port);
 int port_wait(PortManager* pm, int port, Message* msg, long timeout_ms);
 void port_notify(PortManager* pm, int port);
