@@ -78,13 +78,16 @@ the build fails loudly, by design.
   `dummy_handler`; there are 0 production senders; the reward buffer has 0
   readers. Real coupling is direct calls on `*_module_state()` singletons.
   Do not look for message flows that don't exist.
-- **Three Cognition instances** (singleton, `agi.c` stack-local, `think.c`
-  private) plus `AGICore`. `-i` and `-a` learn into different brains;
-  satellites are shared. Every `-i` chat line is perceived **twice**
-  (`main.c` + inside `cognition_cycle`).
-- **`save` covers 5 of 11 stores; cognition is never persisted;** no
-  save-on-exit. `make clean` deletes `state.kb` (never written) but not
-  `semantic_web.dat` (written constantly).
+- **Cognition ownership is canonicalized:** the runtime, `-i`, `-a`,
+  and `think` use `cognition_module_state()`. Do not add local or static
+  shadow `Cognition` objects or reinitialize the singleton from an entry
+  point. `AGICore` remains a separate legacy beliefs/drives structure.
+  Every `-i` chat line is still perceived **twice** until the cognition
+  lifecycle fix is merged.
+- **Application persistence is coordinated by `state_manager.c`:** startup,
+  explicit `save`/`load`, and shutdown must use `state_manager_load()` /
+  `state_manager_save()`. The coordinator covers six stores but is not a
+  cross-store transaction; cognition state is not yet serialized.
 - **Singular/plural pairs:** 52 `X.c`/`Xs.c` pairs, no reliable
   instance/collection split. `port` is the real transport, `ports` is a
   stub; `module` is core infrastructure, `modules` is a registry module.
