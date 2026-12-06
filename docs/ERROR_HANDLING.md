@@ -1,7 +1,7 @@
 # Error handling convention
 
 Status: tranche 1 (2026-12-05). Applies to the supported core (the interactive
-microkernel entry point and the tested knowledge-graph core). Experimental
+kernel entry point and the tested knowledge-graph core). Experimental
 modules adopt it as they are touched; see "Rollout" below.
 
 ## The one status type
@@ -55,7 +55,7 @@ Rules:
 
 Older APIs return `int` with `0` = success and `-1` = failure
 (`knowledge_save`/`knowledge_load`, `memory_save`/`memory_load`, the `kg_*`
-core, `port_*`, `microkernel_*`). They map onto the convention as
+core, `port_*`, `kernel_*`). They map onto the convention as
 `0` → `AGI_OK`, `-1` → "some error". They are conformant enough to keep for
 now and migrate to `agi_status` when next touched; new code must use
 `agi_status`. A few APIs document richer int semantics (`kg_load` returns
@@ -98,6 +98,9 @@ invisible.
   no initializer and no state lookup (`complaints`, `health`,
   `working_memory`, `counterfactual`, `theory_of_mind`, `autonomous`) —
   each init function gets read and verified before it runs for the first
-  time.
+  time. **Done 2026-12-06** (generated registry chains; all six init
+  functions were read and verified safe first). Adoption at
+  2026-12-06: 16 files use `agi_status`, 13 use `AGI_REPORT` — the
+  legacy-API migration (issue #10) is mostly still owed.
 - Tranche 3: sweep the remaining modules as they are fleshed out — every
   module that gains real behavior adopts the convention in the same change.
