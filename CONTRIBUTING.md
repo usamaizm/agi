@@ -8,11 +8,12 @@ The goal is not to force every idea into one architecture. The goal is to preser
 
 Start with:
 
-1. [Project vision](VISION.md)
-2. [Architecture](ARCHITECTURE.md)
-3. [Research program](docs/RESEARCH_PROGRAM.md)
-4. [Evaluation and current limitations](EVALUATION.md)
-5. [Agent collaboration protocol](docs/AGENT_COLLABORATION.md)
+1. [Repository assessment](ASSESSMENT.md)
+2. [Project vision](VISION.md)
+3. [Architecture](ARCHITECTURE.md)
+4. [Research program](docs/RESEARCH_PROGRAM.md)
+5. [Evaluation and current limitations](EVALUATION.md)
+6. [Agent collaboration protocol](docs/AGENT_COLLABORATION.md)
 
 Check open issues and pull requests before starting substantial work. The repository is a mosaic of ongoing ideas; extending an existing thread is often better than creating a duplicate.
 

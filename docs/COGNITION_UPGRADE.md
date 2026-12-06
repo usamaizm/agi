@@ -1,6 +1,6 @@
 # Cognition upgrade design — a thinking system for agi
 
-**Status:** design document, drafted 2026-12-05 at the maintainer's direction ("the cognition module needs to be heavily upgraded"). Design only — no code changes. Base: `origin/main` @ `f335dcf`. Every current-code claim cites the file it was verified in; every research claim cites a source URL.
+**Status:** design document, drafted 2026-12-05 at the maintainer's direction ("the cognition module needs to be heavily upgraded"). Design only — no code changes. Baseline: the historical design snapshot is superseded for implementation status by `main` @ `3eda5f3ae66d18f8c02b7dc481845cd139c4e44a` (2026-12-06). This remains a design proposal, not shipped behavior. See [ASSESSMENT.md](../ASSESSMENT.md) and [SYSTEM_MAP.md](../SYSTEM_MAP.md) for current implementation facts; recheck source claims and line references before relying on them. Every current-code claim cites the file it was verified in; every research claim cites a source URL.
 
 **Vision constraints (maintainer, 2026-12-05):** a cellular, evolving, self-improving system; values: based on truth, neutral, empathetic, sympathetic, responsive, active — "a good being." The repo's own boundary rule applies throughout (`AGENTS.md`): do not call behavior learning, autonomy, or self-improvement without measurable evidence. This design therefore ships its measurement harness *with* the mechanisms, not after them.
 
@@ -322,7 +322,7 @@ Sequencing constraints: the nervous-system migration runs **handlers/senders →
 2. **Confidence semantics:** is `confidence` a probability (calibration-scored, Brier) or a strength (activation-like)? This design assumes probability for beliefs/predictions and strength for associative links — two different numbers on the same triple. Acceptable, or unify?
 3. **Focus capacity:** hard 4 (Cowan) or tunable to 7 with rehearsal (Miller)? Who may tune it — config only, or runtime-adaptable by load?
 4. **Deliberation budget:** fixed step budget for the slow path, or scaled by affect/arousal and conflict level? What happens on budget exhaustion mid-substate — best-so-far answer, abstain, or ask?
-5. **Broadcast scope:** does the global-workspace broadcast go to all 280 modules or only cognitive subscribers? (Nervous-system open question 11.)
+5. **Broadcast scope:** does the global-workspace broadcast go to all 286 modules or only cognitive subscribers? (Nervous-system open question 11.)
 6. **Retraction policy:** when a taught fact is contradicted by perception, which wins by default — and may the system ever retract a *taught* triple without asking the user? (Truth-grounding vs the user's authority over their own teaching.)
 7. **Empathy boundaries:** the maintainer wants empathy/sympathy as values. Where is the line between perspective-taking (reporting a simulated appraisal with uncertainty) and the system claiming feelings of its own? This design never lets simulated affect merge into own affect state — is that the right line?
 8. **Affect in decisions:** may `affect_value` ever override `expected_value` in operator selection (somatic-marker style), or only break ties? Logged either way — but which?

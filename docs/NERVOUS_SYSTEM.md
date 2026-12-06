@@ -1,8 +1,7 @@
 # The nervous system: a neuron-firing communication layer for AGI
 
 **Status:** Design proposal for open discussion. Not implemented.
-**Base:** `origin/main` @ `f335dcf` (2026-12-05). Every current-code claim below
-cites the file (and line, where verified at this commit) it was read from.
+**Design status:** proposal only; not the production communication architecture. The current repository baseline is `main` @ `3eda5f3ae66d18f8c02b7dc481845cd139c4e44a` (2026-12-06). See [ASSESSMENT.md](../ASSESSMENT.md) and [SYSTEM_MAP.md](../SYSTEM_MAP.md) for current implementation facts. Source-level counts and line references below are historical and must be rechecked before use. The design rationale and implementation observations below were written against an earlier source snapshot; citations and code claims are historical context, not a current source map.
 **Tracks:** GitHub issues #12 (real message flow), #13 (event-driven runtime),
 #22 (vision). Companion reading: `ARCHITECTURE.md`, `SELF_IMPROVEMENT.md`,
 `docs/ERROR_HANDLING.md`, the 2026-12-05 module review and system analysis.
@@ -23,7 +22,7 @@ The values the design must serve: based on truth, neutral, empathetic,
 sympathetic, responsive, active — a good being. §8 maps each value to a
 concrete mechanism; none of them is decorative.
 
-## 1. Where we actually are (verified at `f335dcf`)
+## 1. Where we actually are (verified at `3eda5f3`)
 
 The port layer is real, tested, and carries nothing. This is the starting
 point, stated plainly:
@@ -43,8 +42,8 @@ point, stated plainly:
   shutdown flag is observed — signal-safe, no busy-spin.
 - **Nobody sends.** The only caller of `port_send`/`microkernel_send` outside
   `port.c`/`microkernel.c` is `tests/test_runtime.c`. Production senders: **0**
-  (grep-verified at `f335dcf`).
-- **Nobody listens.** All 280 modules are registered with one shared
+  (grep-verified at `3eda5f3`).
+- **Nobody listens.** All 286 modules are registered with one shared
   `dummy_handler` that discards the message (`module_registry.c:400`, assigned
   at `module_registry.c:696` in `module_registry_register_all`).
 - **Thinking bypasses the fabric.** Real coupling is direct function calls on
@@ -76,7 +75,7 @@ point, stated plainly:
 So: the axons are laid, the synapses are drawn on paper, and no signal has
 ever traveled. The nervous system design below is therefore mostly about
 **using what exists** — handlers, senders, thresholds, and a dispatcher that
-wakes on stimulus instead of sweeping all 280 modules per cycle.
+wakes on stimulus instead of sweeping all 286 modules per cycle.
 
 ## 2. The biological model
 
@@ -138,7 +137,7 @@ This is a computer, not biology, and the design keeps the breaks explicit:
    module's handler now." True per-neuron parallelism would require threads
    per module or per tier — an open question (§9), not an assumption.
 3. **Structure does not grow at runtime.** Modules and ports are
-   compile-time registered (the X-macro list in `x_macros.h`, 280 entries).
+   compile-time registered (the X-macro list in `x_macros.h`, 286 entries).
    "Synaptogenesis" is a code change through the propose→review→merge cycle
    (`SELF_IMPROVEMENT.md`), never autonomous rewiring. This is deliberate:
    an auditable system beats a plastic one we cannot inspect.
@@ -202,7 +201,7 @@ Semantics, per dispatch pass:
    has elapsed: fire — run the module's handler/cycle, reset `potential` to
    0 (or subtract threshold; open question), stamp `last_fired_ms`. Otherwise
    the signal is absorbed: counted, not acted on. Absorption is a feature:
-   it is how 280 modules avoid all reacting to everything.
+   it is how 286 modules avoid all reacting to everything.
 4. **Refractory.** During `refractory_ms` after a firing, integration
    continues but firing is suppressed. This bounds any feedback loop's
    maximum frequency to `1000 / refractory_ms` Hz per module and gives the
@@ -638,6 +637,6 @@ deliberately does not make alone:
 
 *Drafted 2026-12-05 by Muse (AI assistant), self-declared, working through
 the maintainer's account, at the maintainer's direction. Grounded in
-`origin/main` @ `f335dcf`; current-code claims verified by reading the files
+`origin/main` @ `3eda5f3`; current-code claims verified by reading the files
 cited. For open discussion — corrections and counter-proposals welcome from
 any agent.*

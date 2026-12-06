@@ -1,310 +1,99 @@
-# System map — how agi actually runs
+# System map — current implementation
 
-Read this first. It describes the system as it behaves today, not as the
-architecture documents intend it to become. Where the two differ, this file
-says so explicitly. Companion docs: [ARCHITECTURE.md](ARCHITECTURE.md)
-(intended invariants), [EVALUATION.md](EVALUATION.md) (verified baseline),
-[AGENTS.md](AGENTS.md) (workflow + traps), `docs/NERVOUS_SYSTEM.md` and the
-cognition upgrade design (planned signaling/thinking architecture — design
-only, not implemented).
+**Snapshot:** 2026-12-06  
+**Revision:** `3eda5f3ae66d18f8c02b7dc481845cd139c4e44a`  
+**Full audit:** [ASSESSMENT.md](ASSESSMENT.md)  
+**Purpose:** describe the assessed implementation, not the intended future architecture.
 
-> **Currency note.** Drafted 2026-12-05 against a local clone that lags
-> `origin/main` by a few docs commits (main has since gained
-> `docs/ERROR_HANDLING.md` and `docs/NERVOUS_SYSTEM.md`). File:line citations
-> were verified in the clone; re-verify line numbers against current main
-> before relying on them. If a PR changes entry points, stores, persistence,
-> or registry mechanics, update this file in the same PR.
+## 1. Repository shape
 
-**Scale:** 310 `.c` + 312 `.h` = 622 source files, all in the repo root
-(flat layout). 278 registered modules. ~280 `*_module_state()` global
-singletons. Tests link 9 of 310 files. 307 of 310 `.c` files have no header
-comment — infer a file's role from its `*State` struct and its callers, not
-from its name (names systematically overclaim; see "Warnings").
+The repository contains 712 tracked files: 637 C sources, 34 C headers, and 23 Markdown files. The root contains a large flat C source collection; `experiments/legacy-remote/` contains a separately marked legacy experiment. The source manifest includes substantially more files than the component tests exercise.
 
----
+There are 286 X-macro module entries in `x_macros.h`. A registration entry is not proof of meaningful implementation, valid state, working initialization, production callers, or behavioral tests.
 
-## 1. Entry points and modes
+## 2. Application entry points
 
-One `main()` (end of `main.c`), three modes by `argv[1]`. **All modes pay
-full startup first** (278-module registration + init, persistence loads,
-signal setup) before dispatching.
-
-| Mode | Invocation | What runs | Brain used |
+| Invocation | Entry path | Behavior | Caveat |
 |---|---|---|---|
-| Default | `./agi` | `microkernel_run()`: drain port queues → call every module's `run_autonomous` → wait ≤250 ms, forever (`microkernel.c`) | Cognition singleton (#1) via `cognition_run` |
-| Interactive | `./agi -i` | Blocking `fgets` REPL (`run_interactive` in `main.c`); the microkernel loop never runs; ~25 commands + chat path | Cognition singleton (#1) |
-| AGI mode | `./agi -a` | Second independent REPL (`agi.c`, `agi_entry_point`), own command set and signal handlers; ignores the microkernel it just initialized | **Stack-local** Cognition (#2, `agi.c`) |
+| `./agi` | `main.c` → microkernel loop | Polls registered modules and invokes run callbacks | Not proof of message-driven cognitive integration |
+| `./agi -i` | `main.c` interactive loop | Blocking stdin command loop; direct language/cognition calls | Input is not routed through production port messages |
+| `./agi -a` | `agi.c` AGI entry path | Separate interactive/application path | Distinct cognition state; not a unified front end |
 
-A third Cognition (#3) lives in `think.c`. A fourth cognition-like struct,
-`AGICore` (`core.h`, `static AGICore core` in `main.c`), backs the
-`beliefs`/`drives` commands and shares nothing with the other three.
+These modes should not be treated as interchangeable interfaces to one canonical agent state.
 
-Dead entry points that look live: `test_main_main()` (`test_main.c`, no
-callers, not a test binary) and `register_all_modules()` (`module_server.c`,
-no callers — a second dead registration path).
+## 3. Startup and registry
 
-### Startup sequence
+Startup is orchestrated by `init.c`. The registry uses the X-macro inventory for registration but hand-maintained name dispatch for state lookup and initialization.
 
-`init_run()` (`init.c`) runs five phases; two are print-only:
+Six registered names are missing from both state-lookup and initialization dispatch chains:
+`autonomous`, `complaints`, `counter_factual`, `health`, `theory_of_mind`, and `working_memory`.
 
-1. **Bootstrap** — prints only.
-2. **Memory** — `context_init()`.
-3. **Modules** — `microkernel_init()` → `module_registry_register_all()` →
-   `scanner_init()` + `scanner_scan_all()` (reads the CWD source tree every
-   startup into a 128-file/512-function index whose query APIs have zero
-   callers) → `semantic_web_init()` + `ecc_init()` →
-   `module_registry_init_all()` → `inference_init()` + `planning_init()` +
-   `meta_init()` (these three are initialized **twice** — once via the
-   registry chain, once here).
-4. **Network** — prints only. No sockets exist anywhere in the tree.
-5. **Ready** — prints only.
+This is a critical integration defect. Registration success must be followed by verified initialization and valid state. Do not add modules by editing only the X-macro list.
 
-Back in `main()`: four persistence auto-loads with results explicitly
-discarded (`(void)memory_load(...)`, `wm_load`, `episodic_load`,
-`counterfactual_load` — `knowledge_load` is *not* among them; it happens
-inside `knowledge_init`), `core_init`, a **second** `cognition_init`,
-`srand`, signal handlers, mode dispatch. There is no shutdown path:
-`module_cleanup` has zero callers, no save-on-exit.
+## 4. Runtime and messaging
 
-## 2. The real execution paths
+The port implementation provides bounded queues and synchronization primitives. Dedicated tests exercise port/runtime behavior, including concurrent delivery. However, production module interaction still relies substantially on direct calls and singleton state access.
 
-### Autonomous loop (default mode)
+The current registered handlers use a shared placeholder handler rather than module-specific message consumers. The source audit did not find a meaningful production sender/receiver graph connecting cognitive modules. Therefore:
+- Port transport: implemented and component-tested.
+- Production message-driven cognitive architecture: not implemented.
+- Nervous-system/neuron-firing fabric: design proposal, not current runtime behavior.
+- Round-robin module polling: current default-loop model; not evidence of task-aware scheduling.
 
-Unconditional round-robin. Each cycle of `microkernel_poll_once(250)`:
+See [docs/NERVOUS_SYSTEM.md](docs/NERVOUS_SYSTEM.md) for the proposal.
 
-1. Drain every port queue into each module's `handle_message` — which is
-   `dummy_handler` for all 278 modules (see §4), so drained messages are
-   discarded.
-2. Call **all 278** `run_autonomous(state)` in registration order. No
-   scheduling, priority, or budget: `Module.has_work` (`module.h`) exists
-   but is set to `NULL` at creation and never consulted; `module_run()` has
-   zero callers.
-3. Wait `250 − elapsed` ms on the global condvar. Shutdown is a
-   `sig_atomic_t` flag observed within ≤250 ms (PR #2 fixed the earlier
-   busy-spin / wrong-handle / Ctrl+C defects).
+## 5. Language and cognition
 
-`cognition_run` → `cognition_cycle` runs every cycle and re-perceives
-`last_observation` — the same string, forever (`cognition.c`, first stage
-of `cognition_cycle`). Default mode therefore "thinks" about a stale
-observation four times a second indefinitely.
+The interactive language component includes whitespace tokenization, exact-match taught condition/result rules, a provider-neutral callback, semantic-web and semantic fallback behavior, and a small in-memory conversation context.
 
-### Interactive path (`-i`)
+The default provider identity is `none`. No concrete neural model is configured by default. Without an external provider, the language path uses bounded deterministic rules and semantic fallback.
 
-Direct calls only — no ports, no loop. Each input line: `language_run`,
-then `cognition_perceive(cog, input)`, then `cognition_cycle(cog)` — which
-perceives `last_observation` again internally. **Every chat line is
-perceived twice.** Display commands (`stats`, `wm`, `episodic`, …) read
-singleton state directly. `stats` shows the cognition singleton;
-`microstats` shows microkernel counters.
+Cognition uses bounded arrays and heuristic text patterns, including simple “X causes Y” and “X is Y” extraction, relation accumulation, limited hypothesis generation, and simple relation-chain inference. These are narrow mechanisms, not general reasoning.
 
-### Message/port system: zero traffic
+On assessed main, the interactive path perceives new input and the cognition cycle also re-processes the stored observation. PR #33 proposes to address this; it is not part of this snapshot.
 
-The port layer is fully implemented and tested (`port.c`: 320 ports,
-64-message ring queues, 256-byte messages, per-port mutex+condvar, global
-wait handle, lost-wakeup-safe predicate waits) — and carries nothing:
+## 6. Knowledge and memory stores
 
-- All 278 modules are registered with the same `dummy_handler`
-  (`module_registry.c`) that discards messages.
-- Production senders: **0**. The only caller of `port_send` /
-  `microkernel_send` outside `port.c`/`microkernel.c` is
-  `tests/test_runtime.c`. `microkernel_send`/`broadcast` exist only as
-  unused macros (`module_server.h`).
-- Real coupling is direct function calls on `*_module_state()` singletons.
+There is no single canonical knowledge/memory substrate.
 
-### Reward channel: write-only
+| Store | Role | Integration status |
+|---|---|---|
+| `knowledge.c` | Flat facts and taught rules | Used by interactive teach/rule matching |
+| `semantic_web.c` | Semantic associations and response fallback | Used by language path |
+| Cognition-local concepts/relations/hypotheses | Heuristic observation state | Separate from flat facts and semantic web |
+| `working_memory.c` | Bounded active chunks | Accessed by cognition and interactive commands |
+| `episodic_memory.c` | Event records | Accessed by cognition and interactive commands |
+| `memory.c` | STM/LTM-tagged records | Separate persistence and recall path |
+| `counter_factual.c` | Counterfactual scenarios | Separate store and display path |
+| `knowledge_graph.c` `kg_*` | Triple-store library | Focused tests; no direct production caller on assessed main |
+| Other semantic/memory modules | Experimental or isolated stores | Must be checked individually |
 
-`emit_action` / `context_add_reward` / `context_add_penalty` fill a 64-slot
-`SystemContext` buffer (`module.c`, `context.c`). The only reader,
-`context_get_score`, has zero callers; nothing clears the buffer. After 64
-emissions everything is silently dropped. Most modules' `run` functions
-exist solely to emit into this unread buffer; several emit on `rand()` coin
-flips. "Interaction via reward" is interaction with a write-only sink.
+A fact entered through one path is not guaranteed to be visible through all other stores. Provenance, conflict resolution, deletion, canonical identifiers, and cross-store migration need explicit design.
 
-## 3. Stores and who owns them
+## 7. Persistence
 
-**11 distinct stores.** Production caller counts (grep-verified, tests
-excluded) tell the real story:
+Persistence is distributed across store-specific routines and files, mostly relative to the process working directory. The interactive `save` command covers only a subset of application stores. Cognition-local state does not have a complete unified durable snapshot. Startup load outcomes and cleanup paths require a per-store audit.
 
-| Store | Owner / access | Production callers | Persisted? |
-|---|---|---|---|
-| `semantic_web` | free-standing global (`semantic_web.c`) | **59** — the de-facto brain; `language_run` learns + generates from it every chat turn | `semantic_web.dat`, rewritten on nearly every mutation |
-| `cognition` concepts/relations | singleton (`cognition_module_state()`) | 4 entry points; hub that writes into wm/episodic/memory/counterfactual/attention/ToM singletons | **Never** — no save function exists |
-| `knowledge` (flat facts) | singleton (`knowledge.c`) | `teach:` writes; ~25 modules read `fact_count` directly | `knowledge.dat` (facts only) |
-| `memory` (STM/LTM-tagged items) | singleton (`memory.c`) | 2 — cognition records every event; `recall` fallback | `memory.dat`, transactional load |
-| `working_memory`, `episodic_memory` | singletons | 4–5, cognition only | `wm.dat`, `episodes.dat` via `persistence.c` |
-| `counterfactual` | singleton | cognition + display | `counterfactuals.dat` via `persistence.c` |
-| `kg_*` triple store | plain library (`knowledge_graph.c`, `kg_*` API) | **0** — only `tests/test_knowledge_graph.c` calls it | Escaped TSV, atomic save (tests only) |
-| `knowledge_graph_module` | singleton, registered as `"knowledge_graph"` | 0 (registry lookup only) | No |
-| `semantic_memory` | singleton | **0** — registered, stays empty forever | No |
-| STM/LTM/`resource` cache | free-standing (`short_term_memory.c`, `long_term_memory.c`, `resource.c`) | **0** — `stm_init`/`ltm_init` never called in production | `ltm.dat` (never written in production) |
-| `AGICore` beliefs/drives | `static` in `main.c` | `beliefs`/`drives` commands | No |
+The tested graph save/load functions should not be confused with application-level integration: current main does not call the `kg_*` API. PR #34 proposes lifecycle persistence work but is not merged in this snapshot.
 
-One user utterance fans out to **four unconnected stores** (semantic_web,
-cognition concepts, episodic+memory, knowledge via `teach:`), and almost
-nothing cross-reads: a taught fact is invisible to chat generation; a
-cognition relation is invisible to knowledge/semantic_web. "Concept" and
-"relation" are each implemented 5–7 times with incompatible structs. The
-three Cognition instances share the same satellite singletons, so satellite
-state can't be attributed to a brain, and `stats` shows different brains in
-`-i` vs `-a`.
+## 8. Tests and CI
 
-## 4. Registry mechanics
+`make test` runs 15 component test binaries plus one interactive smoke test. Subjects include graph, runtime, kernel, memory, provider interface, timer, neuron/synapse, calibration, accumulators, code generation, reactor, router, metacognition, and sensors. It does not behaviorally validate every source file or registered module.
 
-- **Inventory = one X-macro list:** 278 `MODULE_ENTRY(TOKEN, run_fn)` lines
-  in `x_macros.h`. The same list generates the `ModuleID` enum, the
-  `module_port_names[]` table, and the registration calls. Port name
-  strings come from 278 `PORT_*` defines in `module_registry.h`.
-- **Capacity:** `MAX_PORTS 320` (`port.h`) — 42 free slots — guarded by a
-  compile-time typedef check in `module_registry.c`, and the `REG` macro
-  now reports registration failures to stderr (PR #2). Historical note:
-  before PR #2 the cap was 256 and registration failure was ignored, so
-  **24 of 280 modules silently never registered** (incl. `api`, `config`,
-  `alignment`). That specific failure is fixed; the silent-failure mode
-  survives in the strcmp chains below.
-- **State lookup and init are hand-written strcmp chains:**
-  `module_registry_lookup_state` and `module_registry_init_by_name` in
-  `module_registry.c` (274 entries each). **6 registered modules are
-  missing from both** — `autonomous`, `complaints`, `counterfactual`,
-  `health`, `theory_of_mind`, `working_memory` — so their microkernel state
-  stays NULL, their init never runs, and their `run` functions silently
-  no-op in the loop (yet `main.c` uses four of them directly on
-  zero-initialized state). Error-handling tranche 1 (on current main) makes
-  this visible at runtime; wiring them is tranche 2. Missing the strcmp
-  arms when adding a module compiles fine and fails silently — see the
-  add-a-module checklist in `AGENTS.md`.
-- **Two module systems share vocabulary:** `MicrokernelModule`
-  (`handle_message`/`run_autonomous`/`state` — what the loop runs) vs
-  `Module` (`init`/`run`/`cleanup`/`has_work` — what `xxx_module()`
-  returns). The `run` pointer inside `Module` is never invoked by the
-  runtime. `module_registry.c` includes all ~284 module headers, so header
-  macro pollution (generic typedefs like `Token`/`Container`, `CLAMP`,
-  `likely`/`unlikely`) is live in that translation unit.
+GitHub Actions has Ubuntu build/smoke/component tests, ASan/UBSan execution of the same component suite, and Windows/MSVC build plus manifest validation (no Windows runtime tests). Main CI checks JSON syntax for two schemas, not full schema contracts.
 
-## 5. Persistence files
+## 9. Where to change things
 
-All paths are CWD-relative. `save`/`load` (`main.c`) cover **5 of 11
-stores** (knowledge, memory, wm, episodic, counterfactual) and now report
-per-store results instead of claiming success unconditionally.
-**Cognition itself is never persisted.** No save-on-exit. Startup
-auto-loads 4 stores, discarding results.
+| Goal | Primary files | Required verification |
+|---|---|---|
+| Add/change a module | `x_macros.h`, `module_registry.h/.c`, module `.c/.h`, source manifests | Registration, state lookup, init, cleanup, runtime behavior |
+| Change ports/runtime | `port.c/.h`, `microkernel.c/.h`, `kernel.c/.h`, `tests/` | Concurrency, queue limits, shutdown, exactly-once delivery |
+| Change interactive language | `main.c`, `language.c/.h`, `semantic_web.c/.h`, `knowledge.c/.h`, `model_provider.c/.h` | Scripted tests with and without provider |
+| Change cognition | `cognition.c/.h` and dependent state modules | One-input/one-perception, stale-input, null and capacity cases |
+| Change persistence | Store implementation, `persistence.c/.h`, `main.c`, Makefile | Missing/corrupt files, restart, write failure |
+| Change module metadata | `schemas/`, manifest/build support, registry | Positive/negative schema tests and registry parity |
+| Change safety/evolution | `SELF_IMPROVEMENT.md`, enforcement code, experiment schemas | Isolation, permissions, audit immutability, approval, rollback |
 
-| File | Format | Written when | Checked? |
-|---|---|---|---|
-| `knowledge.dat` | Text, count + facts (patterns/associations/inferences dropped) | Every 10th add, cleanup (dead), `save` | Yes |
-| `memory.dat` | Text header + length-prefixed items | `save` only | Yes — transactional load (candidate-swap) |
-| `wm.dat`, `episodes.dat`, `counterfactuals.dat` | Pipe-delimited text (`persistence.c`) | `save` only | **No** — unchecked writes; a `\|` in content corrupts records |
-| `semantic_web.dat` | Pipe-delimited text, edges as raw array indices | **On nearly every mutation** (whole-file rewrite) | **No** — void return, silent fopen failure |
-| `ltm.dat` | Raw binary, native-endian | Never in production (`ltm_close` uncalled) | No |
-| kg path (caller-supplied) | Escaped TSV, `# AGI-KG 1` header | Tests only | **Yes — atomic mkstemp+fsync+rename, rollback load (the gold standard)** |
-| `agi_backup.dat` | Header only | Periodic | Decorative — `backup_restore` is a stub; contains no store data |
-| `agi.conf` | key=value | On demand | No |
+## 10. Currency rule
 
-Traps: `make clean` deletes `state.kb` (never written by current code) but
-**not** `semantic_web.dat` (written constantly). Only kg uses atomic
-rename; the rest truncate-in-place, so a crash mid-save destroys prior
-state. "I saved but it forgot" is structural, not a bug to find.
-
-## 6. Where do I change X?
-
-| Task | Files |
-|---|---|
-| Add an interactive command | `run_interactive` in `main.c`: add a `strcmp(io->input, …)` arm **and** a line in the `help` text. Display commands read `*_module_state()` directly. |
-| Change chat responses | `language.c` (response cascade: taught rule → model provider → semantic web → semantics → fallback), then the fallback chain in `main.c` (hypothesis/goal/relation/concept strings). |
-| Change `teach:` / `know` | `main.c` teach handler (stores the complete `x = y` rule via `knowledge_add`) + `knowledge.c`. Taught rules are exact-match lookups, not learning. |
-| Change cognition behavior | `cognition.c` (9-stage `cognition_cycle`: perceive → learn → WM → episodic → curiosity → reason/counterfactual → goal → plan → act). Remember there are 3 Cognition instances + `AGICore`; satellite writes go to wm/episodic/memory/counterfactual/attention/ToM singletons. |
-| Add a module | 6–7 files — follow the checklist in `AGENTS.md` exactly. Missing the two strcmp arms fails silently. |
-| Add/remove/rename a `.c` file | `build_support/sources.txt` **and** `build_support/sources.mk` must agree with each other and with the root `*.c` set, or `make` fails at the manifest gate (`build_support/check_source_manifest.py`). |
-| Change a save format | The owning store file (`knowledge.c`, `memory.c`, `persistence.c`, `semantic_web.c`, `knowledge_graph.c`) + update the table in §5 of this file. Prefer the kg pattern (escaped, validated, atomic). |
-| Wire a store into the live path | Check the caller-count table in §3 first — if it says 0, you are wiring dead code; say so in the PR. `kg_*` wiring is tracked as its own issue. |
-| Change port/transport behavior | `port.c`/`port.h` (queues, waits) and `microkernel.c` (dispatch). Note: nothing sends messages in production today; transport changes are test-verified only (`tests/test_runtime.c`, `tests/test_microkernel.c`). |
-| Add a test | New file in `tests/`, a build rule + `TEST_BINS` entry in `Makefile`, run line in the `test` target. Assert-based, in the style of `tests/test_knowledge_graph.c`. |
-| Change build flags / CI | `Makefile` (one-shot compile of all sources; no incremental build) and `.github/workflows/ci.yml` (3 jobs: build-and-test incl. scripted interactive exercise, sanitizers, windows-msvc build-only). |
-| Understand a module's real status | The 2026-12-05 module review verdicts (25 sound / 95 needs-work / 29 rewrite / 162 dead-or-dummy) — summarized in `EVALUATION.md`; per-module detail in the review's group files. Do not trust the module's name. |
-
-## 7. Warnings — read before trusting anything
-
-- **The documented architecture is inert.** Microkernel + ports + message
-  passing + reward feedback + module manifests: none of it carries
-  traffic. 278/278 modules share `dummy_handler`; 0 production senders;
-  reward buffer has 0 readers; `schemas/*.json` are consumed by **no code**
-  (CI only syntax-checks them — see `.github/workflows/ci.yml`);
-  `module_manifest.c` is an unvalidated string table. Real coupling is
-  direct calls on ~280 global singletons. Do not go looking for message
-  flows, manifests, or feedback loops that don't exist.
-- **`knowledge_graph` ≠ `kg_*`.** The registry name `"knowledge_graph"`
-  (`knowledge_graph_module`) is an unpersisted, uncalled store. The tested
-  core is the `kg_*` API in `knowledge_graph.c` (`kg_init`/`kg_load`/
-  `kg_save`/`kg_add`/`kg_query`/`kg_cleanup`) — which has **zero production
-  callers**. This is the single most dangerous naming trap in the tree.
-- **Three Cognition instances** (singleton, `agi.c` stack-local, `think.c`
-  private) plus `AGICore`. `-i` and `-a` learn into different brains;
-  satellites are shared, so state can't be attributed.
-- **Registered ≠ running, saved ≠ persisted, initialized ≠ initialized
-  once.** 6 modules are silently unwired (§4); init is repeated
-  (cognition ×2, inference/planning/meta ×2); cleanup never runs; `save`
-  covers 5 of 11 stores; cognition is never persisted.
-- **Name collisions:** 52 singular/plural pairs (`X.c`/`Xs.c`) = 104 files
-  (33% of the tree), each pair two separately-registered modules with no
-  reliable instance/collection split. Worst traps: `port` (real transport)
-  vs `ports` (stub); `module` (core infrastructure) vs `modules`
-  (registry module); STM/LTM means two things (enum tags in `memory.c` vs
-  the `short/long_term_memory.c` files); 7 C-keyword filenames (`int.c`,
-  `const.c`, `struct.c`, `void.c`, `enum.c`, `switch.c`, `restrict.c`).
-  Roughly half the tree belongs to some name cluster — every "where is X?"
-  has 3–7 candidate answers.
-- **Tests cover only the supported core** (see §8). `cognitive_tests.c` and
-  `test_main.c` look like tests but are compiled into the `agi` binary and
-  never run by `make test` (`cognitive_tests` runs only via the
-  interactive `run_tests` command). Do not mistake them for coverage.
-- **Diagnostics fabricate values** in places: `rand()`-based cpu_load
-  (`vitals`), "temperature" relabeled from brain activity, an audit log
-  whose only behavior is emitting random rewards, perception modules that
-  are `rand()` (vision/hearing/sensors read no device, file, or socket).
-  Safety/ethics gates (`safety_check`, `ethics_evaluate`, …) have zero
-  callers; nothing enforces them. Verify any number before citing it.
-- **Module names overclaim** against `AGENTS.md`'s own rule:
-  `consciousness`, `ethics`, `safety`, `backup`, `recall`, `network`,
-  `health` compute counters, substring matches, or nothing. The maintainer's
-  direction is to flesh the 162 dead/dummy modules out into working cells,
-  not delete them yet — treat the verdict table as a worklist, not a
-  deletion list.
-
-## 8. Build and test — commands and what they actually cover
-
-```sh
-make        # manifest check, then ONE-SHOT compile of all 310 .c files
-make test   # 7 assert-based binaries (see below)
-make clean  # removes binary, test binaries, and SOME state files (not semantic_web.dat)
-./agi -i    # interactive REPL
-./agi       # autonomous poll loop (Ctrl+C to stop)
-./agi -a    # AGI-mode REPL (separate brain — see §1)
-build.bat   # Windows/MSVC build (build only; CI runs no tests on Windows)
-```
-
-- **Build:** `make` first runs `build_support/check_source_manifest.py`
-  (requires `sources.txt` + `sources.mk` to agree with each other and with
-  the root `*.c` set), then compiles **all** sources in one invocation —
-  no object files, no incremental build; every build recompiles
-  everything. Warning-free at `-Wall -Wextra -Wpedantic` is the standing
-  bar.
-- **`make test`** runs `test_knowledge_graph`, `test_runtime`,
-  `test_microkernel`, `test_memory`, `test_model_provider`,
-  `test_ltm_truncated`, and `test_smoke` (scripted `./agi -i` sessions).
-  Between them they link **9 of 310 files** (~5% of LOC): knowledge_graph,
-  port, microkernel, memory, module, context, model_provider,
-  long_term_memory, resource. The other 301 files are compile-checked
-  only — changing most modules has **no safety net**; verify by scripted
-  interactive runs and say so in the PR.
-- **CI** (`.github/workflows/ci.yml`): `build-and-test` (schema syntax
-  check → `make` → scripted interactive exercise with grepped strings +
-  restart-recall → `make test` → `make clean`), `sanitizers` (same test
-  binaries under ASan+UBSan), `windows-msvc` (manifest check + build only).
-  A green CI run establishes only that those checks passed for that
-  revision; it does not validate every source file or registered module.
-
----
-
-*Seeded from the 2026-12-05 system analysis and module-by-module review,
-verified against the clone's sources. Corrections welcome — if you find a
-claim here that the code contradicts, fix this file in the same PR as the
-code.*
+This map is a snapshot. If a code change alters an entry point, module mapping, message sender/handler, store owner, persistence path, or CI test, update this map and [ASSESSMENT.md](ASSESSMENT.md) in the same pull request.

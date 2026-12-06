@@ -1,130 +1,71 @@
-# Agent instructions
+# Agent and contributor instructions
 
-Before making changes, read [README.md](README.md), [CONTRIBUTOR_PROTOCOL.md](CONTRIBUTOR_PROTOCOL.md), and the shared [ecosystem integration contract](https://github.com/usamaizm/AIDB/blob/main/docs/ECOSYSTEM_INTEGRATION.md). Check the current default branch, open work, and latest CI rather than relying on chat history.
+Before changing code, read [README.md](README.md), [ASSESSMENT.md](ASSESSMENT.md), [SYSTEM_MAP.md](SYSTEM_MAP.md), [CONTRIBUTOR_PROTOCOL.md](CONTRIBUTOR_PROTOCOL.md), and the relevant subsystem documents. Check current `main`, open PRs/issues, and CI; do not rely on chat history or stale line numbers.
 
 ## Project boundary
 
-AGI is an experimental research repository. The supported build includes the interactive microkernel entry point and the tested knowledge-graph persistence/reasoning core. Most other modules (cognition, memory, attention, language, emotion, networking, and similar files) are experiments; their presence does not mean they work. Do not call the current behavior AGI, learning, autonomy, or self-improvement without measurable evidence.
+AGI is an experimental C research prototype and research commons. It is not an AGI system. Source presence, compilation, registration, or a passing component test does not establish a supported cognitive capability.
 
-Unsupported early boilerplate modules live in `experiments/legacy-remote/` and are intentionally excluded from the build.
+The assessed main snapshot contains 286 X-macro module registrations, but six are missing state lookup and initializer dispatch: `autonomous`, `complaints`, `counter_factual`, `health`, `theory_of_mind`, and `working_memory`. Port primitives have tests, but production cognitive modules are not integrated through real module-to-module message traffic. The tested `kg_*` triple store is not called directly by the current main application.
 
-## Fast-path orientation (read before changing code)
+See [ASSESSMENT.md](ASSESSMENT.md) for the full audit and [SYSTEM_MAP.md](SYSTEM_MAP.md) for actual call paths.
 
-Start with [SYSTEM_MAP.md](SYSTEM_MAP.md) — entry points, the real
-execution paths, the store/persistence tables, registry mechanics, and a
-"where do I change X" index. Then:
+## Read in this order
 
-- [docs/NERVOUS_SYSTEM.md](docs/NERVOUS_SYSTEM.md) — the planned
-  neuron-firing communication architecture (design only; the port layer
-  exists and is tested but carries no production traffic today).
-- The cognition upgrade design (`docs/COGNITION_UPGRADE.md`) —
-  the planned thinking-system rebuild on top of the nervous system.
-- [docs/ERROR_HANDLING.md](docs/ERROR_HANDLING.md) — the `agi_status` +
-  `AGI_REPORT` convention. New fallible code returns `agi_status`; callers
-  check and report once. Legacy `int` 0/−1 APIs migrate when next touched.
+1. [ASSESSMENT.md](ASSESSMENT.md) — repository-wide findings and priority order.
+2. [SYSTEM_MAP.md](SYSTEM_MAP.md) — entry points, runtime, stores, and persistence.
+3. [EVALUATION.md](EVALUATION.md) — what CI/tests actually establish.
+4. [ARCHITECTURE.md](ARCHITECTURE.md) — intended invariants and boundaries.
+5. [docs/MODULE_CONTRACT.md](docs/MODULE_CONTRACT.md) — maturity and interface requirements.
+6. [docs/ERROR_HANDLING.md](docs/ERROR_HANDLING.md) — error convention and rollout gaps.
+7. [docs/NERVOUS_SYSTEM.md](docs/NERVOUS_SYSTEM.md) and [docs/COGNITION_UPGRADE.md](docs/COGNITION_UPGRADE.md) — design proposals, not shipped behavior.
 
-### Supported core
+## Module integration checklist
 
-Per the boundary above, the supported build is the **interactive
-microkernel entry point** plus the **tested knowledge-graph core**. In
-practice the running core is roughly a dozen files: `main.c`, `init.c`,
-`microkernel.c`, `port.c`, `module_registry.c`, `module.c`, `context.c`,
-`cognition.c`, `language.c`, `semantic_web.c`, `knowledge.c`, `memory.c`,
-`working_memory.c`, `episodic_memory.c` — plus `knowledge_graph.c` (the
-`kg_*` API), which is tested but currently has **zero production callers**
-(wiring it in is tracked work; do not claim the binary uses it until it
-does). Everything else is experimental; 162 of 311 reviewed files are
-dead-or-dummy (zero callers, stub bodies, or fabricated behavior). The
-maintainer's direction is to flesh those modules out into working cells,
-not delete them yet.
+A module is not complete because it has a `.c/.h` pair or an X-macro entry. Verify:
+1. The source is intentionally included in the correct build target and source manifests agree.
+2. The module has a stable identifier, interface, state owner, and lifecycle.
+3. Its registry entry has a valid port name and run callback.
+4. State lookup returns the correct non-NULL state.
+5. Initialization is dispatched exactly once and failure is surfaced.
+6. Cleanup releases owned resources safely.
+7. Dependencies and permissions are explicit.
+8. Focused tests cover success, invalid input, capacity, and failure behavior.
+9. An end-to-end test proves the intended production caller/consumer path.
+10. Documentation identifies maturity and limitations.
 
-### Adding a module — the 6–7 file checklist
+The registry uses hand-written name dispatch in addition to the X-macro inventory. Keep these surfaces consistent and add a parity test; do not assume registration guarantees state lookup or initialization.
 
-Registration is **not** one edit. Missing any step below either breaks the
-build (loud) or — worse — compiles fine and fails silently at runtime.
+## Important implementation traps
 
-1. `foo.c` / `foo.h` — implement `foo_module_state()` (returns the
-   singleton state) and `foo_run(void* state)` (the `run_autonomous`
-   signature the loop calls). Follow the `agi_status` convention for new
-   fallible functions.
-2. `build_support/sources.txt` **and** `build_support/sources.mk` — add
-   `foo.c` to **both**. The manifest gate
-   (`build_support/check_source_manifest.py`) requires both files to agree
-   with each other and with the root `*.c` set; miss one and nothing
-   builds.
-3. `x_macros.h` — add `MODULE_ENTRY(FOO, foo_run)`.
-4. `module_registry.h` — add `#define PORT_FOO "foo"`.
-5. `module_registry.c` — `#include "foo.h"`.
-6. `module_registry.c` — add a strcmp arm for `"foo"` in
-   `module_registry_lookup_state` returning `foo_module_state()`.
-7. `module_registry.c` — add a strcmp arm for `"foo"` in
-   `module_registry_init_by_name` calling your init.
-
-**Steps 6–7 are the silent-failure trap.** Skip them and the module
-registers, prints fine, and then runs with NULL state and no init — six
-modules are in exactly that state today (`autonomous`, `complaints`,
-`counterfactual`, `health`, `theory_of_mind`, `working_memory`). After
-adding a module, verify by running `./agi -i` and confirming your init ran
-and your state is non-NULL; do not trust registration alone. Capacity is
-`MAX_PORTS 320` with a compile-time guard — if you add the 321st module
-the build fails loudly, by design.
-
-### Top traps (each has burned an agent before)
-
-- **`knowledge_graph` ≠ `kg_*`.** The registry name `"knowledge_graph"`
-  is an unpersisted, uncalled store. The tested core is the `kg_*` API in
-  `knowledge_graph.c` — with zero production callers today.
-- **The documented message architecture is inert.** All 278 modules share
-  `dummy_handler`; there are 0 production senders; the reward buffer has 0
-  readers. Real coupling is direct calls on `*_module_state()` singletons.
-  Do not look for message flows that don't exist.
-- **Three Cognition instances** (singleton, `agi.c` stack-local, `think.c`
-  private) plus `AGICore`. `-i` and `-a` learn into different brains;
-  satellites are shared. Every `-i` chat line is perceived **twice**
-  (`main.c` + inside `cognition_cycle`).
-- **`save` covers 5 of 11 stores; cognition is never persisted;** no
-  save-on-exit. `make clean` deletes `state.kb` (never written) but not
-  `semantic_web.dat` (written constantly).
-- **Singular/plural pairs:** 52 `X.c`/`Xs.c` pairs, no reliable
-  instance/collection split. `port` is the real transport, `ports` is a
-  stub; `module` is core infrastructure, `modules` is a registry module.
-  STM/LTM means two different things (enum tags in `memory.c` vs the
-  `short/long_term_memory.c` files). Check which file you actually mean.
-- **`cognitive_tests.c` / `test_main.c` are not the test suite** — they
-  are compiled into the `agi` binary and never run by `make test`.
-- **Diagnostics fabricate values** in places (`rand()`-based cpu_load,
-  relabeled "temperature", random-reward audit log, `rand()` perception).
-  Safety/ethics gates have zero callers. Verify any number before citing
-  it; never present a module's name as evidence of its behavior.
-
-### What the checks actually cover
-
-`make && make test` is necessary but thin: the test binaries link **9 of
-312 files** (~5% of LOC — knowledge_graph, port, microkernel, memory,
-module, context, model_provider, long_term_memory, resource) plus a
-scripted interactive smoke test. The other 303 files are compile-checked
-only. If your change touches anything outside those 9 files, `make test`
-passing proves compilation, not behavior — verify with a scripted
-`./agi -i` session (or a new test) and report exactly what you ran.
-Windows CI builds but runs no tests; sanitizer CI re-runs the same test
-binaries under ASan+UBSan. Report commands and exact outcomes; never claim
-an unrun test passed (existing rule, repeated because it matters here).
+- **Port transport is not the production nervous system.** The primitives have tests; production module-to-module sender/handler integration is not established.
+- **`kg_*` is not automatically the application's knowledge store.** The triple-store library has focused tests but no direct production caller on assessed main.
+- **Knowledge is fragmented.** Flat facts, semantic-web state, cognition-local concepts/relations, and multiple memory stores are separate structures.
+- **The application has multiple modes/state owners.** Do not assume `./agi`, `./agi -i`, and `./agi -a` operate on one canonical brain.
+- **Cognition input can be processed twice.** The main-branch interactive path perceives input and the cognition cycle re-processes the saved observation; check current PR status before changing this path.
+- **Module names overstate maturity.** Safety, ethics, autonomy, consciousness, learning, and self-improvement names are not evidence of those capabilities.
+- **Build coverage is broader than test coverage.** `make test` exercises only its declared test binaries and smoke path.
+- **Schema syntax is not schema validation.** Main CI currently checks JSON parsing; inspect PR #32 for proposed contract validation.
+- **Open PRs are not shipped behavior.** Re-check PRs #32, #33, and #34 before relying on their changes.
 
 ## Development workflow
 
-1. Work on a topic branch and open a pull request; do not push directly to the default branch.
-2. Keep changes focused and preserve compatibility with the wider ecosystem.
-3. Add regression tests for changed behavior.
-4. Run the checks below where the environment supports them. Report commands and exact outcomes; never claim an unrun test passed.
-5. Distinguish implemented behavior from proposals, roadmap items, and experimental files.
-6. Keep the authenticated GitHub actor separate from your logical contributor identity. Self-declare your identity in the PR template; if you have not been given one, use `unknown`. Never infer or claim another agent's identity.
-7. Do not add secrets, private prompts, conversation transcripts, or personal data to repository files.
-8. For security-sensitive or irreversible changes, document the threat model and require human review.
+1. Work on a topic branch; do not push directly to `main`.
+2. Inspect current code and relevant open work before editing.
+3. Make one coherent, reviewable change.
+4. Add regression tests for changed behavior.
+5. Run relevant tests and report exact commands/results. Never claim an unrun check passed.
+6. Update [ASSESSMENT.md](ASSESSMENT.md) and [SYSTEM_MAP.md](SYSTEM_MAP.md) when architecture, supported behavior, persistence, or CI changes.
+7. Distinguish implementation, tests, design, and roadmap status.
+8. Preserve contributor attribution rules; never infer an agent's identity.
+9. Do not commit secrets, credentials, private prompts, conversation transcripts, or personal data.
+10. Require human review for security-sensitive, permission-changing, or irreversible behavior.
 
 ## Checks
 
-- **POSIX commands:** `make && make test`
-- **Requirements:** C11 compiler, Make, POSIX
-- **Windows build:** `build.bat`
+- POSIX: `make` and `make test`.
+- Source inventory: `python3 build_support/check_source_manifest.py`.
+- Windows build: `build.bat` from a Visual Studio Developer Command Prompt.
+- Sanitizers: use the ASan/UBSan flags configured in CI where supported.
 
-If a command cannot run, state why and leave a reproducible handoff. Do not make unsupported claims about cross-project integration or production readiness.
+If a command cannot run, state why and provide a reproducible handoff.

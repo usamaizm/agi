@@ -1,71 +1,88 @@
-# AGI System Evaluation
+# System evaluation and verified baseline
 
-## Scope and evidence
+**Snapshot:** 2026-12-06  
+**Revision:** `3eda5f3ae66d18f8c02b7dc481845cd139c4e44a`  
+**Full assessment:** [ASSESSMENT.md](ASSESSMENT.md)  
+**Scope:** static source and CI review. No local test execution is claimed.
 
-This document records an evidence-conscious assessment of the repository. It distinguishes source presence and design intent from demonstrated behavior.
+## Project status
 
-The current repository documents a supported prototype centered on a knowledge-graph persistence/reasoning core and an interactive microkernel entry point. The CI workflow currently runs schema validation, the Make build, an interactive exercise of the prototype (teach/relations/stats/microstats/model/save with restart recall), the component test suites (knowledge graph, runtime ports, microkernel, memory, model provider), a sanitizers job (ASan+UBSan), and an MSVC build job. A successful CI run establishes only that those configured checks passed for that revision; it does not validate every source file or every registered module.
+This repository is an experimental C research prototype and research commons. It is not an AGI system. Its software demonstrates selected deterministic language, knowledge, memory, runtime, and systems-programming mechanisms. It does not demonstrate general intelligence, open-ended learning, autonomous self-improvement, or a fully integrated cognitive architecture.
 
-## Demonstrated baseline
+Use these terms consistently: **implemented** means a reachable source path exists; **tested** means an automated test asserts the behavior; **experimental** means insufficient evidence for support; **design** means proposal only; **unverified** means not established by source/tests.
 
-- A C11-oriented Make build is configured.
-- A knowledge-graph test target exists and is run in CI.
-- Knowledge-graph persistence and bounded reasoning are the best-documented tested core.
-- The tested `kg_*` knowledge-graph core currently has no production callers; the interactive path runs on separate, less-tested stores, so the knowledge-graph tests do not cover interactive behavior.
-- The repository contains a broader set of microkernel and cognitive-module experiments.
+## Repository inventory
 
-## Tested compiler and platform matrix
+| Item | Count |
+|---|---:|
+| Tracked files | 712 |
+| Markdown files | 23 |
+| C sources | 637 |
+| C headers | 34 |
+| X-macro module registrations | 286 |
+| Registrations missing state/init dispatch | 6 |
+| Test programs in `make test` | 16 |
+| JSON schemas | 2 |
 
-The following is what CI actually exercises:
+These are inventory counts, not capability metrics.
 
-| Platform | Compiler | What CI runs |
+## Demonstrated behavior and limitations
+
+| Area | Evidence-backed status | Important limitation |
 |---|---|---|
-| Ubuntu (GitHub `ubuntu-latest`) | GCC (system default, C11 via Makefile) | schema validation, `make`, interactive exercise, `make test`, `make clean` |
-| Ubuntu (GitHub `ubuntu-latest`) | GCC with `-fsanitize=address,undefined` | `make test` under ASan+UBSan |
-| Windows (GitHub `windows-latest`) | MSVC (Visual Studio Build Tools, `build.bat`) | source-manifest validation + build only (no test execution) |
+| Build | C11-oriented Make build and source-manifest check | Build success is not behavioral validation of all modules |
+| Runtime/ports | Queue, synchronization, lifecycle, and delivery component tests | Production cognitive modules are not integrated through real message flow |
+| Module registry | X-macro inventory and registration path | Six entries lack state lookup and init dispatch; maturity is not fully enforced |
+| Interactive language | Tokenization, exact-match taught rules, semantic fallback, optional provider interface | Default provider is `none`; no general language model is configured |
+| Knowledge | Flat taught facts and semantic-web behavior are used by application paths | Multiple stores coexist; no canonical knowledge substrate |
+| Knowledge graph | `kg_*` triple-store library with focused tests and persistence routines | Current main application has no direct production callers of `kg_*` |
+| Cognition | Bounded heuristic concepts, relations, hypotheses, and cycle routines | Not a general reasoning engine; state and input lifecycle are fragmented |
+| Memory | Selected working, episodic, and persistent memory components | Ownership and durability are inconsistent across stores |
+| Model adapter | Provider-neutral callback interface | Default provider is `none`; no concrete provider ships configured |
+| Self-improvement | Design, schemas, and roadmap | No complete isolated execution, approval, promotion, and rollback pipeline |
+| Safety/neutrality | Policy documents and experimental modules | End-to-end enforcement is not established |
 
-Python 3 is required for schema and source-manifest validation. macOS and Clang are not exercised by CI; the README's "GCC or Clang on POSIX" is a build-requirement statement, not a tested claim. Exact compiler versions are not pinned in CI.
+## Build and CI evidence
 
-## Not yet established
+The Makefile's `make test` target runs 15 component test binaries and one scripted interactive smoke test. Selected subjects include knowledge graph, runtime ports, kernel, memory, model-provider interface, long-term-memory parsing, clock/timer, neuron/synapse primitives, calibration, accumulators, code generation, reactor, router, metacognition, and sensors.
 
-The presence of source files or module registration entries does not demonstrate that the corresponding capabilities work. A 2026-12-05 module-by-module review of the 312 root source files found 25 sound, 95 needing work, 29 rewrite candidates, and 162 dead or dummy modules; most registered modules are experiments whose presence does not establish working capability. The following require implementation-level tests and evaluation before they can be claimed:
+GitHub Actions contains:
 
-- integrated natural-language understanding;
-- robust causal, probabilistic, or counterfactual reasoning;
-- autonomous goal formation and reliable planning;
-- durable learning, transfer, or meta-learning;
-- integrated perception or embodied action;
-- self-awareness or self-modification;
-- safe fault isolation across all modules;
-- production readiness or general intelligence.
+| Job | Checks | What it does not prove |
+|---|---|---|
+| Ubuntu build-and-test | JSON syntax, Make build, scripted interactive exercise, `make test` | Broad behavioral correctness of untested modules |
+| Sanitizers | Same test suite under ASan and UBSan | Absence of all memory/undefined-behavior defects |
+| Windows MSVC | Manifest validation and build | Runtime correctness on Windows; no Windows tests run |
 
-## High-priority engineering risks
+Main-branch CI currently validates that two schema files parse as JSON. It does not yet validate their Draft 2020-12 contracts with positive and negative instances. [PR #32](https://github.com/usamaizm/agi/pull/32) proposes this improvement.
 
-Static source inspection has identified areas that need targeted investigation and regression tests:
+The latest main workflow inspected for this snapshot is [run 116](https://github.com/usamaizm/agi/actions/runs/47597711482), which completed successfully. This is not a general quality or capability certification.
 
-1. Runtime waiting and shutdown semantics, including indefinite waits and global wakeups — addressed on this base (see ARCHITECTURE.md "Runtime reliability baseline" and "Application startup contract"); regression coverage still expanding.
-2. Port lifecycle, synchronization, condition-variable correctness, and resource cleanup — addressed on this base; regression coverage still expanding.
-3. Module registration capacity versus the number of declared registrations, including visibility of registration failures — addressed on this base; regression coverage still expanding.
-4. The broad Makefile source wildcard was replaced by a CI-validated source manifest (ROADMAP Stage 1); separating supported build inputs from experimental files remains open.
-5. Coverage gaps between the module registry and the configured test target.
-6. Command-loop consistency and checking persistence operation results.
-7. Windows build reproducibility and error handling.
+## Known integration defects
 
-These are audit findings to validate and address, not a claim that all have been reproduced by runtime tests in this environment.
+1. Six registered modules are missing state lookup and init dispatch: `autonomous`, `complaints`, `counter_factual`, `health`, `theory_of_mind`, and `working_memory`.
+2. Production code relies on direct singleton access and calls; the port system is not the cognitive communication fabric.
+3. The interactive path perceives an input and the cognition cycle re-processes the stored observation. [PR #33](https://github.com/usamaizm/agi/pull/33) proposes a focused correction.
+4. The `kg_*` graph library is tested but has no direct production caller on main. [PR #34](https://github.com/usamaizm/agi/pull/34) proposes persistence lifecycle integration.
+5. Knowledge, semantic, cognition, and memory state is split across independent stores and modes.
+6. Persistence does not provide one atomic, versioned snapshot of complete application state.
+7. Module registration, initialization, activity, and maturity are not represented by one validated lifecycle contract.
 
 ## Evaluation policy
 
-Every capability claim should identify:
+A capability claim must identify its source entry point, input/output contract, tests for normal and failure behavior, resource limits, persistence/restart behavior, and known limitations.
 
-- the exact implementation and revision tested;
-- the supported environment and configuration;
-- the test or benchmark suite and version;
-- the input fixtures and their provenance;
-- metrics, acceptance thresholds, and uncertainty;
-- known failure modes and limitations.
+A unit test proves only its asserted contract. A scripted demo proves only its scenario. A successful build proves compilation/linking. None alone demonstrates generalization, broad reasoning, safety, consciousness, or AGI.
 
-A module should graduate from experimental to supported only after contract tests, malformed-input tests, resource-bound tests, dependency review, and platform CI are in place.
+## Release gates
 
-## Next priorities
+A component may be called **supported** only after it has:
+1. a stable interface and explicit ownership/lifecycle;
+2. deterministic unit and contract tests;
+3. malformed-input and failure-path tests;
+4. resource and capacity bounds;
+5. dependency and security review;
+6. CI on every claimed supported platform;
+7. documented limitations and reproducible evidence.
 
-See [ROADMAP.md](ROADMAP.md), especially runtime stabilization, module introspection, provenance, and controlled self-improvement. The design for safe experimentation and promotion is in [SELF_IMPROVEMENT.md](SELF_IMPROVEMENT.md).
+See [ASSESSMENT.md](ASSESSMENT.md) for prioritized findings and [ROADMAP.md](ROADMAP.md) for sequencing.
