@@ -41,17 +41,17 @@ drives structure; it has not yet been migrated into the cognition model.
    Save failures are reported with a per-store bit mask rather than being
    silently discarded.
 
-The coordinator currently saves seven stores:
+The coordinator currently saves eight stores:
 
 | Bit | Store | File / owner |
 |---|---|---|
-| 0 | Knowledge facts | `knowledge.dat` |
-| 1 | Bounded persistent memory | `memory.dat` |
-| 2 | Working memory | `wm.dat` |
-| 3 | Episodic memory | `episodes.dat` |
-| 4 | Counterfactual memory | `counterfactuals.dat` |
-| 5 | Semantic web | `semantic_web.dat` |
-| 6 | Long-term resource memory | `ltm.dat` |
+| 1 | Knowledge facts | `knowledge.dat` |
+| 2 | Bounded persistent memory | `memory.dat` |
+| 3 | Working memory | `wm.dat` |
+| 4 | Episodic memory | `episodes.dat` |
+| 5 | Counterfactual memory | `counterfactuals.dat` |
+| 6 | Semantic web | `semantic_web.dat` |
+| 7 | Long-term resource memory | `ltm.dat` |
 
 Semantic-web loading still occurs inside its module initializer. Knowledge
 is also initialized there, then explicitly reloaded by `state_manager_reload()`
