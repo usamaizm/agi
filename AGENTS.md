@@ -14,9 +14,10 @@ Start with [SYSTEM_MAP.md](SYSTEM_MAP.md) — entry points, the real
 execution paths, the store/persistence tables, registry mechanics, and a
 "where do I change X" index. Then:
 
-- [docs/NERVOUS_SYSTEM.md](docs/NERVOUS_SYSTEM.md) — the planned
-  neuron-firing communication architecture (design only; the port layer
-  exists and is tested but carries no production traffic today).
+- [docs/NERVOUS_SYSTEM.md](docs/NERVOUS_SYSTEM.md) — the intended
+  neuron-firing communication architecture and migration plan. The
+  port/router layer has one real working-memory path; most modules still
+  use direct calls or dummy handlers.
 - The cognition upgrade design (`docs/COGNITION_UPGRADE.md`) —
   the planned thinking-system rebuild on top of the nervous system.
 - [docs/ERROR_HANDLING.md](docs/ERROR_HANDLING.md) — the `agi_status` +
