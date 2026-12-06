@@ -12,10 +12,11 @@ static MemoryState memory;
 static WorkingMemory working;
 static EpisodicMemoryState episodic;
 static CounterFactualState counterfactual;
+static int load_knowledge_result;
 static int load_memory_result;
 static int save_episodic_result;
 static int save_semantic_result;
-static int load_calls[4];
+static int load_calls[5];
 static int save_calls[6];
 
 Cognition *cognition_module_state(void) { return &cognition; }
@@ -25,11 +26,14 @@ WorkingMemory *working_memory_module_state(void) { return &working; }
 EpisodicMemoryState *episodic_memory_module_state(void) { return &episodic; }
 CounterFactualState *counter_factual_module_state(void) { return &counterfactual; }
 
+int knowledge_load(KnowledgeState *state) {
+    (void)state; ++load_calls[0]; return load_knowledge_result;
+}
 int memory_load(MemoryState *state, const char *path) {
-    (void)state; (void)path; ++load_calls[0]; return load_memory_result;
+    (void)state; (void)path; ++load_calls[1]; return load_memory_result;
 }
 int wm_load(WorkingMemory *state, const char *path) {
-    (void)state; (void)path; ++load_calls[1]; return 0;
+    (void)state; (void)path; ++load_calls[4]; return 0;
 }
 int episodic_load(EpisodicMemoryState *state, const char *path) {
     (void)state; (void)path; ++load_calls[2]; return 0;
@@ -65,6 +69,7 @@ static void touch(const char *path) {
 }
 
 static void remove_snapshots(void) {
+    remove("knowledge.dat");
     remove("memory.dat");
     remove("wm.dat");
     remove("episodes.dat");
@@ -88,13 +93,14 @@ int main(void) {
     assert(state_manager_load(&state, &report) == 0);
     assert(report.failed_mask == 0);
     assert(report.loaded_mask ==
-           (STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB));
+           STATE_STORE_SEMANTIC_WEB);
     assert((report.missing_mask &
-            (STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
+            (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
              STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL)) ==
            (STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
             STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL));
 
+    touch("knowledge.dat");
     touch("memory.dat");
     touch("wm.dat");
     touch("episodes.dat");
@@ -108,7 +114,7 @@ int main(void) {
            (STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
             STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL));
     assert(load_calls[0] == 1 && load_calls[1] == 1 &&
-           load_calls[2] == 1 && load_calls[3] == 1);
+           load_calls[2] == 1 && load_calls[3] == 1 && load_calls[4] == 1);
 
     load_memory_result = -1;
     assert(state_manager_load(&state, &report) == -1);
