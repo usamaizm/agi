@@ -23,14 +23,14 @@ jobs:
           printf '%s\n' "$first"
           grep -F 'I will remember the complete rule: sky = blue' <<< "$first"
           grep -F 'water --causal--> fire' <<< "$first"
-          grep -F 'Microkernel Stats:' <<< "$first"
+          grep -F 'Kernel Stats:' <<< "$first"
           grep -F 'Language model provider: none' <<< "$first"
           grep -F 'Cognitive state saved.' <<< "$first"
           second="$(printf 'memory\nsky\nquit\n' | ./agi -i)"
           printf '%s\n' "$second"
           grep -F 'water causes fire' <<< "$second"
           grep -F '[AGI] blue' <<< "$second"
-      - name: Test knowledge graph, runtime ports, microkernel, memory, and model provider
+      - name: Test knowledge graph, runtime ports, kernel, memory, and model provider
         run: make test
       - name: Clean generated files
         run: make clean
