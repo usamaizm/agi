@@ -26,7 +26,6 @@ typedef struct {
 
 static RegisteredModule registered_modules[MAX_MODULES];
 static int module_count = 0;
-static PortManager port_manager;
 static long system_tick = 0;
 static volatile sig_atomic_t shutdown_requested = 0;
 static KernelStats stats = {0};
@@ -45,9 +44,13 @@ static long now_ms(void) {
 }
 
 int kernel_init(void) {
-    port_manager_destroy(&port_manager);
-    port_manager_init(&port_manager);
-    if (!port_manager.global_wait_handle) return -1;
+    /* One fabric: the kernel polls the same PortManager that
+     * sensors/timer/accumulators send on via get_port_manager().
+     * (Previously the kernel kept a private manager and every
+     * production send went to an uninitialized one — issue #12.) */
+    port_manager_destroy(get_port_manager());
+    port_manager_init(get_port_manager());
+    if (!get_port_manager()->global_wait_handle) return -1;
     module_count = 0;
     system_tick = now_ms();
     shutdown_requested = 0;
@@ -68,7 +71,7 @@ int kernel_register_module(const char* name, KernelModule* mod) {
         slot = module_count;
     }
 
-    int port = port_create(&port_manager, name);
+    int port = port_create(get_port_manager(), name);
     if (port < 0) return -1;
 
     RegisteredModule* entry = &registered_modules[slot];
@@ -89,7 +92,7 @@ int kernel_unregister_module(const char* name) {
     if (!name) return -1;
     for (int i = 0; i < module_count; i++) {
         if (registered_modules[i].active && strcmp(registered_modules[i].name, name) == 0) {
-            if (port_destroy(&port_manager, registered_modules[i].port) != 0) return -1;
+            if (port_destroy(get_port_manager(), registered_modules[i].port) != 0) return -1;
             registered_modules[i].active = 0;
             printf("[Kernel] Unregistered module '%s'\n", name);
             return 0;
@@ -99,12 +102,12 @@ int kernel_unregister_module(const char* name) {
 }
 
 int kernel_send(int from_port, const char* to_module, const void* data, size_t size, MessageType type) {
-    int to_port = port_find(&port_manager, to_module);
+    int to_port = port_find(get_port_manager(), to_module);
     if (to_port < 0) return -1;
-    int result = port_send(&port_manager, from_port, to_port, data, size, type);
+    int result = port_send(get_port_manager(), from_port, to_port, data, size, type);
     if (result == 0) {
         stats.total_messages++;
-        port_notify(&port_manager, to_port);
+        port_notify(get_port_manager(), to_port);
     }
     return result;
 }
@@ -113,9 +116,9 @@ int kernel_broadcast(int from_port, const void* data, size_t size) {
     int sent = 0;
     for (int i = 0; i < module_count; i++) {
         if (registered_modules[i].port != from_port && registered_modules[i].active) {
-            if (port_send(&port_manager, from_port, registered_modules[i].port, data, size, MSG_BROADCAST) == 0) {
+            if (port_send(get_port_manager(), from_port, registered_modules[i].port, data, size, MSG_BROADCAST) == 0) {
                 sent++;
-                port_notify(&port_manager, registered_modules[i].port);
+                port_notify(get_port_manager(), registered_modules[i].port);
             }
         }
     }
@@ -130,9 +133,9 @@ int kernel_poll_once(long timeout_ms) {
     for (int i = 0; i < module_count; i++) {
         RegisteredModule* rm = &registered_modules[i];
         if (!rm->active) continue;
-        while (port_available(&port_manager, rm->port) > 0) {
+        while (port_available(get_port_manager(), rm->port) > 0) {
             Message msg;
-            if (port_receive(&port_manager, rm->port, &msg) == 0 && rm->module.handle_message) {
+            if (port_receive(get_port_manager(), rm->port, &msg) == 0 && rm->module.handle_message) {
                 int handler_result = rm->module.handle_message(&msg);
                 reactor_note_handler_result(rm->name, handler_result);
             }
@@ -155,7 +158,7 @@ int kernel_poll_once(long timeout_ms) {
     }
 
     stats.idle_cycles++;
-    return port_wait(&port_manager, -1, NULL, remaining);
+    return port_wait(get_port_manager(), -1, NULL, remaining);
 }
 
 void kernel_run(void) {
@@ -168,7 +171,7 @@ void kernel_run(void) {
 }
 
 int kernel_get_port(const char* module_name) {
-    return port_find(&port_manager, module_name);
+    return port_find(get_port_manager(), module_name);
 }
 
 long kernel_get_tick(void) {
@@ -183,6 +186,17 @@ void kernel_set_module_state(const char* name, void* state) {
             return;
         }
     }
+}
+
+int kernel_set_module_handler(const char* name, int (*handler)(const Message* msg)) {
+    if (!name || !handler) return -1;
+    for (int i = 0; i < module_count; i++) {
+        if (registered_modules[i].active && strcmp(registered_modules[i].name, name) == 0) {
+            registered_modules[i].module.handle_message = handler;
+            return 0;
+        }
+    }
+    return -1;
 }
 
 int kernel_module_count(void) {
@@ -214,5 +228,5 @@ void kernel_request_shutdown(void) {
 
 void kernel_shutdown(void) {
     kernel_request_shutdown();
-    port_notify(&port_manager, -1);
+    port_notify(get_port_manager(), -1);
 }

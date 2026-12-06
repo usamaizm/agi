@@ -167,6 +167,16 @@ agi_status sensor_register(const char* name, int type, SensorReadFn read_fn, voi
     return AGI_OK;
 }
 
+int sensor_id_by_name(const char* name) {
+    if (!name) return -1;
+    for (int i = 0; i < sensors_state.count; i++) {
+        if (strcmp(sensors_state.sensors[i].name, name) == 0) {
+            return sensors_state.sensors[i].id;
+        }
+    }
+    return -1;
+}
+
 agi_status sensor_read(int id, float* value_out, long* timestamp_ms_out, float* precision_out) {
     int idx = -1;
     Sensor* s = find_sensor(id, &idx);
