@@ -2,9 +2,11 @@
 #define EVENT_BUS_H
 
 #include "module.h"
+#include "port.h"
 
 #define EVENT_BUS_MAX_EVENTS 128
 #define EVENT_BUS_MAX_PAYLOAD 128
+#define EVENT_BUS_MAX_SUBSCRIBERS 8
 
 typedef enum {
     EVENT_BUS_NONE = 0,
@@ -32,6 +34,8 @@ typedef struct {
     int event_count;
     int next_id;
     int dropped;
+    int sub_ports[EVENT_BUS_MAX_SUBSCRIBERS];   /* ports notified on publish */
+    int sub_count;
 } EventBusState;
 
 void event_bus_init(void* state);
@@ -42,6 +46,17 @@ int event_bus_publish(EventBusState* bus, EventBusType type, const char* source,
 int event_bus_mark_handled(EventBusState* bus, int id);
 const EventBusEvent* event_bus_latest(EventBusState* bus);
 int event_bus_count(EventBusState* bus);
+
+/* Pub/sub bridge to the port fabric (docs/PROTOCOLS.md): publish
+ * also sends MSG_NOTIFY (payload = event payload string) to every
+ * subscribed port. Subscribing the bus's own port is rejected so
+ * the bridge cannot loop. Returns 0, or -1 on bad port/full. */
+int event_bus_subscribe(EventBusState* bus, int port);
+
+/* Fabric -> bus direction: MSG_NOTIFY/MSG_BROADCAST become
+ * PERCEPT_RECEIVED events, MSG_ERROR becomes ERROR_RAISED. Source
+ * is the sender's port name. Anything else is absorbed. */
+int event_bus_handle_message(const Message* msg);
 
 EventBusState* event_bus_module_state(void);
 Module* event_bus_module(void);

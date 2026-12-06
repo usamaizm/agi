@@ -155,9 +155,13 @@ static void kernel_router_hook(int from_port, int to_port, MessageType type) {
 }
 
 int kernel_send(int from_port, const char* to_module, const void* data, size_t size, MessageType type) {
+    return kernel_send_typed(from_port, to_module, data, size, type, 0);
+}
+
+int kernel_send_typed(int from_port, const char* to_module, const void* data, size_t size, MessageType type, uintptr_t user_data) {
     int to_port = port_find(get_port_manager(), to_module);
     if (to_port < 0) return -1;
-    int result = port_send(get_port_manager(), from_port, to_port, data, size, type);
+    int result = port_send_typed(get_port_manager(), from_port, to_port, data, size, type, user_data);
     if (result == 0) {
         stats.total_messages++;
         port_notify(get_port_manager(), to_port);
