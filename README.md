@@ -158,6 +158,9 @@ For detailed build assumptions and limitations, see [Evaluation](EVALUATION.md) 
 | ARCHITECTURE.md | System boundaries, layering, and engineering invariants |
 | ROADMAP.md | Staged engineering milestones and open work |
 | EVALUATION.md | Verified behavior, limitations, and evidence standards |
+| DISCUSSION.md | Structured technical discussion, dissent, and decision records |
+| CHAT.md | Safe, reviewable human/AI collaboration and chat handoffs |
+| SUGGESTIONS.md | Prioritized engineering and research proposals |
 | SELF_IMPROVEMENT.md | Proposed controlled improvement lifecycle |
 | OPINION_NEUTRALITY.md | Neutrality contract for opinions, objectives, and evaluation |
 | docs/ | Research program, mathematical foundations, module contracts, and collaboration protocols |
