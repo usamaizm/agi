@@ -111,3 +111,18 @@ The current language system does not have a general foundation model or an open-
 The language layer now accepts an optional provider through model_provider.h. A provider receives the current input and a bounded conversation context and returns a response through a callback. The application must register a concrete provider during startup. The repository does not currently ship a network-backed or local neural model implementation, and the default provider identity is none. Without a registered provider, the language layer uses its deterministic taught-rule and semantic fallbacks.
 
 This keeps the core independent of any model vendor or hosting choice. A concrete adapter must handle credentials outside source control, timeouts, bounded output, cancellation, privacy, and provider-specific errors. It must not silently change system objectives or bypass the runtime's permission boundaries.
+
+
+## Current implementation boundary (2026-12-06)
+
+The preceding sections define intended engineering invariants and target layering. They are not a description of fully implemented integration. The current source baseline and evidence are recorded in [ASSESSMENT.md](ASSESSMENT.md) and [SYSTEM_MAP.md](SYSTEM_MAP.md).
+
+In particular:
+- The repository has a broad X-macro module inventory, but six registered modules lack state lookup and initializer dispatch.
+- Port and microkernel transport primitives have focused tests, but production cognitive modules are not integrated through a real message sender/handler graph.
+- The application has multiple modes and state owners rather than one unified agent state.
+- Knowledge and memory are fragmented across independent stores; the tested `kg_*` library has no direct production caller on assessed main.
+- The default language-model provider is `none`; built-in language behavior is bounded and deterministic.
+- Safety, neutrality, and controlled self-improvement documents define requirements, not proof of end-to-end enforcement.
+
+Treat this architecture as a target contract. A component becomes part of the supported architecture only when its production call path, lifecycle, ownership, failure behavior, tests, and limitations are documented and verified.
