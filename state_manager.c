@@ -42,7 +42,6 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
         const char *path;
         uint32_t bit;
     } files[] = {
-        { "knowledge.dat", STATE_STORE_KNOWLEDGE },
         { "memory.dat", STATE_STORE_MEMORY },
         { "wm.dat", STATE_STORE_WORKING_MEMORY },
         { "episodes.dat", STATE_STORE_EPISODIC },
@@ -55,9 +54,8 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
 
     report_reset(report);
 
-    /* semantic_web is loaded by its module initializer; knowledge is
-     * reloaded here so the interactive load command has the same effect. */
-    if (report) report->loaded_mask |= STATE_STORE_SEMANTIC_WEB;
+    /* Both stores are initialized by their module initializers. */
+    if (report) report->loaded_mask |= STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB;
 
     uint32_t failures = 0;
     for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); ++i) {
@@ -68,9 +66,6 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
 
         int result = -1;
         switch (files[i].bit) {
-            case STATE_STORE_KNOWLEDGE:
-                result = knowledge_load(state->knowledge);
-                break;
             case STATE_STORE_MEMORY:
                 result = memory_load(state->memory, files[i].path);
                 break;
@@ -96,6 +91,23 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
     }
 
     return failures ? -1 : 0;
+}
+
+int state_manager_reload(AGIState *state, StatePersistenceReport *report) {
+    if (!state || !state->knowledge) return -1;
+    int result = state_manager_load(state, report);
+    if (state_file_exists("knowledge.dat")) {
+        if (knowledge_load(state->knowledge) == 0) {
+            if (report) {
+                report->loaded_mask |= STATE_STORE_KNOWLEDGE;
+                report->missing_mask &= ~STATE_STORE_KNOWLEDGE;
+            }
+        } else {
+            if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
+            result = -1;
+        }
+    }
+    return result;
 }
 
 int state_manager_save(AGIState *state, StatePersistenceReport *report) {
