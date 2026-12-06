@@ -315,44 +315,48 @@ void cognition_plan(Cognition* c) {
 }
 
 void cognition_act(Cognition* c) {
-    if (c->relation_count > 0) {
-        int idx = rand() % c->relation_count;
-        char prediction[64] = {0};
-        safe_snprintf(prediction, sizeof(prediction), "If %s then %s", c->relations[idx].from, c->relations[idx].to);
-        safe_strcpy(c->last_prediction, prediction, sizeof(c->last_prediction));
+    if (!c) return;
 
-        if (strstr(c->last_observation, c->relations[idx].to)) {
-            c->prediction_accuracy = fminf(1.0f, c->prediction_accuracy + 0.05f);
-        } else if (c->cycles % 3 == 0) {
-            c->prediction_accuracy = fmaxf(0.0f, c->prediction_accuracy - 0.02f);
+    /* Create a prediction only when its antecedent is present. It remains
+     * pending until an evaluator records an explicit outcome. */
+    if (!c->prediction_pending && c->last_observation[0]) {
+        int best = -1;
+        float best_strength = -1.0f;
+        for (int i = 0; i < c->relation_count; ++i) {
+            const Relation* relation = &c->relations[i];
+            if (strcmp(relation->type, "causal") != 0 ||
+                !isfinite(relation->strength) ||
+                !strstr(c->last_observation, relation->from)) continue;
+            if (relation->strength > best_strength) {
+                best = i;
+                best_strength = relation->strength;
+            }
         }
-    }
-    if (c->prediction_accuracy > 0.7f && c->appreciation < 1.0f) {
-        c->appreciation = fminf(1.0f, c->appreciation + 0.1f);
+        if (best >= 0) {
+            safe_snprintf(c->last_prediction, sizeof(c->last_prediction),
+                          "If %s then %s", c->relations[best].from,
+                          c->relations[best].to);
+            c->prediction_pending = true;
+        }
     }
 
     WorkingMemory* wm = working_memory_module_state();
     if (wm && wm->chunk_count > 3 && c->goal_count > 0) {
         const char* focused = wm_get_most_active(wm);
-        if (focused) {
-            attention_top_down(attention_module_state(), focused, 0.2f);
-        }
+        if (focused) attention_top_down(attention_module_state(), focused, 0.2f);
     }
 }
 
 void cognition_run(void* state) {
     Cognition* c = (Cognition*)state;
-    if (c) cognition_cycle(c);
+    if (c && c->observation_pending) cognition_cycle(c);
 }
 
 void cognition_cycle(Cognition* c) {
+    if (!c) return;
     clock_t t_start, t_end;
-    c->cycles++;
-
-    t_start = clock();
-    cognition_perceive(c, c->last_observation[0] ? c->last_observation : "system cycle");
-    t_end = clock();
-    c->profile_perceive_us = (long)((t_end - t_start) * 1000000 / CLOCKS_PER_SEC);
+    c->observation_pending = false;
+    if (c->cycles < INT_MAX) ++c->cycles;
 
     t_start = clock();
     cognition_learn(c);
@@ -403,15 +407,6 @@ void cognition_cycle(Cognition* c) {
                           c->profile_episodic_us + c->profile_curiosity_us + c->profile_reason_us +
                           c->profile_goal_us + c->profile_plan_us + c->profile_act_us;
 
-    ToMState* tom = theory_of_mind_module_state();
-    if (tom && tom->agent_count > 1 && c->cycles % 5 == 0) {
-        for (int i = 0; i < tom->agent_count; i++) {
-            if (i != tom->self_index && c->concept_count > 0) {
-                int ci = rand() % c->concept_count;
-                tom_add_belief(tom, i, c->concepts[ci].name, TOM_BELIEF_TRUE, 0.3f);
-            }
-        }
-    }
 }
 
 float cognition_get_appreciation(Cognition* c) {
@@ -419,12 +414,13 @@ float cognition_get_appreciation(Cognition* c) {
 }
 
 void cognition_handle_user_feedback(Cognition* c, const char* input) {
-    if (strstr(input, "good") || strstr(input, "great") || strstr(input, "excellent")) {
-        c->appreciation = fminf(1.0f, c->appreciation + 0.15f);
-        c->learning_rate = fminf(1.0f, c->learning_rate + 0.05f);
-    } else if (strstr(input, "bad") || strstr(input, "wrong") || strstr(input, "error")) {
+    if (!c || !input || strncmp(input, "feedback:", 9) != 0) return;
+    const char* rating = input + 9;
+    while (*rating == ' ' || *rating == '\t') ++rating;
+    if (strcmp(rating, "good") == 0) {
+        c->appreciation = fminf(1.0f, c->appreciation + 0.1f);
+    } else if (strcmp(rating, "bad") == 0) {
         c->appreciation = fmaxf(0.0f, c->appreciation - 0.1f);
-        c->prediction_accuracy = fmaxf(0.0f, c->prediction_accuracy - 0.05f);
     }
 }
 
@@ -447,8 +443,20 @@ const char* cognition_get_prediction(Cognition* c) {
     return c->last_prediction[0] ? c->last_prediction : "No prediction yet";
 }
 
+void cognition_record_prediction_outcome(Cognition* c, const char* prediction,
+                                         bool occurred) {
+    if (!c || !prediction || !c->prediction_pending ||
+        strcmp(c->last_prediction, prediction) != 0 ||
+        c->predictions_scored == INT_MAX) return;
+    ++c->predictions_scored;
+    if (occurred && c->predictions_correct < INT_MAX) ++c->predictions_correct;
+    c->prediction_accuracy = (float)c->predictions_correct /
+                             (float)c->predictions_scored;
+    c->prediction_pending = false;
+}
+
 float cognition_get_accuracy(Cognition* c) {
-    return c->prediction_accuracy;
+    return c ? c->prediction_accuracy : -1.0f;
 }
 
 int cognition_wm_count(Cognition* c) {
