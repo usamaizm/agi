@@ -22,15 +22,15 @@ jobs:
       - name: Exercise interactive learning, reasoning, statistics, and persistence
         run: |
           set -o pipefail
-          first="$(printf 'teach: sky = blue\\nwater causes fire\\nrelations\\nstats\\nmicrostats\\nmodel\\nsave\\nquit\\n' | ./agi -i)"
-          printf '%s\\n' "$first"
+          first="$(printf 'teach: sky = blue\nwater causes fire\nrelations\nstats\nmicrostats\nmodel\nsave\nquit\n' | ./agi -i)"
+          printf '%s\n' "$first"
           grep -F 'I will remember the complete rule: sky = blue' <<< "$first"
           grep -F 'water --causal--> fire' <<< "$first"
           grep -F 'Kernel Stats:' <<< "$first"
           grep -F 'Language model provider: none' <<< "$first"
           grep -F 'Cognitive state saved.' <<< "$first"
-          second="$(printf 'memory\\nsky\\nquit\\n' | ./agi -i)"
-          printf '%s\\n' "$second"
+          second="$(printf 'memory\nsky\nquit\n' | ./agi -i)"
+          printf '%s\n' "$second"
           grep -F 'water causes fire' <<< "$second"
           grep -F '[AGI] blue' <<< "$second"
       - name: Test knowledge graph, runtime ports, kernel, memory, and model provider
