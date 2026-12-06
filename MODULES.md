@@ -8,8 +8,8 @@ every build by `check_source_manifest.py` (issue #17).
 
 - Registered modules: **286** (284 with a `.c` file)
 - With a header comment (`.c` or `.h`): **24**
-- Linked into a `make test` binary: **20**
-- Zero external references (see method note): **151**
+- Linked into a `make test` binary: **21**
+- Zero external references (see method note): **150**
 
 **Method note.** *Ext refs* counts other root `.c` files containing
 the module's `<name>_` prefix (excluding its own file and
@@ -25,13 +25,13 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `adapt` | ✓ | ✓ | 160 | — | — | 2 |
 | `agent` | ✓ | ✓ | 112 | — | — | 3 |
 | `agents` | ✓ | ✓ | 124 | — | — | 0 |
-| `ai` | ✓ | ✓ | 797 | — | — | 23 |
+| `ai` | ✓ | ✓ | 797 | — | — | 22 |
 | `alert` | ✓ | ✓ | 111 | — | — | 0 |
 | `alertness` | ✓ | ✓ | 119 | — | — | 0 |
 | `alignment` | ✓ | ✓ | 84 | — | — | 1 |
 | `api` | ✓ | ✓ | 111 | — | — | 0 |
 | `aspirations` | ✓ | ✓ | 83 | — | — | 0 |
-| `attention` | ✓ | ✓ | 251 | — | ✓ | 4 |
+| `attention` | ✓ | ✓ | 317 | — | ✓ | 4 |
 | `audit` | ✓ | ✓ | 101 | — | — | 2 |
 | `autonomous` | ✓ | ✓ | 128 | — | — | 1 |
 | `awareness` | ✓ | ✓ | 126 | — | — | 2 |
@@ -43,7 +43,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `calibration` | ✓ | ✓ | 221 | ✓ | ✓ | 1 |
 | `capabilities` | ✓ | ✓ | 102 | ✓ | — | 1 |
 | `case_range` | ✓ | ✓ | 92 | — | — | 0 |
-| `clamp` | ✓ | ✓ | 90 | — | — | 1 |
+| `clamp` | ✓ | ✓ | 90 | — | — | 2 |
 | `cleanup` | ✓ | ✓ | 122 | — | — | 4 |
 | `cli` | ✓ | ✓ | 173 | — | — | 0 |
 | `clock` | ✓ | ✓ | 143 | ✓ | ✓ | 11 |
@@ -121,7 +121,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `http` | ✓ | ✓ | 111 | — | — | 1 |
 | `https` | ✓ | ✓ | 82 | — | — | 0 |
 | `i2p` | ✓ | ✓ | 107 | — | — | 0 |
-| `id` | ✓ | ✓ | 93 | — | — | 10 |
+| `id` | ✓ | ✓ | 93 | — | — | 11 |
 | `identification` | ✓ | ✓ | 92 | — | — | 1 |
 | `identifications` | ✓ | ✓ | 109 | — | — | 0 |
 | `identity` | ✓ | ✓ | 115 | — | — | 4 |
@@ -141,11 +141,11 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `ipv4` | ✓ | ✓ | 103 | — | — | 0 |
 | `ipv6` | ✓ | ✓ | 103 | — | — | 0 |
 | `jump` | ✓ | ✓ | 91 | — | — | 0 |
-| `knowledge` | ✓ | ✓ | 496 | ✓ | — | 37 |
+| `knowledge` | ✓ | ✓ | 496 | ✓ | — | 36 |
 | `knowledge_graph` | ✓ | ✓ | 501 | ✓ | ✓ | 0 |
 | `language` | ✓ | ✓ | 294 | — | — | 6 |
 | `learn` | ✓ | ✓ | 136 | — | — | 10 |
-| `learning` | ✓ | ✓ | 315 | — | — | 13 |
+| `learning` | ✓ | ✓ | 315 | — | — | 14 |
 | `link` | ✓ | ✓ | 112 | — | — | 12 |
 | `links` | ✓ | ✓ | 139 | — | — | 0 |
 | `localization` | ✓ | ✓ | 590 | — | — | 0 |
@@ -158,7 +158,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `macro_definitions` | ✓ | ✓ | 84 | — | — | 0 |
 | `macros` | ✓ | ✓ | 117 | — | — | 1 |
 | `make` | ✓ | ✓ | 121 | — | — | 2 |
-| `memory` | ✓ | ✓ | 331 | ✓ | ✓ | 51 |
+| `memory` | ✓ | ✓ | 342 | ✓ | ✓ | 51 |
 | `memset` | ✓ | ✓ | 72 | — | — | 0 |
 | `message` | ✓ | ✓ | 93 | — | — | 6 |
 | `messages` | ✓ | ✓ | 115 | — | — | 1 |
@@ -208,7 +208,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `propagation` | ✓ | ✓ | 131 | — | — | 0 |
 | `reactor` | ✓ | ✓ | 230 | ✓ | ✓ | 3 |
 | `read` | ✓ | ✓ | 161 | — | — | 4 |
-| `reasoning` | ✓ | ✓ | 567 | — | — | 13 |
+| `reasoning` | ✓ | ✓ | 532 | — | ✓ | 13 |
 | `recall` | ✓ | ✓ | 86 | — | — | 6 |
 | `receive` | ✓ | ✓ | 161 | — | — | 1 |
 | `registry` | ✓ | ✓ | 139 | ✓ | — | 7 |
@@ -229,7 +229,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `scanning` | ✓ | ✓ | 151 | — | — | 0 |
 | `scheduler` | ✓ | ✓ | 110 | — | — | 0 |
 | `scope` | ✓ | ✓ | 91 | — | — | 0 |
-| `self` | ✓ | ✓ | 131 | — | — | 18 |
+| `self` | ✓ | ✓ | 131 | — | — | 19 |
 | `self_awareness` | ✓ | ✓ | 122 | — | — | 0 |
 | `self_improvement_proposal` | — | ✓ | 42 | — | — | 1 |
 | `self_preservation` | ✓ | ✓ | 152 | — | — | 0 |
@@ -275,7 +275,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `token` | ✓ | ✓ | 90 | — | — | 4 |
 | `token_paste` | ✓ | ✓ | 100 | — | — | 0 |
 | `tokens` | ✓ | ✓ | 111 | — | — | 0 |
-| `track` | ✓ | ✓ | 124 | — | — | 0 |
+| `track` | ✓ | ✓ | 124 | — | — | 1 |
 | `tracking` | ✓ | ✓ | 131 | — | — | 1 |
 | `translate` | ✓ | ✓ | 278 | — | — | 0 |
 | `translation_unit` | ✓ | ✓ | 90 | — | — | 1 |
