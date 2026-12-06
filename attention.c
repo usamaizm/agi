@@ -1,10 +1,10 @@
 #include "attention.h"
 #include "memory_safety.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <math.h>
+#include <limits.h>
 
 #define SALIENCE_NOVELTY_WEIGHT 0.3f
 #define SALIENCE_RELEVANCE_WEIGHT 0.4f
@@ -55,16 +55,21 @@ void attention_cleanup(void* state) {
 }
 
 int attention_focus(AttentionState* a, const char* target, float priority) {
-    if (!a || !target || target[0] == '\0' || !isfinite(priority)) return -1;
+    if (!a || !target || target[0] == '\0' ||
+        strlen(target) >= sizeof(a->items[0].target) || !isfinite(priority) ||
+        a->item_count < 0 || a->item_count > MAX_ATTENTION_ITEMS) return -1;
     priority = fminf(1.0f, fmaxf(0.0f, priority));
 
     for (int i = 0; i < a->item_count; i++) {
         if (strcmp(a->items[i].target, target) == 0) {
-            a->current_focus = i;
+            if (a->current_focus != i) {
+                a->current_focus = i;
+                a->total_shifts++;
+                a->last_shift = time(NULL);
+            }
             a->items[i].priority = priority;
             a->items[i].relevance = priority;
             a->items[i].last_focused = time(NULL);
-            a->total_shifts++;
             attention_compute_salience(a, i);
             return i;
         }
@@ -73,6 +78,7 @@ int attention_focus(AttentionState* a, const char* target, float priority) {
     if (a->item_count >= MAX_ATTENTION_ITEMS) return -1;
 
     AttentionItem* item = &a->items[a->item_count++];
+    memset(item, 0, sizeof(*item));
     safe_strcpy(item->target, target, sizeof(item->target));
     item->priority = priority;
     item->salience = priority;
@@ -80,11 +86,11 @@ int attention_focus(AttentionState* a, const char* target, float priority) {
     item->relevance = priority;
     item->urgency = 0.3f;
     item->last_focused = time(NULL);
-    item->focus_count = 0;
     item->mode = ATTN_TOP_DOWN;
 
     a->current_focus = a->item_count - 1;
     a->current_attention_span = 1.0f;
+    a->last_shift = time(NULL);
     a->total_shifts++;
     attention_compute_salience(a, a->current_focus);
     return a->current_focus;
@@ -105,7 +111,8 @@ int attention_shift(AttentionState* a, const char* new_target) {
 }
 
 void attention_degrade(AttentionState* a, float amount) {
-    if (!a) return;
+    if (!a || !isfinite(amount) || amount < 0.0f ||
+        !isfinite(a->current_attention_span)) return;
     a->current_attention_span -= amount;
     if (a->current_attention_span < 0.0f) a->current_attention_span = 0.0f;
 }
@@ -118,20 +125,41 @@ float attention_get_current(AttentionState* a) {
 void attention_compute_salience(AttentionState* a, int index) {
     if (!a || index < 0 || index >= a->item_count) return;
     AttentionItem* item = &a->items[index];
+    if (!isfinite(item->novelty)) item->novelty = 0.0f;
+    if (!isfinite(item->relevance)) item->relevance = 0.0f;
+    if (!isfinite(item->urgency)) item->urgency = 0.0f;
+    item->novelty = fminf(1.0f, fmaxf(0.0f, item->novelty));
+    item->relevance = fminf(1.0f, fmaxf(0.0f, item->relevance));
+    item->urgency = fminf(1.0f, fmaxf(0.0f, item->urgency));
     item->salience = SALIENCE_NOVELTY_WEIGHT * item->novelty +
                      SALIENCE_RELEVANCE_WEIGHT * item->relevance +
                      SALIENCE_URGENCY_WEIGHT * item->urgency;
-    item->salience = fminf(1.0f, fmaxf(0.0f, item->salience));
 }
 
 int attention_get_spotlight(AttentionState* a, const char** out_targets, int max_targets) {
-    if (!a || !out_targets || max_targets <= 0) return 0;
+    if (!a || !out_targets || max_targets <= 0 ||
+        a->item_count < 0 || a->item_count > MAX_ATTENTION_ITEMS) return 0;
+
+    int selected[MAX_ATTENTION_ITEMS];
+    float scores[MAX_ATTENTION_ITEMS];
     int count = 0;
-    for (int i = 0; i < a->item_count && count < max_targets; i++) {
-        if (a->items[i].salience >= SPOTLIGHT_THRESHOLD) {
-            out_targets[count++] = a->items[i].target;
+    for (int i = 0; i < a->item_count; ++i) {
+        attention_compute_salience(a, i);
+        float score = a->items[i].salience;
+        if (score < SPOTLIGHT_THRESHOLD) continue;
+        int position = count;
+        while (position > 0 && scores[position - 1] < score) {
+            selected[position] = selected[position - 1];
+            scores[position] = scores[position - 1];
+            --position;
         }
+        selected[position] = i;
+        scores[position] = score;
+        ++count;
     }
+
+    if (count > max_targets) count = max_targets;
+    for (int i = 0; i < count; ++i) out_targets[i] = a->items[selected[i]].target;
     return count;
 }
 
@@ -146,35 +174,63 @@ void attention_top_down(AttentionState* a, const char* goal, float strength) {
     }
 }
 
-void attention_bottom_up(AttentionState* a, const char* stimulus, float novelty, float urgency) {
-    if (!a || !stimulus || !isfinite(novelty) || !isfinite(urgency)) return;
-    int idx = attention_focus(a, stimulus, 0.3f);
-    if (idx >= 0) {
-        a->items[idx].novelty = fminf(1.0f, fmaxf(0.0f, a->items[idx].novelty + novelty));
-        a->items[idx].urgency = fminf(1.0f, fmaxf(0.0f, a->items[idx].urgency + urgency));
-        a->items[idx].mode = ATTN_BOTTOM_UP;
-        attention_compute_salience(a, idx);
+static int attention_track_stimulus(AttentionState* a, const char* stimulus) {
+    for (int i = 0; i < a->item_count; ++i) {
+        if (strcmp(a->items[i].target, stimulus) == 0) return i;
     }
+    if (a->item_count >= MAX_ATTENTION_ITEMS ||
+        strlen(stimulus) >= sizeof(a->items[0].target)) return -1;
+    int index = a->item_count++;
+    AttentionItem* item = &a->items[index];
+    memset(item, 0, sizeof(*item));
+    safe_strcpy(item->target, stimulus, sizeof(item->target));
+    item->priority = 0.3f;
+    item->relevance = 0.3f;
+    item->novelty = 0.5f;
+    item->urgency = 0.0f;
+    item->mode = ATTN_BOTTOM_UP;
+    return index;
+}
+
+void attention_bottom_up(AttentionState* a, const char* stimulus, float novelty, float urgency) {
+    if (!a || !stimulus || stimulus[0] == '\0' ||
+        !isfinite(novelty) || !isfinite(urgency) ||
+        a->item_count < 0 || a->item_count > MAX_ATTENTION_ITEMS) return;
+    int idx = attention_track_stimulus(a, stimulus);
+    if (idx < 0) return;
+
+    /* New evidence updates the stimulus features; it does not seize focus
+     * merely because it arrived last. The selector compares all candidates. */
+    a->items[idx].novelty = fminf(1.0f, fmaxf(0.0f, novelty));
+    a->items[idx].urgency = fminf(1.0f, fmaxf(0.0f, urgency));
+    a->items[idx].mode = ATTN_BOTTOM_UP;
+    attention_compute_salience(a, idx);
+    (void)attention_select_next(a);
 }
 
 int attention_select_next(AttentionState* a) {
     if (!a || a->item_count <= 0 || a->item_count > MAX_ATTENTION_ITEMS) return -1;
     int best = -1;
     float best_score = -1.0f;
+    long now = time(NULL);
     for (int i = 0; i < a->item_count; i++) {
         attention_compute_salience(a, i);
         float score = a->items[i].salience;
-        if (i != a->current_focus && a->items[i].focus_count > 0) score -= a->inhibition_factor;
+        if (i != a->current_focus && a->items[i].focus_count > 0) {
+            long age = now >= a->items[i].last_focused
+                ? now - a->items[i].last_focused : 0;
+            score -= a->inhibition_factor / (1.0f + (float)age);
+        }
         if (score > best_score) {
             best_score = score;
             best = i;
         }
     }
     if (best >= 0 && best != a->current_focus &&
-        a->items[best].salience >= SPOTLIGHT_THRESHOLD && best_score > 0.0f) {
+        best_score >= SPOTLIGHT_THRESHOLD) {
         a->current_focus = best;
         a->current_attention_span = 1.0f;
-        a->last_shift = time(NULL);
+        a->last_shift = now;
         a->total_shifts++;
     }
     return a->current_focus;
