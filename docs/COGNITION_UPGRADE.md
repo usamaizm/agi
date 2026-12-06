@@ -364,7 +364,7 @@ The following corrections are implemented in `upgrade/cognitive-core-foundations
 
 - Cognition's main loop no longer re-perceives stale observations, invents random hypotheses, randomly selects predictions, or raises confidence/strength merely because cycles elapsed. Observed relation and untested-hypothesis priors are neutral; prediction accuracy stays uncalibrated until an explicit outcome is recorded. The observation lifecycle changes are now incorporated from the work tracked in PR #33.
 - The reasoning module still needs a prediction registry with outcome scoring, provenance identifiers, source independence, and explicit candidate sets for abductive/analogical reasoning.
-- Memory still needs provenance-aware records, consolidation semantics, a crash-safe writer (tracked separately in PR #40), and integration with the canonical knowledge substrate (PR #53).
+- Memory now writes versioned text snapshots through an exclusive temporary file, flushes and syncs the file, then atomically replaces the destination. It still needs provenance-aware records, stronger consolidation semantics, and integration with the canonical knowledge substrate (PR #53).
 - Attention still needs a production consumer path into working memory and reasoning; its current interface remains a direct-call API.
 - These changes do not establish AGI, consciousness, neutrality, or emergence. Those are research goals requiring operational definitions and reproducible evaluation.
 
