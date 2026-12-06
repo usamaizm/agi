@@ -3,6 +3,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <math.h>
+#include <limits.h>
 #include <string.h>
 
 int main(void) {
@@ -27,6 +28,9 @@ int main(void) {
     /* Retrieval ranks all matches, preferring an exact match over a
        longer substring match regardless of insertion order. */
     assert(memory_store(&memory, "sky", MEMORY_STM, 0.1f));
+    memory.items[0].importance = 1.0f;
+    memory.items[0].type = MEMORY_LTM;
+    memory.items[0].access_count = INT_MAX;
     MemoryItem* exact = memory_retrieve(&memory, "sky");
     assert(exact != NULL && strcmp(exact->content, "sky") == 0);
 
