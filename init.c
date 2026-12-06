@@ -2,7 +2,7 @@
 #include "module.h"
 #include "context.h"
 #include "port.h"
-#include "microkernel.h"
+#include "kernel.h"
 #include "module_registry.h"
 #include "scanner.h"
 #include "semantic_web.h"
@@ -30,13 +30,13 @@ static int init_phase_memory(void) {
 
 static int init_phase_modules(void) {
     printf("[Init] Phase: Modules\n");
-    if (microkernel_init() != 0) {
-        fprintf(stderr, "[Init] Microkernel initialization failed.\n");
+    if (kernel_init() != 0) {
+        fprintf(stderr, "[Init] Kernel initialization failed.\n");
         return -1;
     }
     if (module_registry_register_all() != 0) {
         fprintf(stderr, "[Init] Module registry initialization incomplete.\n");
-        microkernel_shutdown();
+        kernel_shutdown();
         return -1;
     }
     scanner_init();

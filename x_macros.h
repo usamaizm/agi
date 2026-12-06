@@ -23,7 +23,6 @@ MODULE_ENTRY(X,                  x_run)
 MODULE_ENTRY(X_Y,               x_y_run)
 MODULE_ENTRY(X_Y_Z,             x_y_z_run)
 MODULE_ENTRY(X_Y_Z_T,           x_y_z_t_run)
-MODULE_ENTRY(KERNEL,             kernel_run)
 MODULE_ENTRY(MODULES,            modules_run)
 MODULE_ENTRY(SERVER,             server_run)
 MODULE_ENTRY(CONSTRUCTOR,        constructor_run)
@@ -42,7 +41,6 @@ MODULE_ENTRY(METRIC,             metric_run)
 MODULE_ENTRY(METRICS,            metrics_run)
 MODULE_ENTRY(TASK,               task_run)
 MODULE_ENTRY(TASKS,              tasks_run)
-MODULE_ENTRY(ROUTING_TABLE,      routing_table_run)
 
 
 MODULE_ENTRY(AI,                 ai_run)
@@ -55,7 +53,7 @@ MODULE_ENTRY(THINKING,           thinking_run)
 MODULE_ENTRY(THINK,              think_run)
 MODULE_ENTRY(ATTENTION,          attention_run)
 MODULE_ENTRY(WORKING_MEMORY,     working_memory_run)
-MODULE_ENTRY(COUNTERFACTUAL,     counterfactual_run)
+MODULE_ENTRY(COUNTER_FACTUAL,     counter_factual_run)
 MODULE_ENTRY(THEORY_OF_MIND,     theory_of_mind_run)
 MODULE_ENTRY(AUTONOMOUS,         autonomous_run)
 MODULE_ENTRY(VOCABULARY,         vocabulary_run)
@@ -182,7 +180,7 @@ MODULE_ENTRY(NUMBERS,            numbers_run)
 
 MODULE_ENTRY(SWITCH,             switch_run)
 MODULE_ENTRY(ENUM,               enum_run)
-MODULE_ENTRY(CONST,              const_run)
+MODULE_ENTRY(CONSTS,              consts_run)
 
 
 MODULE_ENTRY(LINK,               link_run)
@@ -246,16 +244,13 @@ MODULE_ENTRY(EVENT_LOG,          event_log_run)
 MODULE_ENTRY(EVENT_BUS,          event_bus_run)
 MODULE_ENTRY(EVALUATOR,          evaluator_run)
 MODULE_ENTRY(SCHEDULER,          scheduler_run)
-MODULE_ENTRY(CAPABILITY_REGISTRY, capability_registry_run)
 MODULE_ENTRY(RESOURCE_BUDGET,    resource_budget_run)
 MODULE_ENTRY(WORLD_MODEL,        world_model_run)
 MODULE_ENTRY(EPISODIC_MEMORY,    episodic_memory_run)
 MODULE_ENTRY(SEMANTIC_MEMORY,    semantic_memory_run)
-MODULE_ENTRY(ATTENTION_ROUTER,   attention_router_run)
 MODULE_ENTRY(SELF_IMPROVEMENT_PROPOSAL, self_improvement_proposal_run)
-MODULE_ENTRY(CONTROLLED_EXPERIMENT, controlled_experiment_run)
-MODULE_ENTRY(AUDIT_LOG,          audit_log_run)
-MODULE_ENTRY(CAPABILITY_TEST,    capability_test_run)
+MODULE_ENTRY(EXPERIMENTS, experiments_run)
+MODULE_ENTRY(AUDIT,          audit_run)
 
 
 MODULE_ENTRY(IPC,                ipc_run)
@@ -345,8 +340,8 @@ MODULE_ENTRY(X_MACRO,            x_macro_run)
 MODULE_ENTRY(X_MACROS,           x_macros_run)
 
 
-MODULE_ENTRY(ANONYMOUS_STRUCTS,  anonymous_structs_run)
-MODULE_ENTRY(ANONYMOUS_STRUCT,   anonymous_struct_run)
+MODULE_ENTRY(VALUES,  values_run)
+MODULE_ENTRY(VALUE,   value_run)
 
 
 MODULE_ENTRY(BITFIELD,           bitfield_run)
@@ -361,13 +356,12 @@ MODULE_ENTRY(VOID_POINTER,           void_pointer_run)
 MODULE_ENTRY(CASE_RANGE,         case_range_run)
 
 
-MODULE_ENTRY(COMPLEX_NUM,        complex_num_run)
+MODULE_ENTRY(COMPLEX_NUMBERS,        complex_numbers_run)
 
 
 MODULE_ENTRY(UNUSED,             unused_run)
 
 
-MODULE_ENTRY(COMPOUND_LITERAL,   compound_literal_run)
 MODULE_ENTRY(FLEX_ARRAY,         flex_array_run)
 MODULE_ENTRY(TOKEN_PASTE,        token_paste_run)
 
@@ -389,6 +383,10 @@ MODULE_ENTRY(WEAK,               weak_run)
 
 MODULE_ENTRY(API,                api_run)
 MODULE_ENTRY(CONFIG,             config_run)
+MODULE_ENTRY(EVENTS, events_run)
+MODULE_ENTRY(TESTS, tests_run)
+MODULE_ENTRY(REGISTRY, registry_run)
+MODULE_ENTRY(CAPABILITIES, capabilities_run)
 MODULE_ENTRY(REACTOR,            reactor_run)
 MODULE_ENTRY(CLOCK,              clock_run)
 MODULE_ENTRY(TIMER,              timer_run)

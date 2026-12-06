@@ -5,7 +5,7 @@
 #include "attention.h"
 #include "working_memory.h"
 #include "episodic_memory.h"
-#include "counterfactual.h"
+#include "counter_factual.h"
 #include "curiosity.h"
 #include "persistence.h"
 #include "memory.h"
@@ -141,14 +141,14 @@ void cognition_record_episodic(Cognition* c, const char* event, float significan
 }
 
 void cognition_generate_counterfactuals(Cognition* c) {
-    CounterfactualState* cs = counterfactual_module_state();
+    CounterFactualState* cs = counter_factual_module_state();
     if (!cs) return;
 
     for (int i = 0; i < c->relation_count && i < 3; i++) {
         if (strcmp(c->relations[i].type, "causal") == 0) {
-            int idx = counterfactual_generate_from_relation(cs, c->relations[i].from, c->relations[i].to);
+            int idx = counter_factual_generate_from_relation(cs, c->relations[i].from, c->relations[i].to);
             if (idx >= 0 && c->prediction_accuracy > 0.6f) {
-                counterfactual_mark_useful(cs, idx);
+                counter_factual_mark_useful(cs, idx);
             }
         }
     }
@@ -468,8 +468,8 @@ int cognition_episodic_count(Cognition* c) {
 
 int cognition_counterfactual_count(Cognition* c) {
     (void)c;
-    CounterfactualState* cs = counterfactual_module_state();
-    return cs ? counterfactual_count(cs) : 0;
+    CounterFactualState* cs = counter_factual_module_state();
+    return cs ? counter_factual_count(cs) : 0;
 }
 
 float cognition_curiosity_drive(Cognition* c) {

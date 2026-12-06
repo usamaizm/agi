@@ -1,5 +1,5 @@
 #include "module_registry.h"
-#include "microkernel.h"
+#include "kernel.h"
 #include "modules.h"
 
 
@@ -7,7 +7,6 @@
 #include "x_y.h"
 #include "x_y_z.h"
 #include "x_y_z_t.h"
-#include "kernel.h"
 #include "modules.h"
 #include "server.h"
 #include "constructor.h"
@@ -26,7 +25,6 @@
 #include "metrics.h"
 #include "task.h"
 #include "tasks.h"
-#include "routing_table.h"
 
 
 #include "ai.h"
@@ -39,13 +37,13 @@
 #include "think.h"
 #include "attention.h"
 #include "working_memory.h"
-#include "counterfactual.h"
+#include "counter_factual.h"
 #include "theory_of_mind.h"
 #include "autonomous.h"
 #include "vocabulary.h"
 #include "language.h"
 #include "knowledge.h"
-#include "knowledge_graph_module.h"
+#include "knowledge_graph.h"
 #include "consciousness.h"
 #include "awareness.h"
 #include "self_awareness.h"
@@ -166,7 +164,7 @@
 
 #include "switch.h"
 #include "enum.h"
-#include "const.h"
+#include "consts.h"
 
 
 #include "link.h"
@@ -230,16 +228,13 @@
 #include "event_bus.h"
 #include "evaluator.h"
 #include "scheduler.h"
-#include "capability_registry.h"
 #include "resource_budget.h"
 #include "world_model.h"
 #include "episodic_memory.h"
 #include "semantic_memory.h"
-#include "attention_router.h"
 #include "self_improvement_proposal.h"
-#include "controlled_experiment.h"
-#include "audit_log.h"
-#include "capability_test.h"
+#include "experiments.h"
+#include "audit.h"
 
 
 #include "ipc.h"
@@ -336,8 +331,8 @@ extern void* x_macros_module_state(void);
 extern Module* x_macros_module(void);
 
 
-#include "anonymous_structs.h"
-#include "anonymous_struct.h"
+#include "values.h"
+#include "value.h"
 
 
 #include "bitfield.h"
@@ -352,13 +347,12 @@ extern Module* x_macros_module(void);
 #include "case_range.h"
 
 
-#include "complex_num.h"
+#include "complex_numbers.h"
 
 
 #include "unused.h"
 
 
-#include "compound_literal.h"
 #include "flex_array.h"
 #include "token_paste.h"
 
@@ -380,6 +374,10 @@ extern Module* x_macros_module(void);
 
 #include "api.h"
 #include "config.h"
+#include "events.h"
+#include "tests.h"
+#include "registry.h"
+#include "capabilities.h"
 #include "reactor.h"
 #include "clock.h"
 #include "timer.h"
@@ -415,7 +413,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "x_y") == 0) return x_y_module_state();
     if (strcmp(name, "x_y_z") == 0) return x_y_z_module_state();
     if (strcmp(name, "x_y_z_t") == 0) return x_y_z_t_module_state();
-    if (strcmp(name, "kernel") == 0) return kernel_module_state();
     if (strcmp(name, "modules") == 0) return modules_module_state();
     if (strcmp(name, "server") == 0) return server_module_state();
     if (strcmp(name, "constructor") == 0) return constructor_module_state();
@@ -432,7 +429,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "metrics") == 0) return metrics_module_state();
     if (strcmp(name, "task") == 0) return task_module_state();
     if (strcmp(name, "tasks") == 0) return tasks_module_state();
-    if (strcmp(name, "routing_table") == 0) return routing_table_module_state();
     if (strcmp(name, "ai") == 0) return ai_module_state();
     if (strcmp(name, "brain") == 0) return brain_module_state();
     if (strcmp(name, "neural") == 0) return neural_module_state();
@@ -536,7 +532,7 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "numbers") == 0) return numbers_module_state();
     if (strcmp(name, "switch") == 0) return switch_module_state();
     if (strcmp(name, "enum") == 0) return enum_module_state();
-    if (strcmp(name, "const") == 0) return const_module_state();
+    if (strcmp(name, "consts") == 0) return consts_module_state();
     if (strcmp(name, "link") == 0) return link_module_state();
     if (strcmp(name, "links") == 0) return links_module_state();
     if (strcmp(name, "compound") == 0) return compound_module_state();
@@ -592,16 +588,13 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "event_bus") == 0) return event_bus_module_state();
     if (strcmp(name, "evaluator") == 0) return evaluator_module_state();
     if (strcmp(name, "scheduler") == 0) return scheduler_module_state();
-    if (strcmp(name, "capability_registry") == 0) return capability_registry_module_state();
     if (strcmp(name, "resource_budget") == 0) return resource_budget_module_state();
     if (strcmp(name, "world_model") == 0) return world_model_module_state();
     if (strcmp(name, "episodic_memory") == 0) return episodic_memory_module_state();
     if (strcmp(name, "semantic_memory") == 0) return semantic_memory_module_state();
-    if (strcmp(name, "attention_router") == 0) return attention_router_module_state();
     if (strcmp(name, "self_improvement_proposal") == 0) return self_improvement_proposal_module_state();
-    if (strcmp(name, "controlled_experiment") == 0) return controlled_experiment_module_state();
-    if (strcmp(name, "audit_log") == 0) return audit_log_module_state();
-    if (strcmp(name, "capability_test") == 0) return capability_test_module_state();
+    if (strcmp(name, "experiments") == 0) return experiments_module_state();
+    if (strcmp(name, "audit") == 0) return audit_module_state();
     if (strcmp(name, "ipc") == 0) return ipc_module_state();
     if (strcmp(name, "ports") == 0) return ports_module_state();
     if (strcmp(name, "pipe") == 0) return pipes_connection_state();
@@ -659,15 +652,14 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "construct") == 0) return construct_module_state();
     if (strcmp(name, "x_macro") == 0) return x_macro_module_state();
     if (strcmp(name, "x_macros") == 0) return x_macros_module_state();
-    if (strcmp(name, "anonymous_structs") == 0) return anonymous_structs_module_state();
-    if (strcmp(name, "anonymous_struct") == 0) return anonymous_struct_module_state();
+    if (strcmp(name, "values") == 0) return values_module_state();
+    if (strcmp(name, "value") == 0) return value_module_state();
     if (strcmp(name, "bitfield") == 0) return bitfield_module_state();
     if (strcmp(name, "jump") == 0) return jump_module_state();
     if (strcmp(name, "void_pointer") == 0) return void_pointer_module_state();
     if (strcmp(name, "case_range") == 0) return case_range_module_state();
-    if (strcmp(name, "complex_num") == 0) return complex_num_module_state();
+    if (strcmp(name, "complex_numbers") == 0) return complex_numbers_module_state();
     if (strcmp(name, "unused") == 0) return unused_module_state();
-    if (strcmp(name, "compound_literal") == 0) return compound_literal_module_state();
     if (strcmp(name, "flex_array") == 0) return flex_array_module_state();
     if (strcmp(name, "token_paste") == 0) return token_paste_module_state();
     if (strcmp(name, "deprecated") == 0) return deprecated_module_state();
@@ -693,19 +685,23 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "accumulators") == 0) return accumulators_module_state();
     if (strcmp(name, "code_generation") == 0) return code_generation_module_state();
     if (strcmp(name, "router") == 0) return router_module_state();
+    if (strcmp(name, "capabilities") == 0) return capabilities_module_state();
+    if (strcmp(name, "registry") == 0) return registry_module_state();
+    if (strcmp(name, "tests") == 0) return tests_module_state();
+    if (strcmp(name, "events") == 0) return events_module_state();
     return NULL;
 }
 
 #define REG(mod, port, run_fn) do { \
     mod.run_autonomous = run_fn; \
-    if (microkernel_register_module(port, &mod) < 0) { \
+    if (kernel_register_module(port, &mod) < 0) { \
         fprintf(stderr, "[ModuleRegistry] Failed to register '%s'.\n", port); \
         registration_failures++; \
     } \
 } while(0)
 
 int module_registry_register_all(void) {
-    MicrokernelModule mod = {0};
+    KernelModule mod = {0};
     int registration_failures = 0;
     const int declared_count = (int)(sizeof(module_port_names) / sizeof(module_port_names[0]));
     mod.handle_message = dummy_handler;
@@ -713,16 +709,16 @@ int module_registry_register_all(void) {
     #define MODULE_ENTRY(ptok, runfn) REG(mod, PORT_##ptok, runfn);
     #include "x_macros.h"
 
-    int count = microkernel_module_count();
+    int count = kernel_module_count();
     for (int i = 0; i < count; i++) {
-        const char* mname = microkernel_module_name(i);
+        const char* mname = kernel_module_name(i);
         void* st = module_registry_lookup_state(mname);
         if (st) {
-            microkernel_set_module_state(mname, st);
+            kernel_set_module_state(mname, st);
         }
     }
 
-    int registered_count = microkernel_module_count();
+    int registered_count = kernel_module_count();
     printf("[ModuleRegistry] Registered %d of %d modules (%d failures).\n",
            registered_count, declared_count, registration_failures);
     int missing_count = declared_count > registered_count ? declared_count - registered_count : 0;
@@ -735,7 +731,6 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "x_y") == 0) { Module* m = x_y_module(); module_init(m); return 0; }
     if (strcmp(name, "x_y_z") == 0) { Module* m = x_y_z_module(); module_init(m); return 0; }
     if (strcmp(name, "x_y_z_t") == 0) { Module* m = x_y_z_t_module(); module_init(m); return 0; }
-    if (strcmp(name, "kernel") == 0) { Module* m = kernel_get_module(); module_init(m); return 0; }
     if (strcmp(name, "modules") == 0) { Module* m = modules_get_module(); module_init(m); return 0; }
     if (strcmp(name, "server") == 0) { Module* m = server_get_module(); module_init(m); return 0; }
     if (strcmp(name, "constructor") == 0) { Module* m = constructor_module(); module_init(m); return 0; }
@@ -752,7 +747,6 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "metrics") == 0) { Module* m = metrics_module(); module_init(m); return 0; }
     if (strcmp(name, "task") == 0) { Module* m = task_module(); module_init(m); return 0; }
     if (strcmp(name, "tasks") == 0) { Module* m = tasks_module(); module_init(m); return 0; }
-    if (strcmp(name, "routing_table") == 0) { Module* m = routing_table_module(); module_init(m); return 0; }
     if (strcmp(name, "ai") == 0) { Module* m = ai_module(); module_init(m); return 0; }
     if (strcmp(name, "brain") == 0) { Module* m = brain_module(); module_init(m); return 0; }
     if (strcmp(name, "neural") == 0) { Module* m = neural_module(); module_init(m); return 0; }
@@ -856,7 +850,7 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "numbers") == 0) { Module* m = numbers_module(); module_init(m); return 0; }
     if (strcmp(name, "switch") == 0) { Module* m = switch_module(); module_init(m); return 0; }
     if (strcmp(name, "enum") == 0) { Module* m = enum_module(); module_init(m); return 0; }
-    if (strcmp(name, "const") == 0) { Module* m = const_module(); module_init(m); return 0; }
+    if (strcmp(name, "consts") == 0) { Module* m = consts_module(); module_init(m); return 0; }
     if (strcmp(name, "link") == 0) { Module* m = link_module(); module_init(m); return 0; }
     if (strcmp(name, "links") == 0) { Module* m = links_module(); module_init(m); return 0; }
     if (strcmp(name, "compound") == 0) { Module* m = compound_module(); module_init(m); return 0; }
@@ -912,16 +906,13 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "event_bus") == 0) { Module* m = event_bus_module(); module_init(m); return 0; }
     if (strcmp(name, "evaluator") == 0) { Module* m = evaluator_module(); module_init(m); return 0; }
     if (strcmp(name, "scheduler") == 0) { Module* m = scheduler_module(); module_init(m); return 0; }
-    if (strcmp(name, "capability_registry") == 0) { Module* m = capability_registry_module(); module_init(m); return 0; }
     if (strcmp(name, "resource_budget") == 0) { Module* m = resource_budget_module(); module_init(m); return 0; }
     if (strcmp(name, "world_model") == 0) { Module* m = world_model_module(); module_init(m); return 0; }
     if (strcmp(name, "episodic_memory") == 0) { Module* m = episodic_memory_module(); module_init(m); return 0; }
     if (strcmp(name, "semantic_memory") == 0) { Module* m = semantic_memory_module(); module_init(m); return 0; }
-    if (strcmp(name, "attention_router") == 0) { Module* m = attention_router_module(); module_init(m); return 0; }
     if (strcmp(name, "self_improvement_proposal") == 0) { Module* m = self_improvement_proposal_module(); module_init(m); return 0; }
-    if (strcmp(name, "controlled_experiment") == 0) { Module* m = controlled_experiment_module(); module_init(m); return 0; }
-    if (strcmp(name, "audit_log") == 0) { Module* m = audit_log_module(); module_init(m); return 0; }
-    if (strcmp(name, "capability_test") == 0) { Module* m = capability_test_module(); module_init(m); return 0; }
+    if (strcmp(name, "experiments") == 0) { Module* m = experiments_module(); module_init(m); return 0; }
+    if (strcmp(name, "audit") == 0) { Module* m = audit_module(); module_init(m); return 0; }
     if (strcmp(name, "ipc") == 0) { Module* m = ipc_module(); module_init(m); return 0; }
     if (strcmp(name, "ports") == 0) { Module* m = ports_module(); module_init(m); return 0; }
     if (strcmp(name, "pipe") == 0) { Module* m = pipes_module(); module_init(m); return 0; }
@@ -979,15 +970,14 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "construct") == 0) { Module* m = construct_module(); module_init(m); return 0; }
     if (strcmp(name, "x_macro") == 0) { Module* m = x_macro_module(); module_init(m); return 0; }
     if (strcmp(name, "x_macros") == 0) { Module* m = x_macros_module(); module_init(m); return 0; }
-    if (strcmp(name, "anonymous_structs") == 0) { Module* m = anonymous_structs_module(); module_init(m); return 0; }
-    if (strcmp(name, "anonymous_struct") == 0) { Module* m = anonymous_struct_module(); module_init(m); return 0; }
+    if (strcmp(name, "values") == 0) { Module* m = values_module(); module_init(m); return 0; }
+    if (strcmp(name, "value") == 0) { Module* m = value_module(); module_init(m); return 0; }
     if (strcmp(name, "bitfield") == 0) { Module* m = bitfield_module(); module_init(m); return 0; }
     if (strcmp(name, "jump") == 0) { Module* m = jump_module(); module_init(m); return 0; }
     if (strcmp(name, "void_pointer") == 0) { Module* m = void_pointer_module(); module_init(m); return 0; }
     if (strcmp(name, "case_range") == 0) { Module* m = case_range_module(); module_init(m); return 0; }
-    if (strcmp(name, "complex_num") == 0) { Module* m = complex_num_module(); module_init(m); return 0; }
+    if (strcmp(name, "complex_numbers") == 0) { Module* m = complex_numbers_module(); module_init(m); return 0; }
     if (strcmp(name, "unused") == 0) { Module* m = unused_module(); module_init(m); return 0; }
-    if (strcmp(name, "compound_literal") == 0) { Module* m = compound_literal_module(); module_init(m); return 0; }
     if (strcmp(name, "flex_array") == 0) { Module* m = flex_array_module(); module_init(m); return 0; }
     if (strcmp(name, "token_paste") == 0) { Module* m = token_paste_module(); module_init(m); return 0; }
     if (strcmp(name, "deprecated") == 0) { Module* m = deprecated_module(); module_init(m); return 0; }
@@ -1013,14 +1003,18 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "accumulators") == 0) { Module* m = accumulators_module(); module_init(m); return 0; }
     if (strcmp(name, "code_generation") == 0) { Module* m = code_generation_module(); module_init(m); return 0; }
     if (strcmp(name, "router") == 0) { Module* m = router_module(); module_init(m); return 0; }
+    if (strcmp(name, "capabilities") == 0) { Module* m = capabilities_module(); module_init(m); return 0; }
+    if (strcmp(name, "registry") == 0) { Module* m = registry_module(); module_init(m); return 0; }
+    if (strcmp(name, "tests") == 0) { Module* m = tests_module(); module_init(m); return 0; }
+    if (strcmp(name, "events") == 0) { Module* m = events_module(); module_init(m); return 0; }
     return -1;
 }
 
 int module_registry_init_all(void) {
     int failures = 0;
-    int count = microkernel_module_count();
+    int count = kernel_module_count();
     for (int i = 0; i < count; i++) {
-        const char* mname = microkernel_module_name(i);
+        const char* mname = kernel_module_name(i);
         if (!mname) {
             AGI_REPORT(AGI_ERR_STATE, "module_registry_init_all: registered module has no name");
             failures++;

@@ -2,7 +2,7 @@
 #include "attention.h"
 #include "working_memory.h"
 #include "episodic_memory.h"
-#include "counterfactual.h"
+#include "counter_factual.h"
 #include "curiosity.h"
 #include <string.h>
 #include <stdio.h>
@@ -276,48 +276,48 @@ static int test_episodic_full_capacity(void) {
     return 0;
 }
 
-static int test_counterfactual_generate(void) {
-    CounterfactualState cs;
+static int test_counter_factual_generate(void) {
+    CounterFactualState cs;
     memset(&cs, 0, sizeof(cs));
-    counterfactual_init(&cs);
+    counter_factual_init(&cs);
 
-    int idx = counterfactual_generate(&cs, "What if X?", "X happened", "X did not happen");
+    int idx = counter_factual_generate(&cs, "What if X?", "X happened", "X did not happen");
     if (idx < 0) return 1;
     if (cs.scenario_count != 1) return 2;
     if (strcmp(cs.scenarios[0].antecedent, "What if X?") != 0) return 3;
     if (cs.total_generated != 1) return 4;
 
-    int dupe = counterfactual_generate(&cs, "What if X?", "X happened", "X did not happen");
+    int dupe = counter_factual_generate(&cs, "What if X?", "X happened", "X did not happen");
     if (dupe != idx) return 5;
 
     return 0;
 }
 
-static int test_counterfactual_from_relation(void) {
-    CounterfactualState cs;
+static int test_counter_factual_from_relation(void) {
+    CounterFactualState cs;
     memset(&cs, 0, sizeof(cs));
-    counterfactual_init(&cs);
+    counter_factual_init(&cs);
 
-    int idx = counterfactual_generate_from_relation(&cs, "rain", "wet_ground");
+    int idx = counter_factual_generate_from_relation(&cs, "rain", "wet_ground");
     if (idx < 0) return 1;
     if (cs.scenario_count != 1) return 2;
 
     return 0;
 }
 
-static int test_counterfactual_best_and_utility(void) {
-    CounterfactualState cs;
+static int test_counter_factual_best_and_utility(void) {
+    CounterFactualState cs;
     memset(&cs, 0, sizeof(cs));
-    counterfactual_init(&cs);
+    counter_factual_init(&cs);
 
-    counterfactual_generate(&cs, "A?", "A", "not A");
-    int util_idx = counterfactual_generate(&cs, "B?", "B", "not B");
-    counterfactual_mark_useful(&cs, util_idx);
+    counter_factual_generate(&cs, "A?", "A", "not A");
+    int util_idx = counter_factual_generate(&cs, "B?", "B", "not B");
+    counter_factual_mark_useful(&cs, util_idx);
 
-    const Counterfactual* best = counterfactual_get_best(&cs);
+    const CounterFactual* best = counter_factual_get_best(&cs);
     if (!best) return 1;
 
-    float utility = counterfactual_get_utility(&cs);
+    float utility = counter_factual_get_utility(&cs);
     if (utility <= 0.0f) return 2;
 
     if (cs.useful_count != 1) return 3;
@@ -325,31 +325,31 @@ static int test_counterfactual_best_and_utility(void) {
     return 0;
 }
 
-static int test_counterfactual_imagine_alternatives(void) {
-    CounterfactualState cs;
+static int test_counter_factual_imagine_alternatives(void) {
+    CounterFactualState cs;
     memset(&cs, 0, sizeof(cs));
-    counterfactual_init(&cs);
+    counter_factual_init(&cs);
 
-    counterfactual_imagine_alternatives(&cs, "the decision");
+    counter_factual_imagine_alternatives(&cs, "the decision");
     if (cs.scenario_count != 1) return 1;
 
     return 0;
 }
 
-static int test_counterfactual_capacity(void) {
-    CounterfactualState cs;
+static int test_counter_factual_capacity(void) {
+    CounterFactualState cs;
     memset(&cs, 0, sizeof(cs));
-    counterfactual_init(&cs);
+    counter_factual_init(&cs);
 
-    for (int i = 0; i < COUNTERFACTUAL_MAX_SCENARIOS + 3; i++) {
+    for (int i = 0; i < COUNTER_FACTUAL_MAX_SCENARIOS + 3; i++) {
         char ant[64], act[64], img[64];
         snprintf(ant, sizeof(ant), "Q%d?", i);
         snprintf(act, sizeof(act), "A%d", i);
         snprintf(img, sizeof(img), "~A%d", i);
-        counterfactual_generate(&cs, ant, act, img);
+        counter_factual_generate(&cs, ant, act, img);
     }
 
-    if (cs.scenario_count > COUNTERFACTUAL_MAX_SCENARIOS) return 1;
+    if (cs.scenario_count > COUNTER_FACTUAL_MAX_SCENARIOS) return 1;
 
     return 0;
 }
@@ -467,14 +467,14 @@ static int test_edge_empty_inputs(void) {
     episodic_memory_consolidate(NULL);
     episodic_memory_forget(NULL, 0.5f);
 
-    CounterfactualState cs;
+    CounterFactualState cs;
     memset(&cs, 0, sizeof(cs));
-    counterfactual_init(&cs);
-    if (counterfactual_generate(NULL, "a", "b", "c") >= 0) return 14;
-    if (counterfactual_generate(&cs, NULL, "b", "c") >= 0) return 15;
-    if (counterfactual_get_best(NULL) != NULL) return 16;
-    counterfactual_mark_useful(NULL, 0);
-    if (counterfactual_count(NULL) != 0) return 17;
+    counter_factual_init(&cs);
+    if (counter_factual_generate(NULL, "a", "b", "c") >= 0) return 14;
+    if (counter_factual_generate(&cs, NULL, "b", "c") >= 0) return 15;
+    if (counter_factual_get_best(NULL) != NULL) return 16;
+    counter_factual_mark_useful(NULL, 0);
+    if (counter_factual_count(NULL) != 0) return 17;
 
     if (curiosity_should_explore(NULL) != 0) return 18;
 
@@ -505,11 +505,11 @@ int cognitive_tests_register_all(void) {
     test_register(ts, "episodic_consolidate_forget", test_episodic_consolidate_and_forget);
     test_register(ts, "episodic_replay", test_episodic_replay);
     test_register(ts, "episodic_full_capacity", test_episodic_full_capacity);
-    test_register(ts, "counterfactual_generate", test_counterfactual_generate);
-    test_register(ts, "counterfactual_from_relation", test_counterfactual_from_relation);
-    test_register(ts, "counterfactual_best_utility", test_counterfactual_best_and_utility);
-    test_register(ts, "counterfactual_imagine", test_counterfactual_imagine_alternatives);
-    test_register(ts, "counterfactual_capacity", test_counterfactual_capacity);
+    test_register(ts, "counter_factual_generate", test_counter_factual_generate);
+    test_register(ts, "counter_factual_from_relation", test_counter_factual_from_relation);
+    test_register(ts, "counter_factual_best_utility", test_counter_factual_best_and_utility);
+    test_register(ts, "counter_factual_imagine", test_counter_factual_imagine_alternatives);
+    test_register(ts, "counter_factual_capacity", test_counter_factual_capacity);
     test_register(ts, "curiosity_init", test_curiosity_init_and_state);
     test_register(ts, "curiosity_register_ucb", test_curiosity_register_and_ucb);
     test_register(ts, "curiosity_select_ucb", test_curiosity_select_ucb);

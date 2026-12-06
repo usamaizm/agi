@@ -5,8 +5,8 @@
 #include "module_registry.h"
 
 
-#define MSEND(to_module, data, size) microkernel_send(0, to_module, data, size, MSG_REQUEST)
-#define MBROADCAST(data, size) microkernel_broadcast(0, data, size)
+#define MSEND(to_module, data, size) kernel_send(0, to_module, data, size, MSG_REQUEST)
+#define MBROADCAST(data, size) kernel_broadcast(0, data, size)
 
 
 void register_all_modules(void);

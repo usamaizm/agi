@@ -302,3 +302,144 @@ int kg_save(const char *filename) {
     free(temporary);
     return status;
 }
+
+/* --- knowledge_graph module wrapper -------------------------------------
+ * Folded in from the former knowledge_graph_module (2026-12-05 checkup,
+ * issue #11). The module API is implemented on the kg_* triple core
+ * above; the old Node/Edge arrays are gone. Guarded by KG_CORE_ONLY so
+ * tests/test_knowledge_graph.c can link the core standalone.
+ */
+#ifndef KG_CORE_ONLY
+
+#include "context.h"
+#include "knowledge.h"
+#include "reasoning.h"
+#include <time.h>
+
+static KnowledgeGraphState kg_module_state = {0};
+
+void knowledge_graph_add_node(KnowledgeGraphState* kg, const char* id, const char* label) {
+    if (!kg || !id || !label) return;
+
+    char* existing = kg_query(id, "label", NULL);
+    if (existing) {
+        free(existing);
+        return;
+    }
+    if (kg_add(id, "label", label) == 0) {
+        kg->node_count++;
+        kg->last_update = time(NULL);
+    }
+}
+
+void knowledge_graph_add_edge(KnowledgeGraphState* kg, const char* from, const char* to, const char* relation) {
+    if (!kg || !from || !to || !relation) return;
+
+    char* existing = kg_query(from, relation, to);
+    if (existing) {
+        free(existing);
+        return;
+    }
+    if (kg_add(from, relation, to) == 0) {
+        kg->edge_count++;
+        kg->last_update = time(NULL);
+    }
+}
+
+const char** knowledge_graph_query(KnowledgeGraphState* kg, const char* node_id, int* result_count) {
+    if (!kg || !node_id || !result_count) return NULL;
+
+    static char results[10][64];
+    static const char* result_ptrs[10];
+    *result_count = 0;
+
+    for (size_t i = 0; i < triple_count && *result_count < 10; i++) {
+        if (strcmp(triples[i].subject, node_id) == 0 &&
+            strcmp(triples[i].predicate, "label") != 0) {
+            strncpy(results[*result_count], triples[i].object, 63);
+            results[*result_count][63] = '\0';
+            result_ptrs[*result_count] = results[*result_count];
+            (*result_count)++;
+        }
+    }
+
+    return result_ptrs;
+}
+
+void knowledge_graph_init(void* state) {
+    KnowledgeGraphState* kg = (KnowledgeGraphState*)state;
+    if (!kg) return;
+    kg->node_count = 0;
+    kg->edge_count = 0;
+    kg->last_update = time(NULL);
+
+    kg_init();
+
+    knowledge_graph_add_node(kg, "self", "I");
+    knowledge_graph_add_node(kg, "learn", "learning");
+    knowledge_graph_add_node(kg, "know", "knowledge");
+    knowledge_graph_add_node(kg, "exist", "existence");
+
+    knowledge_graph_add_edge(kg, "self", "learn", "enables");
+    knowledge_graph_add_edge(kg, "learn", "know", "produces");
+    knowledge_graph_add_edge(kg, "self", "exist", "is");
+}
+
+void knowledge_graph_run(void* state) {
+    KnowledgeGraphState* kg = (KnowledgeGraphState*)state;
+    SystemContext* ctx = agi_context();
+    if (!kg || !ctx) return;
+
+    KnowledgeState* k = knowledge_module_state();
+    ReasoningState* r = reasoning_module_state();
+
+    if (k && rand() % 100 < 10) {
+        for (int i = 0; i < 3 && i < k->fact_count; i++) {
+            char node_id[64];
+            snprintf(node_id, 64, "fact_%d", i);
+            knowledge_graph_add_node(kg, node_id, k->facts[i]);
+        }
+
+        if (k->fact_count >= 2) {
+            knowledge_graph_add_edge(kg, "fact_0", "fact_1", "relates_to");
+        }
+    }
+
+    if (r && r->conclusion_count > 0 && rand() % 100 < 5) {
+        for (int i = 0; i < r->conclusion_count && i < 3; i++) {
+            char node_id[64];
+            snprintf(node_id, 64, "concl_%d", i);
+            knowledge_graph_add_node(kg, node_id, r->conclusions[i].conclusion);
+            knowledge_graph_add_edge(kg, "self", node_id, "thinks");
+        }
+    }
+
+    float connectivity = (float)kg->edge_count / 256.0f;
+    if (connectivity > 0.3f) {
+        emit_action(ctx, 1, connectivity * 0.3f, 3);
+    }
+
+    kg->last_update = time(NULL);
+}
+
+void knowledge_graph_cleanup(void* state) {
+    KnowledgeGraphState* kg = (KnowledgeGraphState*)state;
+    if (kg) {
+        printf("[Knowledge Graph] Nodes: %d, Edges: %d\n", kg->node_count, kg->edge_count);
+    }
+}
+
+KnowledgeGraphState* knowledge_graph_module_state(void) {
+    return &kg_module_state;
+}
+
+Module* knowledge_graph_module(void) {
+    static Module m = {0};
+    if (!m.name[0]) {
+        module_create(&m, "knowledge_graph", &kg_module_state,
+                      knowledge_graph_init, knowledge_graph_run, knowledge_graph_cleanup);
+    }
+    return &m;
+}
+
+#endif /* KG_CORE_ONLY */

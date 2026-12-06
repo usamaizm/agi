@@ -1,28 +1,43 @@
 #ifndef KERNEL_H
 #define KERNEL_H
 
+#include "port.h"
 #include "module.h"
-#include <stddef.h>
 
 typedef struct {
-    long tick;
-    long uptime;
-    int active_modules;
-    int message_count;
-    float cpu_usage;
-    char last_error[64];
-    int shutdown_requested;
-} KernelState;
+    int self_port;
+    int (*handle_message)(const Message* msg);
+    void (*run_autonomous)(void*);
+    void* state;
+} KernelModule;
 
-void kernel_init(void* state);
-void kernel_run(void* state);
-void kernel_cleanup(void* state);
+typedef struct {
+    long total_messages;
+    long total_wakeups;
+    long modules_woken;
+    long idle_cycles;
+    long total_execution_us;
+    long tick_count;
+} KernelStats;
 
-int kernel_register_module(KernelState* k, const char* name, int priority);
-int kernel_send_message(KernelState* k, const char* from, const char* to, const void* data, size_t size);
-void kernel_shutdown(KernelState* k);
+int kernel_init(void);
+int kernel_register_module(const char* name, KernelModule* mod);
+/* Unregister only while the event loop is quiescent; callers must stop/join dispatch first. */
+int kernel_unregister_module(const char* name);
+int kernel_send(int from_port, const char* to_module, const void* data, size_t size, MessageType type);
+int kernel_broadcast(int from_port, const void* data, size_t size);
 
-KernelState* kernel_module_state(void);
-Module* kernel_get_module(void);
+int kernel_poll_once(long timeout_ms);
+void kernel_run(void);
+
+int kernel_get_port(const char* module_name);
+long kernel_get_tick(void);
+void kernel_set_module_state(const char* name, void* state);
+int kernel_module_count(void);
+const char* kernel_module_name(int index);
+
+const KernelStats* kernel_get_stats(void);
+void kernel_request_shutdown(void);
+void kernel_shutdown(void);
 
 #endif

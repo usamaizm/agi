@@ -23,7 +23,7 @@ void spine_init(void* state_ptr) {
     if (!sp) return;
     memset(sp, 0, sizeof(SpineState));
 
-    spine_set_tier(sp, "microkernel", SPINE_TIER_CORE);
+    spine_set_tier(sp, "kernel", SPINE_TIER_CORE);
     spine_set_tier(sp, "module", SPINE_TIER_CORE);
     spine_set_tier(sp, "module_registry", SPINE_TIER_CORE);
     spine_set_tier(sp, "context", SPINE_TIER_CORE);
@@ -39,7 +39,7 @@ void spine_init(void* state_ptr) {
 
     spine_set_tier(sp, "evaluator", SPINE_TIER_SELF_IMPROVEMENT);
     spine_set_tier(sp, "self_improvement_proposal", SPINE_TIER_SELF_IMPROVEMENT);
-    spine_set_tier(sp, "controlled_experiment", SPINE_TIER_SELF_IMPROVEMENT);
+    spine_set_tier(sp, "experiments", SPINE_TIER_SELF_IMPROVEMENT);
     spine_set_tier(sp, "mutation", SPINE_TIER_SELF_IMPROVEMENT);
     spine_set_tier(sp, "patch", SPINE_TIER_SELF_IMPROVEMENT);
     spine_set_tier(sp, "review", SPINE_TIER_SELF_IMPROVEMENT);

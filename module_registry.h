@@ -10,7 +10,6 @@
 #define PORT_X_Y "x_y"
 #define PORT_X_Y_Z "x_y_z"
 #define PORT_X_Y_Z_T "x_y_z_t"
-#define PORT_KERNEL "kernel"
 #define PORT_MODULES "modules"
 #define PORT_SERVER "server"
 #define PORT_CONSTRUCTOR "constructor"
@@ -29,7 +28,6 @@
 #define PORT_METRICS "metrics"
 #define PORT_TASK "task"
 #define PORT_TASKS "tasks"
-#define PORT_ROUTING_TABLE "routing_table"
 
 
 #define PORT_AI "ai"
@@ -42,7 +40,7 @@
 #define PORT_THINK "think"
 #define PORT_ATTENTION "attention"
 #define PORT_WORKING_MEMORY "working_memory"
-#define PORT_COUNTERFACTUAL "counterfactual"
+#define PORT_COUNTER_FACTUAL "counter_factual"
 #define PORT_THEORY_OF_MIND "theory_of_mind"
 #define PORT_AUTONOMOUS "autonomous"
 #define PORT_VOCABULARY "vocabulary"
@@ -169,7 +167,7 @@
 
 #define PORT_SWITCH "switch"
 #define PORT_ENUM "enum"
-#define PORT_CONST "const"
+#define PORT_CONSTS "consts"
 
 
 #define PORT_LINK "link"
@@ -233,16 +231,13 @@
 #define PORT_EVENT_BUS "event_bus"
 #define PORT_EVALUATOR "evaluator"
 #define PORT_SCHEDULER "scheduler"
-#define PORT_CAPABILITY_REGISTRY "capability_registry"
 #define PORT_RESOURCE_BUDGET "resource_budget"
 #define PORT_WORLD_MODEL "world_model"
 #define PORT_EPISODIC_MEMORY "episodic_memory"
 #define PORT_SEMANTIC_MEMORY "semantic_memory"
-#define PORT_ATTENTION_ROUTER "attention_router"
 #define PORT_SELF_IMPROVEMENT_PROPOSAL "self_improvement_proposal"
-#define PORT_CONTROLLED_EXPERIMENT "controlled_experiment"
-#define PORT_AUDIT_LOG "audit_log"
-#define PORT_CAPABILITY_TEST "capability_test"
+#define PORT_EXPERIMENTS "experiments"
+#define PORT_AUDIT "audit"
 
 
 #define PORT_IPC "ipc"
@@ -332,8 +327,8 @@
 #define PORT_X_MACROS "x_macros"
 
 
-#define PORT_ANONYMOUS_STRUCTS "anonymous_structs"
-#define PORT_ANONYMOUS_STRUCT "anonymous_struct"
+#define PORT_VALUES "values"
+#define PORT_VALUE "value"
 
 
 #define PORT_BITFIELD "bitfield"
@@ -348,13 +343,12 @@
 #define PORT_CASE_RANGE "case_range"
 
 
-#define PORT_COMPLEX_NUM "complex_num"
+#define PORT_COMPLEX_NUMBERS "complex_numbers"
 
 
 #define PORT_UNUSED "unused"
 
 
-#define PORT_COMPOUND_LITERAL "compound_literal"
 #define PORT_FLEX_ARRAY "flex_array"
 #define PORT_TOKEN_PASTE "token_paste"
 
@@ -376,6 +370,10 @@
 
 #define PORT_API "api"
 #define PORT_CONFIG "config"
+#define PORT_EVENTS "events"
+#define PORT_TESTS "tests"
+#define PORT_REGISTRY "registry"
+#define PORT_CAPABILITIES "capabilities"
 #define PORT_REACTOR "reactor"
 #define PORT_CLOCK "clock"
 #define PORT_TIMER "timer"

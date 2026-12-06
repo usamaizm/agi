@@ -3,7 +3,7 @@
 #include <assert.h>
 
 #include "module_registry.h"
-#include "microkernel.h"
+#include "kernel.h"
 
 
 int test_main_main(void) {
@@ -12,7 +12,7 @@ int test_main_main(void) {
     printf("=========================================\n\n");
 
     
-    microkernel_init();
+    kernel_init();
     module_registry_register_all();
     printf("\n");
 
@@ -32,11 +32,11 @@ int test_main_main(void) {
     int found = 0;
     int missing = 0;
     #define MODULE_ENTRY(ptok, runfn) do { \
-        int port = microkernel_get_port(PORT_##ptok); \
+        int port = kernel_get_port(PORT_##ptok); \
         if (port >= 0) { \
             found++; \
         } else { \
-            printf("[WARN] Module '%s' (PORT_%s) not found in microkernel\n", \
+            printf("[WARN] Module '%s' (PORT_%s) not found in kernel\n", \
                    PORT_##ptok, #ptok); \
             missing++; \
         } \
@@ -44,18 +44,17 @@ int test_main_main(void) {
     #include "x_macros.h"
     #undef MODULE_ENTRY
 
-    printf("\n[Test] Microkernel: %d modules registered, %d missing\n\n", found, missing);
+    printf("\n[Test] Kernel: %d modules registered, %d missing\n\n", found, missing);
 
     
     printf("[Test] Spot-checking key module IDs:\n");
 
     #define CHECK_ID(tok) do { \
-        int pid = microkernel_get_port(PORT_##tok); \
+        int pid = kernel_get_port(PORT_##tok); \
         printf("  PORT_%-20s port=%-3d %s\n", #tok, pid, pid >= 0 ? "[OK]" : "[MISSING]"); \
         if (pid < 0) missing++; \
     } while(0)
 
-    CHECK_ID(KERNEL);
     CHECK_ID(BRAIN);
     CHECK_ID(MEMORY);
     CHECK_ID(ALERT);
