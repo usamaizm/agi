@@ -1,4 +1,5 @@
 AGI_SOURCES := \
+    accumulators.c \
     adapt.c \
     agent.c \
     agents.c \
@@ -10,6 +11,7 @@ AGI_SOURCES := \
     anonymous_struct.c \
     anonymous_structs.c \
     api.c \
+    arch.c \
     aspirations.c \
     attention.c \
     attention_router.c \
@@ -21,12 +23,15 @@ AGI_SOURCES := \
     brain.c \
     branch.c \
     calendar.c \
+    calibration.c \
     capability_registry.c \
     capability_test.c \
     case_range.c \
     clamp.c \
     cleanup.c \
     cli.c \
+    clock.c \
+    code_generation.c \
     cognition.c \
     cognitive_tests.c \
     command.c \
@@ -156,6 +161,7 @@ AGI_SOURCES := \
     messaging.c \
     messenger.c \
     meta.c \
+    metacognition.c \
     metaprogramming.c \
     metric.c \
     metrics.c \
@@ -179,6 +185,7 @@ AGI_SOURCES := \
     network.c \
     networks.c \
     neural.c \
+    neuron.c \
     noreturn.c \
     notes.c \
     number.c \
@@ -205,6 +212,7 @@ AGI_SOURCES := \
     ports.c \
     programming.c \
     propagation.c \
+    reactor.c \
     read.c \
     reasoning.c \
     recall.c \
@@ -220,6 +228,7 @@ AGI_SOURCES := \
     return_values.c \
     review.c \
     reviews.c \
+    router.c \
     routing_table.c \
     run.c \
     running.c \
@@ -263,6 +272,7 @@ AGI_SOURCES := \
     switch.c \
     symbol.c \
     symbols.c \
+    synapse.c \
     task.c \
     tasks.c \
     tcp.c \
@@ -275,6 +285,7 @@ AGI_SOURCES := \
     think.c \
     thinking.c \
     time_module.c \
+    timer.c \
     token.c \
     token_paste.c \
     tokens.c \
