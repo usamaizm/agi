@@ -146,10 +146,10 @@ int main(void) {
     assert(state_manager_save(&state, &report) == -1);
     assert(report.failed_mask == STATE_STORE_EPISODIC);
     assert((report.saved_mask &
-            (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY |
+            (STATE_STORE_COGNITION | STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY |
              STATE_STORE_WORKING_MEMORY | STATE_STORE_COUNTERFACTUAL |
              STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM)) ==
-           (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY |
+           (STATE_STORE_COGNITION | STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY |
             STATE_STORE_WORKING_MEMORY | STATE_STORE_COUNTERFACTUAL |
             STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM));
     for (int i = 0; i < 7; ++i) assert(save_calls[i] == 1);
