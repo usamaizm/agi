@@ -22,7 +22,6 @@ static Cognition cognition_state = {0};
 void cognition_init(void* state) {
     Cognition* c = (Cognition*)state;
     if (!c) return;
-    Cognition* c = (Cognition*)state;
     memset(c, 0, sizeof(Cognition));
     c->curiosity_level = 0.5f;
     c->learning_rate = 0.1f;
@@ -56,8 +55,7 @@ static void add_relation(Cognition* c, const char* from, const char* to, float s
     if (c->relation_count >= MAX_RELATIONS) {
         for (int i = 0; i < c->relation_count; i++) {
             if (strcmp(c->relations[i].from, from) == 0 && strcmp(c->relations[i].to, to) == 0) {
-                c->relations[i].strength = fminf(1.0f, c->relations[i].strength + 0.1f);
-                c->relations[i].observed++;
+                if (c->relations[i].observed < INT_MAX) c->relations[i].observed++;
                 return;
             }
         }
@@ -65,7 +63,7 @@ static void add_relation(Cognition* c, const char* from, const char* to, float s
     }
     for (int i = 0; i < c->relation_count; i++) {
         if (strcmp(c->relations[i].from, from) == 0 && strcmp(c->relations[i].to, to) == 0) {
-            c->relations[i].observed++;
+            if (c->relations[i].observed < INT_MAX) c->relations[i].observed++;
             return;
         }
     }
@@ -78,14 +76,15 @@ static void add_relation(Cognition* c, const char* from, const char* to, float s
 }
 
 static void add_hypothesis(Cognition* c, const char* hyp, float conf) {
-    if (c->hypo_count >= MAX_HYPOS) return;
+    if (!c || !hyp || hyp[0] == '\0' || !isfinite(conf) ||
+        c->hypo_count < 0 || c->hypo_count >= MAX_HYPOS) return;
     for (int i = 0; i < c->hypo_count; i++) {
         if (strcmp(c->hypotheses[i].hypothesis, hyp) == 0) {
             return;
         }
     }
     safe_strcpy(c->hypotheses[c->hypo_count].hypothesis, hyp, sizeof(c->hypotheses[c->hypo_count].hypothesis));
-    c->hypotheses[c->hypo_count].confidence = conf;
+    c->hypotheses[c->hypo_count].confidence = fminf(1.0f, fmaxf(0.0f, conf));
     c->hypotheses[c->hypo_count].supporting = 1;
     c->hypotheses[c->hypo_count].contradicting = 0;
     c->hypotheses[c->hypo_count].created = c->cycles;
