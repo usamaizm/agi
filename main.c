@@ -25,7 +25,7 @@
 #include "curiosity.h"
 #include "tests.h"
 #include "test.h"
-#include "persistence.h"
+#include "state_manager.h"
 #include "theory_of_mind.h"
 #include "autonomous.h"
 
@@ -37,6 +37,7 @@
 
 static volatile sig_atomic_t running = 1;
 static AGICore core;
+static AGIState app_state;
 
 void sigint_handler(int sig) {
     (void)sig;
@@ -275,31 +276,26 @@ static void run_interactive(void) {
             }
 
             if (strcmp(io->input, "save") == 0) {
-                int knowledge_result = knowledge_save(knowledge_module_state());
-                int memory_result = memory_save(memory_module_state(), NULL);
-                int wm_result = wm_save(working_memory_module_state(), NULL);
-                int episodic_result = episodic_save(episodic_memory_module_state(), NULL);
-                int counter_factual_result = counter_factual_save(counter_factual_module_state(), NULL);
-                if (knowledge_result == 0 && memory_result == 0 && wm_result == 0 && episodic_result == 0 && counter_factual_result == 0) {
-                    printf("[AGI] Cognitive state saved.\n");
+                StatePersistenceReport report;
+                if (state_manager_save(&app_state, &report) == 0) {
+                    printf("[AGI] Application state saved (stores=0x%02x).\\n",
+                           (unsigned int)report.saved_mask);
                 } else {
-                    fprintf(stderr, "[AGI] Save incomplete (knowledge=%d memory=%d working=%d episodic=%d counterfactual=%d).\n",
-                            knowledge_result, memory_result, wm_result, episodic_result, counter_factual_result);
+                    fprintf(stderr, "[AGI] Save incomplete (failed stores=0x%02x).\\n",
+                            (unsigned int)report.failed_mask);
                 }
                 continue;
             }
 
             if (strcmp(io->input, "load") == 0) {
-                int knowledge_result = knowledge_load(knowledge_module_state());
-                int memory_result = memory_load(memory_module_state(), NULL);
-                int wm_result = wm_load(working_memory_module_state(), NULL);
-                int episodic_result = episodic_load(episodic_memory_module_state(), NULL);
-                int counter_factual_result = counter_factual_load(counter_factual_module_state(), NULL);
-                if (knowledge_result == 0 && memory_result == 0 && wm_result == 0 && episodic_result == 0 && counter_factual_result == 0) {
-                    printf("[AGI] Cognitive state loaded.\n");
+                StatePersistenceReport report;
+                if (state_manager_load(&app_state, &report) == 0) {
+                    printf("[AGI] Application state loaded (stores=0x%02x, first-run missing=0x%02x).\\n",
+                           (unsigned int)report.loaded_mask,
+                           (unsigned int)report.missing_mask);
                 } else {
-                    fprintf(stderr, "[AGI] Load incomplete (knowledge=%d memory=%d working=%d episodic=%d counterfactual=%d).\n",
-                            knowledge_result, memory_result, wm_result, episodic_result, counter_factual_result);
+                    fprintf(stderr, "[AGI] Load incomplete (failed stores=0x%02x).\\n",
+                            (unsigned int)report.failed_mask);
                 }
                 continue;
             }
@@ -430,15 +426,19 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    (void)memory_load(memory_module_state(), NULL);
-    (void)wm_load(working_memory_module_state(), NULL);
-    (void)episodic_load(episodic_memory_module_state(), NULL);
-    (void)counter_factual_load(counter_factual_module_state(), NULL);
+    if (state_manager_bind(&app_state) != 0) {
+        fprintf(stderr, "[Main] Could not bind canonical application state.\\n");
+        return 1;
+    }
+    StatePersistenceReport startup_report;
+    if (state_manager_load(&app_state, &startup_report) != 0) {
+        fprintf(stderr, "[Main] Persisted store validation failed (0x%02x).\\n",
+                (unsigned int)startup_report.failed_mask);
+    }
 
     core_init(&core);
     printf("[Core] Beliefs, drives, goals\n");
     
-    cognition_init(cognition_module_state());
     printf("[Cognition] perceiving, learning, reasoning, planning\n");
 
     srand((unsigned)time(NULL));
@@ -450,7 +450,13 @@ int main(int argc, char* argv[]) {
 
     if (agi_mode) {
         extern int agi_entry_point(int, char**);
-        return agi_entry_point(argc - 1, argv + 1);
+        int result = agi_entry_point(argc - 1, argv + 1);
+        StatePersistenceReport shutdown_report;
+        if (state_manager_save(&app_state, &shutdown_report) != 0) {
+            fprintf(stderr, "[Main] Shutdown save incomplete (0x%02x).\\n",
+                    (unsigned int)shutdown_report.failed_mask);
+        }
+        return result;
     } else if (interactive) {
         run_interactive();
     } else {
@@ -463,6 +469,11 @@ int main(int argc, char* argv[]) {
     }
 
     printf("\n[Kernel] Shutting down...\n");
+    StatePersistenceReport shutdown_report;
+    if (state_manager_save(&app_state, &shutdown_report) != 0) {
+        fprintf(stderr, "[Main] Shutdown save incomplete (0x%02x).\\n",
+                (unsigned int)shutdown_report.failed_mask);
+    }
     printf("[Kernel] Done.\n");
     return 0;
 }
