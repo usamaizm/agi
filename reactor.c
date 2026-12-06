@@ -1,0 +1,133 @@
+#include "reactor.h"
+#include "microkernel.h"
+#include "timer.h"
+#include <stdio.h>
+#include <string.h>
+
+static ReactorState state = {0};
+static int (*restart_hook)(const char* module_name) = NULL;
+
+void reactor_init(void* state_ptr) {
+    ReactorState* s = (ReactorState*)state_ptr;
+    if (!s) return;
+    memset(s, 0, sizeof(ReactorState));
+    s->default_failure_threshold = 3;
+    s->max_restarts = 3;
+}
+
+void reactor_run(void* state_ptr) {
+    (void)state_ptr;
+    timer_fire_due();
+}
+
+void reactor_cleanup(void* state_ptr) {
+    (void)state_ptr;
+    /* Save-on-exit (issue #19) hooks in here once a module cleanup
+     * chain exists. Today module_cleanup has no registry-wide
+     * caller, so there is no chain to run — documented, not faked. */
+}
+
+void reactor_loop_n(long max_iterations) {
+    long done = 0;
+    while (!state.stop_requested && (max_iterations < 0 || done < max_iterations)) {
+        long timeout_ms = timer_next_deadline_ms();   /* -1 = block until a message */
+        microkernel_poll_once(timeout_ms);
+        timer_fire_due();
+        state.iterations++;
+        done++;
+    }
+}
+
+void reactor_loop(void) {
+    reactor_loop_n(-1);
+}
+
+void reactor_request_stop(void) {
+    state.stop_requested = 1;
+    microkernel_shutdown();   /* wakes the global wait handle poll_once blocks on */
+}
+
+static SupervisedModule* supervision_entry(const char* module_name, int create) {
+    if (!module_name) return NULL;
+    for (int i = 0; i < REACTOR_MAX_SUPERVISED; i++) {
+        if (state.supervised[i].name[0] &&
+            strcmp(state.supervised[i].name, module_name) == 0) {
+            return &state.supervised[i];
+        }
+    }
+    if (!create) return NULL;
+    for (int i = 0; i < REACTOR_MAX_SUPERVISED; i++) {
+        if (state.supervised[i].name[0] == '\0') {
+            SupervisedModule* e = &state.supervised[i];
+            memset(e, 0, sizeof(*e));
+            strncpy(e->name, module_name, sizeof(e->name) - 1);
+            e->name[sizeof(e->name) - 1] = '\0';
+            state.supervised_count++;
+            return e;
+        }
+    }
+    return NULL;
+}
+
+void reactor_note_handler_result(const char* module_name, int result) {
+    SupervisedModule* e = supervision_entry(module_name, 1);
+    if (!e) return;
+    e->handler_calls++;
+    if (result == 0) {
+        e->consecutive_failures = 0;
+        return;
+    }
+    e->handler_failures++;
+    e->consecutive_failures++;
+    if (e->disabled) return;
+    int threshold = e->failure_threshold > 0 ? e->failure_threshold
+                                             : state.default_failure_threshold;
+    if (e->consecutive_failures < threshold) return;
+    e->consecutive_failures = 0;
+    if (e->restarts < state.max_restarts) {
+        if (restart_hook) {
+            restart_hook(e->name);   /* logical restart: re-run module init */
+            fprintf(stderr, "[REACTOR] restarted module '%s' after %d consecutive handler failures\n",
+                    e->name, threshold);
+        } else {
+            fprintf(stderr, "[REACTOR] module '%s' hit failure threshold; no restart hook installed\n",
+                    e->name);
+        }
+        e->restarts++;
+        state.restarts_total++;
+    } else {
+        /* Escalation: remove from dispatch and tell everyone. */
+        microkernel_unregister_module(e->name);
+        char notice[64];
+        snprintf(notice, sizeof(notice), "reactor: module disabled: %s", e->name);
+        microkernel_broadcast(-1, notice, strlen(notice) + 1);
+        fprintf(stderr, "[REACTOR] disabled module '%s' after %d restarts\n", e->name, e->restarts);
+        e->disabled = 1;
+        state.escalations_total++;
+    }
+}
+
+void reactor_set_failure_threshold(const char* module_name, int threshold) {
+    SupervisedModule* e = supervision_entry(module_name, 1);
+    if (e) e->failure_threshold = threshold;
+}
+
+void reactor_set_restart_hook(int (*restart_fn)(const char* module_name)) {
+    restart_hook = restart_fn;
+}
+
+const SupervisedModule* reactor_supervision_for(const char* module_name) {
+    return supervision_entry(module_name, 0);
+}
+
+ReactorState* reactor_module_state(void) {
+    return &state;
+}
+
+Module* reactor_module(void) {
+    static Module m = {0};
+    if (!m.name[0]) {
+        module_create(&m, "reactor", &state, reactor_init, reactor_run, reactor_cleanup);
+    }
+    return &m;
+}

@@ -1,0 +1,79 @@
+#ifndef METACOGNITION_H
+#define METACOGNITION_H
+
+/*
+ * metacognition.h — monitor and control over predictions.
+ *
+ * Evolution research §16.5. Distinct from meta_reasoning (strategy-
+ * effectiveness records) and meta (maintenance scheduling):
+ * metacognition tracks open predictions, forwards outcomes to the
+ * calibration ledger, decides ABSTAIN with a mandatory reason, and
+ * counts impasses (inputs cognition could not handle — research
+ * §2.2; recording an impasse is cognition's job once it calls
+ * metacognition_record_impasse).
+ *
+ * Policy is deliberately thin until calibration data exists: abstain
+ * when the source's measured Brier score is poor (with enough
+ * samples), or when confidence is below a settable threshold. Silent
+ * abstention is indistinguishable from failure, so the reason string
+ * is mandatory and always written.
+ *
+ * Expired predictions (no outcome within the timeout) leave the open
+ * table WITHOUT being recorded as wrong — expired is not incorrect.
+ * Orphan outcomes (no matching open prediction) are counted and not
+ * recorded — their confidence is unknown.
+ */
+
+#include "module.h"
+#include "agi_error.h"
+#include <stdbool.h>
+#include <stddef.h>
+
+#define METACOGNITION_MAX_OPEN 256
+#define METACOGNITION_SOURCE_MAX 32
+#define METACOGNITION_INPUT_MAX 128
+
+typedef struct {
+    long prediction_id;
+    float confidence;
+    char source[METACOGNITION_SOURCE_MAX];
+    long opened_ms;
+    int active;
+} OpenPrediction;
+
+typedef struct {
+    OpenPrediction open[METACOGNITION_MAX_OPEN];
+    int open_count;
+    float abstain_threshold;     /* default 0.5 */
+    float abstain_brier_limit;   /* default 0.25 */
+    long abstain_min_samples;    /* default 10 */
+    long prediction_timeout_ms;  /* default 60000 */
+    long predictions_observed;
+    long outcomes_observed;
+    long orphan_outcomes;        /* outcomes with no open prediction */
+    long expired_predictions;
+    long dropped_predictions;    /* open table full */
+    long abstentions;
+    long impasse_count;
+    char last_impasse_input[METACOGNITION_INPUT_MAX];
+    long conflict_count;
+    char last_conflict_subject[METACOGNITION_SOURCE_MAX];
+    char last_conflict_predicate[METACOGNITION_SOURCE_MAX];
+} MetacognitionState;
+
+void metacognition_init(void* state);
+void metacognition_run(void* state);
+void metacognition_cleanup(void* state);
+
+void metacognition_observe_prediction(long prediction_id, float confidence, const char* source_module);
+void metacognition_observe_outcome(long prediction_id, int correct);
+bool metacognition_should_abstain(const char* query_kind, float confidence, char* reason_out, size_t reason_max);
+void metacognition_set_abstain_threshold(float threshold);
+void metacognition_record_impasse(const char* raw_input);
+int metacognition_impasse_count(void);
+void metacognition_record_conflict(const char* subject, const char* predicate);
+
+MetacognitionState* metacognition_module_state(void);
+Module* metacognition_module(void);
+
+#endif

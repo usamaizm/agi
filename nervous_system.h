@@ -1,6 +1,15 @@
 #ifndef NERVOUS_SYSTEM_H
 #define NERVOUS_SYSTEM_H
 
+/*
+ * nervous_system.h — the routing/channel table.
+ *
+ * Owns the channel table (source -> target, signal type, intensity).
+ * Synapse fields (weight, reflex flag, STDP timestamps — see
+ * synapse.h) live on NervousChannel so there is exactly one routing
+ * table (evolution research §16.10). Design: docs/NERVOUS_SYSTEM.md.
+ */
+
 #include "module.h"
 
 #define NERVOUS_SYSTEM_MAX_CHANNELS 128
@@ -19,6 +28,12 @@ typedef struct {
     NervousSignalType type;
     float intensity;
     int enabled;
+    /* Synapse fields (synapse.h; evolution research §16.4). */
+    float weight;          /* routing weight, signed; 1.0 = pass-through */
+    int reflex;            /* 1 = bypass integration (safety interlock path) */
+    long last_pre_ms;      /* last presynaptic transmit (clock_now_ms scale) */
+    long last_post_ms;     /* last postsynaptic fire (clock_now_ms scale) */
+    int stdp_enabled;      /* 0 = weight fixed by design/config (default) */
 } NervousChannel;
 
 typedef struct {

@@ -1,0 +1,123 @@
+#include "router.h"
+#include <string.h>
+
+static RouterState state = {0};
+
+void router_init(void* state_ptr) {
+    RouterState* r = (RouterState*)state_ptr;
+    if (!r) return;
+    memset(r, 0, sizeof(RouterState));
+}
+
+/* First rule for the (source, target) pair decides, any signal type.
+ * Advisory rules never block. No rule = denied. */
+static int rule_allows_pair(RouterState* r, const char* source, const char* target) {
+    for (int i = 0; i < r->rule_count; i++) {
+        RouterRule* rule = &r->rules[i];
+        if (strcmp(rule->source, source) == 0 && strcmp(rule->target, target) == 0) {
+            return rule->advisory_only || rule->allowed;
+        }
+    }
+    return 0;
+}
+
+/* Highest-priority active signal whose rule allows it. Mirrors
+ * attention_router_select's scan (first wins ties; priorities <= -1
+ * never select). With consume=1 the chosen signal is deactivated. */
+static int select_best(RouterState* r, int consume) {
+    int best = -1;
+    float best_priority = -1.0f;
+    int skipped_blocked = 0;
+    for (int i = 0; i < r->signal_count; i++) {
+        RouterSignal* s = &r->signals[i];
+        if (!s->active) continue;
+        if (!rule_allows_pair(r, s->source, s->target)) {
+            skipped_blocked = 1;
+            continue;
+        }
+        if (s->priority > best_priority) {
+            best = i;
+            best_priority = s->priority;
+        }
+    }
+    if (best < 0) return -1;
+    strncpy(r->current_target, r->signals[best].target, sizeof(r->current_target) - 1);
+    r->current_target[sizeof(r->current_target) - 1] = '\0';
+    if (consume) {
+        r->signals[best].active = 0;
+        r->routed_count++;
+        if (skipped_blocked) r->blocked_skips++;
+    }
+    return best;
+}
+
+void router_run(void* state_ptr) {
+    RouterState* r = (RouterState*)state_ptr;
+    if (!r) return;
+    select_best(r, 1);   /* route one pending signal per tick */
+}
+
+void router_cleanup(void* state_ptr) {
+    (void)state_ptr;
+}
+
+int router_allow(RouterState* r, const char* source, const char* target, const char* signal_type, int allowed, int advisory_only) {
+    if (!r || !source || !target || !signal_type || r->rule_count >= ROUTER_MAX_RULES) return -1;
+    RouterRule* rule = &r->rules[r->rule_count++];
+    strncpy(rule->source, source, sizeof(rule->source) - 1);
+    rule->source[sizeof(rule->source) - 1] = '\0';
+    strncpy(rule->target, target, sizeof(rule->target) - 1);
+    rule->target[sizeof(rule->target) - 1] = '\0';
+    strncpy(rule->signal_type, signal_type, sizeof(rule->signal_type) - 1);
+    rule->signal_type[sizeof(rule->signal_type) - 1] = '\0';
+    rule->allowed = allowed ? 1 : 0;
+    rule->advisory_only = advisory_only ? 1 : 0;
+    return r->rule_count - 1;
+}
+
+int router_is_allowed(RouterState* r, const char* source, const char* target, const char* signal_type) {
+    if (!r || !source || !target || !signal_type) return 0;
+    for (int i = 0; i < r->rule_count; i++) {
+        RouterRule* rule = &r->rules[i];
+        if (strcmp(rule->source, source) == 0 && strcmp(rule->target, target) == 0 &&
+            strcmp(rule->signal_type, signal_type) == 0) {
+            return rule->advisory_only || rule->allowed;
+        }
+    }
+    return 0;
+}
+
+int router_add_signal(RouterState* r, const char* source, const char* target, float priority) {
+    if (!r || !source || !target || r->signal_count >= ROUTER_MAX_SIGNALS) return -1;
+    RouterSignal* s = &r->signals[r->signal_count++];
+    strncpy(s->source, source, sizeof(s->source) - 1);
+    s->source[sizeof(s->source) - 1] = '\0';
+    strncpy(s->target, target, sizeof(s->target) - 1);
+    s->target[sizeof(s->target) - 1] = '\0';
+    s->priority = priority;
+    s->active = 1;
+    return r->signal_count - 1;
+}
+
+const char* router_select(RouterState* r) {
+    if (!r) return NULL;
+    return select_best(r, 0) >= 0 ? r->current_target : NULL;
+}
+
+void router_clear(RouterState* r) {
+    if (!r) return;
+    r->signal_count = 0;
+    r->current_target[0] = '\0';
+}
+
+RouterState* router_module_state(void) {
+    return &state;
+}
+
+Module* router_module(void) {
+    static Module m = {0};
+    if (!m.name[0]) {
+        module_create(&m, "router", &state, router_init, router_run, router_cleanup);
+    }
+    return &m;
+}

@@ -1,3 +1,4 @@
+accumulators.c
 adapt.c
 agent.c
 agents.c
@@ -9,6 +10,7 @@ alignment.c
 anonymous_struct.c
 anonymous_structs.c
 api.c
+arch.c
 aspirations.c
 attention.c
 attention_router.c
@@ -20,12 +22,15 @@ bitfield.c
 brain.c
 branch.c
 calendar.c
+calibration.c
 capability_registry.c
 capability_test.c
 case_range.c
 clamp.c
 cleanup.c
 cli.c
+clock.c
+code_generation.c
 cognition.c
 cognitive_tests.c
 command.c
@@ -155,6 +160,7 @@ messages.c
 messaging.c
 messenger.c
 meta.c
+metacognition.c
 metaprogramming.c
 metric.c
 metrics.c
@@ -178,6 +184,7 @@ nervous_system.c
 network.c
 networks.c
 neural.c
+neuron.c
 noreturn.c
 notes.c
 number.c
@@ -204,6 +211,7 @@ port.c
 ports.c
 programming.c
 propagation.c
+reactor.c
 read.c
 reasoning.c
 recall.c
@@ -219,6 +227,7 @@ return_value.c
 return_values.c
 review.c
 reviews.c
+router.c
 routing_table.c
 run.c
 running.c
@@ -262,6 +271,7 @@ structs.c
 switch.c
 symbol.c
 symbols.c
+synapse.c
 task.c
 tasks.c
 tcp.c
@@ -274,6 +284,7 @@ theory_of_mind.c
 think.c
 thinking.c
 time_module.c
+timer.c
 token.c
 token_paste.c
 tokens.c

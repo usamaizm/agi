@@ -376,6 +376,16 @@
 
 #define PORT_API "api"
 #define PORT_CONFIG "config"
+#define PORT_REACTOR "reactor"
+#define PORT_CLOCK "clock"
+#define PORT_TIMER "timer"
+#define PORT_NEURON "neuron"
+#define PORT_SYNAPSE "synapse"
+#define PORT_METACOGNITION "metacognition"
+#define PORT_CALIBRATION "calibration"
+#define PORT_ACCUMULATORS "accumulators"
+#define PORT_CODE_GENERATION "code_generation"
+#define PORT_ROUTER "router"
 
 
 

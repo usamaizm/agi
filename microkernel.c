@@ -1,5 +1,6 @@
 #include "microkernel.h"
 #include "init.h"
+#include "reactor.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -132,7 +133,8 @@ int microkernel_poll_once(long timeout_ms) {
         while (port_available(&port_manager, rm->port) > 0) {
             Message msg;
             if (port_receive(&port_manager, rm->port, &msg) == 0 && rm->module.handle_message) {
-                rm->module.handle_message(&msg);
+                int handler_result = rm->module.handle_message(&msg);
+                reactor_note_handler_result(rm->name, handler_result);
             }
         }
     }
