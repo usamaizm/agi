@@ -88,6 +88,9 @@ tests/test_message_path: tests/test_message_path.c kernel.c reactor.c logging.c 
 tests/test_checked_alloc: tests/test_checked_alloc.c checked_alloc.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_checked_alloc.c -o $@
 
+tests/test_attention: tests/test_attention.c attention.c attention.h module.c context.c module.h context.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_attention.c attention.c module.c context.c -o $@ $(LDLIBS)
+
 $(TEST_SMOKE_BIN): tests/test_smoke.c | $(TARGET)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_smoke.c -o $@
 
