@@ -2,12 +2,15 @@
 
 #include "persistence.h"
 #include "semantic_web.h"
+#include "long_term_memory.h"
 
 #include <stdio.h>
 #include <stddef.h>
 #include <errno.h>
 
 /* 1 = readable file exists, 0 = absent, -1 = inaccessible/other error. */
+static int ltm_initialized;
+
 static int state_file_status(const char *path) {
     errno = 0;
     FILE *file = fopen(path, "rb");
@@ -59,8 +62,16 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
 
     report_reset(report);
 
-    /* Both stores are initialized by their module initializers. */
+    /* Knowledge and semantic web are initialized by their modules. */
     if (report) report->loaded_mask |= STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB;
+    if (!ltm_initialized) {
+        if (ltm_init() != AGI_OK) {
+            if (report) report->failed_mask |= STATE_STORE_LTM;
+            return -1;
+        }
+        ltm_initialized = 1;
+    }
+    if (report) report->loaded_mask |= STATE_STORE_LTM;
 
     uint32_t failures = 0;
     for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); ++i) {
@@ -141,7 +152,8 @@ int state_manager_save(AGIState *state, StatePersistenceReport *report) {
         { STATE_STORE_WORKING_MEMORY, wm_save(state->working_memory, NULL) },
         { STATE_STORE_EPISODIC, episodic_save(state->episodic_memory, NULL) },
         { STATE_STORE_COUNTERFACTUAL, counter_factual_save(state->counter_factual, NULL) },
-        { STATE_STORE_SEMANTIC_WEB, semantic_web_save() }
+        { STATE_STORE_SEMANTIC_WEB, semantic_web_save() },
+        { STATE_STORE_LTM, (ltm_save() == AGI_OK) ? 0 : -1 }
     };
 
     uint32_t failures = 0;
