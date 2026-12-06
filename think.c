@@ -11,7 +11,7 @@
 #include <time.h>
 
 static ThinkState think_state = {0};
-static Cognition think_cog;
+static Cognition* think_cog;
 static Module think_mod;
 
 void think_init(void* state) {
@@ -21,11 +21,12 @@ void think_init(void* state) {
     t->depth = 0;
     t->focus_level = 0.5f;
 
-    cognition_init(&think_cog);
+    think_cog = cognition_module_state();
 }
 
 static void run_cognition_pipeline(ThinkState* t, const char* input) {
     (void)t;
+    if (!think_cog) return;
     ReasoningState* reason = reasoning_module_state();
     KnowledgeState* know = knowledge_module_state();
     BrainState* brain = brain_module_state();
