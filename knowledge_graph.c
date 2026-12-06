@@ -317,6 +317,7 @@ int kg_save(const char *filename) {
 #include <time.h>
 
 static KnowledgeGraphState kg_module_state = {0};
+static bool kg_store_loaded = false;
 
 void knowledge_graph_add_node(KnowledgeGraphState* kg, const char* id, const char* label) {
     if (!kg || !id || !label) return;
@@ -378,9 +379,12 @@ void knowledge_graph_init(void* state) {
         return;
     }
 
-    int load_result = kg_load("knowledge_graph.dat");
-    if (load_result < 0) {
-        fprintf(stderr, "[Knowledge Graph] Could not load knowledge_graph.dat; starting with an empty graph.\n");
+    if (!kg_store_loaded) {
+        int load_result = kg_load("knowledge_graph.dat");
+        if (load_result < 0) {
+            fprintf(stderr, "[Knowledge Graph] Could not load knowledge_graph.dat; starting with an empty graph.\n");
+        }
+        kg_store_loaded = true;
     }
     for (size_t i = 0; i < triple_count; ++i) {
         if (strcmp(triples[i].predicate, "label") == 0) {
