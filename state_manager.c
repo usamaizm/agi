@@ -1,0 +1,125 @@
+#include "state_manager.h"
+
+#include "knowledge_graph.h"
+#include "persistence.h"
+#include "semantic_web.h"
+
+#include <stdio.h>
+
+static int state_file_exists(const char *path) {
+    FILE *file = fopen(path, "rb");
+    if (!file) return 0;
+    fclose(file);
+    return 1;
+}
+
+static void report_reset(StatePersistenceReport *report) {
+    if (report) {
+        report->loaded_mask = 0;
+        report->missing_mask = 0;
+        report->failed_mask = 0;
+        report->saved_mask = 0;
+    }
+}
+
+int state_manager_bind(AGIState *state) {
+    if (!state) return -1;
+
+    state->cognition = cognition_module_state();
+    state->knowledge = knowledge_module_state();
+    state->memory = memory_module_state();
+    state->working_memory = working_memory_module_state();
+    state->episodic_memory = episodic_memory_module_state();
+    state->counter_factual = counter_factual_module_state();
+
+    return (state->cognition && state->knowledge && state->memory &&
+            state->working_memory && state->episodic_memory &&
+            state->counter_factual) ? 0 : -1;
+}
+
+int state_manager_load(AGIState *state, StatePersistenceReport *report) {
+    static const struct {
+        const char *path;
+        uint32_t bit;
+    } files[] = {
+        { "memory.dat", STATE_STORE_MEMORY },
+        { "wm.dat", STATE_STORE_WORKING_MEMORY },
+        { "episodes.dat", STATE_STORE_EPISODIC },
+        { "counterfactuals.dat", STATE_STORE_COUNTERFACTUAL }
+    };
+
+    if (!state || !state->memory || !state->working_memory ||
+        !state->episodic_memory || !state->counter_factual ||
+        !state->knowledge || !state->cognition) return -1;
+
+    report_reset(report);
+
+    /* knowledge and semantic_web are loaded by their module initializers. */
+    if (report) {
+        report->loaded_mask |= STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB;
+    }
+
+    for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); ++i) {
+        if (!state_file_exists(files[i].path)) {
+            if (report) report->missing_mask |= files[i].bit;
+            continue;
+        }
+
+        int result = -1;
+        switch (files[i].bit) {
+            case STATE_STORE_MEMORY:
+                result = memory_load(state->memory, files[i].path);
+                break;
+            case STATE_STORE_WORKING_MEMORY:
+                result = wm_load(state->working_memory, files[i].path);
+                break;
+            case STATE_STORE_EPISODIC:
+                result = episodic_load(state->episodic_memory, files[i].path);
+                break;
+            case STATE_STORE_COUNTERFACTUAL:
+                result = counter_factual_load(state->counter_factual, files[i].path);
+                break;
+            default:
+                break;
+        }
+
+        if (result == 0) {
+            if (report) report->loaded_mask |= files[i].bit;
+        } else if (report) {
+            report->failed_mask |= files[i].bit;
+        }
+    }
+
+    return report && report->failed_mask ? -1 : 0;
+}
+
+int state_manager_save(AGIState *state, StatePersistenceReport *report) {
+    if (!state || !state->memory || !state->working_memory ||
+        !state->episodic_memory || !state->counter_factual ||
+        !state->knowledge || !state->cognition) return -1;
+
+    report_reset(report);
+
+    struct SaveResult {
+        uint32_t bit;
+        int result;
+    } results[] = {
+        { STATE_STORE_KNOWLEDGE, knowledge_save(state->knowledge) },
+        { STATE_STORE_MEMORY, memory_save(state->memory, NULL) },
+        { STATE_STORE_WORKING_MEMORY, wm_save(state->working_memory, NULL) },
+        { STATE_STORE_EPISODIC, episodic_save(state->episodic_memory, NULL) },
+        { STATE_STORE_COUNTERFACTUAL, counter_factual_save(state->counter_factual, NULL) },
+        { STATE_STORE_SEMANTIC_WEB, semantic_web_save() }
+    };
+
+    uint32_t failures = 0;
+    for (size_t i = 0; i < sizeof(results) / sizeof(results[0]); ++i) {
+        if (results[i].result == 0) {
+            if (report) report->saved_mask |= results[i].bit;
+        } else {
+            failures |= results[i].bit;
+        }
+    }
+    if (report) report->failed_mask = failures;
+    return failures ? -1 : 0;
+}
