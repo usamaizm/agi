@@ -112,7 +112,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `gut` | ✓ | ✓ | 143 | — | — | 0 |
 | `header_file` | ✓ | ✓ | 91 | — | — | 1 |
 | `header_files` | ✓ | ✓ | 84 | — | — | 0 |
-| `health` | ✓ | ✓ | 142 | — | — | 5 |
+ | `health` | ✓ | ✓ | 142 | — | — | 6 | 
 | `health_check` | ✓ | ✓ | 101 | — | — | 0 |
 | `health_checks` | ✓ | ✓ | 74 | — | — | 0 |
 | `hearing` | ✓ | ✓ | 102 | — | — | 1 |
@@ -222,7 +222,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `review` | ✓ | ✓ | 98 | — | — | 2 |
 | `reviews` | ✓ | ✓ | 85 | — | — | 0 |
 | `router` | ✓ | ✓ | 212 | ✓ | ✓ | 3 |
-| `run` | ✓ | ✓ | 151 | — | — | 15 |
+ | `run` | ✓ | ✓ | 151 | — | — | 16 | 
 | `running` | ✓ | ✓ | 98 | — | — | 0 |
 | `safety` | ✓ | ✓ | 147 | — | — | 2 |
 | `scan` | ✓ | ✓ | 130 | — | — | 4 |
@@ -260,7 +260,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `symbol` | ✓ | ✓ | 95 | — | — | 3 |
 | `symbols` | ✓ | ✓ | 96 | — | — | 0 |
 | `synapse` | ✓ | ✓ | 150 | ✓ | ✓ | 0 |
-| `task` | ✓ | ✓ | 102 | — | — | 3 |
+ | `task` | ✓ | ✓ | 102 | — | — | 4 | 
 | `tasks` | ✓ | ✓ | 75 | — | — | 0 |
 | `tcp` | ✓ | ✓ | 125 | — | — | 0 |
 | `telemetry` | ✓ | ✓ | 93 | ✓ | ✓ | 0 |
@@ -270,7 +270,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `theory_of_mind` | ✓ | ✓ | 226 | — | — | 2 |
 | `think` | ✓ | ✓ | 162 | — | — | 3 |
 | `thinking` | ✓ | ✓ | 169 | — | — | 1 |
-| `time` | — | — | 0 | — | ✓ | 12 |
+ | `time` | — | — | 0 | — | ✓ | 13 | 
 | `timer` | ✓ | ✓ | 192 | ✓ | ✓ | 1 |
 | `token` | ✓ | ✓ | 90 | — | — | 4 |
 | `token_paste` | ✓ | ✓ | 100 | — | — | 0 |
@@ -301,7 +301,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `working_memory` | ✓ | ✓ | 344 | ✓ | ✓ | 5 |
 | `world_model` | ✓ | ✓ | 123 | — | — | 0 |
 | `write` | ✓ | ✓ | 171 | — | — | 3 |
-| `x` | ✓ | ✓ | 64 | — | ✓ | 46 |
+ | `x` | ✓ | ✓ | 64 | — | ✓ | 48 | 
 | `x_macro` | ✓ | ✓ | 96 | — | — | 0 |
 | `x_macros` | ✓ | ✓ | 461 | — | — | 0 |
 | `x_y` | ✓ | ✓ | 75 | — | — | 2 |
