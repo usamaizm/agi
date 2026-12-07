@@ -71,7 +71,7 @@ typedef struct {
 
 void port_set_send_hook(PortManager* pm, PortSendHook hook);
 
-void port_manager_init(PortManager* pm);
+int port_manager_init(PortManager* pm);
 void port_manager_destroy(PortManager* pm);
 int port_create(PortManager* pm, const char* name);
 int port_destroy(PortManager* pm, int port);
