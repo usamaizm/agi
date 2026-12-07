@@ -48,7 +48,7 @@ stage, provided nobody mistakes the mosaic for the organism.
 | Vision element | State |
 |---|---|
 | Cellular mosaic of autonomous modules | 285 module files, 286 registry entries; autonomy is nominal (run callbacks) for most — 146 have zero external references (grep method), 240/285 islands (connectivity method). Preservation ✓, interlock partial. |
-| Reflex-arc runtime (react instantly) | Reactor loop is now the default (Stage 5); message wakes are immediate, 250ms heartbeat preserves housekeeping cadence. ✓ for the wired paths. |
+| Reflex-arc runtime (react instantly) | Reactor loop is now the default (Stage 5); message wakes are immediate; timers are explicitly scheduled; no periodic heartbeat or module sweep is used. ✓ for the wired paths. |
 | Signaling layer | Real for sensors→working_memory and the event bus; documented in PROTOCOLS.md. Everything else still direct calls on singletons. Partial. |
 | Self-improvement loop (observe→critique→experiment→evaluate→keep) | **Open.** Scaffolding is real (experiment-record schema, codegen stage-1 interpreter with experiment-id gate, calibration honesty ledger) but `experiments`/`evaluator` have zero production callers and there is no bench harness. Nothing yet *keeps what works*. |
 | Truth + neutrality | Calibration ledger (append-only, Brier), OPINION_NEUTRALITY.md contract, docs honesty rules. Counterweight: 81 files manufacture reward signal (reward theater) and 3 diagnostics fabricate values — see §7 risks. |
@@ -101,7 +101,7 @@ ASSESSMENT.md's P0 list, revisited:
 ## 4. Architecture health
 
 **The core is small and now coherent:** kernel (ports, send
-hook, stats), reactor (supervision, event loop, heartbeat),
+hook, stats), reactor (supervision, event loop),
 router (connection policy), timer/clock, sensors, working
 memory, event bus, registry (generated), plus the tested kg_*
 core. This core has tests, honest docs (SYSTEM_MAP.md,
