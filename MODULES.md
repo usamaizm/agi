@@ -8,7 +8,7 @@ every build by `check_source_manifest.py` (issue #17).
 
 - Registered modules: **286** (284 with a `.c` file)
 - With a header comment (`.c` or `.h`): **31**
-- Linked into a `make test` binary: **24**
+- Linked into a `make test` binary: **25**
 - Zero external references (see method note): **151**
 
 **Method note.** *Ext refs* counts other root `.c` files containing
@@ -169,7 +169,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `metric` | ✓ | ✓ | 80 | — | — | 3 |
 | `metrics` | ✓ | ✓ | 87 | — | — | 0 |
 | `module_manifest` | ✓ | ✓ | 114 | — | — | 0 |
-| `modules` | ✓ | ✓ | 225 | — | — | 0 |
+| `modules` | ✓ | ✓ | 225 | — | ✓ | 0 |
 | `morals` | ✓ | ✓ | 96 | — | — | 0 |
 | `motor` | ✓ | ✓ | 160 | — | — | 1 |
 | `must_check` | ✓ | ✓ | 107 | — | — | 0 |
