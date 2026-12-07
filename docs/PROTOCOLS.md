@@ -65,10 +65,13 @@ replaceable without changing queue mechanics.
 
 There are no tick, interval, or periodic selection APIs. The kernel submits
 one work item for each ready mailbox and uses the scheduler's selected order
-to decide which module is dispatched next. Scheduler state is owned by the
-reactor thread. Dispatch remains serial until the bounded worker runtime is
-introduced; adaptive priority now affects real message handling, not just a
-standalone queue test.
+to decide which module is dispatched next. Causal messages emitted by a
+handler are discovered in subsequent arbitration rounds, with a bounded
+64-round budget per reactor pass to prevent unbounded monopolization. If the
+budget is exhausted, the reactor immediately yields and resumes with queued
+work. Scheduler state is owned by the reactor thread. Dispatch remains serial
+until the bounded worker runtime is introduced; adaptive priority now affects
+real message handling, not just a standalone queue test.
 
 ## 3. Message taxonomy
 
