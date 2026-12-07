@@ -18,7 +18,7 @@ void evolve_init(void* state) {
     e->avg_fitness = 0.0f;
     e->best_fitness_ever = 0.0f;
     e->stagnant_generations = 0;
-    e->self_evolve_enabled = true;  
+    e->self_evolve_enabled = false;  
     e->evolve_interval = 10;
     e->last_evolution = time(NULL);
     e->best_individual.fitness = 0.0f;
@@ -60,6 +60,9 @@ Individual* evolve_get_current(EvolveState* e) {
 void evolve_evaluate(EvolveState* e, int individual_index, float fitness) {
     if (!e || individual_index < 0 || individual_index >= e->population_size) return;
 
+    if (!isfinite(fitness)) return;
+    if (fitness < 0.0f) fitness = 0.0f;
+    if (fitness > 1.0f) fitness = 1.0f;
     e->population[individual_index].fitness = fitness;
     e->total_evaluations++;
 
@@ -280,62 +283,26 @@ void evolve_next_generation(EvolveState* e) {
 }
 
 void evolve_collect_fitness(EvolveState* e, void* cog) {
-    if (!e || !cog) return;
-    Cognition* c = (Cognition*)cog;
-
-    float fitness = 0.0f;
-    
-    fitness += (float)c->relation_count / 64.0f * 0.25f;
-    
-    fitness += (float)c->hypo_count / 32.0f * 0.2f;
-    
-    fitness += (float)c->concept_count / 64.0f * 0.15f;
-    
-    fitness += c->prediction_accuracy * 0.15f;
-    
-    fitness += c->appreciation * 0.1f;
-    
-    fitness += fminf(1.0f, (float)c->cycles / 10000.0f) * 0.1f;
-    
-    float goal_progress = 0.0f;
-    for (int i = 0; i < c->goal_count; i++) {
-        goal_progress += c->goals[i].priority;
-    }
-    if (c->goal_count > 0) {
-        goal_progress /= c->goal_count;
-    }
-    fitness += goal_progress * 0.05f;
-
-    int idx = e->generation % e->population_size;
-    evolve_evaluate(e, idx, fitness);
+    (void)e;
+    (void)cog;
+    /* Capability scores must come from an external, reproducible benchmark.
+     * Counts, self-reported appreciation, and unscored predictions are not
+     * valid fitness signals. Use evolve_evaluate() with benchmark results. */
 }
 
 void evolve_apply_genes(EvolveState* e, void* cog) {
-    if (!e || !cog) return;
-    if (e->generation < 2) return;
-
-    Individual* best = evolve_get_best(e);
-    if (!best) return;
-
-    Cognition* c = (Cognition*)cog;
-
-    c->curiosity_level = best->curiosity;
-    c->learning_rate = best->learning_rate;
-
-    if (best->genes[0] > 0.5f) c->prediction_accuracy += 0.05f;
-    if (best->genes[1] > 0.5f && c->hypo_count < MAX_HYPOS) c->hypo_count++;
-    if (best->genes[2] > 0.7f) c->curiosity_level = best->genes[2];
-
-    if (c->prediction_accuracy > 0.9f) c->prediction_accuracy = 0.9f;
-
-    printf("[Evolve] Applied genes: curiosity=%.1f%% learning=%.1f%% accuracy=%.0f%%\n",
-           best->curiosity * 100, best->learning_rate * 100, c->prediction_accuracy * 100);
+    (void)e;
+    (void)cog;
+    /* Automatic mutation of live cognition is intentionally disabled until
+     * candidate changes can be isolated, tested, and rolled back. */
 }
 
 void evolve_enable_self_evolution(EvolveState* e, bool enable) {
     if (!e) return;
-    e->self_evolve_enabled = enable;
-    printf("[Evolve] Self-evolution %s\n", enable ? "ENABLED" : "disabled");
+    e->self_evolve_enabled = false;
+    printf("[Evolve] Automatic self-modification remains disabled; "
+           "external benchmark and rollback gates are required.\n");
+    (void)enable;
 }
 
 void evolve_run(void* state) {

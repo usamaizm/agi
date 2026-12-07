@@ -147,6 +147,7 @@ int main(void) {
         "I know 12 facts:",
         "[AGI] Stats:",
         "Cycles:",
+        "Perceptions: 0",
         "Learned relations:",
         "Cognitive state saved.",
         "Goodbye!",
