@@ -6,6 +6,8 @@
 #define MAX_MAKE_TARGETS 16
 #define MAX_BUILD_RULES 8
 
+/* Target metadata only; recipe execution is not implemented. */
+
 typedef struct {
     char name[32];
     char recipe[128];
@@ -27,6 +29,7 @@ void make_run(void* state);
 void make_cleanup(void* state);
 
 int make_add_target(MakeState* m, const char* name, const char* recipe, const char* deps);
+/* Returns -1 until recipes are actually executed and verified. */
 int make_build(MakeState* m, const char* target);
 void make_clean(MakeState* m);
 
