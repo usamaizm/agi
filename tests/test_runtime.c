@@ -86,7 +86,8 @@ static void test_concurrent_producers_consumers(void) {
 static PortManager manager;
 
 int main(void) {
-    assert(port_manager_init(NULL) == -1);\n    assert(port_manager_init(&manager) == 0);
+    assert(port_manager_init(NULL) == -1);
+    assert(port_manager_init(&manager) == 0);
     assert(port_wait(&manager, -1, NULL, 5) == -1);
     int sender = port_create(&manager, "sender");
     int receiver = port_create(&manager, "receiver");
