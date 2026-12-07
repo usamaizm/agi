@@ -145,7 +145,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `knowledge_graph` | ✓ | ✓ | 501 | ✓ | ✓ | 0 |
 | `language` | ✓ | ✓ | 294 | — | — | 6 |
 | `learn` | ✓ | ✓ | 136 | — | — | 10 |
-| `learning` | ✓ | ✓ | 315 | — | — | 15 |
+| `learning` | ✓ | ✓ | 315 | — | — | 16 |
 | `link` | ✓ | ✓ | 112 | — | — | 12 |
 | `links` | ✓ | ✓ | 139 | — | — | 0 |
 | `localization` | ✓ | ✓ | 590 | — | — | 0 |
