@@ -76,11 +76,13 @@ guard — if you add the 321st module the build fails loudly, by design.
 
 ### Top traps (each has burned an agent before)
 
-- **`knowledge_graph` vs `kg_*`.** Since PR #30 the registry name
+- **`knowledge_graph` vs `kg_*`.** The registry name
   `"knowledge_graph"` *is* the tested `kg_*` core in
   `knowledge_graph.c` (the old `knowledge_graph_module` store was
-  folded in). Remaining trap: `kg_save`/`kg_load` have zero production
-  callers (draft PR #34) and no production path queries the graph yet.
+  folded in). The graph loads/saves through `state_manager.c`, and
+  code-generation operations can call its API. Remaining limitation: the
+  cognition cycle does not yet use the graph as its canonical knowledge
+  substrate.
 - **The message architecture is *partially* live.** 283 of 286 modules
   still use the default `dummy_handler`, which rejects unhandled messages.
   `working_memory`, `event_bus`, and `episodic_memory` have real handlers;
