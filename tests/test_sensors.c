@@ -16,7 +16,7 @@ static int feq(float a, float b, float eps) { return fabsf(a - b) <= eps; }
 
 int main(void) {
     PortManager* pm = get_port_manager();
-    port_manager_init(pm);
+    assert(port_manager_init(pm) == 0);
     int port = port_create(pm, "test_sensor_target");
     assert(port >= 0);
 
