@@ -49,11 +49,15 @@ void reactor_init(void* state);
 void reactor_run(void* state);
 void reactor_cleanup(void* state);
 
+/* Run the event loop until stop/shutdown is requested. */
 void reactor_loop(void);
+/* Test helper: run at most max_iterations; negative means until stopped. */
 void reactor_loop_n(long max_iterations);   /* bounded loop for tests; <0 = until stop */
 void reactor_request_stop(void);
+/* Feed a handler result into restart/escalation supervision (0 = success). */
 void reactor_note_handler_result(const char* module_name, int result);
 void reactor_set_failure_threshold(const char* module_name, int threshold);
+/* Install the optional logical-restart callback; NULL disables restart attempts. */
 void reactor_set_restart_hook(int (*restart_fn)(const char* module_name));
 const SupervisedModule* reactor_supervision_for(const char* module_name);
 
