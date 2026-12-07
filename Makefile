@@ -92,8 +92,8 @@ tests/test_checked_alloc: tests/test_checked_alloc.c checked_alloc.h error.h
 tests/test_scheduler: tests/test_scheduler.c scheduler.c scheduler.h module.c context.c module.h context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_scheduler.c scheduler.c module.c context.c -o $@ $(LDLIBS)
 
-tests/test_unavailable_integrations: tests/test_unavailable_integrations.c network.c http.c https.c internet.c socket.c tcp.c networks.c i2p.c p2p.c server.c ip.c ipv4.c ipv6.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_unavailable_integrations.c network.c http.c https.c internet.c socket.c tcp.c networks.c i2p.c p2p.c server.c ip.c ipv4.c ipv6.c -o $@ $(LDLIBS)
+tests/test_unavailable_integrations: tests/test_unavailable_integrations.c network.c http.c https.c internet.c socket.c tcp.c networks.c i2p.c p2p.c server.c ip.c ipv4.c ipv6.c vision.c hearing.c speech.c motor.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_unavailable_integrations.c network.c http.c https.c internet.c socket.c tcp.c networks.c i2p.c p2p.c server.c ip.c ipv4.c ipv6.c vision.c hearing.c speech.c motor.c -o $@ $(LDLIBS)
 
 $(TEST_SMOKE_BIN): tests/test_smoke.c | $(TARGET)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_smoke.c -o $@
