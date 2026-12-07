@@ -29,11 +29,11 @@ int audit_record(AuditState* al, const char* source, const char* action, const c
     AuditRecord* r = &al->records[al->record_count++];
     r->id = al->next_id++;
     strncpy(r->source, source, sizeof(r->source) - 1);
-    r->source[sizeof(r->source) - 1] = '\\0';
+    r->source[sizeof(r->source) - 1] = '\0';
     strncpy(r->action, action, sizeof(r->action) - 1);
-    r->action[sizeof(r->action) - 1] = '\\0';
+    r->action[sizeof(r->action) - 1] = '\0';
     strncpy(r->result, result, sizeof(r->result) - 1);
-    r->result[sizeof(r->result) - 1] = '\\0';
+    r->result[sizeof(r->result) - 1] = '\0';
     r->timestamp = time(NULL);
     return r->id;
 }
