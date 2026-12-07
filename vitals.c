@@ -1,3 +1,8 @@
+/*
+ * vitals.c — health measurement facade for the experimental runtime.
+ * Measurements remain unavailable until real platform sources are wired;
+ * consumers must not turn missing telemetry into health evidence.
+ */
 #include "vitals.h"
 #include <math.h>
 #include <stdio.h>
