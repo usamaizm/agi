@@ -208,6 +208,7 @@ AGI_SOURCES := \
     programming.c \
     propagation.c \
     reactor.c \
+    research_modules.c \
     read.c \
     reasoning.c \
     recall.c \
