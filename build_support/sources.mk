@@ -215,6 +215,7 @@ AGI_SOURCES := \
     reflexes.c \
     registry.c \
     reproduction.c \
+    research_modules.c \
     resource.c \
     resource_budget.c \
     restrict.c \
