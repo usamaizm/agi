@@ -1,0 +1,89 @@
+#include "network.h"
+#include "http.h"
+#include "https.h"
+#include "internet.h"
+#include "socket.h"
+#include "tcp.h"
+#include "networks.h"
+#include "i2p.h"
+#include "p2p.h"
+#include "server.h"
+#include "ipv4.h"
+#include "ipv6.h"
+
+#include <assert.h>
+#include <stdio.h>
+
+/* The test exercises APIs only; module factory functions are not under test. */
+void module_create(Module* m, const char* name, void* state,
+                   ModuleInit init, ModuleRun run, ModuleCleanup cleanup) {
+    (void)m; (void)name; (void)state; (void)init; (void)run; (void)cleanup;
+}
+
+int main(void) {
+    NetworkState network;
+    network_init(&network);
+    assert(network_fetch(&network, "https://example.invalid") == NETWORK_ERR_UNSUPPORTED);
+    assert(!network_is_connected(&network));
+    assert(network.status_code == 0);
+    assert(network_get_response(&network) == NULL);
+
+    HTTPState http;
+    http_init(&http);
+    assert(http_get(&http, "https://example.invalid") == HTTP_ERR_UNSUPPORTED);
+    assert(http_post(&http, "https://example.invalid", "body") == HTTP_ERR_UNSUPPORTED);
+
+    HTTPSState https;
+    https_init(&https);
+    assert(https_get(&https, "https://example.invalid") == HTTP_ERR_UNSUPPORTED);
+
+    InternetState internet;
+    internet_init(&internet);
+    assert(internet_request(&internet, "https://example.invalid", HTTP_METHOD_GET, "") == INTERNET_ERR_UNSUPPORTED);
+    assert(internet_download(&internet, "https://example.invalid", "file") == INTERNET_ERR_UNSUPPORTED);
+    assert(!internet.connected);
+    assert(internet_get_response(&internet, 0) == NULL);
+
+    SocketState sockets;
+    socket_init(&sockets);
+    assert(socket_create(&sockets, SOCKET_DOMAIN_INET, SOCKET_TYPE_STREAM) == SOCKET_ERR_UNSUPPORTED);
+
+    TCPModuleState tcp;
+    tcp_init(&tcp);
+    assert(tcp_listen(&tcp, 8080) == TCP_ERR_UNSUPPORTED);
+    assert(tcp_connect(&tcp, "127.0.0.1", 8080) == TCP_ERR_UNSUPPORTED);
+    assert(tcp_accept(&tcp) == TCP_ERR_UNSUPPORTED);
+    assert(tcp_send(&tcp, 0, "x", 1) == TCP_ERR_UNSUPPORTED);
+
+    NetworksState networks;
+    networks_init(&networks);
+    assert(networks_add(&networks, "local-profile", 0) == 0);
+    assert(networks_connect(&networks, "local-profile") == NETWORKS_ERR_UNSUPPORTED);
+    assert(networks_send(&networks, "local-profile", "x", 1) == NETWORKS_ERR_UNSUPPORTED);
+    assert(networks_scan_all(&networks) == NETWORKS_ERR_UNSUPPORTED);
+
+    I2PState i2p;
+    i2p_init(&i2p);
+    assert(i2p_create_tunnel(&i2p, "destination") == I2P_ERR_UNSUPPORTED);
+    assert(i2p_add_peer(&i2p, "peer", "destination") == I2P_ERR_UNSUPPORTED);
+
+    P2PState p2p;
+    p2p_init(&p2p);
+    assert(p2p_connect(&p2p, "peer", "127.0.0.1", 9000) == P2P_ERR_UNSUPPORTED);
+    assert(p2p_send(&p2p, "peer", "x", 1) == P2P_ERR_UNSUPPORTED);
+
+    ServerModuleState server;
+    server_init(&server);
+    assert(server_start(&server, "test", 8080) == SERVER_ERR_UNSUPPORTED);
+
+    IPv4State ipv4;
+    ipv4_init(&ipv4);
+    assert(ipv4_dhcp_request(&ipv4) == IPV4_ERR_UNSUPPORTED);
+
+    IPv6State ipv6;
+    ipv6_init(&ipv6);
+    assert(ipv6_generate_link_local(&ipv6, "00:00:00:00:00:00") == IPV6_ERR_UNSUPPORTED);
+
+    puts("unsupported integrations fail explicitly; no simulated success");
+    return 0;
+}
