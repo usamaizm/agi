@@ -21,6 +21,25 @@ Message envelope (`Message`, `port.h`): `from_port`, `to_port`,
 `user_data` (correlation word, see §3). A send to a full queue is
 refused and counted (`port_dropped`).
 
+### Event-driven activation
+
+`kernel_wake_module(name)` posts a zero-payload `MSG_NONE` control
+token to the target mailbox. The reactor consumes the token without
+calling the module's domain-message handler, then activates its
+`run_autonomous` callback. Normal mailbox traffic also activates an
+event-driven module once after its queued messages have been drained.
+Set `KernelModule.flags = KERNEL_MODULE_EVENT_DRIVEN` at registration,
+or use `kernel_set_module_flags`, to opt in. Idle reactor polls do not
+run opted-in callbacks. Modules without the flag retain the legacy
+periodic sweep during migration.
+
+This is asynchronous message submission with event-triggered activation,
+not parallel callback execution: handlers and autonomous callbacks still
+run serially on the reactor thread. The next runtime stage must introduce
+bounded worker execution with per-module serialization, cancellation,
+shutdown/join, and explicit state-ownership rules before claiming
+concurrent cognition.
+
 ## 2. Message taxonomy
 
 Defined in `port.h` (`MessageType`), conventions in
