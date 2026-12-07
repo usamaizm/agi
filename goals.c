@@ -1,3 +1,8 @@
+/*
+ * goals.c — experimental goal progress bookkeeping over current stores.
+ * Missing health measurements are left unscored rather than interpreted
+ * as success or failure; progress is not evidence of autonomous agency.
+ */
 #include "goals.h"
 #include "knowledge.h"
 #include "ai.h"
