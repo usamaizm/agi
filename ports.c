@@ -1,11 +1,5 @@
 #include "ports.h"
-#include "knowledge.h"
-#include "ai.h"
-#include "reasoning.h"
-#include "brain.h"
-#include "language.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -145,43 +139,9 @@ int ports_broadcast(PortsState* p, const char* from, const void* data, int size)
 }
 
 void ports_run(void* state) {
-    PortsState* p = (PortsState*)state;
-    SystemContext* ctx = agi_context();
-    if (!p || !ctx) return;
-
-    KnowledgeState* k = knowledge_module_state();
-    AIState* ai = ai_module_state();
-    ReasoningState* r = reasoning_module_state();
-
-    
-    if (k && k->fact_count > 0 && rand() % 100 < 15) {
-        char msg[64];
-        snprintf(msg, 64, "fact_%d", k->fact_count);
-        ports_send_to(p, "knowledge", "reasoning", msg, strlen(msg));
-    }
-
-    if (ai && ai->training_iterations % 50 == 0 && rand() % 100 < 20) {
-        char msg[64];
-        snprintf(msg, 64, "iter_%d", ai->training_iterations);
-        ports_send_to(p, "ai", "brain", msg, strlen(msg));
-    }
-
-    if (r && r->conclusion_count > 0 && rand() % 100 < 15) {
-        ports_broadcast(p, "reasoning", "conclusion_ready", 16);
-    }
-
-    
-    int active_ports = 0;
-    for (int i = 0; i < p->port_count; i++) {
-        if (p->ports[i].active && p->ports[i].message_count > 0) {
-            active_ports++;
-        }
-    }
-
-    
-    if (active_ports > 0) {
-        emit_action(ctx, 1, (float)active_ports / p->port_count * 0.4f, 24);
-    }
+    /* Legacy managed ports have no real producers or consumers.
+       Traffic is created only through the explicit send APIs. */
+    (void)state;
 }
 
 void ports_cleanup(void* state) {
