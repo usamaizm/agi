@@ -7,7 +7,7 @@ TARGET := agi
 include build_support/sources.mk
 SOURCES := $(AGI_SOURCES)
 HEADERS := $(wildcard *.h)
-TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_bus_fabric tests/test_attention tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence
+TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_bus_fabric tests/test_attention tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_harness
 TEST_SMOKE_BIN := tests/test_smoke
 
 .PHONY: all test clean check-source-manifest check-self-containment
@@ -33,6 +33,7 @@ test: check-source-manifest check-self-containment $(TEST_BINS) $(TEST_SMOKE_BIN
 	./tests/test_metacognition
 	./tests/test_sensors
 	./tests/test_message_path
+	./tests/test_harness
 	./tests/test_checked_alloc
 	./tests/test_scheduler
 	./tests/test_unavailable_integrations
@@ -98,6 +99,9 @@ tests/test_sensors: tests/test_sensors.c sensors.c sense.c clock.c port.c module
 
 tests/test_message_path: tests/test_message_path.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c kernel.h scheduler.h reactor.h timer.h clock.h module.h context.h port.h sensors.h sensor.h sense.h working_memory.h error.h router.h checked_alloc.h event_bus.h episodic_memory.h protocols.h accumulators.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_message_path.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c -o $@ $(LDLIBS)
+
+tests/test_harness: tests/test_harness.c harness.c harness.h bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_harness.c harness.c bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c -o $@ $(LDLIBS)
 
 tests/test_checked_alloc: tests/test_checked_alloc.c checked_alloc.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_checked_alloc.c -o $@
