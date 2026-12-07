@@ -12,7 +12,9 @@ The build and test path is defined in the root Makefile. The source manifests an
 
 ## Changes made in this audit
 
-- HTTP, HTTPS, Internet, generic network fetch, socket, TCP, network discovery/transport, I2P, P2P, server, DHCP, and IPv6 link-local APIs that previously pretended to succeed now return named unsupported status codes until a real adapter exists.
+- HTTP, HTTPS, Internet, generic network fetch, socket, TCP, network discovery/transport, I2P, P2P, server, DHCP, IPv6 link-local, camera motion/brightness, and microphone speech-detection APIs that previously pretended to succeed now return named unsupported status codes until a real adapter exists.
+- Camera, microphone, speech, and motor lifecycle callbacks no longer invent sensor readings, emit synthetic reward signals, or create random motor plans. The speech helper is explicitly text-only; the motor helper advances only caller-supplied in-memory plans.
+- The console I/O module now writes queued output to stdout rather than silently clearing it.
 - Transport lifecycle functions no longer fabricate traffic, request counts, connection state, response bodies, or reward signals.
 - The IP module is documented in code as storing caller-supplied interface metadata only; it does not inspect or modify operating-system interfaces.
 - The registry's default message handler now returns failure instead of reporting success after discarding a message.
