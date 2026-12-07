@@ -316,7 +316,7 @@ state. "I saved but it forgot" is structural, not a bug to find.
   remain. PR #58 removes fabricated vitals, telemetry, audit, legacy-port,
   and IPC activity: vitals are explicitly unmeasured until real sources
   exist, and the other callbacks no longer synthesize traffic or rewards.
-  The change is CI-green and awaiting review; do not treat it as merged.
+  The change is CI-green and awaiting review; do not treat it as merged. The safety CLI now explicitly says its flags are not connected to runtime operations (PR #59); actual operation-level enforcement remains absent.
   Safety/ethics gates (`safety_check`, `ethics_evaluate`, …) have zero
   callers; nothing enforces them. Verify any number before citing it.
 - **Module names overclaim** against `AGENTS.md`'s own rule:
