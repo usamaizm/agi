@@ -4,7 +4,7 @@ Before making changes, read [README.md](README.md), [CONTRIBUTOR_PROTOCOL.md](CO
 
 ## Project boundary
 
-AGI is an experimental research repository. The supported build includes the interactive kernel entry point and the tested knowledge-graph persistence/reasoning core. Most other modules (cognition, memory, attention, language, emotion, networking, and similar files) are experiments; their presence does not mean they work. Do not call the current behavior AGI, learning, autonomy, or self-improvement without measurable evidence.
+AGI is an experimental research repository. The supported capabilities are limited to the narrow contracts classified as supported in [MODULE_MATURITY.md](MODULE_MATURITY.md). Other registered modules are experimental, optional integrations, or placeholders; their presence and successful compilation do not mean they work. Do not call the current behavior AGI, learning, autonomy, or self-improvement without measurable evidence.
 
 Unsupported early boilerplate modules live in `experiments/legacy-remote/` and are intentionally excluded from the build.
 
@@ -112,13 +112,13 @@ guard — if you add the 321st module the build fails loudly, by design.
 
 ### What the checks actually cover
 
-`make && make test` is necessary but thin: the 17 test binaries link
+`make && make test` is necessary but thin: the 19 test binaries link
 **~20 of 318 files** (~5% of LOC — knowledge_graph, port, kernel,
 reactor, router, timer, clock, sensors, working_memory, event_bus,
 accumulators, calibration, metacognition, neuron, synapse,
 code_generation, memory, module, context, model_provider,
 long_term_memory, checked_alloc) plus a scripted interactive smoke
-test. The other ~300 files are compile-checked only. If your change
+test. The remaining source files are compile-checked only. If your change
 touches anything outside those files, `make test` passing proves
 compilation, not behavior — verify with a scripted `./agi -i` session
 (or a new test) and report exactly what you ran.
