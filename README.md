@@ -65,7 +65,7 @@ New visitors can follow this path:
 3. **Explore the research questions:** [Research program](docs/RESEARCH_PROGRAM.md)
 4. **Explore the mathematical inspirations:** [Mathematical and structural foundations](docs/MATHEMATICAL_FOUNDATIONS.md)
 5. **Understand the current evidence:** [System evaluation](EVALUATION.md) and [Project assessment](docs/PROJECT_ASSESSMENT.md)
-6. **See how it actually runs:** [System map](SYSTEM_MAP.md) and the [module index](MODULES.md)
+6. **See how it actually runs:** [System map](SYSTEM_MAP.md), the [module index](MODULES.md), and the [documentation index](docs/README.md)
 7. **Find a way to help:** [Contributing guide](CONTRIBUTING.md) and the [TODO mirror](TODO.md)
 
 ## Research directions
@@ -164,7 +164,7 @@ For detailed build assumptions and limitations, see [Evaluation](EVALUATION.md) 
 | EVALUATION.md | Verified behavior, limitations, and evidence standards |
 | SELF_IMPROVEMENT.md | Proposed controlled improvement lifecycle |
 | OPINION_NEUTRALITY.md | Neutrality contract for opinions, objectives, and evaluation |
-| docs/ | Research program, mathematical foundations, module contracts, protocols, persistence, concepts, project assessment, and collaboration protocols |
+| docs/ | Documentation index, build/testing guide, research program, mathematical foundations, module contracts, protocols, persistence, concepts, project assessment, and collaboration protocols |
 | schemas/ | Versioned machine-readable module and experiment schemas |
 | tests/ | Automated tests for supported component contracts |
 | experiments/ | Exploratory and legacy work, clearly separated from supported behavior |
