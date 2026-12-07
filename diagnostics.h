@@ -12,6 +12,7 @@
 #include <stdint.h>
 #include <time.h>
 
+/* Fixed capacity keeps memory use deterministic and bounded. */
 #define DIAGNOSTICS_CAPACITY 128
 #define DIAGNOSTICS_MESSAGE_MAX 192
 
