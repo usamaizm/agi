@@ -26,7 +26,7 @@ int main(void) {
 
     /* timer: one-shot MSG_TIMER delivery */
     PortManager* pm = get_port_manager();
-    port_manager_init(pm);
+    assert(port_manager_init(pm) == 0);
     int port = port_create(pm, "test_timer_target");
     assert(port >= 0);
     timer_init(timer_module_state());
