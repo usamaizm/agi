@@ -88,8 +88,8 @@ tests/test_message_path: tests/test_message_path.c kernel.c reactor.c logging.c 
 tests/test_checked_alloc: tests/test_checked_alloc.c checked_alloc.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_checked_alloc.c -o $@
 
-tests/test_truthful_diagnostics: tests/test_truthful_diagnostics.c vitals.c telemetry.c audit.c module.c context.c vitals.h telemetry.h audit.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_truthful_diagnostics.c vitals.c telemetry.c audit.c module.c context.c -o $@ $(LDLIBS)
+tests/test_truthful_diagnostics: tests/test_truthful_diagnostics.c vitals.c telemetry.c audit.c ports.c ipc.c module.c context.c vitals.h telemetry.h audit.h ports.h ipc.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_truthful_diagnostics.c vitals.c telemetry.c audit.c ports.c ipc.c module.c context.c -o $@ $(LDLIBS)
 
 $(TEST_SMOKE_BIN): tests/test_smoke.c | $(TARGET)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_smoke.c -o $@
