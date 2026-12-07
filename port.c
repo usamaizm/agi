@@ -192,16 +192,30 @@ static int port_receive_locked(Port* port, Message* msg) {
     return 0;
 }
 
-void port_manager_init(PortManager* pm) {
-    if (!pm) return;
+int port_manager_init(PortManager* pm) {
+    if (!pm) return -1;
+
     memset(pm, 0, sizeof(*pm));
-    pm->manager_lock_handle = wait_handle_create();
-    pm->global_wait_handle = wait_handle_create();
     for (int i = 0; i < MAX_PORTS; ++i) {
         pm->ports[i].port_id = -1;
-        pm->ports[i].wait_handle = wait_handle_create();
-        if (!pm->ports[i].wait_handle) break;
     }
+
+    pm->manager_lock_handle = wait_handle_create();
+    if (!pm->manager_lock_handle) goto fail;
+
+    pm->global_wait_handle = wait_handle_create();
+    if (!pm->global_wait_handle) goto fail;
+
+    for (int i = 0; i < MAX_PORTS; ++i) {
+        pm->ports[i].wait_handle = wait_handle_create();
+        if (!pm->ports[i].wait_handle) goto fail;
+    }
+
+    return 0;
+
+fail:
+    port_manager_destroy(pm);
+    return -1;
 }
 
 void port_manager_destroy(PortManager* pm) {
