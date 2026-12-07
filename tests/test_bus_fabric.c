@@ -52,6 +52,18 @@ int main(void) {
     assert(bus_receive("fabric_receiver", &message) == 0);
     assert(strcmp(message.data, payload) == 0);
 
+    assert(bus_send_typed("fabric_sender", "fabric_receiver", payload,
+                          sizeof(payload), MSG_REQUEST, 77) == 0);
+    assert(bus_receive("fabric_receiver", &message) == 0);
+    assert(message.type == MSG_REQUEST);
+    assert(message.user_data == 77);
+
+    assert(bus_broadcast("fabric_sender", payload, sizeof(payload)) == 1);
+    assert(bus_receive("fabric_receiver", &message) == 0);
+    assert(message.type == MSG_BROADCAST);
+    assert(strcmp(message.data, payload) == 0);
+    assert(bus_stats()->broadcast_deliveries == 1);
+
     assert(bus_send("missing_sender", "fabric_receiver", payload,
                     sizeof(payload), MSG_NOTIFY) == -1);
     assert(bus_send("fabric_sender", "missing_receiver", payload,
