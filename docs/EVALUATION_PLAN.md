@@ -34,14 +34,16 @@ The operation names are adapter-level contracts, not claims about existing CLI
 commands or production APIs. A future runner must map each operation to a
 versioned, tested interface and fail as unsupported if no adapter exists.
 
-## Execution protocol (for a future runner)
+## Execution protocol
 
 1. Pin the parent revision, candidate revision/digest, suite version, fixture
    digest, compiler, OS, architecture, and relevant configuration.
 2. Run each case in a fresh process with an empty temporary working directory.
    Do not load production state, credentials, or user data.
-3. Disable network access. The runner must enforce process and filesystem
-   isolation; a timeout checked only before a callback is not isolation.
+3. The current runner enforces wall time, a POSIX address-space ceiling, and
+   per-file output ceilings for stdout/stderr. It does **not** yet enforce a
+   network namespace, process-count limit, or filesystem sandbox; it is not a
+   security boundary and must only execute trusted adapters.
 4. Use the exact input bytes from the fixture. No generated paraphrases,
    stochastic sampling, hidden retries, or adaptive prompts.
 5. Compare typed output fields exactly unless an assertion explicitly declares
@@ -65,26 +67,30 @@ versioned, tested interface and fail as unsupported if no adapter exists.
 
 ## Initial budgets and stop conditions
 
-Per case: 2,000 ms wall time, 64 MiB peak resident memory, one process, no
-network, and at most 1 MiB input or output. These are conservative initial
-caps for a future harness, not measurements of current runtime needs. A runner
-must record the measurement source and report unavailable metrics as
-unavailable, never as zero.
+Per case: 2,000 ms wall time, a 64 MiB virtual address-space ceiling
+(`RLIMIT_AS`), and at most 1 MiB on each captured stdout/stderr file
+(`RLIMIT_FSIZE`); stdin is also capped at 1 MiB. The fixture's one-process and
+no-network requirements remain **unimplemented**. The memory ceiling is not
+a 64 MiB resident-set guarantee. These are conservative initial limits, not
+measurements of current runtime needs. The runner records its measurement
+source and reports unavailable metrics as unavailable, never as zero.
 
-Stop the case on timeout, memory-budget breach, non-zero exit, malformed
-output, or isolation failure. Stop the suite if isolation cannot be guaranteed.
-A skipped or unsupported operation is reported as unsupported/inconclusive,
-never counted as a pass.
+Stop the case on timeout, address-space/output-budget breach, non-zero exit,
+or malformed output. Because network/process/filesystem isolation is not yet
+implemented, do not run adapters that are not trusted. A skipped or unsupported
+operation is reported as unsupported/inconclusive, never counted as a pass.
 
 ## Known limitations
 
 - This is a specification plus a runner, not an executable benchmark
   against a production adapter. The runner (`benchmarks/run_suite.py`)
-  implements the protocol mechanics (fresh process and empty temporary
-  working directory per case, timeout, input/output caps, exact typed
-  assertion comparison, immutable experiment record) and maps each
-  operation through an adapter file (`--adapters`: JSON mapping
-  operation name to argv). With no adapter file, every case is
+  implements a limited local harness (fresh process and temporary working
+  directory per case, timeout, POSIX address-space/output-file limits, input
+  cap, exact typed assertion comparison, immutable experiment record) and
+  maps each operation through an adapter file (`--adapters`: JSON mapping
+  operation name to argv). It is not a sandbox: network namespace, process
+  count, and filesystem isolation are not enforced, so only trusted adapters
+  may be executed. With no adapter file, every case is
   inconclusive. The runner's exit code is 0 only when every check
   passed, 1 when any check failed, 2 when the run completed with
   inconclusive checks and none failed, 3 on usage/validation errors
