@@ -7,7 +7,7 @@ TARGET := agi
 include build_support/sources.mk
 SOURCES := $(AGI_SOURCES)
 HEADERS := $(wildcard *.h)
-TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics
+TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_attention tests/test_reasoning
 TEST_SMOKE_BIN := tests/test_smoke
 
 .PHONY: all test clean check-source-manifest check-self-containment
@@ -38,6 +38,8 @@ test: check-source-manifest check-self-containment $(TEST_BINS) $(TEST_SMOKE_BIN
 	./tests/test_unavailable_integrations
 	./tests/test_truthful_diagnostics
 	./tests/test_diagnostics
+	./tests/test_attention
+	./tests/test_reasoning
 	./$(TEST_SMOKE_BIN)
 
 tests/test_knowledge_graph: tests/test_knowledge_graph.c knowledge_graph.c knowledge_graph.h
@@ -102,6 +104,12 @@ tests/test_truthful_diagnostics: tests/test_truthful_diagnostics.c vitals.c tele
 
 tests/test_diagnostics: tests/test_diagnostics.c diagnostics.c diagnostics.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_diagnostics.c diagnostics.c -o $@ $(LDLIBS)
+
+tests/test_reasoning: tests/test_reasoning.c reasoning.c reasoning.h module.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_reasoning.c reasoning.c -o $@ $(LDLIBS)
+
+tests/test_attention: tests/test_attention.c attention.c attention.h module.c context.c module.h context.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_attention.c attention.c module.c context.c -o $@ $(LDLIBS)
 
 $(TEST_SMOKE_BIN): tests/test_smoke.c | $(TARGET)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_smoke.c -o $@
