@@ -3,6 +3,7 @@
 
 #include "module.h"
 
+#define SOCKET_ERR_UNSUPPORTED (-2) /* No OS socket adapter is implemented. */
 #define SOCKET_MAX_FD 32
 
 typedef enum {
@@ -35,6 +36,7 @@ void socket_init(void* state);
 void socket_run(void* state);
 void socket_cleanup(void* state);
 
+/* Socket operations return SOCKET_ERR_UNSUPPORTED until an OS adapter exists. */
 int socket_create(SocketState* s, SocketDomain domain, SocketType type);
 int socket_bind(SocketState* s, int fd, const char* ip, int port);
 int socket_listen(SocketState* s, int fd, int backlog);
