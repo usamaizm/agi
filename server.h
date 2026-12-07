@@ -3,6 +3,7 @@
 
 #include "module.h"
 
+#define SERVER_ERR_UNSUPPORTED (-2) /* No listening server is implemented. */
 #define MAX_SERVERS 8
 #define MAX_CONNECTIONS 16
 
@@ -35,6 +36,7 @@ void server_init(void* state);
 void server_run(void* state);
 void server_cleanup(void* state);
 
+/* Server lifecycle operations return SERVER_ERR_UNSUPPORTED. */
 int server_start(ServerModuleState* s, const char* name, int port);
 int server_stop(ServerModuleState* s, const char* name);
 int server_restart(ServerModuleState* s, const char* name);
