@@ -71,19 +71,27 @@ typedef struct {
 
 void port_set_send_hook(PortManager* pm, PortSendHook hook);
 
+/* Initialize manager synchronization and empty all port slots. */
 void port_manager_init(PortManager* pm);
 void port_manager_destroy(PortManager* pm);
+/* Create a named bounded FIFO; returns its port id or -1. */
 int port_create(PortManager* pm, const char* name);
+/* Destroy a port and its wait handle; caller must quiesce users first. */
 int port_destroy(PortManager* pm, int port);
 int port_find(PortManager* pm, const char* name);
+/* Enqueue a copied payload; 0 on success, -1 on invalid/full queue. */
 int port_send(PortManager* pm, int from_port, int to_port, const void* data, size_t size, MessageType type);
+/* Like port_send(), also preserving the opaque user_data field. */
 int port_send_typed(PortManager* pm, int from_port, int to_port, const void* data, size_t size, MessageType type, uintptr_t user_data);
 int port_broadcast(PortManager* pm, int from_port, const void* data, size_t size, MessageType type);
+/* Remove the oldest queued message; 0 on success, -1 when empty/invalid. */
 int port_receive(PortManager* pm, int port, Message* msg);
+/* Copy the oldest message without removing it; 0 on success, -1 otherwise. */
 int port_peek(PortManager* pm, int port, Message* msg);
 int port_available(PortManager* pm, int port);
 long port_dropped(PortManager* pm, int port);   /* full-queue refusals; -1 if bad port */
 void port_clear(PortManager* pm, int port);
+/* Block until a message arrives or timeout_ms elapses; see implementation for status. */
 int port_wait(PortManager* pm, int port, Message* msg, long timeout_ms);
 void port_notify(PortManager* pm, int port);
 PortManager* get_port_manager(void);
