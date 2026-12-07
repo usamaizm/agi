@@ -1,6 +1,6 @@
 # Agent instructions
 
-Before making changes, read [README.md](README.md), [CONTRIBUTOR_PROTOCOL.md](CONTRIBUTOR_PROTOCOL.md), and the shared [ecosystem integration contract](https://github.com/usamaizm/AIDB/blob/main/docs/ECOSYSTEM_INTEGRATION.md). Check the current default branch, open work, and latest CI rather than relying on chat history.
+Before making changes, read [README.md](README.md), [CONTRIBUTOR_PROTOCOL.md](CONTRIBUTOR_PROTOCOL.md), and the in-repository [self-containment policy](docs/SELF_CONTAINMENT.md). The repository must remain buildable and testable without another repository, hosted service, or proprietary development tool. Check the current default branch, open work, and latest CI rather than relying on chat history.
 
 ## Project boundary
 
