@@ -12,8 +12,6 @@
 #include <windows.h>
 #else
 #include <unistd.h>
-#include <sys/time.h>
-#include <pthread.h>
 #endif
 
 #define MAX_MODULES MAX_PORTS
@@ -23,13 +21,10 @@ typedef struct {
     int port;
     KernelModule module;
     int active;
-    unsigned int flags;
-    long last_tick;
 } RegisteredModule;
 
 static RegisteredModule registered_modules[MAX_MODULES];
 static int module_count = 0;
-static long system_tick = 0;
 static volatile sig_atomic_t shutdown_requested = 0;
 static KernelStats stats = {0};
 
@@ -42,9 +37,9 @@ static long now_ms(void) {
     QueryPerformanceCounter(&count);
     return (long)(count.QuadPart * 1000LL / freq.QuadPart);
 #else
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
-    return (long)tv.tv_sec * 1000L + (long)tv.tv_usec / 1000L;
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long)ts.tv_sec * 1000L + (long)ts.tv_nsec / 1000000L;
 #endif
 }
 
@@ -58,7 +53,6 @@ int kernel_init(void) {
     if (!get_port_manager()->global_wait_handle) return -1;
     port_set_send_hook(get_port_manager(), kernel_router_hook);
     module_count = 0;
-    system_tick = now_ms();
     shutdown_requested = 0;
     memset(&stats, 0, sizeof(stats));
     return 0;
@@ -86,8 +80,6 @@ int kernel_register_module(const char* name, KernelModule* mod) {
     entry->port = port;
     entry->module = *mod;
     entry->active = 1;
-    entry->flags = mod->flags;
-    entry->last_tick = now_ms();
     entry->module.self_port = port;
 
     if (slot == module_count) ++module_count;
@@ -225,8 +217,7 @@ int kernel_poll_once(long timeout_ms) {
                 reactor_note_handler_result(rm->name, handler_result);
             }
         }
-        if (rm->module.run_autonomous &&
-            (!(rm->flags & KERNEL_MODULE_EVENT_DRIVEN) || mailbox_woken)) {
+        if (rm->module.run_autonomous && mailbox_woken) {
             rm->module.run_autonomous(rm->module.state);
             stats.modules_woken++;
         }
@@ -255,10 +246,6 @@ void kernel_run(void) {
 
 int kernel_get_port(const char* module_name) {
     return port_find(get_port_manager(), module_name);
-}
-
-long kernel_get_tick(void) {
-    return now_ms() - system_tick;
 }
 
 void kernel_set_module_state(const char* name, void* state) {
@@ -301,7 +288,6 @@ const char* kernel_module_name(int index) {
 }
 
 const KernelStats* kernel_get_stats(void) {
-    stats.tick_count = kernel_get_tick();
     return &stats;
 }
 
