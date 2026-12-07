@@ -127,9 +127,13 @@ Run the autonomous demonstration mode:
 
     ./agi -a
 
-Clean generated build files:
+Clean generated build artifacts without deleting saved application state:
 
     make clean
+
+To explicitly delete persisted application state (after backing it up):
+
+    make clean-state
 
 ### Build on Windows
 
