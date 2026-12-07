@@ -254,6 +254,7 @@ AGI_SOURCES := \
     semantic.c \
     semantic_memory.c \
     semantic_web.c \
+    state_manager.c \
     semantics.c \
     send.c \
     sense.c \
