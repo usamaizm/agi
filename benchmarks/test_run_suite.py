@@ -110,5 +110,39 @@ class TestRunSuite(unittest.TestCase):
         self.assertIn("refusing to overwrite", second.stderr)
 
 
+    def test_output_limit_is_enforced(self):
+        adapter = os.path.join(self.tmp.name, "large_output.py")
+        with open(adapter, "w", encoding="utf-8") as handle:
+            handle.write("print('x' * (2 * 1024 * 1024))\\n")
+        adapters_file = os.path.join(self.tmp.name, "adapters.json")
+        with open(adapters_file, "w", encoding="utf-8") as handle:
+            json.dump({"knowledge.retrieve": [sys.executable, adapter]}, handle)
+        proc = run_runner(
+            ["--experiment-id", "test-output-limit", "--adapters", adapters_file],
+            self.out,
+        )
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        record = self.load_record("test-output-limit")
+        results = {c["id"]: c["result"] for c in record["checks"]}
+        self.assertEqual(results["RET-001"], "failed")
+
+    def test_memory_limit_is_enforced(self):
+        adapter = os.path.join(self.tmp.name, "large_memory.py")
+        with open(adapter, "w", encoding="utf-8") as handle:
+            handle.write("payload = bytearray(128 * 1024 * 1024)\\n")
+            handle.write("print('{}')\\n")
+        adapters_file = os.path.join(self.tmp.name, "adapters.json")
+        with open(adapters_file, "w", encoding="utf-8") as handle:
+            json.dump({"knowledge.retrieve": [sys.executable, adapter]}, handle)
+        proc = run_runner(
+            ["--experiment-id", "test-memory-limit", "--adapters", adapters_file],
+            self.out,
+        )
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        record = self.load_record("test-memory-limit")
+        results = {c["id"]: c["result"] for c in record["checks"]}
+        self.assertEqual(results["RET-001"], "failed")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
