@@ -32,17 +32,24 @@ typedef struct {
     long router_denied;
 } KernelStats;
 
+/* Initialize the shared port fabric, routing hook, and scheduler; 0 on success. */
 int kernel_init(void);
+/* Register a named module and allocate its port; returns port id or -1. */
 int kernel_register_module(const char* name, KernelModule* mod);
 /* Unregister only while the reactor is quiescent. */
 int kernel_unregister_module(const char* name);
+/* Queue a message by destination module name; 0 on enqueue, -1 on failure. */
 int kernel_send(int from_port, const char* to_module, const void* data, size_t size, MessageType type);
+/* Like kernel_send(), with an opaque uintptr_t value copied into Message.user_data. */
 int kernel_send_typed(int from_port, const char* to_module, const void* data, size_t size, MessageType type, uintptr_t user_data);
+/* Send to all registered ports except from_port; returns successful send count. */
 int kernel_broadcast(int from_port, const void* data, size_t size);
 /* Queue a non-blocking wake token. It activates run_autonomous without a domain message. */
 int kernel_wake_module(const char* module_name);
 
+/* Dispatch available work, waiting up to timeout_ms; negative means indefinite. */
 int kernel_poll_once(long timeout_ms);
+/* Blocking runtime wrapper; returns when shutdown is requested. */
 void kernel_run(void);
 
 int kernel_get_port(const char* module_name);
