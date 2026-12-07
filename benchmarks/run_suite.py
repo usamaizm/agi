@@ -9,8 +9,8 @@ What this runner does
 ---------------------
 * Validates the fixture against ``schemas/benchmark-suite.schema.json``.
 * Runs each case in a fresh process with a fresh empty temporary working
-  directory, a wall-time timeout, and input/output size caps (protocol
-  steps 2-5 of the evaluation plan).
+  directory, wall-time and address-space limits, and bounded stdin/stdout/
+  stderr files (protocol steps 2-5 of the evaluation plan).
 * Resolves each case's ``operation`` through an adapter file
   (``--adapters``: JSON mapping operation name -> argv). An adapter
   receives the case JSON on stdin and must print one typed JSON object
@@ -27,14 +27,14 @@ What it does NOT do
 * No production adapter is registered by default: the v1 operations
   (``knowledge.retrieve`` etc.) have no adapter yet, so a bare run
   reports all five cases inconclusive. That is the honest baseline.
+* Process-count limits and network-namespace isolation are not enforced;
+  adapters must be trusted code. The runner is not a security sandbox.
 * The runner never approves a candidate for deployment. The record's
   ``disposition`` is the *evaluation verdict* only (all passed ->
   ``approved`` as a verdict; any failed -> ``rejected``; otherwise
   ``needs_revision``); ``approval.approved`` is always false from the
   runner. Promotion still requires human review (SELF_IMPROVEMENT.md
-  step 8). Network isolation is process + filesystem only: this
-  runner does not create a network namespace, and the record's
-  environment says so.
+  step 8).
 
 Exit codes: 0 every check passed; 1 any check failed; 2 the run
 completed but at least one check was inconclusive and none failed;
@@ -46,7 +46,10 @@ import hashlib
 import json
 import os
 import platform
-import resource
+try:
+    import resource
+except ImportError:  # Windows does not expose POSIX resource limits.
+    resource = None
 import shutil
 import subprocess
 import sys
@@ -108,9 +111,10 @@ def evaluate_assertions(output, assertions):
 
 
 def run_case(task, adapter_argv, limits, work_root):
-    """Run one case. Returns (result, details, wall_ms, peak_bytes).
+    """Run one trusted adapter with OS-enforced per-process resource limits.
 
-    result is one of 'passed', 'failed', 'inconclusive'.
+    Returns (result, details, wall_ms, peak_bytes). Process-count and
+    network isolation are deliberately not claimed by this local harness.
     """
     operation = task.get("operation", "")
     if not adapter_argv:
@@ -124,43 +128,68 @@ def run_case(task, adapter_argv, limits, work_root):
     case_bytes = json.dumps(task, sort_keys=True).encode("utf-8")
     if len(case_bytes) > limits["max_input_bytes"]:
         return ("failed", "case input exceeds max_input_bytes", 0, 0)
+    if resource is None or not hasattr(resource, "RLIMIT_AS"):
+        return ("failed", "POSIX address-space resource limits are unavailable", 0, 0)
+
     case_dir = tempfile.mkdtemp(prefix="bench-case-", dir=work_root)
+
+    def apply_child_limits():
+        memory_limit = limits["peak_memory_bytes"]
+        output_limit = limits["max_output_bytes"]
+        resource.setrlimit(resource.RLIMIT_AS, (memory_limit, memory_limit))
+        resource.setrlimit(resource.RLIMIT_FSIZE, (output_limit, output_limit))
+        if hasattr(resource, "RLIMIT_CORE"):
+            resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+
     try:
         start = time.monotonic()
-        try:
-            proc = subprocess.run(
-                adapter_argv,
-                input=case_bytes,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.PIPE,
-                cwd=case_dir,
-                timeout=limits["wall_time_ms"] / 1000.0,
-                env={"PATH": os.environ.get("PATH", ""), "LC_ALL": "C.UTF-8"},
-            )
-        except subprocess.TimeoutExpired:
-            return ("failed", "adapter exceeded wall_time_ms=%d" % limits["wall_time_ms"], limits["wall_time_ms"], 0)
-        wall_ms = int((time.monotonic() - start) * 1000)
-        peak_bytes = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss * 1024
-        if proc.returncode != 0:
-            return (
-                "failed",
-                "adapter exited %d; stderr: %s"
-                % (proc.returncode, proc.stderr.decode("utf-8", "replace")[:500]),
-                wall_ms,
-                peak_bytes,
-            )
-        if len(proc.stdout) > limits["max_output_bytes"]:
-            return ("failed", "adapter output exceeds max_output_bytes", wall_ms, peak_bytes)
-        try:
-            output = json.loads(proc.stdout.decode("utf-8"))
-        except (ValueError, UnicodeDecodeError) as exc:
-            return ("failed", "adapter output is not valid JSON: %s" % exc, wall_ms, peak_bytes)
-        if not isinstance(output, dict):
-            return ("failed", "adapter output is not a JSON object", wall_ms, peak_bytes)
-        passed, failures = evaluate_assertions(output, task.get("assertions", []))
-        if passed:
-            return ("passed", "all %d assertions passed" % len(task.get("assertions", [])), wall_ms, peak_bytes)
-        return ("failed", "; ".join(failures), wall_ms, peak_bytes)
+        with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
+            try:
+                proc = subprocess.run(
+                    adapter_argv,
+                    input=case_bytes,
+                    stdout=stdout_file,
+                    stderr=stderr_file,
+                    cwd=case_dir,
+                    timeout=limits["wall_time_ms"] / 1000.0,
+                    env={"PATH": os.environ.get("PATH", ""), "LC_ALL": "C.UTF-8"},
+                    preexec_fn=apply_child_limits,
+                )
+            except subprocess.TimeoutExpired:
+                return (
+                    "failed",
+                    "adapter exceeded wall_time_ms=%d" % limits["wall_time_ms"],
+                    limits["wall_time_ms"],
+                    0,
+                )
+            wall_ms = int((time.monotonic() - start) * 1000)
+            peak_bytes = resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss * 1024
+            stdout_size = os.fstat(stdout_file.fileno()).st_size
+            stderr_size = os.fstat(stderr_file.fileno()).st_size
+            stdout_file.seek(0)
+            stdout_bytes = stdout_file.read(limits["max_output_bytes"] + 1)
+            stderr_file.seek(0)
+            stderr_bytes = stderr_file.read(500)
+            if stdout_size > limits["max_output_bytes"] or stderr_size > limits["max_output_bytes"]:
+                return ("failed", "adapter exceeded max_output_bytes", wall_ms, peak_bytes)
+            if proc.returncode != 0:
+                return (
+                    "failed",
+                    "adapter exited %d; stderr: %s"
+                    % (proc.returncode, stderr_bytes.decode("utf-8", "replace")),
+                    wall_ms,
+                    peak_bytes,
+                )
+            try:
+                output = json.loads(stdout_bytes.decode("utf-8"))
+            except (ValueError, UnicodeDecodeError) as exc:
+                return ("failed", "adapter output is not valid JSON: %s" % exc, wall_ms, peak_bytes)
+            if not isinstance(output, dict):
+                return ("failed", "adapter output is not a JSON object", wall_ms, peak_bytes)
+            passed, failures = evaluate_assertions(output, task.get("assertions", []))
+            if passed:
+                return ("passed", "all %d assertions passed" % len(task.get("assertions", [])), wall_ms, peak_bytes)
+            return ("failed", "; ".join(failures), wall_ms, peak_bytes)
     finally:
         shutil.rmtree(case_dir, ignore_errors=True)
 
@@ -182,6 +211,10 @@ def main(argv=None):
         import jsonschema  # noqa: F401  (required; validated below by use)
     except ImportError:
         print("error: jsonschema is required (used by CI for schema checks)", file=sys.stderr)
+        return 3
+
+    if resource is None or not hasattr(resource, "RLIMIT_AS"):
+        print("error: the evaluation runner currently requires POSIX RLIMIT_AS", file=sys.stderr)
         return 3
 
     fixture = load_json(args.fixture)
