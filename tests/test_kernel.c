@@ -1,4 +1,5 @@
 #include "kernel.h"
+#include "reactor.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -42,6 +43,7 @@ static int handle_message(const Message* message) {
 }
 
 int main(void) {
+    reactor_init(reactor_module_state());
     assert(kernel_init() == 0);
 
     KernelModule module = {0};
