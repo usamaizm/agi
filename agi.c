@@ -1,7 +1,6 @@
 
 #define _POSIX_C_SOURCE 200809L
 
-#include <stdio.h>
 #include <signal.h>
 #include <stdio.h>
 #include <string.h>
@@ -16,7 +15,7 @@ static volatile sig_atomic_t agi_running = 1;
 
 static void agi_sigint_handler(int sig) {
     (void)sig;
-    agi_running = false;
+    agi_running = 0;
 }
 
 int agi_entry_point(int argc, char* argv[]) {
@@ -32,7 +31,7 @@ int agi_entry_point(int argc, char* argv[]) {
     printf("[AGI] Interactive research mode ready.\n");
     printf("[AGI] Try a simple relation, for example: rain causes wet\n");
 
-signal(SIGINT, agi_sigint_handler);
+    signal(SIGINT, agi_sigint_handler);
      signal(SIGTERM, agi_sigint_handler);
 
     world_init();
