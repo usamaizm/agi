@@ -1,10 +1,6 @@
 #include "motor.h"
 #include "module.h"
-#include "knowledge.h"
-#include "goal.h"
-#include "ai.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -44,6 +40,7 @@ void motor_add_plan(MotorState* m, const char* desc, float priority, const int* 
 }
 
 void motor_execute_current_plan(MotorState* m, SystemContext* ctx) {
+    (void)ctx;
     if (!m || m->plan_count == 0) return;
     
     if (m->active_plan < 0 || m->active_plan >= m->plan_count) {
@@ -65,7 +62,8 @@ void motor_execute_current_plan(MotorState* m, SystemContext* ctx) {
     
     
     int module_id = plan->steps[plan->current_step];
-    emit_action(ctx, 1, 0.5f * (plan->current_step + 1) / plan->step_count, module_id);
+    /* Advance the in-memory plan only; no actuator is connected. */
+    (void)module_id;
     
     plan->current_step++;
     m->last_update = time(NULL);
