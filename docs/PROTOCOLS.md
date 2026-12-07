@@ -28,7 +28,8 @@ autonomous callback are activated only when its mailbox receives a message
 or an explicit `kernel_wake_module(name)` control token. Idle modules are
 not swept, polled, or periodically invoked. The reactor blocks on the
 shared port fabric until a message, shutdown request, or explicitly
-scheduled timer deadline arrives.
+scheduled timer deadline arrives. A 250 ms wait fallback exists only to observe
+signal-handler shutdown flags; timeout expiry never activates application work.
 
 The kernel has no tick counter, periodic activation flag, or compatibility
 sweep. Uptime is elapsed monotonic time used only for diagnostics. Timers
