@@ -12,7 +12,7 @@ The current repository documents a supported prototype centered on a knowledge-g
 - A knowledge-graph test target exists and is run in CI.
 - Knowledge-graph persistence and bounded reasoning are the best-documented tested core.
 - The tested `kg_*` knowledge-graph core is wired as the `knowledge_graph` module (PR #30) and callable from `code_generation` KG ops, but no production path in `main` queries it yet and `kg_save`/`kg_load` remain unwired (draft PR #34); the interactive path still runs on separate, less-tested stores, so the knowledge-graph tests do not cover interactive behavior.
-- Since 2026-12-06 the port fabric carries first production traffic (sensors → working_memory, event-bus bridge, router policy on every send, reactor loop as default) — proven by `tests/test_message_path.c`. 284 of 286 modules still run `dummy_handler`; see docs/PROTOCOLS.md for the honest boundary.
+- Since 2026-12-06 the port fabric carries first production traffic (sensors → working_memory, event-bus bridge, router policy on every send, reactor loop as default) — proven by `tests/test_message_path.c`. 284 of 286 modules still use the failure-returning default handler and have no real message handler; see docs/PROTOCOLS.md for the honest boundary.
 - The repository contains a broader set of kernel and cognitive-module experiments.
 
 ## Tested compiler and platform matrix
