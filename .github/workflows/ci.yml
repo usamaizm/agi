@@ -35,6 +35,13 @@ jobs:
       - name: Clean generated files
         run: make clean
 
+  offline-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test with networking disabled
+        run: sudo unshare --net -- bash -euo pipefail -c 'make clean && make && make test && make clean'
+
   sanitizers:
     runs-on: ubuntu-latest
     steps:
