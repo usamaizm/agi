@@ -107,6 +107,8 @@ static void run_interactive(void) {
 
             cognition_handle_user_feedback(cog, io->input);
 
+            cognition_handle_user_feedback(cog, io->input);
+
             if (strcmp(io->input, "quit") == 0 || strcmp(io->input, "exit") == 0) {
                 printf("[AGI] Goodbye! It was nice talking with you.\n");
                 break;
@@ -134,6 +136,7 @@ static void run_interactive(void) {
                 printf("       tom            - Show theory of mind state\n");
                 printf("       profile        - Show cognition cycle profiling\n");
                 printf("       learn <file>   - Autonomous learning from file\n");
+                printf("       feedback: good|bad - Record explicit feedback\n");
                 continue;
             }
 
@@ -169,10 +172,15 @@ static void run_interactive(void) {
             if (strcmp(io->input, "stats") == 0) {
                 printf("[AGI] Stats:\n");
                 printf("       Cycles: %d\n", cog->cycles);
+                printf("       Perceptions: %d\n", cog->perceptions);
                 printf("       Concepts: %d\n", cog->concept_count);
                 printf("       Relations: %d\n", cog->relation_count);
                 printf("       Hypotheses: %d\n", cog->hypo_count);
-                printf("       Accuracy: %.0f%%\n", cognition_get_accuracy(cog) * 100);
+                if (cog->prediction_accuracy >= 0.0f)
+                    printf("       Accuracy: %.0f%% (%d scored)\n",
+                           cognition_get_accuracy(cog) * 100, cog->predictions_scored);
+                else
+                    printf("       Accuracy: uncalibrated (0 scored)\n");
                 printf("       Goals: %d\n", cog->goal_count);
                 printf("       WM chunks: %d\n", cognition_wm_count(cog));
                 printf("       Episodes: %d\n", cognition_episodic_count(cog));
