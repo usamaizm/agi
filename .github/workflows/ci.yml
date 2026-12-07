@@ -34,6 +34,13 @@ jobs:
           printf '%s\n' "$second"
           grep -F 'water causes fire' <<< "$second"
           grep -F '[AGI] blue' <<< "$second"
+      - name: Verify safety display does not claim enforcement
+        run: |
+          output="$(printf 'safety\\nquit\\n' | ./agi -a)"
+          printf '%s\\n' "$output"
+          grep -F 'Enforcement:   NOT CONNECTED' <<< "$output"
+          grep -F 'configuration only' <<< "$output"
+          ! grep -F 'BLOCKED' <<< "$output"
       - name: Test knowledge graph, runtime ports, kernel, memory, and model provider
         run: make test
       - name: Clean generated files
