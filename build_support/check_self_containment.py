@@ -35,6 +35,8 @@ FUNCTIONS = {
     },
     "ipv4.c": {"ipv4_dhcp_request": "IPV4_ERR_UNSUPPORTED"},
     "ipv6.c": {"ipv6_generate_link_local": "IPV6_ERR_UNSUPPORTED"},
+    "vision.c": {"vision_detect_motion": "VISION_ERR_UNSUPPORTED"},
+    "hearing.c": {"hearing_detect_speech": "HEARING_ERR_UNSUPPORTED"},
     "server.c": {
         "server_start": "SERVER_ERR_UNSUPPORTED",
         "server_stop": "SERVER_ERR_UNSUPPORTED",
@@ -97,9 +99,9 @@ def main():
     except ValueError as error:
         failures.append(str(error))
 
-    for filename in ("network.c", "http.c", "internet.c", "socket.c", "tcp.c", "networks.c", "i2p.c", "p2p.c", "server.c", "ip.c"):
+    for filename in ("network.c", "http.c", "internet.c", "socket.c", "tcp.c", "networks.c", "i2p.c", "p2p.c", "server.c", "ip.c", "vision.c", "hearing.c", "speech.c", "motor.c"):
         source = (ROOT / filename).read_text(encoding="utf-8")
-        for function in ("network_run", "http_run", "internet_run", "socket_run", "tcp_run", "networks_run", "i2p_run", "p2p_run", "server_run", "ip_run"):
+        for function in ("network_run", "http_run", "internet_run", "socket_run", "tcp_run", "networks_run", "i2p_run", "p2p_run", "server_run", "ip_run", "vision_run", "hearing_run", "speech_run", "motor_run"):
             if function not in source:
                 continue
             try:
