@@ -1,5 +1,4 @@
 #include "event_bus.h"
-#include <stdio.h>
 #include <string.h>
 #include <time.h>
 
@@ -13,10 +12,8 @@ void event_bus_init(void* state_ptr) {
 }
 
 void event_bus_run(void* state_ptr) {
-    EventBusState* bus = (EventBusState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!bus || !ctx) return;
-    if (bus->event_count > 0) emit_action(ctx, ACTION_REWARD, 0.01f, 0);
+    /* Event delivery is explicit; never synthesize reward or activity. */
+    (void)state_ptr;
 }
 
 void event_bus_cleanup(void* state_ptr) {
