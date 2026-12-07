@@ -14,6 +14,11 @@ int main(void) {
     assert(isnan(vitals.temperature));
     assert(isnan(vitals.uptime_hours));
     assert(isnan(vitals_get_health_score(&vitals)));
+    vitals.cpu_load = 0.2f;
+    vitals.memory_usage = 0.4f;
+    vitals.temperature = 0.6f;
+    assert(fabsf(vitals_get_health_score(&vitals) - 0.6f) < 0.0001f);
+    vitals.cpu_load = NAN;
     vitals_run(&vitals);
     assert(isnan(vitals.cpu_load));
     assert(isnan(vitals_get_health_score(&vitals)));
