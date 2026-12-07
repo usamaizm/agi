@@ -1,6 +1,7 @@
 #include "episodic_memory.h"
 #include "context.h"
 #include "memory_safety.h"
+#include "port.h"
 #include <string.h>
 #include <time.h>
 #include <stdlib.h>
@@ -45,6 +46,25 @@ void episodic_memory_run(void* state_ptr) {
 
 void episodic_memory_cleanup(void* state_ptr) {
     (void)state_ptr;
+}
+
+/* Consume bounded event-bus notifications as episodes. */
+int episodic_memory_handle_message(const Message* msg) {
+    if (!msg) return -1;
+    if (msg->type != MSG_NOTIFY) return 0;
+    if (msg->size < 2 || msg->size > EPISODIC_MEMORY_TEXT_MAX ||
+        msg->data[msg->size - 1] != '\0' ||
+        memchr(msg->data, '\0', msg->size) != msg->data + msg->size - 1) {
+        return -1;
+    }
+    const char* source = "event_bus";
+    PortManager* pm = get_port_manager();
+    if (pm && msg->from_port >= 0 && msg->from_port < MAX_PORTS &&
+        pm->ports[msg->from_port].name[0] != '\0') {
+        source = pm->ports[msg->from_port].name;
+    }
+    return episodic_memory_record(episodic_memory_module_state(),
+                                  source, msg->data, 0.5f) < 0 ? -1 : 0;
 }
 
 int episodic_memory_record(EpisodicMemoryState* em, const char* source, const char* event, float significance) {

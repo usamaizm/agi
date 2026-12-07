@@ -90,8 +90,9 @@ wins.
 | `MSG_SHUTDOWN` | none | — | reserved, unused |
 | `MSG_NONE` | — | — | unused |
 
-Only two modules currently install real handlers beyond the
-supervision default: `working_memory` and `event_bus`. Every other
+Three modules currently install real handlers beyond the
+supervision default: `working_memory`, `event_bus`, and
+`episodic_memory`. Every other
 module still uses the default handler, which rejects unhandled messages with a failure result. These modules do not implement message handling.
 That is the honest state of adoption; `NERVOUS_SYSTEM.md` §6.4
 gives the migration order for the rest.
@@ -134,10 +135,14 @@ improvement proposed). It bridges to the port fabric both ways:
   the event's payload string. Subscribing the bus's own port is
   rejected so the bridge cannot loop.
 
-Production producer today: `working_memory` publishes
-`MEMORY_STORED` on every chunk store. No production module
-subscribes yet; the first real consumer should subscribe rather
-than poll `event_bus_latest`.
+Production producer: `working_memory` publishes `MEMORY_STORED`
+on each accepted chunk store. Production consumer:
+`episodic_memory` subscribes to the bus port and records each
+NUL-terminated event payload as an episode with `event_bus` as
+source provenance. The consumer rejects malformed or oversized
+payloads and reports failure when its bounded episode store is full.
+The current wire payload does not carry the original event type or
+producer metadata, so consumers must not infer those fields.
 
 ## 6. Connection policy (router)
 
@@ -165,9 +170,11 @@ design decision, not a bug fix.
 
 ## 7. Not yet adopted (honest list)
 
-- No module besides `working_memory` and `event_bus` has a real
-  handler; all other traffic lands on the failure-returning default handler and is reported as unhandled.
-- No event-bus consumer in production.
+- No module besides `working_memory`, `event_bus`, and
+  `episodic_memory` has a real handler; all other traffic lands on
+  the failure-returning default handler and is reported as unhandled.
+- The event-bus consumer receives payload text only; original event
+  type and producer metadata are not encoded on the wire.
 - No request timeouts, retries, or response matching.
 - Router denials do not block delivery.
 - No cross-process or cross-node transport (see

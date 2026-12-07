@@ -4,6 +4,7 @@
 #include "sensors.h"
 #include "working_memory.h"
 #include "event_bus.h"
+#include "episodic_memory.h"
 #include "protocols.h"
 #include "port.h"
 
@@ -158,6 +159,14 @@ int main(void) {
     assert(kernel_register_module("event_bus", &bus_mod) >= 0);
     event_bus_init(event_bus_module_state());
 
+    KernelModule episodic_mod = {0};
+    episodic_mod.handle_message = episodic_memory_handle_message;
+    int episodic_port = kernel_register_module("episodic_memory", &episodic_mod);
+    assert(episodic_port >= 0);
+    episodic_memory_init(episodic_memory_module_state());
+    assert(event_bus_subscribe(event_bus_module_state(), episodic_port) == 0);
+    assert(router_allow(router, "event_bus", "episodic_memory", "MSG_NOTIFY", 1, 0) >= 0);
+
     KernelModule client_mod = {0};
     client_mod.handle_message = client_handler;
     int client_port = kernel_register_module("test_client", &client_mod);
@@ -183,6 +192,15 @@ int main(void) {
     assert(client_notifies >= 1);
     assert(strcmp(client_notify_payload, "remember-me") == 0);
 
+    /* WM store -> bus event -> subscriber queue -> episode state. */
+    EpisodicMemoryState* episodic = episodic_memory_module_state();
+    assert(episodic_memory_count(episodic) == 1);
+    const EpisodicMemoryEntry* episode = episodic_memory_latest(episodic);
+    assert(episode != NULL);
+    assert(strcmp(episode->source, "event_bus") == 0);
+    assert(strcmp(episode->event, "remember-me") == 0);
+    assert(episode->significance == 0.5f);
+
     /* Fabric -> bus: MSG_ERROR becomes ERROR_RAISED. */
     assert(kernel_send(-1, "event_bus", "boom", sizeof("boom"), MSG_ERROR) == 0);
     assert(kernel_poll_once(0) == 0);
@@ -190,6 +208,26 @@ int main(void) {
     assert(latest != NULL);
     assert(latest->type == EVENT_BUS_ERROR_RAISED);
     assert(strcmp(latest->payload, "boom") == 0);
+
+    /* Malformed notifications and a full bounded episode store fail
+     * explicitly and never record truncated or partial content. */
+    int episode_count_before = episodic_memory_count(episodic);
+    Message malformed = {0};
+    malformed.type = MSG_NOTIFY;
+    malformed.size = 3;
+    memcpy(malformed.data, "bad", 3);
+    assert(episodic_memory_handle_message(&malformed) == -1);
+    assert(episodic_memory_count(episodic) == episode_count_before);
+
+    while (episodic_memory_count(episodic) < EPISODIC_MEMORY_MAX_EPISODES) {
+        assert(episodic_memory_record(episodic, "test", "filler", 0.1f) > 0);
+    }
+    Message overflow = {0};
+    overflow.type = MSG_NOTIFY;
+    overflow.size = sizeof("overflow");
+    memcpy(overflow.data, "overflow", sizeof("overflow"));
+    assert(episodic_memory_handle_message(&overflow) == -1);
+    assert(episodic_memory_count(episodic) == EPISODIC_MEMORY_MAX_EPISODES);
 
     kernel_shutdown();
     printf("test_message_path: OK\n");
