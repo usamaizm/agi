@@ -25,7 +25,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `adapt` | ✓ | ✓ | 160 | — | — | 2 |
 | `agent` | ✓ | ✓ | 112 | — | — | 3 |
 | `agents` | ✓ | ✓ | 124 | — | — | 0 |
-| `ai` | ✓ | ✓ | 797 | — | — | 20 |
+| `ai` | ✓ | ✓ | 797 | — | — | 21 |
 | `alert` | ✓ | ✓ | 111 | — | — | 0 |
 | `alertness` | ✓ | ✓ | 119 | — | — | 0 |
 | `alignment` | ✓ | ✓ | 84 | — | — | 1 |
@@ -37,7 +37,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `awareness` | ✓ | ✓ | 126 | — | — | 2 |
 | `backup` | ✓ | ✓ | 126 | — | — | 0 |
 | `bitfield` | ✓ | ✓ | 102 | — | — | 0 |
-| `brain` | ✓ | ✓ | 222 | — | — | 10 |
+| `brain` | ✓ | ✓ | 222 | — | — | 12 |
 | `branch` | ✓ | ✓ | 88 | — | — | 0 |
 | `calendar` | ✓ | ✓ | 151 | — | — | 0 |
 | `calibration` | ✓ | ✓ | 221 | ✓ | ✓ | 1 |
@@ -141,7 +141,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `ipv4` | ✓ | ✓ | 103 | — | — | 0 |
 | `ipv6` | ✓ | ✓ | 103 | — | — | 0 |
 | `jump` | ✓ | ✓ | 91 | — | — | 0 |
-| `knowledge` | ✓ | ✓ | 496 | ✓ | — | 34 |
+| `knowledge` | ✓ | ✓ | 496 | ✓ | — | 36 |
 | `knowledge_graph` | ✓ | ✓ | 501 | ✓ | ✓ | 0 |
 | `language` | ✓ | ✓ | 294 | — | — | 6 |
 | `learn` | ✓ | ✓ | 136 | — | — | 10 |
@@ -208,7 +208,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `propagation` | ✓ | ✓ | 131 | — | — | 0 |
 | `reactor` | ✓ | ✓ | 230 | ✓ | ✓ | 3 |
 | `read` | ✓ | ✓ | 161 | — | — | 4 |
-| `reasoning` | ✓ | ✓ | 557 | — | — | 11 |
+| `reasoning` | ✓ | ✓ | 557 | — | — | 12 |
 | `recall` | ✓ | ✓ | 86 | — | — | 6 |
 | `receive` | ✓ | ✓ | 161 | — | — | 1 |
 | `registry` | ✓ | ✓ | 139 | ✓ | — | 7 |
