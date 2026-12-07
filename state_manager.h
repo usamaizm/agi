@@ -27,7 +27,8 @@ enum {
     STATE_STORE_COUNTERFACTUAL  = 1u << 4,
     STATE_STORE_SEMANTIC_WEB    = 1u << 5,
     STATE_STORE_LTM             = 1u << 6,
-    STATE_STORE_COGNITION       = 1u << 7
+    STATE_STORE_COGNITION       = 1u << 7,
+    STATE_STORE_KNOWLEDGE_GRAPH = 1u << 8
 };
 
 typedef struct {
