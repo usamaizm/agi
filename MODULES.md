@@ -90,7 +90,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `error` | ✓ | ✓ | 169 | ✓ | — | 9 |
 | `errors` | ✓ | ✓ | 105 | — | — | 0 |
 | `ethics` | ✓ | ✓ | 130 | — | — | 0 |
-| `evaluator` | ✓ | ✓ | 102 | — | — | 1 |
+| `evaluator` | ✓ | ✓ | 102 | — | ✓ | 1 |
 | `event` | ✓ | ✓ | 101 | — | — | 9 |
 | `event_bus` | ✓ | ✓ | 202 | ✓ | ✓ | 2 |
 | `event_log` | ✓ | ✓ | 123 | — | — | 0 |
@@ -211,7 +211,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `reasoning` | ✓ | ✓ | 557 | — | — | 12 |
 | `recall` | ✓ | ✓ | 86 | — | — | 6 |
 | `receive` | ✓ | ✓ | 161 | — | — | 1 |
-| `registry` | ✓ | ✓ | 139 | ✓ | — | 8 |
+| `registry` | ✓ | ✓ | 139 | ✓ | ✓ | 8 |
 | `reproduction` | ✓ | ✓ | 135 | — | — | 0 |
 | `resource_budget` | ✓ | ✓ | 133 | — | — | 0 |
 | `restrict` | ✓ | ✓ | 113 | — | — | 0 |
