@@ -2,35 +2,20 @@
 #define REACTOR_H
 
 /*
- * reactor.h — the event loop and supervision.
+ * reactor.h — event reactor and module supervision.
  *
- * Evolution research §16.1: ONE loop. reactor_loop() drives
- * kernel_poll_once() with a timeout derived from the next timer
- * deadline, fires due timers, and repeats. It does not create a
- * second competing loop: kernel_run() remains for the current
- * entry points until main switches to reactor_loop() (the loop flip
- * is docs/NERVOUS_SYSTEM.md §6.4 step 3, tracked by issue #13).
- * Handler registration stays with kernel_register_module();
- * reactor invents no parallel registry. Scheduling policy is event-driven.
+ * The reactor is the single owner of event-loop progression. It blocks
+ * on mailbox activity or the next explicit timer deadline; no periodic
+ * heartbeat or module sweep is used. kernel_run() is a blocking wrapper
+ * over the same event-driven kernel.
  *
- * Supervision: kernel_poll_once() discards handle_message
- * return values today, so reactor cannot observe handler failures
- * until the one-line hook in INTEGRATION.md lands
- * (reactor_note_handler_result). The supervision logic itself is
- * complete: consecutive failures -> logical restart (init re-run via
- * an installed hook; install module_registry_init_by_name) ->
- * escalation (unregister from dispatch + broadcast notice).
- * Escalation uses kernel_unregister_module() because no generic
- * Module*-by-name accessor exists to set Module.active.
+ * Message handlers report their result to supervision. Repeated failures
+ * may trigger a registered restart hook and, after the configured limit,
+ * module unregistration. Registry mutation and unregister remain reactor-
+ * quiescent operations; worker concurrency is not yet enabled.
  *
- * reactor_run(void*) is the module-contract step (one non-blocking
- * iteration: fire due timers) so the module composes with today's
- * poll loop. reactor_loop(void) is the blocking loop (§16.1's
- * reactor_run(void); renamed to avoid colliding with the
- * module-contract signature).
- *
- * Save-on-exit (issue #19) hooks into reactor_cleanup() once a
- * module cleanup chain exists; today there is none to call.
+ * reactor_run(void*) is a module callback that fires due timers when
+ * explicitly activated. reactor_loop() is the blocking event loop.
  */
 
 #include "module.h"
