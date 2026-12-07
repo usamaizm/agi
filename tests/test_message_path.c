@@ -209,6 +209,26 @@ int main(void) {
     assert(latest->type == EVENT_BUS_ERROR_RAISED);
     assert(strcmp(latest->payload, "boom") == 0);
 
+    /* Malformed notifications and a full bounded episode store fail
+     * explicitly and never record truncated or partial content. */
+    int episode_count_before = episodic_memory_count(episodic);
+    Message malformed = {0};
+    malformed.type = MSG_NOTIFY;
+    malformed.size = 3;
+    memcpy(malformed.data, "bad", 3);
+    assert(episodic_memory_handle_message(&malformed) == -1);
+    assert(episodic_memory_count(episodic) == episode_count_before);
+
+    while (episodic_memory_count(episodic) < EPISODIC_MEMORY_MAX_EPISODES) {
+        assert(episodic_memory_record(episodic, "test", "filler", 0.1f) > 0);
+    }
+    Message overflow = {0};
+    overflow.type = MSG_NOTIFY;
+    overflow.size = sizeof("overflow");
+    memcpy(overflow.data, "overflow", sizeof("overflow"));
+    assert(episodic_memory_handle_message(&overflow) == -1);
+    assert(episodic_memory_count(episodic) == EPISODIC_MEMORY_MAX_EPISODES);
+
     kernel_shutdown();
     printf("test_message_path: OK\n");
     return 0;
