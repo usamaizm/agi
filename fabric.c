@@ -60,7 +60,7 @@ int fabric_connect(FabricState* fabric, const char* source,
     strncpy(link->source, source, sizeof(link->source) - 1);
     strncpy(link->target, target, sizeof(link->target) - 1);
     strncpy(link->signal_type, signal_type, sizeof(link->signal_type) - 1);
-    link->active = 1;
+    link->active = (allowed || advisory_only) ? 1 : 0;
     return fabric->link_count++;
 }
 
