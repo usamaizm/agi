@@ -103,6 +103,7 @@ AGI_SOURCES := \
     goal.c \
     goals.c \
     gut.c \
+    harness.c \
     header_file.c \
     header_files.c \
     health.c \

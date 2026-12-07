@@ -99,6 +99,25 @@ These layers have distinct responsibilities:
 - `port`: bounded in-process transport
 - `event_bus`: typed event log and event subscriptions
 
+### Runtime composition harness
+
+`harness.c` / `harness.h` are the startup wiring point for the currently
+implemented integration paths. After module registration and initialization,
+`init.c` calls `harness_init()` and `harness_connect()`. The harness installs
+the real handlers for `working_memory`, `event_bus`, and `episodic_memory`;
+subscribes working memory to the three built-in queue/RSS/drop sensors;
+subscribes episodic memory to event-bus notifications; and declares the six
+current fabric routes (four intended nervous-system channels plus the two
+implemented message paths). Its status snapshot reports successful wiring and
+failures. Calls are idempotent within one process startup.
+
+The harness composes existing services; it is not another message queue or
+scheduler. Most registered modules still have no real message handler, and
+fabric declarations do not mean every producer has migrated to `fabric_send`.
+The router's current migration behavior still records undeclared/denied sends
+without globally blocking delivery. See the module-maturity and protocol
+limits above.
+
 ## 4. Message taxonomy
 
 Defined in `port.h` (`MessageType`), conventions in

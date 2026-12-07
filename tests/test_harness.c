@@ -1,0 +1,84 @@
+#include "harness.h"
+
+#include "episodic_memory.h"
+#include "fabric.h"
+#include "event_bus.h"
+#include "kernel.h"
+#include "router.h"
+#include "sensors.h"
+#include "working_memory.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+int main(void) {
+    assert(kernel_init() == 0);
+
+    KernelModule sensors_mod = {0};
+    sensors_mod.run_autonomous = sensors_run;
+    assert(kernel_register_module("sensors", &sensors_mod) >= 0);
+    kernel_set_module_state("sensors", sensors_module_state());
+
+    KernelModule wm_mod = {0};
+    assert(kernel_register_module("working_memory", &wm_mod) >= 0);
+    kernel_set_module_state("working_memory", working_memory_module_state());
+
+    KernelModule bus_mod = {0};
+    assert(kernel_register_module("event_bus", &bus_mod) >= 0);
+    kernel_set_module_state("event_bus", event_bus_module_state());
+
+    KernelModule episodic_mod = {0};
+    assert(kernel_register_module("episodic_memory", &episodic_mod) >= 0);
+    kernel_set_module_state("episodic_memory", episodic_memory_module_state());
+
+    sensors_init(sensors_module_state());
+    working_memory_init(working_memory_module_state());
+    event_bus_init(event_bus_module_state());
+    episodic_memory_init(episodic_memory_module_state());
+    router_init(router_module_state());
+
+    harness_init();
+    assert(harness_connect() == 0);
+    const HarnessState* wiring = harness_state();
+    assert(wiring->initialized);
+    assert(wiring->connected);
+    assert(wiring->handlers_installed == 3);
+    assert(wiring->sensor_subscriptions == 3);
+    assert(wiring->event_subscriptions == 1);
+    assert(wiring->fabric_links == 6);
+    assert(wiring->errors == 0);
+
+    /* Wiring is idempotent: it must not duplicate subscriptions or routes. */
+    assert(harness_connect() == 0);
+    assert(harness_state()->sensor_subscriptions == 3);
+    assert(harness_state()->event_subscriptions == 1);
+    assert(harness_state()->fabric_links == 6);
+
+    /* Exercise the connected path: WM stores a request, publishes an event,
+     * and the event-bus subscription delivers it to episodic memory. */
+    assert(kernel_send(-1, "working_memory", "harness-smoke",
+                       sizeof("harness-smoke"), MSG_REQUEST) == 0);
+    assert(kernel_poll_once(0) == 0);
+
+    const EventBusEvent* latest = event_bus_latest(event_bus_module_state());
+    assert(latest != NULL);
+    assert(latest->type == EVENT_BUS_MEMORY_STORED);
+    assert(strcmp(latest->payload, "harness-smoke") == 0);
+
+    const EpisodicMemoryEntry* episode =
+        episodic_memory_latest(episodic_memory_module_state());
+    assert(episode != NULL);
+    assert(strcmp(episode->source, "event_bus") == 0);
+    assert(strcmp(episode->event, "harness-smoke") == 0);
+
+    /* The fabric topology is inspectable and used by the same bus/port path. */
+    assert(fabric_is_connected(fabric_state(), "sensors", "working_memory",
+                               MSG_NOTIFY) == 1);
+    assert(fabric_is_connected(fabric_state(), "event_bus", "episodic_memory",
+                               MSG_NOTIFY) == 1);
+
+    kernel_shutdown();
+    puts("test_harness: OK");
+    return 0;
+}

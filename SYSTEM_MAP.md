@@ -40,6 +40,8 @@ agi.c. The event-driven message path is described in [Protocols](docs/PROTOCOLS.
 
 The runtime plumbing is centered on:
 
+- harness.c / harness.h — central startup composition for the implemented
+  handlers, sensor/event subscriptions, and fabric topology.
 - kernel.c / kernel.h — kernel setup, module dispatch integration, and runtime
   statistics.
 - reactor.c / reactor.h — event-driven wait and dispatch loop.
