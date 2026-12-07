@@ -331,4 +331,8 @@ AGI_SOURCES := \
     x_macros.c \
     x_y.c \
     x_y_z.c \
+    action_gateway.c \
+    adapter_registry.c \
+    durable_journal.c \
+    learning_evaluator.c \
     x_y_z_t.c
