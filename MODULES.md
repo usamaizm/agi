@@ -8,7 +8,7 @@ every build by `check_source_manifest.py` (issue #17).
 
 - Registered modules: **286** (284 with a `.c` file)
 - With a header comment (`.c` or `.h`): **25**
-- Linked into a `make test` binary: **22**
+- Linked into a `make test` binary: **24**
 - Zero external references (see method note): **151**
 
 **Method note.** *Ext refs* counts other root `.c` files containing
@@ -25,7 +25,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `adapt` | ✓ | ✓ | 160 | — | — | 2 |
 | `agent` | ✓ | ✓ | 112 | — | — | 3 |
 | `agents` | ✓ | ✓ | 124 | — | — | 0 |
-| `ai` | ✓ | ✓ | 797 | — | — | 22 |
+| `ai` | ✓ | ✓ | 797 | — | — | 20 |
 | `alert` | ✓ | ✓ | 111 | — | — | 0 |
 | `alertness` | ✓ | ✓ | 119 | — | — | 0 |
 | `alignment` | ✓ | ✓ | 84 | — | — | 1 |
@@ -37,7 +37,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `awareness` | ✓ | ✓ | 126 | — | — | 2 |
 | `backup` | ✓ | ✓ | 126 | — | — | 0 |
 | `bitfield` | ✓ | ✓ | 102 | — | — | 0 |
-| `brain` | ✓ | ✓ | 222 | — | — | 12 |
+| `brain` | ✓ | ✓ | 222 | — | — | 10 |
 | `branch` | ✓ | ✓ | 88 | — | — | 0 |
 | `calendar` | ✓ | ✓ | 151 | — | — | 0 |
 | `calibration` | ✓ | ✓ | 221 | ✓ | ✓ | 1 |
@@ -137,11 +137,11 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `invariants` | ✓ | ✓ | 81 | — | — | 0 |
 | `io` | ✓ | ✓ | 114 | — | — | 7 |
 | `ip` | ✓ | ✓ | 106 | — | — | 3 |
-| `ipc` | ✓ | ✓ | 230 | — | — | 0 |
+| `ipc` | ✓ | ✓ | 176 | — | ✓ | 0 |
 | `ipv4` | ✓ | ✓ | 103 | — | — | 0 |
 | `ipv6` | ✓ | ✓ | 103 | — | — | 0 |
 | `jump` | ✓ | ✓ | 91 | — | — | 0 |
-| `knowledge` | ✓ | ✓ | 496 | ✓ | — | 36 |
+| `knowledge` | ✓ | ✓ | 496 | ✓ | — | 34 |
 | `knowledge_graph` | ✓ | ✓ | 501 | ✓ | ✓ | 0 |
 | `language` | ✓ | ✓ | 294 | — | — | 6 |
 | `learn` | ✓ | ✓ | 136 | — | — | 10 |
@@ -171,7 +171,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `module_manifest` | ✓ | ✓ | 114 | — | — | 0 |
 | `modules` | ✓ | ✓ | 225 | — | — | 0 |
 | `morals` | ✓ | ✓ | 96 | — | — | 0 |
-| `motor` | ✓ | ✓ | 160 | — | — | 1 |
+| `motor` | ✓ | ✓ | 160 | — | — | 0 |
 | `must_check` | ✓ | ✓ | 107 | — | — | 0 |
 | `mutation` | ✓ | ✓ | 107 | — | — | 4 |
 | `mutations` | ✓ | ✓ | 85 | — | — | 1 |
@@ -203,12 +203,12 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `pipeline` | ✓ | ✓ | 132 | — | — | 0 |
 | `pipelines` | ✓ | ✓ | 187 | — | — | 0 |
 | `pipes` | ✓ | ✓ | 152 | — | — | 1 |
-| `ports` | ✓ | ✓ | 247 | — | — | 0 |
+| `ports` | ✓ | ✓ | 205 | — | ✓ | 0 |
 | `programming` | ✓ | ✓ | 289 | — | — | 0 |
 | `propagation` | ✓ | ✓ | 131 | — | — | 0 |
 | `reactor` | ✓ | ✓ | 230 | ✓ | ✓ | 3 |
 | `read` | ✓ | ✓ | 161 | — | — | 4 |
-| `reasoning` | ✓ | ✓ | 557 | — | — | 13 |
+| `reasoning` | ✓ | ✓ | 557 | — | — | 11 |
 | `recall` | ✓ | ✓ | 86 | — | — | 6 |
 | `receive` | ✓ | ✓ | 161 | — | — | 1 |
 | `registry` | ✓ | ✓ | 139 | ✓ | — | 7 |
