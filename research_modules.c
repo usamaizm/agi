@@ -19,7 +19,7 @@ int knowledge_store_put(KnowledgeStoreState*s,const char*sub,const char*pred,con
  if(!s||s->count==RM_CAPACITY||!sub||!pred||!obj||!sub[0]||!pred[0]||!obj[0])return -1;
  RmAssertion x={0};if(!copy_text(x.subject,sizeof x.subject,sub)||!copy_text(x.predicate,sizeof x.predicate,pred)||!copy_text(x.object,sizeof x.object,obj))return -1;
  x.provenance_id=pid;x.status=RM_ASSERTION_ACTIVE;
- bool conflict=false; for(size_t i=0;i<s->count;i++)if(!strcmp(s->items[i].subject,sub)&&!strcmp(s->items[i].predicate,pred)&&strcmp(s->items[i].object,obj)&&s->items[i].status==RM_ASSERTION_ACTIVE){s->items[i].status=RM_ASSERTION_DISPUTED;conflict=true;}
+ bool conflict=false; for(size_t i=0;i<s->count;i++)if(!strcmp(s->items[i].subject,sub)&&!strcmp(s->items[i].predicate,pred)&&strcmp(s->items[i].object,obj)&&s->items[i].status!=RM_ASSERTION_RETRACTED){s->items[i].status=RM_ASSERTION_DISPUTED;conflict=true;}
  if(conflict)x.status=RM_ASSERTION_DISPUTED;
  s->items[s->count]=x;return (int)s->count++;
 }
