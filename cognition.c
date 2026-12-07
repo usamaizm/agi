@@ -20,6 +20,7 @@ static Cognition cognition_state = {0};
 
 void cognition_init(void* state) {
     Cognition* c = (Cognition*)state;
+    if (!c) return;
     memset(c, 0, sizeof(Cognition));
     c->curiosity_level = 0.5f;
     c->learning_rate = 0.1f;
@@ -88,7 +89,7 @@ static void add_hypothesis(Cognition* c, const char* hyp, float conf) {
 }
 
 void cognition_process_with_attention(Cognition* c, const char* input) {
-    if (!input) return;
+    if (!c || !input) return;
     AttentionState* attn = attention_module_state();
     if (!attn) return;
 
@@ -177,6 +178,7 @@ void cognition_drive_curiosity(Cognition* c) {
 }
 
 void cognition_perceive(Cognition* c, const char* input) {
+    if (!c || !input) return;
     safe_strcpy(c->last_observation, input, sizeof(c->last_observation));
 
     cognition_process_with_attention(c, input);
@@ -349,13 +351,12 @@ void cognition_run(void* state) {
 }
 
 void cognition_cycle(Cognition* c) {
+    if (!c) return;
     clock_t t_start, t_end;
     c->cycles++;
 
-    t_start = clock();
-    cognition_perceive(c, c->last_observation[0] ? c->last_observation : "system cycle");
-    t_end = clock();
-    c->profile_perceive_us = (long)((t_end - t_start) * 1000000 / CLOCKS_PER_SEC);
+    /* Perception is explicit; do not reinterpret stale input on later cycles. */
+    c->profile_perceive_us = 0;
 
     t_start = clock();
     cognition_learn(c);
@@ -422,6 +423,7 @@ float cognition_get_appreciation(Cognition* c) {
 }
 
 void cognition_handle_user_feedback(Cognition* c, const char* input) {
+    if (!c || !input) return;
     if (strstr(input, "good") || strstr(input, "great") || strstr(input, "excellent")) {
         c->appreciation = fminf(1.0f, c->appreciation + 0.15f);
         c->learning_rate = fminf(1.0f, c->learning_rate + 0.05f);
