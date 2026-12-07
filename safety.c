@@ -1,3 +1,8 @@
+/*
+ * safety.c — configuration and policy-check helpers for safety limits.
+ * No runtime operation is protected until that operation explicitly calls
+ * safety_check() or safety_enforce_cognition().
+ */
 #include "safety.h"
 #include "cognition.h"
 #include <stdio.h>
@@ -8,6 +13,7 @@ static SafetyState safety_state = {0};
 
 void safety_init(void* state) {
     SafetyState* s = (SafetyState*)state;
+    if (!s) return;
     s->enabled = true;
     s->change_cap = 0.1f;
     s->max_curiosity = 0.9f;
@@ -40,7 +46,8 @@ void safety_cleanup(void* state) {
 }
 
 bool safety_check(SafetyState* s, const char* action) {
-    if (!s || !s->enabled) return true;
+    if (!s || !action || action[0] == '\0') return false;
+    if (!s->enabled) return true;
 
     if (s->changes_this_cycle >= 5) {
         safety_log_violation(s, "change cap exceeded");
