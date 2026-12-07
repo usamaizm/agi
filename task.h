@@ -27,6 +27,7 @@ typedef struct {
 } TaskState;
 
 void task_init(void* state);
+/* Autonomous callback is inert; callers set status after real execution. */
 void task_run(void* state);
 void task_cleanup(void* state);
 
