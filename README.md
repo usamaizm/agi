@@ -161,7 +161,8 @@ The supported core is intended to build, run, and test from a clean clone using 
 |---|---|
 | VISION.md | Founding purpose, principles, and north-star objective |
 | SYSTEM_MAP.md | How the system actually runs today (entry points, stores, registry) |
-| MODULES.md | Generated per-module index (freshness-checked on every build) |
+| MODULES.md | Generated registered-module name index (freshness-checked on every build) |
+| MODULE_MATURITY.md | Generated supported/experimental/optional/placeholder classification for all registered modules |
 | TODO.md | At-a-glance mirror of the open GitHub issues (issues are the source of truth) |
 | ARCHITECTURE.md | System boundaries, layering, and engineering invariants |
 | ROADMAP.md | Staged engineering milestones and open work |
