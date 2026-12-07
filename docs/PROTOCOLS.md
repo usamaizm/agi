@@ -63,9 +63,12 @@ reliability estimates; reliability remains telemetry and does not silently
 disable a capability. Scoring weights and the scoring function are
 replaceable without changing queue mechanics.
 
-There are no tick, interval, or periodic selection APIs. The scheduler
-currently arbitrates and returns work metadata; it is not yet connected to
-a concurrent worker pool. Scheduler state must be externally serialized.
+There are no tick, interval, or periodic selection APIs. The kernel submits
+one work item for each ready mailbox and uses the scheduler's selected order
+to decide which module is dispatched next. Scheduler state is owned by the
+reactor thread. Dispatch remains serial until the bounded worker runtime is
+introduced; adaptive priority now affects real message handling, not just a
+standalone queue test.
 
 ## 3. Message taxonomy
 
