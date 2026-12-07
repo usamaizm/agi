@@ -1,6 +1,14 @@
 #ifndef EPISODIC_MEMORY_H
 #define EPISODIC_MEMORY_H
 
+/*
+ * episodic_memory.h — bounded episodic store: timestamped events.
+ *
+ * Up to 128 episodes with significance, recall counts, and
+ * consolidation state; record/recall/consolidate API. Episodes are
+ * one of the six stores persisted on save (docs/PERSISTENCE.md).
+ */
+
 #include "module.h"
 
 #define EPISODIC_MEMORY_MAX_EPISODES 128

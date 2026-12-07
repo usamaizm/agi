@@ -1,3 +1,12 @@
+/*
+ * router.c — the general routing core.
+ *
+ * First rule for a (source, target) pair decides, for any signal
+ * type; the router is consulted on every send. One routing
+ * mechanism for everything (see router.h). See docs/PROTOCOLS.md
+ * for what actually flows today.
+ */
+
 #include "router.h"
 #include <string.h>
 

@@ -1,3 +1,12 @@
+/*
+ * reactor.c — supervision and the blocking event loop.
+ *
+ * reactor_loop() blocks on the port fabric until work or a timer
+ * deadline exists; reactor_run() fires due timers when explicitly
+ * activated. A restart hook lets the reactor restart a module
+ * after consecutive handler failures. See docs/NERVOUS_SYSTEM.md.
+ */
+
 #include "reactor.h"
 #include "kernel.h"
 #include "timer.h"

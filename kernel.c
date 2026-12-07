@@ -1,3 +1,12 @@
+/*
+ * kernel.c — module registry, scheduler arbitration, and the poll loop.
+ *
+ * Registers modules on ports, submits ready mailboxes to the
+ * scheduler as work, and runs kernel_poll_once(): bounded causal
+ * dispatch rounds, then a bounded wait on shutdown flags only.
+ * There is no periodic module sweep. See docs/NERVOUS_SYSTEM.md.
+ */
+
 #include "kernel.h"
 #include "init.h"
 #include "reactor.h"

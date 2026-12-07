@@ -1,6 +1,17 @@
 #ifndef COGNITION_H
 #define COGNITION_H
 
+/*
+ * cognition.h — the thinking-system state and cycle.
+ *
+ * Holds percepts, concepts, relations, hypotheses, and plans
+ * (bounded: 128 concepts, 96 relations, 32 hypotheses) plus the
+ * attention, working-memory, episodic-record, counterfactual, and
+ * curiosity passes that cognition_perceive() runs over them. This
+ * is the pre-upgrade cognition; the rebuild plan is
+ * docs/COGNITION_UPGRADE.md.
+ */
+
 #include <stdbool.h>
 #include <string.h>
 #include <time.h>
