@@ -251,33 +251,36 @@ int kernel_poll_once(long timeout_ms) {
     stats.total_wakeups++;
     long start_wait = now_ms();
 
-    /* Convert ready mailboxes into schedulable work. Each module contributes
-     * at most one work item per arbitration pass; its FIFO remains the source
-     * of truth for message ordering. */
-    for (int i = 0; i < module_count; ++i) {
-        RegisteredModule* rm = &registered_modules[i];
-        if (!rm->active || port_available(get_port_manager(), rm->port) <= 0) continue;
-        Message first;
-        if (port_peek(get_port_manager(), rm->port, &first) != 0) continue;
-        SchedulerWork work = {0};
-        work.id = next_work_id++;
-        if (work.id == 0) work.id = next_work_id++;
-        strncpy(work.capability, rm->name, sizeof(work.capability) - 1);
-        work.priority = 0;
-        work.urgency = message_urgency(first.type);
-        work.importance = (first.type == MSG_ERROR || first.type == MSG_SHUTDOWN) ? 1.0 : 0.5;
-        work.novelty = 0.0;
-        work.estimated_cost_ms = 0.0;
-        work.enqueued_ms = (uint64_t)now_ms();
-        if (scheduler_submit_work(&kernel_scheduler, &work) != 0) {
-            LOG(LOG_WARN, "scheduler rejected ready mailbox for '%s'", rm->name);
+    /* Process causal chains in bounded rounds: a handler may enqueue a
+     * response or notification for a module already scanned this round.
+     * The next round sees that event without introducing periodic polling. */
+    for (int round = 0; round < 64; ++round) {
+        int ready_count = 0;
+        for (int i = 0; i < module_count; ++i) {
+            RegisteredModule* rm = &registered_modules[i];
+            if (!rm->active || port_available(get_port_manager(), rm->port) <= 0) continue;
+            Message first;
+            if (port_peek(get_port_manager(), rm->port, &first) != 0) continue;
+            SchedulerWork work = {0};
+            work.id = next_work_id++;
+            if (work.id == 0) work.id = next_work_id++;
+            strncpy(work.capability, rm->name, sizeof(work.capability) - 1);
+            work.urgency = message_urgency(first.type);
+            work.importance = (first.type == MSG_ERROR || first.type == MSG_SHUTDOWN) ? 1.0 : 0.5;
+            work.enqueued_ms = (uint64_t)now_ms();
+            if (scheduler_submit_work(&kernel_scheduler, &work) == 0) {
+                ++ready_count;
+            } else {
+                LOG(LOG_WARN, "scheduler rejected ready mailbox for '%s'", rm->name);
+            }
         }
-    }
+        if (ready_count == 0) break;
 
-    SchedulerWork selected;
-    while (scheduler_next_work(&kernel_scheduler, (uint64_t)now_ms(), &selected) == 1) {
-        RegisteredModule* rm = registered_by_name(selected.capability);
-        if (rm) execute_mailbox_work(rm);
+        SchedulerWork selected;
+        while (scheduler_next_work(&kernel_scheduler, (uint64_t)now_ms(), &selected) == 1) {
+            RegisteredModule* rm = registered_by_name(selected.capability);
+            if (rm) execute_mailbox_work(rm);
+        }
     }
 
     if (timeout_ms == 0) return 0;
