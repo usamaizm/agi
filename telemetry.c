@@ -26,7 +26,7 @@ static TelemetryCounter* telemetry_find_or_add(TelemetryState* ts, const char* n
     if (ts->counter_count >= TELEMETRY_MAX_COUNTERS) return NULL;
     TelemetryCounter* c = &ts->counters[ts->counter_count++];
     strncpy(c->name, name, sizeof(c->name) - 1);
-    c->name[sizeof(c->name) - 1] = '\\0';
+    c->name[sizeof(c->name) - 1] = '\0';
     c->value = 0;
     return c;
 }
