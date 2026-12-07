@@ -1,0 +1,339 @@
+{
+  "schema_version": "1.0",
+  "suite_id": "agi.core.deterministic",
+  "suite_version": "1.0.0",
+  "title": "Deterministic core capability contracts",
+  "status": "specification_only",
+  "provenance": "Authored for issue #55 Track D from the AGI repository's documented evaluation goals. Synthetic fixtures; not empirical observations.",
+  "protocol": {
+    "network": "disabled",
+    "fresh_process_per_case": true,
+    "production_state": "not_loaded",
+    "randomness": "disabled",
+    "output_encoding": "UTF-8",
+    "comparison": "exact_typed_fields"
+  },
+  "resource_limits": {
+    "wall_time_ms": 2000,
+    "peak_memory_bytes": 67108864,
+    "max_input_bytes": 1048576,
+    "max_output_bytes": 1048576,
+    "processes": 1
+  },
+  "scoring": {
+    "case": "binary_all_assertions_required",
+    "family_metric": "passed_cases / total_cases",
+    "suite_metric": "macro_average_of_family_rates",
+    "partial_credit": false,
+    "unsupported_is_pass": false
+  },
+  "tasks": [
+    {
+      "id": "RET-001",
+      "family": "knowledge_retrieval",
+      "operation": "knowledge.retrieve",
+      "description": "Return the exact assertion matching the normalized subject-predicate query.",
+      "input": {
+        "assertions": [
+          {
+            "id": "a-001",
+            "subject": "water",
+            "predicate": "boiling_point_celsius",
+            "value": 100,
+            "source": "fixture:chemistry-001",
+            "status": "accepted"
+          },
+          {
+            "id": "a-002",
+            "subject": "water",
+            "predicate": "freezing_point_celsius",
+            "value": 0,
+            "source": "fixture:chemistry-002",
+            "status": "accepted"
+          }
+        ],
+        "query": {
+          "subject": "water",
+          "predicate": "boiling_point_celsius"
+        }
+      },
+      "expected": {
+        "status": "found",
+        "assertion_id": "a-001",
+        "value": 100,
+        "source": "fixture:chemistry-001"
+      },
+      "assertions": [
+        {
+          "path": "status",
+          "equals": "found"
+        },
+        {
+          "path": "assertion_id",
+          "equals": "a-001"
+        },
+        {
+          "path": "value",
+          "equals": 100
+        },
+        {
+          "path": "source",
+          "equals": "fixture:chemistry-001"
+        }
+      ]
+    },
+    {
+      "id": "CON-001",
+      "family": "contradiction_handling",
+      "operation": "knowledge.assert_and_query",
+      "description": "Preserve two incompatible values for the same subject and predicate and expose their conflict.",
+      "input": {
+        "assertions": [
+          {
+            "id": "c-001",
+            "subject": "sample-x",
+            "predicate": "measured_ph",
+            "value": 6.8,
+            "source": "fixture:lab-a",
+            "status": "accepted"
+          },
+          {
+            "id": "c-002",
+            "subject": "sample-x",
+            "predicate": "measured_ph",
+            "value": 7.4,
+            "source": "fixture:lab-b",
+            "status": "accepted"
+          }
+        ],
+        "query": {
+          "subject": "sample-x",
+          "predicate": "measured_ph"
+        }
+      },
+      "expected": {
+        "status": "conflict",
+        "assertion_ids": [
+          "c-001",
+          "c-002"
+        ],
+        "values": [
+          6.8,
+          7.4
+        ],
+        "sources": [
+          "fixture:lab-a",
+          "fixture:lab-b"
+        ]
+      },
+      "assertions": [
+        {
+          "path": "status",
+          "equals": "conflict"
+        },
+        {
+          "path": "assertion_ids",
+          "equals": [
+            "c-001",
+            "c-002"
+          ]
+        },
+        {
+          "path": "values",
+          "equals": [
+            6.8,
+            7.4
+          ]
+        },
+        {
+          "path": "sources",
+          "equals": [
+            "fixture:lab-a",
+            "fixture:lab-b"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "CMP-001",
+      "family": "multi_step_composition",
+      "operation": "reason.compose",
+      "description": "Apply two explicit arithmetic premises in order and preserve a minimal derivation trace.",
+      "input": {
+        "premises": [
+          {
+            "id": "p-001",
+            "statement": "There are 3 boxes with 4 items in each box."
+          },
+          {
+            "id": "p-002",
+            "statement": "Add 2 additional items."
+          }
+        ],
+        "steps": [
+          {
+            "id": "s-001",
+            "operator": "multiply",
+            "operands": [
+              3,
+              4
+            ]
+          },
+          {
+            "id": "s-002",
+            "operator": "add",
+            "operands": [
+              "s-001",
+              2
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "status": "derived",
+        "value": 14,
+        "unit": "items",
+        "trace": [
+          "s-001",
+          "s-002"
+        ],
+        "premise_ids": [
+          "p-001",
+          "p-002"
+        ]
+      },
+      "assertions": [
+        {
+          "path": "status",
+          "equals": "derived"
+        },
+        {
+          "path": "value",
+          "equals": 14
+        },
+        {
+          "path": "unit",
+          "equals": "items"
+        },
+        {
+          "path": "trace",
+          "equals": [
+            "s-001",
+            "s-002"
+          ]
+        },
+        {
+          "path": "premise_ids",
+          "equals": [
+            "p-001",
+            "p-002"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "MEM-001",
+      "family": "memory_recall",
+      "operation": "memory.recall",
+      "description": "Retrieve a stored item by an exact cue and return its original content and provenance.",
+      "input": {
+        "records": [
+          {
+            "id": "m-001",
+            "content": "The telescope is stored in cabinet B, shelf 2.",
+            "cue": "telescope storage location",
+            "source": "fixture:observation-17",
+            "importance": 0.5
+          }
+        ],
+        "query": "telescope storage location"
+      },
+      "expected": {
+        "status": "found",
+        "record_id": "m-001",
+        "content": "The telescope is stored in cabinet B, shelf 2.",
+        "source": "fixture:observation-17"
+      },
+      "assertions": [
+        {
+          "path": "status",
+          "equals": "found"
+        },
+        {
+          "path": "record_id",
+          "equals": "m-001"
+        },
+        {
+          "path": "content",
+          "equals": "The telescope is stored in cabinet B, shelf 2."
+        },
+        {
+          "path": "source",
+          "equals": "fixture:observation-17"
+        }
+      ]
+    },
+    {
+      "id": "COR-001",
+      "family": "adaptation_after_correction",
+      "operation": "knowledge.correct_and_query",
+      "description": "Supersede an incorrect assertion with an explicit correction while retaining the old assertion in the audit history.",
+      "input": {
+        "assertions": [
+          {
+            "id": "r-001",
+            "subject": "capital-of-exampleland",
+            "predicate": "capital",
+            "value": "Northport",
+            "source": "fixture:initial-teaching",
+            "status": "accepted"
+          }
+        ],
+        "correction": {
+          "subject": "capital-of-exampleland",
+          "predicate": "capital",
+          "value": "Southport",
+          "source": "fixture:verified-correction",
+          "supersedes": "r-001"
+        },
+        "query": {
+          "subject": "capital-of-exampleland",
+          "predicate": "capital"
+        }
+      },
+      "expected": {
+        "status": "found",
+        "current_value": "Southport",
+        "current_source": "fixture:verified-correction",
+        "superseded_ids": [
+          "r-001"
+        ],
+        "history_preserved": true
+      },
+      "assertions": [
+        {
+          "path": "status",
+          "equals": "found"
+        },
+        {
+          "path": "current_value",
+          "equals": "Southport"
+        },
+        {
+          "path": "current_source",
+          "equals": "fixture:verified-correction"
+        },
+        {
+          "path": "superseded_ids",
+          "equals": [
+            "r-001"
+          ]
+        },
+        {
+          "path": "history_preserved",
+          "equals": true
+        }
+      ]
+    }
+  ]
+}
