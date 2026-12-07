@@ -1,6 +1,7 @@
 #include "state_manager.h"
 
 #include "persistence.h"
+#include "cognition_persistence.h"
 #include "semantic_web.h"
 #include "long_term_memory.h"
 
@@ -8,7 +9,6 @@
 #include <stddef.h>
 #include <errno.h>
 
-/* 1 = readable file exists, 0 = absent, -1 = inaccessible/other error. */
 static int ltm_init_attempted;
 static agi_status ltm_init_status = AGI_OK;
 
@@ -33,39 +33,31 @@ static void report_reset(StatePersistenceReport *report) {
 
 int state_manager_bind(AGIState *state) {
     if (!state) return -1;
-
     state->cognition = cognition_module_state();
     state->knowledge = knowledge_module_state();
     state->memory = memory_module_state();
     state->working_memory = working_memory_module_state();
     state->episodic_memory = episodic_memory_module_state();
     state->counter_factual = counter_factual_module_state();
-
     return (state->cognition && state->knowledge && state->memory &&
             state->working_memory && state->episodic_memory &&
             state->counter_factual) ? 0 : -1;
 }
 
 int state_manager_load(AGIState *state, StatePersistenceReport *report) {
-    static const struct {
-        const char *path;
-        uint32_t bit;
-    } files[] = {
+    static const struct { const char *path; uint32_t bit; } files[] = {
+        { "cognition.dat", STATE_STORE_COGNITION },
         { "memory.dat", STATE_STORE_MEMORY },
         { "wm.dat", STATE_STORE_WORKING_MEMORY },
         { "episodes.dat", STATE_STORE_EPISODIC },
         { "counterfactuals.dat", STATE_STORE_COUNTERFACTUAL }
     };
-
     if (!state || !state->memory || !state->working_memory ||
         !state->episodic_memory || !state->counter_factual ||
         !state->knowledge || !state->cognition) return -1;
 
     report_reset(report);
-
     uint32_t failures = 0;
-
-    /* Knowledge and semantic web are initialized by their modules. */
     if (report) report->loaded_mask |= STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB;
     if (!ltm_init_attempted) {
         ltm_init_status = ltm_init();
@@ -77,20 +69,23 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
         failures |= STATE_STORE_LTM;
         if (report) report->failed_mask |= STATE_STORE_LTM;
     }
+
     for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); ++i) {
-        int file_status = state_file_status(files[i].path);
-        if (file_status == 0) {
+        int status = state_file_status(files[i].path);
+        if (status == 0) {
             if (report) report->missing_mask |= files[i].bit;
             continue;
         }
-        if (file_status < 0) {
+        if (status < 0) {
             failures |= files[i].bit;
             if (report) report->failed_mask |= files[i].bit;
             continue;
         }
-
         int result = -1;
         switch (files[i].bit) {
+            case STATE_STORE_COGNITION:
+                result = cognition_load(state->cognition, files[i].path);
+                break;
             case STATE_STORE_MEMORY:
                 result = memory_load(state->memory, files[i].path);
                 break;
@@ -103,10 +98,8 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
             case STATE_STORE_COUNTERFACTUAL:
                 result = counter_factual_load(state->counter_factual, files[i].path);
                 break;
-            default:
-                break;
+            default: break;
         }
-
         if (result == 0) {
             if (report) report->loaded_mask |= files[i].bit;
         } else {
@@ -114,15 +107,14 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
             if (report) report->failed_mask |= files[i].bit;
         }
     }
-
     return failures ? -1 : 0;
 }
 
 int state_manager_reload(AGIState *state, StatePersistenceReport *report) {
     if (!state || !state->knowledge) return -1;
     int result = state_manager_load(state, report);
-    int knowledge_file_status = state_file_status("knowledge.dat");
-    if (knowledge_file_status > 0) {
+    int status = state_file_status("knowledge.dat");
+    if (status > 0) {
         if (knowledge_load(state->knowledge) == 0) {
             if (report) {
                 report->loaded_mask |= STATE_STORE_KNOWLEDGE;
@@ -132,7 +124,7 @@ int state_manager_reload(AGIState *state, StatePersistenceReport *report) {
             if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
             result = -1;
         }
-    } else if (knowledge_file_status < 0) {
+    } else if (status < 0) {
         if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
         result = -1;
     }
@@ -143,13 +135,9 @@ int state_manager_save(AGIState *state, StatePersistenceReport *report) {
     if (!state || !state->memory || !state->working_memory ||
         !state->episodic_memory || !state->counter_factual ||
         !state->knowledge || !state->cognition) return -1;
-
     report_reset(report);
-
-    struct SaveResult {
-        uint32_t bit;
-        int result;
-    } results[] = {
+    struct SaveResult { uint32_t bit; int result; } results[] = {
+        { STATE_STORE_COGNITION, cognition_save(state->cognition, "cognition.dat") },
         { STATE_STORE_KNOWLEDGE, knowledge_save(state->knowledge) },
         { STATE_STORE_MEMORY, memory_save(state->memory, NULL) },
         { STATE_STORE_WORKING_MEMORY, wm_save(state->working_memory, NULL) },
@@ -158,14 +146,11 @@ int state_manager_save(AGIState *state, StatePersistenceReport *report) {
         { STATE_STORE_SEMANTIC_WEB, semantic_web_save() },
         { STATE_STORE_LTM, (ltm_init_attempted && ltm_init_status == AGI_OK && ltm_save() == AGI_OK) ? 0 : -1 }
     };
-
     uint32_t failures = 0;
     for (size_t i = 0; i < sizeof(results) / sizeof(results[0]); ++i) {
         if (results[i].result == 0) {
             if (report) report->saved_mask |= results[i].bit;
-        } else {
-            failures |= results[i].bit;
-        }
+        } else failures |= results[i].bit;
     }
     if (report) report->failed_mask = failures;
     return failures ? -1 : 0;

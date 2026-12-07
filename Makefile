@@ -7,7 +7,7 @@ TARGET := agi
 include build_support/sources.mk
 SOURCES := $(AGI_SOURCES)
 HEADERS := $(wildcard *.h)
-TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_bus_fabric tests/test_attention tests/test_reasoning tests/test_safety tests/test_state_manager
+TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_bus_fabric tests/test_attention tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence
 TEST_SMOKE_BIN := tests/test_smoke
 
 .PHONY: all test clean check-source-manifest check-self-containment
@@ -48,6 +48,7 @@ test: check-source-manifest check-self-containment $(TEST_BINS) $(TEST_SMOKE_BIN
 	./tests/test_reasoning
 	./tests/test_safety
 	./tests/test_state_manager
+	./tests/test_cognition_persistence
 	./$(TEST_SMOKE_BIN)
 
 tests/test_knowledge_graph: tests/test_knowledge_graph.c knowledge_graph.c knowledge_graph.h
@@ -140,8 +141,11 @@ tests/test_attention: tests/test_attention.c attention.c attention.h module.c co
 tests/test_safety: tests/test_safety.c safety.c safety.h module.h cognition.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_safety.c safety.c -o $@ $(LDLIBS)
 
-tests/test_state_manager: tests/test_state_manager.c state_manager.c state_manager.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_state_manager.c state_manager.c -o $@ $(LDLIBS)
+tests/test_state_manager: tests/test_state_manager.c state_manager.c cognition_persistence.c state_manager.h cognition_persistence.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_state_manager.c state_manager.c cognition_persistence.c -o $@ $(LDLIBS)
+
+tests/test_cognition_persistence: tests/test_cognition_persistence.c cognition_persistence.c cognition_persistence.h cognition.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_cognition_persistence.c cognition_persistence.c -o $@ $(LDLIBS)
 
 $(TEST_SMOKE_BIN): tests/test_smoke.c | $(TARGET)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_smoke.c -o $@

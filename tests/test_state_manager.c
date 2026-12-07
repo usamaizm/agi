@@ -1,4 +1,5 @@
 #include "state_manager.h"
+#include "cognition_persistence.h"
 #include "persistence.h"
 #include "semantic_web.h"
 #include "long_term_memory.h"
@@ -20,10 +21,14 @@ static int save_semantic_result;
 static int ltm_init_result;
 static int ltm_save_result;
 static int ltm_init_calls;
+static int cognition_load_calls;
+static int cognition_save_calls;
 static int load_calls[5];
-static int save_calls[7];
+static int save_calls[8];
 
 Cognition *cognition_module_state(void) { return &cognition; }
+int cognition_load(Cognition *state, const char *path) { (void)state; (void)path; ++cognition_load_calls; return 0; }
+int cognition_save(const Cognition *state, const char *path) { (void)state; (void)path; ++cognition_save_calls; return 0; }
 KnowledgeState *knowledge_module_state(void) { return &knowledge; }
 MemoryState *memory_module_state(void) { return &memory; }
 WorkingMemory *working_memory_module_state(void) { return &working; }
@@ -82,6 +87,8 @@ static void touch(const char *path) {
 }
 
 static void remove_snapshots(void) {
+    remove("cognition.dat");
+    remove("cognition.dat.tmp");
     remove("knowledge.dat");
     remove("memory.dat");
     remove("wm.dat");
@@ -113,6 +120,7 @@ int main(void) {
            (STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
             STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL));
 
+    touch("cognition.dat");
     touch("knowledge.dat");
     touch("memory.dat");
     touch("wm.dat");
@@ -127,7 +135,7 @@ int main(void) {
            (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
             STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL | STATE_STORE_LTM));
     assert(ltm_init_calls == 1);
-    assert(load_calls[0] == 1 && load_calls[1] == 1 &&
+    assert(cognition_load_calls == 1 && load_calls[0] == 1 && load_calls[1] == 1 &&
            load_calls[2] == 1 && load_calls[3] == 1 && load_calls[4] == 1);
 
     load_memory_result = -1;
@@ -138,13 +146,14 @@ int main(void) {
     assert(state_manager_save(&state, &report) == -1);
     assert(report.failed_mask == STATE_STORE_EPISODIC);
     assert((report.saved_mask &
-            (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY |
+            (STATE_STORE_COGNITION | STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY |
              STATE_STORE_WORKING_MEMORY | STATE_STORE_COUNTERFACTUAL |
              STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM)) ==
-           (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY |
+           (STATE_STORE_COGNITION | STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY |
             STATE_STORE_WORKING_MEMORY | STATE_STORE_COUNTERFACTUAL |
             STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM));
     for (int i = 0; i < 7; ++i) assert(save_calls[i] == 1);
+    assert(cognition_save_calls == 1);
 
     remove_snapshots();
     return 0;
