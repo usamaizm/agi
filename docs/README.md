@@ -31,6 +31,10 @@ This directory contains detailed engineering, research, and collaboration docume
 - [Physics evaluation](PHY_EVALUATION.md)
 - [Project assessment](PROJECT_ASSESSMENT.md)
 
+## Code documentation
+
+- [Code documentation standard](CODE_DOCUMENTATION_STANDARD.md) — file headers, public API contracts, invariants, ownership, and review checklist.
+
 ## Contribution and collaboration
 
 - [Agent collaboration](AGENT_COLLABORATION.md)
