@@ -1,61 +1,47 @@
 #include "internet.h"
-#include <stdio.h>
 #include <string.h>
-#include <time.h>
-#include <stdlib.h>
 
 static InternetState internet_state;
 static Module internet_mod;
 
 void internet_init(void* state) {
     InternetState* i = (InternetState*)state;
-    i->request_count = 0;
-    i->last_url[0] = '\0';
-    i->connected = 0;
-    i->bytes_sent = 0;
-    i->bytes_received = 0;
-    printf("[Internet] Initialized\n");
+    if (i) memset(i, 0, sizeof(*i));
 }
 
 void internet_run(void* state) {
-    InternetState* i = (InternetState*)state;
-    if (i->connected && i->request_count > 0) {
-        i->bytes_received += rand() % 1024;
-    }
+    /* No Internet transport is implemented. */
+    (void)state;
 }
 
 void internet_cleanup(void* state) {
-    (void)state;
-    printf("[Internet] Sent: %ld, Received: %ld\n", internet_state.bytes_sent, internet_state.bytes_received);
+    InternetState* i = (InternetState*)state;
+    if (i) {
+        i->connected = 0;
+        i->bytes_received = 0;
+        i->bytes_sent = 0;
+    }
 }
 
 int internet_request(InternetState* i, const char* url, HTTPMethod method, const char* data) {
+    (void)url;
+    (void)method;
+    (void)data;
     if (!i) return -1;
-    if (!data) return -1;
-    if (i->request_count >= MAX_REQUESTS) return -1;
-    HTTPRequest* req = &i->requests[i->request_count++];
-    strncpy(req->url, url, 127);
-    req->url[127] = '\0';
-    req->method = method;
-    req->status_code = 200;
-    req->timestamp = time(NULL);
-    strncpy(req->response, "OK", 255);
-    req->response[255] = '\0';
-    strncpy(i->last_url, url, 127);
-    i->last_url[127] = '\0';
-    i->connected = 1;
-    i->bytes_sent += strlen(data);
-    return 0;
+    return INTERNET_ERR_UNSUPPORTED;
 }
 
 int internet_download(InternetState* i, const char* url, const char* filename) {
+    (void)url;
     (void)filename;
-    return internet_request(i, url, HTTP_METHOD_GET, "");
+    if (!i) return -1;
+    return INTERNET_ERR_UNSUPPORTED;
 }
 
 char* internet_get_response(InternetState* i, int index) {
-    if (index < 0 || index >= i->request_count) return NULL;
-    return i->requests[index].response;
+    (void)i;
+    (void)index;
+    return NULL;
 }
 
 InternetState* internet_module_state(void) {
