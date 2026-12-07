@@ -13,7 +13,8 @@ This directory contains detailed engineering, research, and collaboration docume
 | Current message, timer, scheduler, and router behavior | [Protocols](PROTOCOLS.md) |
 | Which state is durable and when it is written | [Persistence](PERSISTENCE.md) |
 | What evidence supports current capability claims | [Evaluation](../EVALUATION.md) |
-| Module inventory and generated status | [Module index](../MODULES.md) |
+| Module name inventory | [Module index](../MODULES.md) |
+| Maturity classification for every registered module | [Module maturity inventory](../MODULE_MATURITY.md) |
 | Error/status return conventions | [Error handling](ERROR_HANDLING.md) |
 | Module interface and maturity expectations | [Module contract](MODULE_CONTRACT.md) |
 
