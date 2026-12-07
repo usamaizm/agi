@@ -141,7 +141,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `ipv4` | ✓ | ✓ | 103 | — | — | 0 |
 | `ipv6` | ✓ | ✓ | 103 | — | — | 0 |
 | `jump` | ✓ | ✓ | 91 | — | — | 0 |
-| `knowledge` | ✓ | ✓ | 496 | ✓ | — | 36 |
+| `knowledge` | ✓ | ✓ | 496 | ✓ | — | 37 |
 | `knowledge_graph` | ✓ | ✓ | 501 | ✓ | ✓ | 0 |
 | `language` | ✓ | ✓ | 294 | — | — | 6 |
 | `learn` | ✓ | ✓ | 136 | — | — | 10 |
@@ -224,7 +224,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `router` | ✓ | ✓ | 212 | ✓ | ✓ | 3 |
 | `run` | ✓ | ✓ | 151 | — | — | 15 |
 | `running` | ✓ | ✓ | 98 | — | — | 0 |
-| `safety` | ✓ | ✓ | 147 | — | — | 1 |
+| `safety` | ✓ | ✓ | 147 | — | — | 2 |
 | `scan` | ✓ | ✓ | 130 | — | — | 4 |
 | `scanning` | ✓ | ✓ | 151 | — | — | 0 |
 | `scheduler` | ✓ | ✓ | 110 | — | — | 0 |
