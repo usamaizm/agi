@@ -1,99 +1,64 @@
 #include "vitals.h"
 #include "kernel.h"
-#include "ai.h"
-#include "knowledge.h"
-#include "brain.h"
+#include <math.h>
 #include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
 
 static VitalsState vitals_state = {0};
 
 void vitals_init(void* state) {
     VitalsState* v = (VitalsState*)state;
-    v->cpu_load = 0.5f;
-    v->memory_usage = 0.4f;
-    v->temperature = 0.5f;
+    if (!v) return;
+    /* No platform measurement provider exists yet; unknown is NaN, not a guess. */
+    v->cpu_load = NAN;
+    v->memory_usage = NAN;
+    v->temperature = NAN;
     v->uptime_hours = 0.0f;
     v->error_count = 0;
     v->recovery_count = 0;
 }
 
 float vitals_get_health_score(VitalsState* v) {
-    if (!v) return 0.0f;
-    
-    float cpu_health = 1.0f - v->cpu_load;
-    float memory_health = 1.0f - v->memory_usage;
-    float temp_health = 1.0f - v->temperature;
-    
-    float health = (cpu_health + memory_health + temp_health) / 3.0f;
-    return health;
+    if (!v) return NAN;
+
+    float sum = 0.0f;
+    int measurements = 0;
+    if (isfinite(v->cpu_load) && v->cpu_load >= 0.0f && v->cpu_load <= 1.0f) {
+        sum += 1.0f - v->cpu_load;
+        ++measurements;
+    }
+    if (isfinite(v->memory_usage) && v->memory_usage >= 0.0f && v->memory_usage <= 1.0f) {
+        sum += 1.0f - v->memory_usage;
+        ++measurements;
+    }
+    if (isfinite(v->temperature) && v->temperature >= 0.0f && v->temperature <= 1.0f) {
+        sum += 1.0f - v->temperature;
+        ++measurements;
+    }
+    return measurements ? sum / (float)measurements : NAN;
 }
 
 void vitals_run(void* state) {
     VitalsState* v = (VitalsState*)state;
-    SystemContext* ctx = agi_context();
-    if (!v || !ctx) return;
+    if (!v) return;
 
-    AIState* ai = ai_module_state();
-    KnowledgeState* k = knowledge_module_state();
-    BrainState* b = brain_module_state();
-
-    const KernelStats* s = kernel_get_stats();
-    v->uptime_hours = s ? (float)s->uptime_ms / 3600000.0f : 0.0f;
-
-    if (s && s->total_wakeups > 0) {
-        v->cpu_load = 1.0f - (float)s->idle_cycles / (float)s->total_wakeups;
-    } else if (ai && ai->training_iterations > 0) {
-        v->cpu_load = 0.6f + (ai->training_iterations % 100) / 200.0f;
-    } else {
-        v->cpu_load = 0.3f + (rand() % 20) / 100.0f;
+    const KernelStats* stats = kernel_get_stats();
+    if (stats) {
+        v->uptime_hours = (float)stats->uptime_ms / 3600000.0f;
     }
-
-    
-    if (k) {
-        v->memory_usage = 0.3f + ((float)k->fact_count / MAX_FACTS) * 0.4f;
-    }
-
-    
-    if (b) {
-        v->temperature = 0.4f + b->global_activity * 0.4f;
-    }
-
-    
-    if (ai && ai->total_error > 5.0f) {
-        v->error_count++;
-    }
-
-    
-    if (ai && ai->total_error < 1.0f && v->error_count > 0) {
-        v->recovery_count++;
-    }
-
-    
-    if (v->cpu_load > 1.0f) v->cpu_load = 1.0f;
-    if (v->memory_usage > 1.0f) v->memory_usage = 1.0f;
-    if (v->temperature > 1.0f) v->temperature = 1.0f;
-
-    
-    float health = vitals_get_health_score(v);
-    
-    if (health > 0.8f) {
-        
-        emit_action(ctx, 1, health * 0.2f, 0);
-    } else if (health < 0.4f) {
-        
-        emit_action(ctx, 2, (0.4f - health) * 0.5f, 10); 
-    }
-
-    
+    /* CPU, resident memory, and temperature remain unavailable until measured. */
 }
 
 void vitals_cleanup(void* state) {
     VitalsState* v = (VitalsState*)state;
     if (v) {
-        printf("[Vitals] Uptime: %.2f hours, Health: %.2f\n", 
-               v->uptime_hours, vitals_get_health_score(v));
+        float health = vitals_get_health_score(v);
+        if (isfinite(health)) {
+            printf("[Vitals] Uptime: %.2f hours, measured health: %.2f\n",
+                   v->uptime_hours, health);
+        } else {
+            printf("[Vitals] Uptime: %.2f hours, health: unavailable (no measurements)\n",
+                   v->uptime_hours);
+        }
         printf("[Vitals] Errors: %d, Recoveries: %d\n", 
                v->error_count, v->recovery_count);
     }
