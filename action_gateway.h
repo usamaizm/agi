@@ -13,6 +13,7 @@
 #define ACTION_GATEWAY_TEXT 96
 #define ACTION_GATEWAY_RESULT 128
 typedef int (*ActionGatewayExecuteFn)(void *context,const char *action,const char *resource,char *result,size_t result_size);
+/* Every configured gate must pass; absent or invalid policy state denies execution. */
 typedef struct {
  PermissionManager *permissions; SandboxPolicy *sandbox; ApprovalManager *approvals;
  CircuitBreaker *circuit; RateLimiter *limiter; IdempotencyStore *idempotency;
