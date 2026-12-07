@@ -12,8 +12,8 @@
 #include "module.h"
 #include <stdint.h>
 
-#define SCHEDULER_MAX_CAPABILITIES 128
-#define SCHEDULER_MAX_PENDING 256
+#define SCHEDULER_MAX_CAPABILITIES 320
+#define SCHEDULER_MAX_PENDING 320
 #define SCHEDULER_NAME_MAX 32
 
 typedef struct {
