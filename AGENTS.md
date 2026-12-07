@@ -32,11 +32,10 @@ practice the running core is roughly a dozen files: `main.c`, `init.c`,
 `kernel.c`, `reactor.c`, `router.c`, `port.c`, `module_registry.c`,
 `module.c`, `context.c`, `cognition.c`, `language.c`, `semantic_web.c`,
 `knowledge.c`, `memory.c`, `working_memory.c`, `episodic_memory.c` —
-plus `knowledge_graph.c` (the `kg_*` API), wired as the
-`knowledge_graph` module since PR #30 and callable from
-`code_generation` KG ops, but with **no production query path in
-`main` yet** and `kg_save`/`kg_load` still unwired (draft PR #34; do
-not claim kg persistence is shipped). See [MODULE_MATURITY.md](MODULE_MATURITY.md) for the explicit classification of every registered module. The files listed above are linked into the application path, but that does not mean each one is independently supported; untested cognitive subsystems remain experimental;
+plus `knowledge_graph.c` (the `kg_*` API), registered as the
+`knowledge_graph` module and loaded/saved through `state_manager.c`.
+Code-generation operations can call the graph API, but the graph is not
+yet the canonical knowledge substrate for the cognition cycle. See [MODULE_MATURITY.md](MODULE_MATURITY.md) for the explicit classification of every registered module. The files listed above are linked into the application path, but that does not mean each one is independently supported; untested cognitive subsystems remain experimental;
 162 of 311 reviewed files were dead-or-dummy at the 2026-12-05 review
 (zero callers, stub bodies, or fabricated behavior) — flesh-out is in
 progress (issue #14). The maintainer's direction is to flesh those
@@ -82,22 +81,23 @@ guard — if you add the 321st module the build fails loudly, by design.
   `knowledge_graph.c` (the old `knowledge_graph_module` store was
   folded in). Remaining trap: `kg_save`/`kg_load` have zero production
   callers (draft PR #34) and no production path queries the graph yet.
-- **The message architecture is *partially* live.** 284 of 286 modules
-  still use the default `dummy_handler`, which now returns failure instead
-  of silently acknowledging and discarding messages; `working_memory` and
-  `event_bus` have real handlers, sensors/timer really send, and the router is
-  consulted on every send (`docs/PROTOCOLS.md` is the honest
-  boundary). The reward buffer still has 0 readers. Most coupling is
-  still direct calls on `*_module_state()` singletons.
-- **Three Cognition instances** (singleton, `agi.c` stack-local, `think.c`
-  private) plus `AGICore`. `-i` and `-a` learn into different brains;
-  satellites are shared. Every `-i` chat line is perceived **twice**
-  (`main.c` + inside `cognition_cycle`).
-- **`save` covers 6 of 11 stores** (knowledge, memory, wm, episodic,
-  counterfactual, ltm) **and runs at shutdown** (save-on-exit, since
-  2026-12-06; `-a` mode excepted); cognition is still never persisted.
-  See `docs/PERSISTENCE.md`. `make clean` deletes `state.kb` (never
-  written) but not `semantic_web.dat` (written constantly).
+- **The message architecture is *partially* live.** 283 of 286 modules
+  still use the default `dummy_handler`, which rejects unhandled messages.
+  `working_memory`, `event_bus`, and `episodic_memory` have real handlers;
+  the sensor → working-memory → event-bus → episodic-memory path is covered
+  by focused tests. The reward buffer still has no production reader. Most
+  module coupling is still direct calls on `*_module_state()` singletons.
+- **One canonical Cognition, plus legacy AGICore.** `-i`, `-a`, and
+  `think.c` use `cognition_module_state()`; the cognition cycle consumes a
+  pending observation without perceiving the same text again. `AGICore`
+  remains a separate legacy beliefs/drives structure and is not persisted.
+- **Application persistence covers nine stores.** `state_manager.c` saves
+  cognition, knowledge, memory, working memory, episodic memory,
+  counterfactuals, semantic web, LTM, and the knowledge graph. All three
+  application modes save on exit. Cross-store atomicity and some load-error
+  reporting remain incomplete. See `docs/PERSISTENCE.md`.
+  `make clean` now preserves saved state; `make clean-state` is the
+  explicitly destructive state reset.
 - **Singular/plural pairs:** 50 `X.c`/`Xs.c` pairs, no reliable
   instance/collection split. `port` is the real transport, `ports` is a
   stub; `module` is core infrastructure, `modules` is a registry module.
@@ -105,26 +105,25 @@ guard — if you add the 321st module the build fails loudly, by design.
   `short/long_term_memory.c` files). Check which file you actually mean.
 - **`cognitive_tests.c` / `test_main.c` are not the test suite** — they
   are compiled into the `agi` binary and never run by `make test`.
-- **Diagnostics fabricate values** in places (`rand()`-based cpu_load,
-  relabeled "temperature", random-reward audit log, `rand()` perception).
-  Safety/ethics gates have zero callers. Verify any number before citing
-  it; never present a module's name as evidence of its behavior.
+- **Measurement and safety boundaries remain narrow.** Vitals reports
+  CPU/memory/temperature as unmeasured (NaN) until a real provider exists;
+  telemetry counters and audit records change only through explicit producer
+  calls. The safety policy helpers still have no production callers, so
+  configuration flags do not gate runtime actions. Many experimental modules
+  still contain random state changes and reward/penalty emissions; do not use
+  those signals as measured outcomes.
 
 ### What the checks actually cover
 
-`make && make test` is necessary but thin: the 19 test binaries link
-**~20 of 318 files** (~5% of LOC — knowledge_graph, port, kernel,
-reactor, router, timer, clock, sensors, working_memory, event_bus,
-accumulators, calibration, metacognition, neuron, synapse,
-code_generation, memory, module, context, model_provider,
-long_term_memory, checked_alloc) plus a scripted interactive smoke
-test. The remaining source files are compile-checked only. If your change
-touches anything outside those files, `make test` passing proves
-compilation, not behavior — verify with a scripted `./agi -i` session
-(or a new test) and report exactly what you ran.
-Windows CI builds but runs no tests; sanitizer CI re-runs the same test
-binaries under ASan+UBSan. Report commands and exact outcomes; never claim
-an unrun test passed (existing rule, repeated because it matters here).
+`make && make test` is necessary but still does not behaviorally verify
+the whole repository. The current Makefile runs 33 component-test binaries,
+a scripted interactive smoke test, and a clean-target regression script.
+The source manifest contains 342 C translation units; many experimental
+modules are compile-checked without dedicated behavioral assertions. If your
+change touches an untested module, add a focused test or report the gap
+explicitly. Windows CI builds but does not run the POSIX test suite;
+sanitizer CI re-runs the component tests under ASan+UBSan. Report exact
+commands and outcomes; never claim an unrun test passed.
 
 ### Header-comment standard (issue #18)
 
