@@ -318,6 +318,7 @@ int kg_save(const char *filename) {
 
 static KnowledgeGraphState kg_module_state = {0};
 static bool kg_store_loaded = false;
+static int kg_store_load_status = 0;
 
 void knowledge_graph_add_node(KnowledgeGraphState* kg, const char* id, const char* label) {
     if (!kg || !id || !label) return;
@@ -381,6 +382,7 @@ void knowledge_graph_init(void* state) {
 
     if (!kg_store_loaded) {
         int load_result = kg_load("knowledge_graph.dat");
+        kg_store_load_status = load_result;
         if (load_result < 0) {
             fprintf(stderr, "[Knowledge Graph] Could not load knowledge_graph.dat; starting with an empty graph.\n");
         }
@@ -402,6 +404,18 @@ void knowledge_graph_init(void* state) {
     knowledge_graph_add_edge(kg, "self", "learn", "enables");
     knowledge_graph_add_edge(kg, "learn", "know", "produces");
     knowledge_graph_add_edge(kg, "self", "exist", "is");
+}
+
+int knowledge_graph_reload(void) {
+    kg_cleanup();
+    kg_store_loaded = false;
+    kg_store_load_status = -1;
+    knowledge_graph_init(&kg_module_state);
+    return kg_store_load_status < 0 ? -1 : 0;
+}
+
+int knowledge_graph_load_status(void) {
+    return kg_store_load_status;
 }
 
 void knowledge_graph_run(void* state) {
