@@ -170,9 +170,11 @@ design decision, not a bug fix.
 
 ## 7. Not yet adopted (honest list)
 
-- No module besides `working_memory` and `event_bus` has a real
-  handler; all other traffic lands on the failure-returning default handler and is reported as unhandled.
-- No event-bus consumer in production.
+- No module besides `working_memory`, `event_bus`, and
+  `episodic_memory` has a real handler; all other traffic lands on
+  the failure-returning default handler and is reported as unhandled.
+- The event-bus consumer receives payload text only; original event
+  type and producer metadata are not encoded on the wire.
 - No request timeouts, retries, or response matching.
 - Router denials do not block delivery.
 - No cross-process or cross-node transport (see
