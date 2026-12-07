@@ -36,7 +36,7 @@ plus `knowledge_graph.c` (the `kg_*` API), wired as the
 `knowledge_graph` module since PR #30 and callable from
 `code_generation` KG ops, but with **no production query path in
 `main` yet** and `kg_save`/`kg_load` still unwired (draft PR #34; do
-not claim kg persistence is shipped). Everything else is experimental;
+not claim kg persistence is shipped). See [MODULE_MATURITY.md](MODULE_MATURITY.md) for the explicit classification of every registered module. The files listed above are linked into the application path, but that does not mean each one is independently supported; untested cognitive subsystems remain experimental;
 162 of 311 reviewed files were dead-or-dummy at the 2026-12-05 review
 (zero callers, stub bodies, or fabricated behavior) — flesh-out is in
 progress (issue #14). The maintainer's direction is to flesh those
