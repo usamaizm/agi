@@ -15,7 +15,7 @@ static void busy_wait_ms(long ms) {
 int main(void) {
     accumulators_init(accumulators_module_state());
     PortManager* pm = get_port_manager();
-    port_manager_init(pm);
+    assert(port_manager_init(pm) == 0);
     int port = port_create(pm, "test_acc_target");
     assert(port >= 0);
 
