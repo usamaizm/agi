@@ -4,6 +4,7 @@
 #include "sensors.h"
 #include "working_memory.h"
 #include "event_bus.h"
+#include "episodic_memory.h"
 #include "protocols.h"
 #include "port.h"
 
@@ -158,6 +159,14 @@ int main(void) {
     assert(kernel_register_module("event_bus", &bus_mod) >= 0);
     event_bus_init(event_bus_module_state());
 
+    KernelModule episodic_mod = {0};
+    episodic_mod.handle_message = episodic_memory_handle_message;
+    int episodic_port = kernel_register_module("episodic_memory", &episodic_mod);
+    assert(episodic_port >= 0);
+    episodic_memory_init(episodic_memory_module_state());
+    assert(event_bus_subscribe(event_bus_module_state(), episodic_port) == 0);
+    assert(router_allow(router, "event_bus", "episodic_memory", "MSG_NOTIFY", 1, 0) == 0);
+
     KernelModule client_mod = {0};
     client_mod.handle_message = client_handler;
     int client_port = kernel_register_module("test_client", &client_mod);
@@ -182,6 +191,15 @@ int main(void) {
     assert(strcmp(latest->payload, "remember-me") == 0);
     assert(client_notifies >= 1);
     assert(strcmp(client_notify_payload, "remember-me") == 0);
+
+    /* WM store -> bus event -> subscriber queue -> episode state. */
+    EpisodicMemoryState* episodic = episodic_memory_module_state();
+    assert(episodic_memory_count(episodic) == 1);
+    const EpisodicMemoryEntry* episode = episodic_memory_latest(episodic);
+    assert(episode != NULL);
+    assert(strcmp(episode->source, "event_bus") == 0);
+    assert(strcmp(episode->event, "remember-me") == 0);
+    assert(episode->significance == 0.5f);
 
     /* Fabric -> bus: MSG_ERROR becomes ERROR_RAISED. */
     assert(kernel_send(-1, "event_bus", "boom", sizeof("boom"), MSG_ERROR) == 0);
