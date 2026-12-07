@@ -151,6 +151,10 @@ This stores an exact-match condition/result rule. It is a small deterministic de
 
 For detailed build assumptions and limitations, see [Evaluation](EVALUATION.md) and [Roadmap](ROADMAP.md).
 
+## Self-contained by default
+
+The supported core is intended to build, run, and test from a clean clone using the documented standard toolchain, without requiring hosted AI services, API credentials, proprietary development tools, or network access for the default test path. External providers and services must remain optional integrations. See the [self-contained repository policy](docs/SELF_CONTAINMENT.md) for the requirements every contribution must meet.
+
 ## How the work is organized
 
 | Path | What belongs here |
