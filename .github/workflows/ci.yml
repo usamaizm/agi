@@ -32,6 +32,7 @@ jobs:
           grep -F 'Application state saved' <<< "$first"
           test -s semantic_web.dat
           test -s ltm.dat
+          test -s knowledge_graph.dat
           second="$(printf 'memory\nsky\nquit\n' | ./agi -i)"
           printf '%s\n' "$second"
           grep -F 'water causes fire' <<< "$second"
