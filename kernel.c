@@ -3,6 +3,7 @@
 #include "reactor.h"
 #include "router.h"
 #include "logging.h"
+#include "scheduler.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -28,6 +29,8 @@ static int module_count = 0;
 static long kernel_started_ms = 0;
 static volatile sig_atomic_t shutdown_requested = 0;
 static KernelStats stats = {0};
+static SchedulerState dispatch_scheduler;
+static uint64_t next_dispatch_id = 1;
 
 static void kernel_router_hook(int from_port, int to_port, MessageType type);
 
@@ -57,6 +60,8 @@ int kernel_init(void) {
     kernel_started_ms = now_ms();
     shutdown_requested = 0;
     memset(&stats, 0, sizeof(stats));
+    scheduler_init(&dispatch_scheduler);
+    next_dispatch_id = 1;
     return 0;
 }
 
@@ -75,6 +80,10 @@ int kernel_register_module(const char* name, KernelModule* mod) {
 
     int port = port_create(get_port_manager(), name);
     if (port < 0) return -1;
+    if (scheduler_register_capability(&dispatch_scheduler, name, mod->priority) != 0) {
+        port_destroy(get_port_manager(), port);
+        return -1;
+    }
 
     RegisteredModule* entry = &registered_modules[slot];
     strncpy(entry->name, name, sizeof(entry->name) - 1);
@@ -93,6 +102,7 @@ int kernel_unregister_module(const char* name) {
     if (!name) return -1;
     for (int i = 0; i < module_count; i++) {
         if (registered_modules[i].active && strcmp(registered_modules[i].name, name) == 0) {
+            if (scheduler_unregister_capability(&dispatch_scheduler, name) != 0) return -1;
             if (port_destroy(get_port_manager(), registered_modules[i].port) != 0) return -1;
             registered_modules[i].active = 0;
             printf("[Kernel] Unregistered module '%s'\n", name);
@@ -190,39 +200,94 @@ int kernel_wake_module(const char* module_name) {
     return 0;
 }
 
+static double message_urgency(MessageType type) {
+    switch (type) {
+        case MSG_ERROR:
+        case MSG_SHUTDOWN:  return 1.0;
+        case MSG_REQUEST:   return 0.85;
+        case MSG_TIMER:     return 0.65;
+        case MSG_NOTIFY:    return 0.55;
+        case MSG_BROADCAST: return 0.40;
+        case MSG_NONE:      return 0.30;
+        case MSG_RESPONSE:  return 0.25;
+        default:            return 0.20;
+    }
+}
+
+static RegisteredModule* registered_by_name(const char* name) {
+    if (!name) return NULL;
+    for (int i = 0; i < module_count; ++i)
+        if (registered_modules[i].active && strcmp(registered_modules[i].name, name) == 0)
+            return &registered_modules[i];
+    return NULL;
+}
+
+static void dispatch_module_mailbox(RegisteredModule* rm) {
+    if (!rm || !rm->active) return;
+    int mailbox_woken = 0;
+    int succeeded = 1;
+    long started = now_ms();
+    while (port_available(get_port_manager(), rm->port) > 0) {
+        Message msg;
+        if (port_receive(get_port_manager(), rm->port, &msg) != 0) continue;
+        mailbox_woken = 1;
+        if (msg.type != MSG_NONE && rm->module.handle_message) {
+            int result = rm->module.handle_message(&msg);
+            reactor_note_handler_result(rm->name, result);
+            if (result != 0) succeeded = 0;
+        }
+    }
+    if (mailbox_woken && rm->module.run_autonomous) {
+        rm->module.run_autonomous(rm->module.state);
+        stats.modules_woken++;
+    }
+    if (mailbox_woken) {
+        double runtime_ms = (double)(now_ms() - started);
+        scheduler_report_outcome(&dispatch_scheduler, rm->name, succeeded, runtime_ms);
+    }
+}
+
 int kernel_poll_once(long timeout_ms) {
     stats.total_wakeups++;
     long start_wait = now_ms();
 
-    for (int i = 0; i < module_count; i++) {
+    /* Convert ready mailboxes into schedulable work. Each module contributes
+     * at most one work item per arbitration pass; its FIFO remains the source
+     * of truth for message ordering. */
+    for (int i = 0; i < module_count; ++i) {
         RegisteredModule* rm = &registered_modules[i];
-        if (!rm->active) continue;
-        int mailbox_woken = 0;
-        while (port_available(get_port_manager(), rm->port) > 0) {
-            Message msg;
-            if (port_receive(get_port_manager(), rm->port, &msg) != 0) continue;
-            mailbox_woken = 1;
-            if (msg.type != MSG_NONE && rm->module.handle_message) {
-                int handler_result = rm->module.handle_message(&msg);
-                reactor_note_handler_result(rm->name, handler_result);
-            }
-        }
-        if (rm->module.run_autonomous && mailbox_woken) {
-            rm->module.run_autonomous(rm->module.state);
-            stats.modules_woken++;
+        if (!rm->active || port_available(get_port_manager(), rm->port) <= 0) continue;
+        Message first;
+        if (port_peek(get_port_manager(), rm->port, &first) != 0) continue;
+        SchedulerWork work = {0};
+        work.id = next_dispatch_id++;
+        if (work.id == 0) work.id = next_dispatch_id++;
+        strncpy(work.capability, rm->name, sizeof(work.capability) - 1);
+        work.priority = 0;
+        work.urgency = message_urgency(first.type);
+        work.importance = (first.type == MSG_ERROR || first.type == MSG_SHUTDOWN) ? 1.0 : 0.5;
+        work.novelty = 0.0;
+        work.estimated_cost_ms = 0.0;
+        work.enqueued_ms = (uint64_t)now_ms();
+        if (scheduler_submit_work(&dispatch_scheduler, &work) != 0) {
+            LOG(LOG_WARN, "scheduler rejected ready mailbox for '%s'", rm->name);
         }
     }
 
-    if (timeout_ms == 0) return 0;
+    SchedulerWork selected;
+    while (scheduler_next_work(&dispatch_scheduler, (uint64_t)now_ms(), &selected) == 1) {
+        RegisteredModule* rm = registered_by_name(selected.capability);
+        if (rm) dispatch_module_mailbox(rm);
+    }
 
-    /* A bounded wait observes shutdown flags set by signal handlers; this
-     * timeout never activates modules or schedules application work. */
+    if (timeout_ms == 0) return 0;
+    /* This bounded wait only observes signal-handler shutdown flags; a
+     * timeout never schedules application work. */
     long remaining = timeout_ms < 0 ? 250 : timeout_ms;
     if (timeout_ms > 0) {
         long elapsed = now_ms() - start_wait;
         remaining = (elapsed >= timeout_ms) ? 0 : timeout_ms - elapsed;
     }
-
     stats.idle_cycles++;
     return port_wait(get_port_manager(), -1, NULL, remaining);
 }
