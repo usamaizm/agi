@@ -2,11 +2,9 @@
  * main.c — entry point, modes, REPL, lifecycle.
  *
  * Modes: default (reactor loop), -i (interactive REPL), -a
- * (separate entry in agi.c with its own Cognition — does not
- * pass through the shutdown save). save_all_stores() is the
- * single persistence path, called by `save` and at shutdown,
- * followed by module_registry_cleanup_all(). See SYSTEM_MAP.md
- * and docs/PERSISTENCE.md.
+ * (separate entry in agi.c, sharing canonical Cognition state).
+ * state_manager.c coordinates startup load, explicit reload/save,
+ * and shutdown persistence across the bound application stores.
  */
 #include <stdio.h>
 #include <stdlib.h>
@@ -36,7 +34,7 @@
 #include "curiosity.h"
 #include "tests.h"
 #include "test.h"
-#include "persistence.h"
+#include "state_manager.h"
 #include "theory_of_mind.h"
 #include "long_term_memory.h"
 #include "module_registry.h"
@@ -50,27 +48,7 @@
 
 static volatile sig_atomic_t running = 1;
 static AGICore core;
-
-/* Save every wired store. Used by the interactive "save" command
- * and by save-on-exit at shutdown (issue #19). semantic_web saves
- * on mutation already; the kg_* graph save is tracked separately
- * (draft PR #34). Returns 0 when every store saved. */
-static int save_all_stores(void) {
-    int knowledge_result = knowledge_save(knowledge_module_state());
-    int memory_result = memory_save(memory_module_state(), NULL);
-    int wm_result = wm_save(working_memory_module_state(), NULL);
-    int episodic_result = episodic_save(episodic_memory_module_state(), NULL);
-    int counter_factual_result = counter_factual_save(counter_factual_module_state(), NULL);
-    int ltm_result = (ltm_save() == AGI_OK) ? 0 : -1;
-    if (knowledge_result == 0 && memory_result == 0 && wm_result == 0 &&
-        episodic_result == 0 && counter_factual_result == 0 && ltm_result == 0) {
-        return 0;
-    }
-    fprintf(stderr, "[AGI] Save incomplete (knowledge=%d memory=%d working=%d episodic=%d counterfactual=%d ltm=%d).\n",
-            knowledge_result, memory_result, wm_result, episodic_result,
-            counter_factual_result, ltm_result);
-    return -1;
-}
+static AGIState app_state;
 
 void sigint_handler(int sig) {
     (void)sig;
@@ -320,23 +298,26 @@ static void run_interactive(void) {
             }
 
             if (strcmp(io->input, "save") == 0) {
-                if (save_all_stores() == 0) {
-                    printf("[AGI] Cognitive state saved.\n");
+                StatePersistenceReport report;
+                if (state_manager_save(&app_state, &report) == 0) {
+                    printf("[AGI] Application state saved (stores=0x%02x).\n",
+                           (unsigned int)report.saved_mask);
+                } else {
+                    fprintf(stderr, "[AGI] Save incomplete (failed stores=0x%02x).\n",
+                            (unsigned int)report.failed_mask);
                 }
                 continue;
             }
 
             if (strcmp(io->input, "load") == 0) {
-                int knowledge_result = knowledge_load(knowledge_module_state());
-                int memory_result = memory_load(memory_module_state(), NULL);
-                int wm_result = wm_load(working_memory_module_state(), NULL);
-                int episodic_result = episodic_load(episodic_memory_module_state(), NULL);
-                int counter_factual_result = counter_factual_load(counter_factual_module_state(), NULL);
-                if (knowledge_result == 0 && memory_result == 0 && wm_result == 0 && episodic_result == 0 && counter_factual_result == 0) {
-                    printf("[AGI] Cognitive state loaded.\n");
+                StatePersistenceReport report;
+                if (state_manager_reload(&app_state, &report) == 0) {
+                    printf("[AGI] Application state loaded (stores=0x%02x, missing=0x%02x).\n",
+                           (unsigned int)report.loaded_mask,
+                           (unsigned int)report.missing_mask);
                 } else {
-                    fprintf(stderr, "[AGI] Load incomplete (knowledge=%d memory=%d working=%d episodic=%d counterfactual=%d).\n",
-                            knowledge_result, memory_result, wm_result, episodic_result, counter_factual_result);
+                    fprintf(stderr, "[AGI] Load incomplete (failed stores=0x%02x).\n",
+                            (unsigned int)report.failed_mask);
                 }
                 continue;
             }
@@ -467,15 +448,18 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    (void)memory_load(memory_module_state(), NULL);
-    (void)wm_load(working_memory_module_state(), NULL);
-    (void)episodic_load(episodic_memory_module_state(), NULL);
-    (void)counter_factual_load(counter_factual_module_state(), NULL);
+    if (state_manager_bind(&app_state) != 0) {
+        fprintf(stderr, "[Main] Could not bind canonical application state.\n");
+        return 1;
+    }
+    StatePersistenceReport startup_report;
+    if (state_manager_load(&app_state, &startup_report) != 0) {
+        fprintf(stderr, "[Main] Persisted store validation failed (0x%02x).\n",
+                (unsigned int)startup_report.failed_mask);
+    }
 
     core_init(&core);
     printf("[Core] Beliefs, drives, goals\n");
-    
-    cognition_init(cognition_module_state());
     printf("[Cognition] perceiving, learning, reasoning, planning\n");
 
     srand((unsigned)time(NULL));
@@ -487,7 +471,13 @@ int main(int argc, char* argv[]) {
 
     if (agi_mode) {
         extern int agi_entry_point(int, char**);
-        return agi_entry_point(argc - 1, argv + 1);
+        int result = agi_entry_point(argc - 1, argv + 1);
+        StatePersistenceReport shutdown_report;
+        if (state_manager_save(&app_state, &shutdown_report) != 0) {
+            fprintf(stderr, "[Main] Shutdown save incomplete (0x%02x).\n",
+                    (unsigned int)shutdown_report.failed_mask);
+        }
+        return result;
     } else if (interactive) {
         run_interactive();
     } else {
@@ -505,8 +495,12 @@ int main(int argc, char* argv[]) {
     /* Save-on-exit + registry-wide cleanup (issue #19). Note: -a
      * mode returns through agi_entry_point above and does not pass
      * through here. */
-    if (save_all_stores() == 0) {
-        printf("[Kernel] State saved.\n");
+    StatePersistenceReport shutdown_report;
+    if (state_manager_save(&app_state, &shutdown_report) == 0) {
+        printf("[Kernel] Application state saved.\n");
+    } else {
+        fprintf(stderr, "[Kernel] Shutdown save incomplete (0x%02x).\n",
+                (unsigned int)shutdown_report.failed_mask);
     }
     printf("[Kernel] Cleaned up %d modules.\n", module_registry_cleanup_all());
     printf("[Kernel] Done.\n");

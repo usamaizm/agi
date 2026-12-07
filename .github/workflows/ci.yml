@@ -29,7 +29,9 @@ jobs:
           grep -F '0 failed' <<< "$first"
           grep -F 'Kernel Stats:' <<< "$first"
           grep -F 'Language model provider: none' <<< "$first"
-          grep -F 'Cognitive state saved.' <<< "$first"
+          grep -F 'Application state saved' <<< "$first"
+          test -s semantic_web.dat
+          test -s ltm.dat
           second="$(printf 'memory\nsky\nquit\n' | ./agi -i)"
           printf '%s\n' "$second"
           grep -F 'water causes fire' <<< "$second"
