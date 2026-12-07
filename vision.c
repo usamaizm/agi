@@ -1,27 +1,16 @@
 #include "vision.h"
-#include <stdio.h>
 #include <string.h>
-#include <stdlib.h>
 
 void vision_init(void* state) {
     VisionState* v = (VisionState*)state;
-    v->object_count = 0;
-    v->brightness = 128;
-    v->color_count = 0;
-    v->motion_detected = 0;
-    v->frame_delta = 0;
+    if (!v) return;
+    memset(v, 0, sizeof(*v));
+    v->brightness = VISION_ERR_UNSUPPORTED;
 }
 
 void vision_run(void* state) {
-    VisionState* v = (VisionState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ctx) return;
-
-    v->brightness = 100 + (rand() % 100);
-
-    if ((rand() % 100) < 8) {
-        emit_action(ctx, 1, 0.2f, 7);
-    }
+    /* No camera/frame acquisition backend is implemented. */
+    (void)state;
 }
 
 void vision_cleanup(void* state) {
@@ -45,14 +34,12 @@ void vision_detect_color(VisionState* vision, int rgb) {
 }
 
 int vision_get_brightness(VisionState* vision) {
-    return vision ? vision->brightness : 0;
+    return vision ? vision->brightness : VISION_ERR_UNSUPPORTED;
 }
 
 int vision_detect_motion(VisionState* vision) {
-    if (!vision) return 0;
-    vision->frame_delta = (rand() % 100) - 50;
-    vision->motion_detected = vision->frame_delta > 20 ? 1 : 0;
-    return vision->motion_detected;
+    if (!vision) return VISION_ERR_UNSUPPORTED;
+    return VISION_ERR_UNSUPPORTED;
 }
 
 static VisionState state = {0};
