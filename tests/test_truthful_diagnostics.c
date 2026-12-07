@@ -1,6 +1,8 @@
 #include "vitals.h"
 #include "telemetry.h"
 #include "audit.h"
+#include "ports.h"
+#include "ipc.h"
 
 #include <assert.h>
 #include <math.h>
@@ -37,6 +39,22 @@ int main(void) {
     assert(audit_count(&audit) == 1);
     assert(audit_latest(&audit) != NULL);
     assert(audit_latest(&audit)->id == 1);
+
+    PortsState ports;
+    ports_init(&ports);
+    assert(ports.port_count > 0);
+    ports_run(&ports);
+    for (int i = 0; i < ports.port_count; i++) {
+        assert(ports.ports[i].message_count == 0);
+    }
+
+    IPCState ipc;
+    ipc_init(&ipc);
+    assert(ipc.channel_count > 0);
+    ipc_run(&ipc);
+    for (int i = 0; i < ipc.channel_count; i++) {
+        assert(ipc.channels[i].message_count == 0);
+    }
 
     puts("truthful diagnostics tests passed");
     return 0;
