@@ -66,3 +66,12 @@ jobs:
             -o /tmp/test_message_path -lm -pthread
       - name: Verify working-memory to episodic-memory delivery
         run: /tmp/test_message_path
+      - name: Run focused message-path test with address and undefined-behavior sanitizers
+        run: |
+          cc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -O1 -g \
+            -fsanitize=address,undefined -fno-omit-frame-pointer -I. \
+            tests/test_message_path.c kernel.c reactor.c logging.c timer.c clock.c \
+            module.c context.c port.c sensors.c sense.c working_memory.c \
+            router.c event_bus.c episodic_memory.c accumulators.c \
+            -o /tmp/test_message_path_san -lm -pthread -fsanitize=address,undefined
+          /tmp/test_message_path_san
