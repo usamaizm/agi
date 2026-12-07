@@ -1,5 +1,15 @@
 # Cognition upgrade design — a thinking system for agi
 
+> **Implementation update (2026-12-07):** The C0.2 observation lifecycle and
+> C0.3 shared-instance changes are now implemented: `-i`, `-a`, and
+> `think.c` use the canonical cognition singleton, and a cycle consumes a
+> pending observation rather than re-perceiving stale text. Cognition
+> snapshots are included in the application state manager. This change also
+> fixes the C0.1 episodic-recall contract so similarity recall returns stable
+> episode IDs rather than array positions. The detailed baseline in §1 is a
+> historical diagnosis from 2026-12-05, not a description of the current tree.
+> The broader target architecture and its remaining work are still proposals.
+
 > **Status (2026-12-06): partially implemented in the cognitive-core-foundations branch.**
 > Grounded in the pre-rename tree (read `kernel.c` for
 > `microkernel.c`). The substrate it composes with now exists
