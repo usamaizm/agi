@@ -78,6 +78,7 @@ int main(void) {
     assert(timer_set(50, timer_port, "deadline", sizeof("deadline")) > 0);
     long t0 = clock_now_ms();
     reactor_loop_n(1);
+    assert(kernel_poll_once(0) == 0); /* deliver the timer event queued at the deadline */
     long elapsed = clock_now_ms() - t0;
     assert(handled == 2);
     assert(elapsed >= 30);
