@@ -3,6 +3,8 @@
 
 #include "module.h"
 
+/* Unavailable measurements are NAN; health scoring ignores unknown fields. */
+
 #define MAX_HEALTH_CHECKS 8
 
 typedef struct {
