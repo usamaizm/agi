@@ -3,6 +3,7 @@
 
 #include "module.h"
 
+#define HTTP_ERR_UNSUPPORTED (-2) /* No HTTP transport is implemented. */
 #define HTTP_MAX_HEADERS 32
 #define HTTP_MAX_BODY 4096
 #define HTTP_MAX_URL 512
@@ -42,6 +43,7 @@ void http_init(void* state);
 void http_run(void* state);
 void http_cleanup(void* state);
 
+/* Returns HTTP_ERR_UNSUPPORTED until a real, optional transport is supplied. */
 int http_request(HTTPState* h, const char* url, HTTPMethod method, const char* body);
 int http_get(HTTPState* h, const char* url);
 int http_post(HTTPState* h, const char* url, const char* body);
