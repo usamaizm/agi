@@ -19,6 +19,7 @@ void speech_init(void* state);
 void speech_run(void* state);
 void speech_cleanup(void* state);
 
+/* Stores text for a caller; no audio synthesis or device output is provided. */
 void speech_say(SpeechState* s, const char* text);
 void speech_set_pitch(SpeechState* s, float pitch);
 void speech_set_rate(SpeechState* s, float rate);
