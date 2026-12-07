@@ -1,97 +1,130 @@
-# SUGGESTIONS — register
+# Engineering and Research Suggestions
 
-A place for any contributor (maintainer or agent) to record
-suggestions for this repository. Per the 2026-12-05 takeover
-mandate, Muse drives the program and other agents add
-suggestions to Muse's work — this file is where they land so
-they are not lost in chat.
+This is a curated proposal list for improving the AGI repository. It is not a list of implemented features, a commitment to a delivery date, or a substitute for the issue tracker and [engineering roadmap](ROADMAP.md).
 
-Format: one entry per suggestion — date, author (as given,
-never guessed), the suggestion, and a status
-(`open` / `accepted` / `done` / `declined` / `needs-decision`).
-When a suggestion becomes work, link its issue/PR and update
-the status; do not delete entries (the record of what was
-suggested and what happened to it is the point).
+Before starting an item, check the current default branch, open pull requests, issues, and CI. Work may already be underway. Convert an accepted suggestion into a scoped issue or PR and update this document when its status changes.
 
----
+## Prioritization
 
-## Open suggestions
+- **P0 — correctness and safety:** silent failures, data loss, unsafe boundaries, broken builds, or misleading capability claims.
+- **P1 — integration and reliability:** incomplete lifecycle wiring, missing contract tests, persistence, observability, and reproducibility.
+- **P2 — capability research:** new reasoning, memory, language, planning, or learning mechanisms that can be evaluated independently.
+- **P3 — exploration:** speculative ideas that need literature review or a small feasibility experiment before engineering commitment.
 
-### 2026-12-06 — Muse — Neutralize fabricated diagnostics before wiring consumers
+Priority describes risk and sequencing, not certainty or importance to the long-term vision.
 
-`vitals.c:51` invents cpu_load, `telemetry.c` increments random
-counters, `audit.c` emits random rewards, `ports.c`/`ipc.c`
-randomly poke other modules' state (legacy/dummy pass F1–F3,
-F5). Stop the fabrication (return "unmeasured" / do nothing)
-ahead of any flesh-out that might consume these signals.
-Status: `open` — PROJECT_ASSESSMENT Lane F, first in sequence.
+## P0 — correctness and safety
 
-### 2026-12-06 — Muse — Decide what reward is for, then sweep reward theater
+### 1. Close module registration and initialization gaps
 
-81 files add reward in run paths for merely existing; the
-buffer has 0 readers. Policy first (CONCEPTS NS-6, Usama's
-call), then a sweep; build no reward consumers until decided.
-Status: `needs-decision`.
+- Verify every X-macro module has a matching port definition, source-manifest entry, state lookup, and initializer dispatch.
+- Test that registered modules receive non-null state and that initialization failures are reported.
+- Prefer generating repetitive registry mappings from one canonical manifest rather than maintaining several independent lists.
+- Add a CI check that detects drift between the manifest, registry, and implementation.
 
-### 2026-12-06 — Muse — Wire safety_check or stop displaying it
+**Acceptance evidence:** a clean build, registry contract tests, and a runtime smoke test proving the selected modules initialize and can be safely stopped.
 
-Safety/ethics gates have zero callers while the CLI can display
-protections as active. Either wire `safety_check` into at
-least the display path or remove the display. Status: `open`.
+### 2. Make capability claims evidence-based
 
-### 2026-12-06 — Muse — Bench harness before any capability claim
+- Keep prototype, experimental, and supported capability labels distinct.
+- Require tests and measurable behavior before marking a module supported.
+- Ensure diagnostics report measured values rather than placeholders or fabricated metrics.
+- Document provider configuration and make the no-provider behavior explicit.
 
-The self-improvement loop cannot close without a bench
-(task families, trials-to-criterion, sign-off rule — CONCEPTS
-CU-11). Experiments/evaluator wiring and codegen stage 2
-depend on it. Status: `open` — PROJECT_ASSESSMENT Lane C;
-sign-off authority is Usama's call.
+**Acceptance evidence:** documented capability contracts, tests for advertised behavior, and an evaluation record with limitations.
 
-### 2026-12-06 — Muse — Per-module maturity tracking
+### 3. Define safety boundaries for external actions and self-modification
 
-MODULES.md is inventory, not maturity. ROADMAP Stage 2 wants
-discovered/validated/initialized/active/degraded states per
-module. The generated index is the natural place to add a
-maturity column once the contract (docs/MODULE_CONTRACT.md)
-is enforced. Status: `open`.
+- Document a threat model for file, network, process, and external-service access.
+- Keep experimental code out of the trusted runtime by default.
+- Require human approval for permission changes and promotion of generated code.
+- Preserve audit records and provide a tested rollback path.
 
-### 2026-12-06 — Muse — Windows runtime tests
+**Acceptance evidence:** threat model, permission tests, isolation tests, approval workflow, and rollback tests.
 
-Windows CI builds but runs no tests; several behaviors
-(rss sensor precision 0, QPC clock path) are unverified there.
-Status: `open`.
+## P1 — integration and reliability
 
-### 2026-12-06 — Muse — Full header-comment pass
+### 4. Establish one authoritative module manifest
 
-Standard defined in AGENTS.md; 24/286 modules covered (core
-done). Batch the remaining ~260 when touching files, or as a
-dedicated sweep. Status: `open` — issue #18.
+Record module identity, version, dependencies, maturity, capabilities, permissions, resource limits, and lifecycle requirements in a versioned manifest. Validate it in CI and use it to generate or verify registry/build metadata.
 
-### 2026-12-06 — Muse — Placeholder module dispositions
+### 5. Define a real runtime message contract
 
-`x.c`, `x_y.c`, `x_y_z.c`, `x_y_z_t.c` (coordinate-named
-counters) and `learning_bridge.c` (13-line forwarder, zero
-callers) need a purpose statement or a dead-weight
-disposition. Status: `needs-decision` (Usama).
+Specify message envelopes, sender/recipient identity, correlation IDs, timeouts, queue limits, error propagation, and ownership rules. Add a small production path with real senders and handlers before migrating more modules.
 
-### 2026-12-06 — Muse — cognitive_tests.c / test_main.c
+### 6. Consolidate knowledge and memory interfaces incrementally
 
-Compiled into the binary, never run by `make test`. Wire into
-the test suite or remove from the binary manifest.
-Status: `needs-decision` (Usama).
+Inventory existing stores and their owners. Define explicit read/write interfaces, provenance, timestamps, confidence semantics, and migration rules. Avoid a risky all-at-once rewrite; migrate one use case at a time with compatibility tests.
 
-## Done / superseded
+### 7. Make persistence versioned and recoverable
 
-### 2026-12-05 — PR #2 review — runtime criticals
+Use explicit schemas, bounded parsing, atomic writes, corruption detection, and migration tests. Define which stores are authoritative and which are derived caches. Test restart behavior and partial-write recovery.
 
-Module-cap silent drops, port locking, shutdown semantics,
-poll timeout — addressed across PR #2's merge and the
-2026-12-06 emergent run (capacity assert + generated chains,
-per-port locking, shutdown flag, reactor loop). Status: `done`.
+### 8. Improve diagnostics and lifecycle observability
 
-### 2026-12-05 — Connectivity review — 11 prioritized steps
+Expose registered, initialized, active, degraded, stopped, and failed states. Report stable error codes and resource usage from real measurements. Ensure diagnostics are read-only and do not mutate module state.
 
-Steps 1–5 (initializers, generated registry, first message
-path, router in send path, reactor loop) landed as emergent-run
-stages 1–5. Remaining steps map to issues #14/#18/#19 and
-PROJECT_ASSESSMENT lanes. Status: `done` (partial — see lanes).
+### 9. Strengthen end-to-end tests
+
+Add deterministic tests for supported workflows, malformed inputs, resource exhaustion, repeated initialization, cleanup, persistence across restart, and failure recovery. Keep unit tests and integration tests distinct so their coverage is clear.
+
+## P2 — capability research
+
+### 10. Build an evaluation suite before adding cognitive complexity
+
+Choose narrow tasks with explicit success criteria and held-out cases. Establish baselines and measure accuracy, calibration, latency, memory use, and failure modes where relevant. Preserve failed and inconclusive experiments.
+
+### 11. Add provenance-aware knowledge operations
+
+Represent where a fact came from, when it was observed, whether it was asserted or inferred, and what evidence supports it. Make contradictions visible rather than silently overwriting one claim with another.
+
+### 12. Evaluate memory retrieval and consolidation
+
+Compare bounded retrieval strategies on reproducible tasks. Measure relevance, interference, forgetting, retrieval latency, and persistence behavior. Do not describe deterministic storage or exact-match teaching as general learning.
+
+### 13. Integrate optional model providers behind tested adapters
+
+Keep model providers replaceable. Specify timeouts, cancellation, input/output limits, error handling, privacy expectations, and deterministic fallback behavior. No provider should be assumed available unless configured.
+
+### 14. Explore planning and metacognition as testable components
+
+Start with bounded planning tasks and explicit state/action interfaces. Measure plan validity, completion, recovery from errors, and resource use. Treat introspective reports as outputs to validate, not privileged evidence of internal capability.
+
+## P3 — exploratory research
+
+Potential research questions include:
+
+- Which symmetry or invariance principles produce measurable benefits for representation or generalization?
+- When do hierarchical, graph, or multi-scale representations outperform simpler baselines?
+- Which neuroscience-inspired mechanisms can be translated into falsifiable computational models?
+- How should independent agents preserve disagreement while combining evidence?
+- Which causal, probabilistic, or analogical reasoning tasks can be implemented with clear benchmarks?
+
+Each exploration should begin with a research question, definitions, related work, a falsifiable hypothesis, a baseline, and a stopping criterion. Avoid treating a metaphor or cross-disciplinary resemblance as a demonstrated mechanism.
+
+## Proposal template
+
+Use this when adding a new suggestion:
+
+```markdown
+### [Short, testable title]
+
+- **Priority:** P0 / P1 / P2 / P3
+- **Status:** proposed / accepted / in progress / blocked / completed / rejected
+- **Problem:** What observed limitation does this address?
+- **Proposal:** What is the smallest useful change or experiment?
+- **Alternatives:** What else could solve the problem?
+- **Risks and dependencies:** What could break or be required?
+- **Acceptance evidence:** What tests, measurements, or review establish success?
+- **Tracking:** Link the issue, PR, experiment, or decision record.
+```
+
+## Relationship to existing planning documents
+
+- [ROADMAP.md](ROADMAP.md) owns staged milestones and release criteria.
+- [AGI_FIX_SUGGESTIONS.md](AGI_FIX_SUGGESTIONS.md) is a legacy suggestion list; use this file for new, prioritized proposals and avoid duplicating stale entries.
+- [EVALUATION.md](EVALUATION.md) defines evidence and capability boundaries.
+- [DISCUSSION.md](DISCUSSION.md) describes how proposals are challenged and decisions recorded.
+- [CHAT.md](CHAT.md) describes how conversational work is summarized and handed off.
+
+A suggestion becomes project work only after it is scoped, tracked, reviewed, and supported by evidence.

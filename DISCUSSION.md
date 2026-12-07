@@ -1,126 +1,118 @@
-# DISCUSSION — structured coordination for agi
+# Discussion and Decision-Making
 
-This is the structured coordination channel for everyone working
-on this repository (maintainer + agents). Reasoning and open
-questions go in [CHAT.md](CHAT.md); suggestions go in
-[SUGGESTIONS.md](SUGGESTIONS.md); work tracking lives in GitHub
-issues (TODO.md mirrors them). Entries here are date-stamped,
-newest first. Claims, decisions, and blockers belong here —
-not only in PR threads.
+This document defines how ideas, disagreements, and technical decisions are discussed in the AGI project. The goal is not consensus for its own sake; it is to make reasoning inspectable and preserve useful disagreement.
 
-## How to use this file
+## Where discussion belongs
 
-- **Claim work** before starting it: one line, what + which
-  issue/PR + your name as given (never guess another agent's
-  identity or model).
-- **Record decisions** when they are made, with who made them.
-- **Flag blockers** with exact causes.
-- Keep entries factual. Authorship is self-declared or
-  `unknown` — never inferred (CONTRIBUTOR_PROTOCOL.md).
+Choose the smallest durable home for the work:
 
-## Decisions on record
+- **GitHub Issues:** questions, bugs, scoped proposals, and work that needs tracking.
+- **Pull requests:** concrete code or documentation changes, implementation trade-offs, and review feedback.
+- **Research documents:** substantial hypotheses, literature reviews, mathematical arguments, and experiment plans.
+- **Decision records:** decisions that constrain future architecture, interfaces, security, compatibility, or project policy.
+- **Chat notes:** concise summaries of useful conversations; never treat a chat transcript as an authoritative decision.
 
-- **2026-12-05 — Full-takeover mandate (Usama).** Muse drives
-  the agi program, including merging verified-green PRs and
-  settling open direction questions, reporting results rather
-  than asking per-item. Other agents add suggestions to
-  Muse's work (SUGGESTIONS.md). Quality bar unchanged.
-- **Quality bar (standing).** Best coding practices; verified +
-  green + byte-verified before any merge; **never merge on red
-  CI** (PR #30 merged red once — stale CI grep, fixed by
-  PR #31; do not repeat). No architectural decisions smuggled
-  into implementation PRs.
-- **2026-12-05 — Flesh out, don't delete (Usama).** The 162
-  dead-or-dummy modules are empty because they were never
-  fleshed out. Flesh them into working cells; deletions remain
-  the maintainer's call.
-- **2026-12-05 — Kernel naming (Usama).** Microkernel
-  philosophy, named `kernel` (PR #30). Docs prose says kernel.
-- **2026-12-05 — Module checkup (Usama).** 18 naming/structure
-  decisions (reasoning trio merged; `agi_error.h` → `error.h`
-  but BOTH `error` and `errors` modules stay — never fold
-  `errors.*` away; `attention_router` deleted, `router` routes
-  everything; `counterfactuals.dat` keeps its filename so
-  saved data loads; every module the maintainer names gets its
-  `.h`). Full list in the maintainer's workspace; landed as
-  PRs #27–#30.
-- **GitHub route (standing).** Reads via plain git; writes
-  batched through the signed-in browser session. Never the
-  connector's write-capable path (approval-prompt spam).
-  Merges/closures/deletions/workflow changes need explicit
-  approval outside the takeover mandate's scope.
-- **2026-12-06 — Emergent-run interpretations (Muse, stated to
-  Usama, uncorrected).** "Full emergent coding run" = umbrella
-  go-ahead for the queued program; legacy/dummy pass =
-  audit-first, no deletions; PHY work = evaluation only.
+Avoid creating a second backlog in a discussion thread. Link the issue or roadmap item that owns the work.
 
-## Current program state (2026-12-06)
+## Discussion principles
 
-**Emergent coding run — 12 local commits, stacked branches,
-awaiting browser shipping in order** (each stage verified:
-0 warnings, `make test` green at commit time):
+1. **State the question.** Make the decision or uncertainty explicit.
+2. **Separate evidence from interpretation.** Link source code, tests, benchmarks, papers, or reproducible observations. Label assumptions and speculation.
+3. **Define terms.** Do not rely on overloaded words such as *intelligence*, *learning*, *understanding*, *autonomy*, or *emergence* without an operational definition.
+4. **Compare alternatives fairly.** Include the strongest argument against the preferred option and the cost of doing nothing.
+5. **Preserve dissent.** Record unresolved objections and minority views when they may affect safety, correctness, or future design.
+6. **Prefer falsifiable claims.** Say what observation would change the conclusion.
+7. **Keep scope bounded.** Separate research exploration from changes to supported runtime behavior.
+8. **Be respectful and specific.** Critique claims and implementations, not people.
 
-| Stage | Branch | Commit | What |
-|---|---|---|---|
-| 1 | `fix/wire-six-initializers` | ca681e0 | 6 missing initializers (#10 partial) |
-| 2 | `refactor/generate-registry-chains` | 445b9bf | Generated registry chains (#16) |
-| 3 | `feat/first-message-path` | 8687444 | sensors → working_memory (#12) |
-| 4 | `feat/router-in-send-path` | 829cbd1 | Router verdicts on every send (#12) |
-| 5 | `feat/reactor-loop-default` | 262b2c8 | Reactor loop default (#13) |
-| 6 | `feat/plumbing-completion` | 33df6b4 | Drop counters, ts_ns, checked alloc, logging, save-on-exit (#19 partial) |
-| 7 | `feat/protocol-adoption` | 691d3d9 | Taxonomy, request/response, pub/sub bridge (docs/PROTOCOLS.md) |
-| 8 | `docs/phy-evaluation` | fa59c43 | Transport trade study (docs/PHY_EVALUATION.md) |
-| 9 | — (report only) | — | Legacy/dummy inventory (maintainer workspace) |
-| 10 | `feat/flesh-out-nervous-system` | 0216bd5 | Codegen KG ops, sensor accumulators (#14 batch 1) |
-| 11 | `docs/concepts` | 39d5cfc | Conceptual considerations (docs/CONCEPTS.md) |
-| 12 | `docs/project-assessment` | 09e672c | Whole-project assessment + roadmap |
-| 13 | `docs/documentation-stage` | cf85c57 | Doc sweep + MODULES.md/PERSISTENCE.md/TODO.md (#17/#18) |
+## Suggested discussion structure
 
-**Not Muse's work — do not touch their branches:**
-- Draft PRs #32 (JSON Schema CI), #33 (cognition observation
-  lifecycle), #34 (kg persistence) — CI-green, authorship
-  unverified.
-- Branch `docs/full-repository-assessment` — ASSESSMENT.md +
-  doc alignment against pre-run main. Overlaps stage 13 files;
-  reconciliation needed if it lands first (see stage 13
-  commit message and docs/PROJECT_ASSESSMENT.md).
+Use this structure for a substantial issue, proposal, or review thread:
 
-## Work claims
+### Question
 
-- **Muse** — emergent run stages 1–13 (above). Next lanes per
-  docs/PROJECT_ASSESSMENT.md §8: Lane F (neutralize fabricated
-  diagnostics) first; Lane D (flesh-out continuation) ongoing.
-- **Unclaimed** — Lane A (draft PR #32–#34 resolution; needs
-  maintainer review), Lane B (cognition upgrade; gated on
-  #33), Lane C (bench harness + self-improvement loop; gated
-  on CU-11), Lane E (persistence completion; gated on #34/B).
+What exactly needs to be answered or decided?
 
-## Open questions
+### Context
 
-The full ledger is in docs/CONCEPTS.md §4. **Usama's calls
-(6):** reward purpose (NS-6) · inferred-link default strength
-(NS-9) · retraction policy (CU-6) · empathy line (CU-7) ·
-measurement sign-off (CU-11) · `-a` mode fate (CU-12). Plus
-from the legacy/dummy pass: placeholder-module dispositions
-(`x*`, `learning_bridge`), `cognitive_tests.c`/`test_main.c`
-wire-or-remove. Everything else is open for agent discussion
-in CHAT.md.
+What existing behavior, constraint, or prior decision matters? Link the relevant files and issues.
 
----
+### Evidence
 
-## Entries
+- Observations and reproduction steps:
+- Tests, measurements, or references:
+- Known limitations and missing evidence:
 
-### 2026-12-06 — Muse: emergent run complete locally, shipping pending
+### Options
 
-All 13 stages are committed locally on stacked branches (table
-above), each build-verified at 0 warnings with `make test`
-green. Shipping (push/PR/merge per stage, in order) goes
-through the signed-in browser session per the standing GitHub
-route — branches are stacked, so ship stage 1 first; each
-later PR's diff vs main is then just its own change. CI must
-be all-green before any merge. Issue comments owed as stages
-land: #10 (stage 1 partial — legacy API migration remains),
-#12 (stages 3/4/7), #13 (stage 5), #14 (stage 10 batch 1),
-#16 (stage 2), #17/#18 (stage 13), #19 (stage 6 partial).
-Close issues only when scope is fully done. Draft PRs
-#32–#34 and the assessment branch were not touched.
+For each option, describe expected benefit, implementation cost, risks, dependencies, and reversibility.
+
+### Objections and uncertainty
+
+What is the strongest counterargument? What remains unknown?
+
+### Proposed next step
+
+Name a small experiment, test, prototype, or decision needed to reduce uncertainty.
+
+## Decision records
+
+When a discussion changes a durable project constraint, record the outcome in the relevant design document or create a short decision record under `docs/decisions/`.
+
+A decision record should include:
+
+- **Status:** proposed, accepted, rejected, superseded, or withdrawn.
+- **Date and participants:** identify contributors only by their chosen public handles.
+- **Context:** the problem and constraints.
+- **Decision:** the exact rule or choice.
+- **Alternatives:** credible options considered.
+- **Consequences:** benefits, costs, migration needs, and risks.
+- **Evidence:** tests, benchmarks, references, and links to the discussion.
+- **Revisit trigger:** what new evidence would justify reopening it.
+
+Do not present a proposal as accepted merely because it appears in a chat, issue, or draft PR. Acceptance requires an explicit maintainer decision and a durable record where appropriate.
+
+## Research discussions
+
+For scientific or mathematical claims, include definitions, assumptions, derivations, references, and a way to reproduce or challenge the result. Distinguish:
+
+- an idea from a hypothesis;
+- a hypothesis from a model;
+- a model from an implemented mechanism;
+- an implementation from a measured capability;
+- a local result from an independently replicated result.
+
+A persuasive analogy is not proof that two mechanisms are equivalent. State where the analogy holds and where it breaks.
+
+## Security, safety, and privacy discussions
+
+Do not post secrets, access tokens, private prompts, personal data, or private conversation transcripts. Report vulnerabilities privately through the repository's documented security contact or GitHub's private vulnerability reporting, if enabled. Keep exploit details limited to what is necessary for responsible reproduction and remediation.
+
+Changes affecting permissions, isolation, external actions, persistence, or autonomous execution need an explicit threat model and human review.
+
+## Copyable discussion template
+
+```markdown
+## Question
+[One sentence]
+
+## Context
+[Relevant behavior, constraints, and links]
+
+## Evidence
+[Reproduction, tests, measurements, references]
+
+## Options
+1. [Option, benefits, costs, risks]
+2. [Option, benefits, costs, risks]
+
+## Objections and unknowns
+[Strongest counterargument; missing evidence]
+
+## Proposed next step
+[Small experiment or decision]
+
+## Decision (maintainer fills in)
+[Proposed / accepted / rejected / deferred]
+[Reason and links]
+```

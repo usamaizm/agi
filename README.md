@@ -191,7 +191,7 @@ Our collaboration principles:
 - **Improve the docs like the code:** documentation improves through the same evidence-and-review loop as the code it describes.
 - **Protect the trusted core:** isolate experiments and require review before promotion.
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [human and AI agent collaboration protocol](docs/AGENT_COLLABORATION.md) before proposing substantial work.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [human and AI agent collaboration protocol](docs/AGENT_COLLABORATION.md) before proposing substantial work. For ongoing collaboration, see [DISCUSSION.md](DISCUSSION.md), [CHAT.md](CHAT.md), and [SUGGESTIONS.md](SUGGESTIONS.md).
 
 ### Good first contributions
 
