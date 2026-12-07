@@ -59,16 +59,46 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
 
     report_reset(report);
     uint32_t failures = 0;
-    if (report) report->loaded_mask |= STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB;
+
+    /* Knowledge is reloaded here so its parse result reaches the caller.
+     * The module initializer may already have attempted the same load. */
+    int knowledge_status = state_file_status("knowledge.dat");
+    if (knowledge_status == 0) {
+        if (report) report->missing_mask |= STATE_STORE_KNOWLEDGE;
+    } else if (knowledge_status < 0 || knowledge_load(state->knowledge) != 0) {
+        failures |= STATE_STORE_KNOWLEDGE;
+        if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
+    } else if (report) {
+        report->loaded_mask |= STATE_STORE_KNOWLEDGE;
+    }
+
+    /* semantic_web is initialized by init.c before the state manager runs.
+     * Its loader currently has no strict parse-status contract, so report
+     * file presence here without claiming schema validation. */
+    int semantic_status = state_file_status("semantic_web.dat");
+    if (semantic_status == 0) {
+        if (report) report->missing_mask |= STATE_STORE_SEMANTIC_WEB;
+    } else if (semantic_status < 0) {
+        failures |= STATE_STORE_SEMANTIC_WEB;
+        if (report) report->failed_mask |= STATE_STORE_SEMANTIC_WEB;
+    } else if (report) {
+        report->loaded_mask |= STATE_STORE_SEMANTIC_WEB;
+    }
+
+    /* Initialize LTM even on first run so later saves can create ltm.dat,
+     * but distinguish an empty first-run store from a file actually loaded. */
+    int ltm_file_status = state_file_status("ltm.dat");
     if (!ltm_init_attempted) {
         ltm_init_status = ltm_init();
         ltm_init_attempted = 1;
     }
-    if (ltm_init_status == AGI_OK) {
-        if (report) report->loaded_mask |= STATE_STORE_LTM;
-    } else {
+    if (ltm_init_status != AGI_OK || ltm_file_status < 0) {
         failures |= STATE_STORE_LTM;
         if (report) report->failed_mask |= STATE_STORE_LTM;
+    } else if (ltm_file_status == 0) {
+        if (report) report->missing_mask |= STATE_STORE_LTM;
+    } else if (report) {
+        report->loaded_mask |= STATE_STORE_LTM;
     }
     int graph_status = knowledge_graph_load_status();
     if (graph_status > 0) {
@@ -123,21 +153,6 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
 int state_manager_reload(AGIState *state, StatePersistenceReport *report) {
     if (!state || !state->knowledge) return -1;
     int result = state_manager_load(state, report);
-    int status = state_file_status("knowledge.dat");
-    if (status > 0) {
-        if (knowledge_load(state->knowledge) == 0) {
-            if (report) {
-                report->loaded_mask |= STATE_STORE_KNOWLEDGE;
-                report->missing_mask &= ~STATE_STORE_KNOWLEDGE;
-            }
-        } else {
-            if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
-            result = -1;
-        }
-    } else if (status < 0) {
-        if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
-        result = -1;
-    }
     if (knowledge_graph_reload() == 0) {
         int graph_status = knowledge_graph_load_status();
         if (report) {
