@@ -69,4 +69,4 @@ A module should graduate from experimental to supported only after contract test
 
 ## Next priorities
 
-See [ROADMAP.md](ROADMAP.md) and the sequenced lanes in [docs/PROJECT_ASSESSMENT.md](docs/PROJECT_ASSESSMENT.md) (neutralize fabricated diagnostics first; then draft-PR resolution, one-brain cognition upgrade, self-improvement loop closure via a bench harness). The design for safe experimentation and promotion is in [SELF_IMPROVEMENT.md](SELF_IMPROVEMENT.md).
+See [ROADMAP.md](ROADMAP.md) and the sequenced lanes in [docs/PROJECT_ASSESSMENT.md](docs/PROJECT_ASSESSMENT.md). The fabricated-diagnostics tranche is implemented in PR #58 (CI green; review/merge pending); the remaining Lane F gate is honest safety-policy display/enforcement. Next: draft-PR resolution, one-brain cognition upgrade, and self-improvement loop closure via a benchmark harness. The design for safe experimentation and promotion is in [SELF_IMPROVEMENT.md](SELF_IMPROVEMENT.md).
