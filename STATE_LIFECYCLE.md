@@ -29,8 +29,8 @@ drives structure; it has not yet been migrated into the cognition model.
 
 ## Lifecycle
 
-1. `init_run()` initializes the module registry. The knowledge and semantic
-   web modules perform their own startup loading during this phase.
+1. `init_run()` initializes the module registry. The knowledge, semantic-web,
+   and knowledge-graph modules perform their startup loading during this phase.
 2. `state_manager_bind()` binds the canonical singleton pointers.
 3. `state_manager_load()` initializes the long-term resource store once,
    then loads existing `memory.dat`, `wm.dat`, `episodes.dat`, and
@@ -41,7 +41,7 @@ drives structure; it has not yet been migrated into the cognition model.
    Save failures are reported with a per-store bit mask rather than being
    silently discarded.
 
-The coordinator currently saves eight stores:
+The coordinator currently saves nine stores:
 
 | Bit | Store | File / owner |
 |---|---|---|
@@ -53,6 +53,7 @@ The coordinator currently saves eight stores:
 | 5 | Counterfactual memory | `counterfactuals.dat` |
 | 6 | Semantic web | `semantic_web.dat` |
 | 7 | Long-term resource memory | `ltm.dat` |
+| 8 | Knowledge graph triples | `knowledge_graph.dat` |
 
 Semantic-web loading still occurs inside its module initializer. Knowledge
 is also initialized there, then explicitly reloaded by `state_manager_reload()`
@@ -85,10 +86,9 @@ The following work remains deliberately open:
   but its writer still truncates in place (tracked separately in PR #40).
   The `kg_*` graph writer is the stronger atomic-write example; the whole
   application does not yet share those guarantees.
-- The tested `kg_*` triple store and the registered
-  `knowledge_graph_module` are not yet one authoritative knowledge source.
-  Do not treat graph persistence as integrated until its lifecycle wiring and
-  tests are merged.
+- The knowledge graph remains a distinct triple store alongside the fact
+  store and semantic web; persistence is wired into the application lifecycle,
+  but those stores are not yet one unified knowledge substrate.
 - `AGICore` beliefs/drives remain separate and are not part of the saved
   state root.
 - There is no multi-process locking or thread-safety guarantee for these

@@ -4,6 +4,7 @@
 #include "cognition_persistence.h"
 #include "semantic_web.h"
 #include "long_term_memory.h"
+#include "knowledge_graph.h"
 
 #include <stdio.h>
 #include <stddef.h>
@@ -69,6 +70,15 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
         failures |= STATE_STORE_LTM;
         if (report) report->failed_mask |= STATE_STORE_LTM;
     }
+    int graph_status = knowledge_graph_load_status();
+    if (graph_status > 0) {
+        if (report) report->loaded_mask |= STATE_STORE_KNOWLEDGE_GRAPH;
+    } else if (graph_status == 0) {
+        if (report) report->missing_mask |= STATE_STORE_KNOWLEDGE_GRAPH;
+    } else {
+        failures |= STATE_STORE_KNOWLEDGE_GRAPH;
+        if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE_GRAPH;
+    }
 
     for (size_t i = 0; i < sizeof(files) / sizeof(files[0]); ++i) {
         int status = state_file_status(files[i].path);
@@ -128,6 +138,25 @@ int state_manager_reload(AGIState *state, StatePersistenceReport *report) {
         if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
         result = -1;
     }
+    if (knowledge_graph_reload() == 0) {
+        int graph_status = knowledge_graph_load_status();
+        if (report) {
+            report->failed_mask &= ~STATE_STORE_KNOWLEDGE_GRAPH;
+            if (graph_status > 0) {
+                report->loaded_mask |= STATE_STORE_KNOWLEDGE_GRAPH;
+                report->missing_mask &= ~STATE_STORE_KNOWLEDGE_GRAPH;
+            } else if (graph_status == 0) {
+                report->loaded_mask &= ~STATE_STORE_KNOWLEDGE_GRAPH;
+                report->missing_mask |= STATE_STORE_KNOWLEDGE_GRAPH;
+            } else {
+                report->failed_mask |= STATE_STORE_KNOWLEDGE_GRAPH;
+                result = -1;
+            }
+        } else if (graph_status < 0) result = -1;
+    } else {
+        if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE_GRAPH;
+        result = -1;
+    }
     return result;
 }
 
@@ -144,7 +173,8 @@ int state_manager_save(AGIState *state, StatePersistenceReport *report) {
         { STATE_STORE_EPISODIC, episodic_save(state->episodic_memory, NULL) },
         { STATE_STORE_COUNTERFACTUAL, counter_factual_save(state->counter_factual, NULL) },
         { STATE_STORE_SEMANTIC_WEB, semantic_web_save() },
-        { STATE_STORE_LTM, (ltm_init_attempted && ltm_init_status == AGI_OK && ltm_save() == AGI_OK) ? 0 : -1 }
+        { STATE_STORE_LTM, (ltm_init_attempted && ltm_init_status == AGI_OK && ltm_save() == AGI_OK) ? 0 : -1 },
+        { STATE_STORE_KNOWLEDGE_GRAPH, kg_save("knowledge_graph.dat") }
     };
     uint32_t failures = 0;
     for (size_t i = 0; i < sizeof(results) / sizeof(results[0]); ++i) {

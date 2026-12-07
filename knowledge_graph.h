@@ -45,6 +45,8 @@ typedef struct {
 } KnowledgeGraphState;
 
 void knowledge_graph_init(void* state);
+int knowledge_graph_reload(void);
+int knowledge_graph_load_status(void);
 void knowledge_graph_run(void* state);
 void knowledge_graph_cleanup(void* state);
 

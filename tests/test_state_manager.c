@@ -25,6 +25,9 @@ static int cognition_load_calls;
 static int cognition_save_calls;
 static int load_calls[5];
 static int save_calls[8];
+static int graph_load_status;
+static int graph_reload_calls;
+static int graph_save_result;
 
 Cognition *cognition_module_state(void) { return &cognition; }
 int cognition_load(Cognition *state, const char *path) { (void)state; (void)path; ++cognition_load_calls; return 0; }
@@ -34,6 +37,9 @@ MemoryState *memory_module_state(void) { return &memory; }
 WorkingMemory *working_memory_module_state(void) { return &working; }
 EpisodicMemoryState *episodic_memory_module_state(void) { return &episodic; }
 CounterFactualState *counter_factual_module_state(void) { return &counterfactual; }
+int knowledge_graph_load_status(void) { return graph_load_status; }
+int knowledge_graph_reload(void) { ++graph_reload_calls; graph_load_status = 1; return 0; }
+int kg_save(const char *path) { (void)path; ++save_calls[7]; return graph_save_result; }
 
 int knowledge_load(KnowledgeState *state) {
     (void)state; ++load_calls[0]; return load_knowledge_result;
@@ -94,6 +100,7 @@ static void remove_snapshots(void) {
     remove("wm.dat");
     remove("episodes.dat");
     remove("counterfactuals.dat");
+    remove("knowledge_graph.dat");
 }
 
 int main(void) {
@@ -114,6 +121,7 @@ int main(void) {
     assert(report.failed_mask == 0);
     assert(report.loaded_mask ==
            (STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM));
+    assert((report.missing_mask & STATE_STORE_KNOWLEDGE_GRAPH) != 0);
     assert((report.missing_mask &
             (STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
              STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL)) ==
@@ -126,15 +134,17 @@ int main(void) {
     touch("wm.dat");
     touch("episodes.dat");
     touch("counterfactuals.dat");
+    touch("knowledge_graph.dat");
     load_memory_result = 0;
     assert(state_manager_reload(&state, &report) == 0);
     assert(report.failed_mask == 0);
     assert((report.loaded_mask &
             (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
-             STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL | STATE_STORE_LTM)) ==
+             STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL | STATE_STORE_LTM | STATE_STORE_KNOWLEDGE_GRAPH)) ==
            (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
-            STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL | STATE_STORE_LTM));
+            STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL | STATE_STORE_LTM | STATE_STORE_KNOWLEDGE_GRAPH));
     assert(ltm_init_calls == 1);
+    assert(graph_reload_calls == 1);
     assert(cognition_load_calls == 1 && load_calls[0] == 1 && load_calls[1] == 1 &&
            load_calls[2] == 1 && load_calls[3] == 1 && load_calls[4] == 1);
 
@@ -148,11 +158,11 @@ int main(void) {
     assert((report.saved_mask &
             (STATE_STORE_COGNITION | STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY |
              STATE_STORE_WORKING_MEMORY | STATE_STORE_COUNTERFACTUAL |
-             STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM)) ==
+             STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM | STATE_STORE_KNOWLEDGE_GRAPH)) ==
            (STATE_STORE_COGNITION | STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY |
             STATE_STORE_WORKING_MEMORY | STATE_STORE_COUNTERFACTUAL |
-            STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM));
-    for (int i = 0; i < 7; ++i) assert(save_calls[i] == 1);
+            STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM | STATE_STORE_KNOWLEDGE_GRAPH));
+    for (int i = 0; i < 8; ++i) assert(save_calls[i] == 1);
     assert(cognition_save_calls == 1);
 
     remove_snapshots();
