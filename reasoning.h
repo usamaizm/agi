@@ -2,14 +2,12 @@
 #define REASONING_H
 
 #include "module.h"
-#include "knowledge.h"
-#include "ai.h"
 #include <stdbool.h>
 #include <stddef.h>
 
 #define MAX_THOUGHTS 64
 #define MAX_CONCLUSIONS 32
-#define MAX_INFERENCES 32 /* must match knowledge.h */
+#define MAX_INFERENCES 32 /* bounded inference capacity */
 #define MAX_CHAINS 8
 
 typedef enum {
@@ -42,6 +40,8 @@ typedef struct {
     float weight;
     long timestamp;
     bool used;
+    int hypothesis_index; /* -1 means unscoped; cannot verify a hypothesis */
+    int supports;         /* 1 supports, -1 contradicts, 0 unclassified */
 } Evidence;
 #define MAX_HYPOTHESES 16
 #define MAX_ADVANCED_CONCLUSIONS 8
@@ -125,6 +125,9 @@ void reasoning_build_chain(ReasoningState* r);
 
 int reasoning_add_hypothesis(ReasoningState* r, const char* claim, float confidence);
 int reasoning_add_evidence(ReasoningState* r, const char* description, float weight);
+int reasoning_add_evidence_for_hypothesis(ReasoningState* r, int hypothesis_index,
+                                          const char* description, float weight,
+                                          bool supports);
 int reasoning_add_adv_conclusion(ReasoningState* r, const char* statement, AdvancedReasoningType type, float certainty);
 int reasoning_verify_hypothesis(ReasoningState* r, int hypothesis_index);
 int reasoning_deduct(ReasoningState* r, int hypothesis_index);

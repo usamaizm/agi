@@ -14,16 +14,23 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <limits.h>
 #include <time.h>
 
 static Cognition cognition_state = {0};
 
 void cognition_init(void* state) {
     Cognition* c = (Cognition*)state;
+    if (!c) return;
     memset(c, 0, sizeof(Cognition));
     c->curiosity_level = 0.5f;
     c->learning_rate = 0.1f;
-    c->prediction_accuracy = 0.5f;
+    c->prediction_accuracy = -1.0f;
+    c->predictions_scored = 0;
+    c->predictions_correct = 0;
+    c->prediction_pending = false;
+    c->perceptions = 0;
+    c->observation_pending = false;
     c->appreciation = 0.5f;
     c->cycles = 0;
 }
@@ -48,8 +55,7 @@ static void add_relation(Cognition* c, const char* from, const char* to, float s
     if (c->relation_count >= MAX_RELATIONS) {
         for (int i = 0; i < c->relation_count; i++) {
             if (strcmp(c->relations[i].from, from) == 0 && strcmp(c->relations[i].to, to) == 0) {
-                c->relations[i].strength = fminf(1.0f, c->relations[i].strength + 0.1f);
-                c->relations[i].observed++;
+                if (c->relations[i].observed < INT_MAX) c->relations[i].observed++;
                 return;
             }
         }
@@ -57,8 +63,7 @@ static void add_relation(Cognition* c, const char* from, const char* to, float s
     }
     for (int i = 0; i < c->relation_count; i++) {
         if (strcmp(c->relations[i].from, from) == 0 && strcmp(c->relations[i].to, to) == 0) {
-            c->relations[i].strength = fminf(1.0f, c->relations[i].strength + 0.1f);
-            c->relations[i].observed++;
+            if (c->relations[i].observed < INT_MAX) c->relations[i].observed++;
             return;
         }
     }
@@ -71,16 +76,17 @@ static void add_relation(Cognition* c, const char* from, const char* to, float s
 }
 
 static void add_hypothesis(Cognition* c, const char* hyp, float conf) {
-    if (c->hypo_count >= MAX_HYPOS) return;
+    (void)conf;
+    if (!c || !hyp || hyp[0] == '\0' || !isfinite(conf) ||
+        c->hypo_count < 0 || c->hypo_count >= MAX_HYPOS) return;
     for (int i = 0; i < c->hypo_count; i++) {
         if (strcmp(c->hypotheses[i].hypothesis, hyp) == 0) {
-            c->hypotheses[i].confidence = fminf(1.0f, c->hypotheses[i].confidence + 0.1f);
             return;
         }
     }
     safe_strcpy(c->hypotheses[c->hypo_count].hypothesis, hyp, sizeof(c->hypotheses[c->hypo_count].hypothesis));
-    c->hypotheses[c->hypo_count].confidence = conf;
-    c->hypotheses[c->hypo_count].supporting = 1;
+    c->hypotheses[c->hypo_count].confidence = 0.5f; /* untested prior */
+    c->hypotheses[c->hypo_count].supporting = 0;
     c->hypotheses[c->hypo_count].contradicting = 0;
     c->hypotheses[c->hypo_count].created = c->cycles;
     c->hypotheses[c->hypo_count].tested = 0;
@@ -88,7 +94,7 @@ static void add_hypothesis(Cognition* c, const char* hyp, float conf) {
 }
 
 void cognition_process_with_attention(Cognition* c, const char* input) {
-    if (!input) return;
+    if (!c || !input) return;
     AttentionState* attn = attention_module_state();
     if (!attn) return;
 
@@ -119,6 +125,7 @@ void cognition_process_with_attention(Cognition* c, const char* input) {
 }
 
 void cognition_update_working_memory(Cognition* c) {
+    if (!c) return;
     WorkingMemory* wm = working_memory_module_state();
     if (!wm) return;
 
@@ -141,43 +148,40 @@ void cognition_record_episodic(Cognition* c, const char* event, float significan
 }
 
 void cognition_generate_counterfactuals(Cognition* c) {
+    if (!c) return;
     CounterFactualState* cs = counter_factual_module_state();
-    if (!cs) return;
+    if (!cs || c->relation_count < 0 || c->relation_count > MAX_RELATIONS) return;
 
     for (int i = 0; i < c->relation_count && i < 3; i++) {
         if (strcmp(c->relations[i].type, "causal") == 0) {
             int idx = counter_factual_generate_from_relation(cs, c->relations[i].from, c->relations[i].to);
-            if (idx >= 0 && c->prediction_accuracy > 0.6f) {
-                counter_factual_mark_useful(cs, idx);
-            }
+            (void)idx; /* usefulness needs a prediction-specific outcome */
         }
     }
 }
 
 void cognition_drive_curiosity(Cognition* c) {
+    if (!c) return;
     curiosity_state* cs = curiosity_get();
     if (!cs) return;
 
-    c->curiosity_level = cs->drive_level;
-
+    c->curiosity_level = fminf(1.0f, fmaxf(0.0f, cs->drive_level));
     if (c->cycles % 3 == 0 && cs->known_count > 0) {
-        int ucb_idx = curiosity_select_ucb(cs);
-        if (ucb_idx >= 0 && ucb_idx < cs->known_count) {
-            float info_gain = curiosity_compute_info_gain(cs, cs->known[ucb_idx].word);
-            c->curiosity_level = fminf(1.0f, c->curiosity_level + info_gain * 0.1f);
-        }
-    }
-
-    if (cs->drive_level > 0.6f && c->concept_count > 0) {
-        int idx = rand() % c->concept_count;
-        if (curiosity_should_explore(c->concepts[idx].name)) {
-            c->learning_rate = fminf(1.0f, c->learning_rate + 0.02f);
+        int idx = curiosity_select_ucb(cs);
+        if (idx >= 0 && idx < cs->known_count) {
+            float gain = curiosity_compute_info_gain(cs, cs->known[idx].word);
+            if (isfinite(gain) && gain > 0.0f)
+                c->curiosity_level = fminf(1.0f, c->curiosity_level + gain * 0.1f);
         }
     }
 }
 
 void cognition_perceive(Cognition* c, const char* input) {
+    if (!c || !input) return;
+    clock_t started = clock();
     safe_strcpy(c->last_observation, input, sizeof(c->last_observation));
+    if (c->perceptions < INT_MAX) ++c->perceptions;
+    c->observation_pending = true;
 
     cognition_process_with_attention(c, input);
 
@@ -185,13 +189,15 @@ void cognition_perceive(Cognition* c, const char* input) {
     if (sscanf(input, "%31s causes %31s", cause, effect) == 2) {
         add_concept(c, cause, PERCEPT_EVENT);
         add_concept(c, effect, PERCEPT_EVENT);
-        add_relation(c, cause, effect, 0.8f, "causal");
+        add_relation(c, cause, effect, 0.5f, "causal");
 
-        for (int i = 0; i < c->relation_count; i++) {
-            if (strcmp(c->relations[i].to, cause) == 0 && strcmp(c->relations[i].type, "causal") == 0) {
+        for (int i = 0; i < c->relation_count; ++i) {
+            if (strcmp(c->relations[i].to, cause) == 0 &&
+                strcmp(c->relations[i].type, "causal") == 0) {
                 char hyp[64] = {0};
-                safe_snprintf(hyp, sizeof(hyp), "%s causes %s (via %s)", c->relations[i].from, effect, cause);
-                add_hypothesis(c, hyp, 0.6f);
+                safe_snprintf(hyp, sizeof(hyp), "%s causes %s (via %s)",
+                              c->relations[i].from, effect, cause);
+                add_hypothesis(c, hyp, 0.5f);
             }
         }
     } else if (strstr(input, " is ")) {
@@ -199,82 +205,72 @@ void cognition_perceive(Cognition* c, const char* input) {
         if (sscanf(input, "%31s is %31s", obj, prop) == 2) {
             add_concept(c, obj, PERCEPT_OBJECT);
             add_concept(c, prop, PERCEPT_EVENT);
-            add_relation(c, obj, prop, 0.7f, "property");
+            add_relation(c, obj, prop, 0.5f, "property");
         }
     }
+    c->profile_perceive_us =
+        (long)((clock() - started) * 1000000 / CLOCKS_PER_SEC);
 }
 
 void cognition_learn(Cognition* c) {
-    for (int i = 0; i < c->relation_count; i++) {
-        if (c->relations[i].observed > 2) {
-            c->relations[i].strength = fminf(1.0f, c->relations[i].strength + 0.05f);
-        }
-    }
-    for (int i = 0; i < c->hypo_count; i++) {
-        if (c->hypotheses[i].supporting > c->hypotheses[i].contradicting) {
-            c->hypotheses[i].confidence = fminf(1.0f, c->hypotheses[i].confidence + 0.1f);
-        }
-    }
+    if (!c || c->concept_count <= 0 || c->concept_count > MAX_CONCEPTS) return;
 
-    WorkingMemory* wm = working_memory_module_state();
-    if (wm && c->concept_count > 0) {
-        int idx = rand() % c->concept_count;
-        curiosity_learned(c->concepts[idx].name);
-        curiosity_register_option(curiosity_get(), c->concepts[idx].name);
+    /* Repeated cycles are not independent evidence. Do not silently increase
+     * relation strength or hypothesis confidence just because time passed. */
+    int best = 0;
+    for (int i = 1; i < c->concept_count; ++i) {
+        if (c->concepts[i].activation > c->concepts[best].activation) best = i;
+    }
+    curiosity_state* cs = curiosity_get();
+    if (cs) {
+        /* Register an exploration candidate; do not count repeated cycles
+         * as newly acquired knowledge or increase confidence without evidence. */
+        curiosity_register_option(cs, c->concepts[best].name);
     }
 }
 
 void cognition_reason(Cognition* c) {
+    if (!c || c->relation_count < 0 || c->relation_count > MAX_RELATIONS) return;
     int inferences = 0;
-    for (int i = 0; i < c->relation_count && inferences < 3; i++) {
-        for (int j = 0; j < c->relation_count && inferences < 3; j++) {
-            if (strcmp(c->relations[i].to, c->relations[j].from) == 0 &&
-                strcmp(c->relations[i].type, "causal") == 0 &&
-                strcmp(c->relations[j].type, "causal") == 0) {
-                char hyp[64];
-                snprintf(hyp, 64, "%s causes %s", c->relations[i].from, c->relations[j].to);
-                int found = 0;
-                for (int k = 0; k < c->relation_count; k++) {
-                    if (strcmp(c->relations[k].from, c->relations[i].from) == 0 &&
-                        strcmp(c->relations[k].to, c->relations[j].to) == 0) found = 1;
-                }
-                if (!found) {
-                    add_relation(c, c->relations[i].from, c->relations[j].to, 0.4f, "inferred");
-                    EpisodicMemoryState* em = episodic_memory_module_state();
-                    if (em) {
-                        char event[128];
-                        safe_snprintf(event, sizeof(event), "inferred: %s -> %s", c->relations[i].from, c->relations[j].to);
-                        episodic_memory_record(em, "reasoning", event, 0.6f);
-                    }
-                    inferences++;
+    for (int i = 0; i < c->relation_count && inferences < 3; ++i) {
+        const Relation* left = &c->relations[i];
+        if (strcmp(left->type, "causal") != 0 ||
+            !isfinite(left->strength) || left->strength <= 0.0f) continue;
+        for (int j = 0; j < c->relation_count && inferences < 3; ++j) {
+            const Relation* right = &c->relations[j];
+            if (strcmp(left->to, right->from) != 0 ||
+                strcmp(right->type, "causal") != 0 ||
+                !isfinite(right->strength) || right->strength <= 0.0f) continue;
+
+            int found = 0;
+            for (int k = 0; k < c->relation_count; ++k) {
+                if (strcmp(c->relations[k].from, left->from) == 0 &&
+                    strcmp(c->relations[k].to, right->to) == 0) {
+                    found = 1;
+                    break;
                 }
             }
-        }
-    }
+            if (found) continue;
 
-    if (c->hypo_count > 0 && c->hypo_count < MAX_HYPOS) {
-        int idx = rand() % c->hypo_count;
-        char new_hyp[64] = {0};
-        safe_snprintf(new_hyp, sizeof(new_hyp), "If %s then %s", c->hypotheses[idx].hypothesis, c->last_observation);
-        add_hypothesis(c, new_hyp, 0.3f);
-    }
+            float strength = fminf(1.0f,
+                fmaxf(0.0f, left->strength * right->strength * 0.9f));
+            if (strength <= 0.0f) continue;
+            add_relation(c, left->from, right->to, strength, "inferred");
 
-    EpisodicMemoryState* em = episodic_memory_module_state();
-    if (em && em->episode_count > 0 && rand() % 100 < 15) {
-        char recalled[256];
-        episodic_memory_replay(em, recalled, sizeof(recalled));
-        char* colon = strchr(recalled, ']');
-        if (colon && *(colon + 1) == ' ') {
-            char* event_start = colon + 2;
-            while (*event_start == ' ') event_start++;
-            if (*event_start) {
-                add_concept(c, event_start, PERCEPT_EVENT);
+            EpisodicMemoryState* em = episodic_memory_module_state();
+            if (em) {
+                char event[128];
+                safe_snprintf(event, sizeof(event), "inferred: %s -> %s",
+                              left->from, right->to);
+                episodic_memory_record(em, "reasoning", event, strength);
             }
+            ++inferences;
         }
     }
 }
 
 void cognition_goal(Cognition* c) {
+    if (!c) return;
     if (c->goal_count == 0) {
         safe_strcpy(c->goals[0].goal_text, "Understand cause-effect patterns", sizeof(c->goals[0].goal_text));
         c->goals[0].priority = 0.8f;
@@ -305,6 +301,7 @@ void cognition_goal(Cognition* c) {
 }
 
 void cognition_plan(Cognition* c) {
+    if (!c) return;
     if (c->plan_count == 0 && c->goal_count > 0) {
         c->plans[0].step_count = 2;
         safe_strcpy(c->plans[0].steps[0].step_text, "Observe patterns", sizeof(c->plans[0].steps[0].step_text));
@@ -318,44 +315,49 @@ void cognition_plan(Cognition* c) {
 }
 
 void cognition_act(Cognition* c) {
-    if (c->relation_count > 0) {
-        int idx = rand() % c->relation_count;
-        char prediction[64] = {0};
-        safe_snprintf(prediction, sizeof(prediction), "If %s then %s", c->relations[idx].from, c->relations[idx].to);
-        safe_strcpy(c->last_prediction, prediction, sizeof(c->last_prediction));
+    if (!c) return;
 
-        if (strstr(c->last_observation, c->relations[idx].to)) {
-            c->prediction_accuracy = fminf(1.0f, c->prediction_accuracy + 0.05f);
-        } else if (c->cycles % 3 == 0) {
-            c->prediction_accuracy = fmaxf(0.0f, c->prediction_accuracy - 0.02f);
+    /* Create a prediction only when its antecedent is present. It remains
+     * pending until an evaluator records an explicit outcome. */
+    if (!c->prediction_pending && c->last_observation[0]) {
+        int best = -1;
+        float best_strength = -1.0f;
+        for (int i = 0; i < c->relation_count; ++i) {
+            const Relation* relation = &c->relations[i];
+            if (strcmp(relation->type, "causal") != 0 ||
+                !isfinite(relation->strength) ||
+                !strstr(c->last_observation, relation->from)) continue;
+            if (relation->strength > best_strength) {
+                best = i;
+                best_strength = relation->strength;
+            }
         }
-    }
-    if (c->prediction_accuracy > 0.7f && c->appreciation < 1.0f) {
-        c->appreciation = fminf(1.0f, c->appreciation + 0.1f);
+        if (best >= 0) {
+            safe_snprintf(c->last_prediction, sizeof(c->last_prediction),
+                          "If %s then %s", c->relations[best].from,
+                          c->relations[best].to);
+            c->prediction_pending = true;
+        }
     }
 
     WorkingMemory* wm = working_memory_module_state();
     if (wm && wm->chunk_count > 3 && c->goal_count > 0) {
         const char* focused = wm_get_most_active(wm);
-        if (focused) {
-            attention_top_down(attention_module_state(), focused, 0.2f);
-        }
+        if (focused) attention_top_down(attention_module_state(), focused, 0.2f);
     }
 }
 
 void cognition_run(void* state) {
     Cognition* c = (Cognition*)state;
-    if (c) cognition_cycle(c);
+    if (c && c->observation_pending) cognition_cycle(c);
 }
 
 void cognition_cycle(Cognition* c) {
+    if (!c) return;
     clock_t t_start, t_end;
-    c->cycles++;
-
-    t_start = clock();
-    cognition_perceive(c, c->last_observation[0] ? c->last_observation : "system cycle");
-    t_end = clock();
-    c->profile_perceive_us = (long)((t_end - t_start) * 1000000 / CLOCKS_PER_SEC);
+    bool has_observation = c->observation_pending;
+    c->observation_pending = false;
+    if (c->cycles < INT_MAX) ++c->cycles;
 
     t_start = clock();
     cognition_learn(c);
@@ -368,8 +370,10 @@ void cognition_cycle(Cognition* c) {
     c->profile_wm_us = (long)((t_end - t_start) * 1000000 / CLOCKS_PER_SEC);
 
     t_start = clock();
-    cognition_record_episodic(c, c->last_observation, 0.3f);
-    memory_run(memory_module_state());
+    if (has_observation) {
+        cognition_record_episodic(c, c->last_observation, 0.3f);
+        memory_run(memory_module_state());
+    }
     t_end = clock();
     c->profile_episodic_us = (long)((t_end - t_start) * 1000000 / CLOCKS_PER_SEC);
 
@@ -406,32 +410,25 @@ void cognition_cycle(Cognition* c) {
                           c->profile_episodic_us + c->profile_curiosity_us + c->profile_reason_us +
                           c->profile_goal_us + c->profile_plan_us + c->profile_act_us;
 
-    ToMState* tom = theory_of_mind_module_state();
-    if (tom && tom->agent_count > 1 && c->cycles % 5 == 0) {
-        for (int i = 0; i < tom->agent_count; i++) {
-            if (i != tom->self_index && c->concept_count > 0) {
-                int ci = rand() % c->concept_count;
-                tom_add_belief(tom, i, c->concepts[ci].name, TOM_BELIEF_TRUE, 0.3f);
-            }
-        }
-    }
 }
 
 float cognition_get_appreciation(Cognition* c) {
-    return c->appreciation;
+    return c ? c->appreciation : 0.0f;
 }
 
 void cognition_handle_user_feedback(Cognition* c, const char* input) {
-    if (strstr(input, "good") || strstr(input, "great") || strstr(input, "excellent")) {
-        c->appreciation = fminf(1.0f, c->appreciation + 0.15f);
-        c->learning_rate = fminf(1.0f, c->learning_rate + 0.05f);
-    } else if (strstr(input, "bad") || strstr(input, "wrong") || strstr(input, "error")) {
+    if (!c || !input || strncmp(input, "feedback:", 9) != 0) return;
+    const char* rating = input + 9;
+    while (*rating == ' ' || *rating == '\t') ++rating;
+    if (strcmp(rating, "good") == 0) {
+        c->appreciation = fminf(1.0f, c->appreciation + 0.1f);
+    } else if (strcmp(rating, "bad") == 0) {
         c->appreciation = fmaxf(0.0f, c->appreciation - 0.1f);
-        c->prediction_accuracy = fmaxf(0.0f, c->prediction_accuracy - 0.05f);
     }
 }
 
 const char* cognition_appreciation_message(Cognition* c) {
+    if (!c) return "No feedback recorded";
     if (c->appreciation > 0.8f) return "I am performing excellently!";
     if (c->appreciation > 0.6f) return "I am doing well.";
     if (c->appreciation > 0.4f) return "I am learning.";
@@ -440,6 +437,7 @@ const char* cognition_appreciation_message(Cognition* c) {
 }
 
 const char* cognition_get_goal(Cognition* c) {
+    if (!c) return "No active goal";
     for (int i = 0; i < c->goal_count; i++) {
         if (c->goals[i].active) return c->goals[i].goal_text;
     }
@@ -447,11 +445,24 @@ const char* cognition_get_goal(Cognition* c) {
 }
 
 const char* cognition_get_prediction(Cognition* c) {
+    if (!c) return "No prediction yet";
     return c->last_prediction[0] ? c->last_prediction : "No prediction yet";
 }
 
+void cognition_record_prediction_outcome(Cognition* c, const char* prediction,
+                                         bool occurred) {
+    if (!c || !prediction || !c->prediction_pending ||
+        strcmp(c->last_prediction, prediction) != 0 ||
+        c->predictions_scored == INT_MAX) return;
+    ++c->predictions_scored;
+    if (occurred && c->predictions_correct < INT_MAX) ++c->predictions_correct;
+    c->prediction_accuracy = (float)c->predictions_correct /
+                             (float)c->predictions_scored;
+    c->prediction_pending = false;
+}
+
 float cognition_get_accuracy(Cognition* c) {
-    return c->prediction_accuracy;
+    return c ? c->prediction_accuracy : -1.0f;
 }
 
 int cognition_wm_count(Cognition* c) {

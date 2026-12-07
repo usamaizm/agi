@@ -1,0 +1,104 @@
+#include "reasoning.h"
+
+#include <assert.h>
+#include <math.h>
+#include <string.h>
+
+/* reasoning_module() needs this contract symbol; the unit test exercises the
+ * state-level API and deliberately does not initialize a runtime module. */
+void module_create(Module* module, const char* name, void* state,
+                   ModuleInit init, ModuleRun run, ModuleCleanup cleanup) {
+    (void)module;
+    (void)name;
+    (void)state;
+    (void)init;
+    (void)run;
+    (void)cleanup;
+}
+
+int main(void) {
+    ReasoningState state;
+    reasoning_init(&state);
+
+    assert(state.strategy_count == 4);
+    for (int i = 0; i < state.strategy_count; ++i)
+        assert(state.strategies[i].effectiveness == 0.5f);
+
+    assert(reasoning_add_hypothesis(NULL, "claim", 0.5f) == -1);
+    assert(reasoning_add_hypothesis(&state, "", 0.5f) == -1);
+    assert(reasoning_add_hypothesis(&state, "invalid", NAN) == -1);
+
+    int h0 = reasoning_add_hypothesis(&state, "rain causes wet ground", 0.5f);
+    assert(h0 == 0);
+    assert(reasoning_add_evidence(&state, "unscoped evidence", 1.0f) == 0);
+    assert(reasoning_verify_hypothesis(&state, h0) == -1);
+
+    assert(reasoning_add_evidence_for_hypothesis(
+        &state, h0, "observed after rain", 0.9f, true) == 1);
+    assert(reasoning_add_evidence_for_hypothesis(
+        &state, h0, "one contrary observation", 0.1f, false) == 2);
+    assert(reasoning_verify_hypothesis(&state, h0) == 0);
+    assert(state.hypotheses[h0].support_count == 1);
+    assert(state.hypotheses[h0].contradiction_count == 1);
+    assert(state.hypotheses[h0].verified);
+    assert(reasoning_deduct(&state, h0) == 0);
+    assert(strcmp(state.adv_conclusions[0].statement,
+                  "rain causes wet ground") == 0);
+    assert(state.adv_conclusions[0].source_hypothesis == &state.hypotheses[h0]);
+
+    assert(reasoning_add_evidence_for_hypothesis(
+        &state, h0, "strong counterexample", 0.8f, false) == 3);
+    assert(reasoning_verify_hypothesis(&state, h0) == -1);
+    assert(!state.hypotheses[h0].verified);
+    assert(reasoning_deduct(&state, h0) == -1);
+
+    int h1 = reasoning_add_hypothesis(&state, "repeated pattern", 0.5f);
+    assert(h1 == 1);
+    assert(reasoning_add_evidence_for_hypothesis(
+        &state, h1, "observation one", 0.4f, true) == 4);
+    assert(reasoning_add_evidence_for_hypothesis(
+        &state, h1, "observation two", 0.4f, true) == 5);
+    assert(reasoning_induce(&state) == 0);
+    assert(state.adv_conclusion_count == 2);
+    assert(state.adv_conclusions[1].source_hypothesis == &state.hypotheses[h1]);
+
+    assert(reasoning_add_evidence(&state, "bad nan", NAN) == -1);
+    assert(reasoning_add_evidence(&state, "bad negative", -0.1f) == -1);
+    assert(reasoning_add_evidence(&state, "bad high", 1.1f) == -1);
+    assert(reasoning_add_evidence_for_hypothesis(
+        &state, MAX_HYPOTHESES, "orphan", 0.5f, true) == -1);
+    assert(reasoning_add_adv_conclusion(
+        &state, "bad certainty", REASONING_DEDUCTIVE, NAN) == -1);
+
+    reasoning_infer(&state, "rain", "wet", 0.8f);
+    reasoning_infer(&state, "wet", "slippery", 0.7f);
+    reasoning_infer(&state, "unrelated", "independent", 0.9f);
+    reasoning_infer(&state, "bad", "nan", NAN);
+    assert(state.inference_count == 3);
+
+    reasoning_build_chain(&state);
+    assert(state.chain_count == 1);
+    assert(state.chains[0].length == 2);
+    assert(strcmp(state.chains[0].chain[0], "wet") == 0);
+    assert(strcmp(state.chains[0].chain[1], "slippery") == 0);
+    assert(fabsf(state.chains[0].strength - 0.56f) < 0.0001f);
+
+    reasoning_run(&state);
+    int conclusions = state.conclusion_count;
+    int chains = state.chain_count;
+    for (int i = 0; i < 10; ++i) reasoning_run(&state);
+    assert(state.conclusion_count == conclusions);
+    assert(state.chain_count == chains);
+    for (int i = 0; i < state.strategy_count; ++i)
+        assert(state.strategies[i].use_count == 0);
+
+    assert(reasoning_abduce(&state) == -1);
+    assert(reasoning_analogize(&state, h0) == -1);
+    assert(reasoning_infer_causal(&state, h0, h1) == -1);
+
+    reasoning_think(&state, "bounded thought");
+    assert(strcmp(reasoning_get(&state), "bounded thought") == 0);
+    state.current_thought = MAX_THOUGHTS;
+    assert(reasoning_get(&state) == NULL);
+    return 0;
+}
