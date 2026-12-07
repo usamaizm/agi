@@ -36,6 +36,12 @@ To prevent accidental duplication:
   mirror, not an independent task database.
 - Link to canonical material rather than copying large tables.
 
+## Code-commenting work in this branch
+
+- Added declaration-level contract comments to `port.h`, `kernel.h`, `timer.h`, `reactor.h`, `scheduler.h`, `router.h`, `knowledge_graph.h`, and `model_provider.h`.
+- Corrected the stale per-tick wording in `router.c` and the router header. The router consumes at most one pending signal per `router_run()` invocation; it does not require a tick.
+- Added `docs/CODE_DOCUMENTATION_STANDARD.md` with explicit expectations for file headers, public API contracts, ownership, invariants, generated files, and review.
+
 ## Follow-up items
 
 This branch is a focused documentation repair, not a claim that every source
