@@ -301,7 +301,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `working_memory` | ✓ | ✓ | 344 | ✓ | ✓ | 5 |
 | `world_model` | ✓ | ✓ | 123 | — | — | 0 |
 | `write` | ✓ | ✓ | 171 | — | — | 3 |
-| `x` | ✓ | ✓ | 64 | — | — | 46 |
+| `x` | ✓ | ✓ | 64 | — | ✓ | 46 |
 | `x_macro` | ✓ | ✓ | 96 | — | — | 0 |
 | `x_macros` | ✓ | ✓ | 461 | — | — | 0 |
 | `x_y` | ✓ | ✓ | 75 | — | — | 2 |
