@@ -32,143 +32,55 @@ overclaim; see "Warnings").
 
 ## 1. Entry points and modes
 
-One `main()` (end of `main.c`), three modes by `argv[1]`. **All modes pay
-full startup first** (278-module registration + init, persistence loads,
-signal setup) before dispatching.
+One `main()` (end of `main.c`), three modes selected by `argv[1]`.
+All modes now share startup and the common save/cleanup shutdown path.
 
-| Mode | Invocation | What runs | Brain used |
+| Mode | Invocation | What runs | Cognition state |
 |---|---|---|---|
-| Default | `./agi` | `reactor_loop()`: block until a message or timer arrives → drain port queues into handlers → call every module's `run_autonomous` → fire due timers; a 250 ms heartbeat timer bounds housekeeping latency (`reactor.c`, `kernel.c`) | Cognition singleton (#1) via `cognition_run` |
-| Interactive | `./agi -i` | Blocking `fgets` REPL (`run_interactive` in `main.c`); the kernel loop never runs; ~25 commands + chat path | Cognition singleton (#1) |
-| AGI mode | `./agi -a` | Second independent REPL (`agi.c`, `agi_entry_point`), own command set and signal handlers; ignores the kernel it just initialized | **Stack-local** Cognition (#2, `agi.c`) |
+| Default | `./agi` | `reactor_loop()`: wait for mailbox events or explicit timer deadlines; dispatch ready work through the adaptive scheduler | Registered singleton, activated by runtime events |
+| Interactive | `./agi -i` | Blocking `fgets` REPL in `main.c`; direct language and cognition calls; reactor loop is not running | Registered singleton |
+| Research REPL | `./agi -a` | Experimental REPL in `agi.c`; now uses the same registered cognition singleton | Registered singleton |
 
-A third Cognition (#3) lives in `think.c`. A fourth cognition-like struct,
-`AGICore` (`core.h`, `static AGICore core` in `main.c`), backs the
-`beliefs`/`drives` commands and shares nothing with the other three.
-
-Dead entry points that look live: `test_main_main()` (`test_main.c`, no
-callers, not a test binary) and `register_all_modules()` (`module_server.c`,
-no callers — a second dead registration path).
+`think.c` also uses the registered cognition singleton; it no longer owns a private `Cognition`. The legacy `AGICore` object in `main.c` remains a separate beliefs/drives/planning state and has not yet been reconciled with `Cognition`.
 
 ### Startup sequence
 
-`init_run()` (`init.c`) runs five phases; two are print-only:
+`init_run()` runs five phases; bootstrap/network/ready are currently print-only:
 
-1. **Bootstrap** — prints only.
-2. **Memory** — `context_init()`.
-3. **Modules** — `kernel_init()` → `module_registry_register_all()` →
-   `scanner_init()` + `scanner_scan_all()` (reads the CWD source tree every
-   startup into a 128-file/512-function index whose query APIs have zero
-   callers) → `semantic_web_init()` + `ecc_init()` →
-   `module_registry_init_all()` (lookup/init chains are generated from
-   `x_macros.h` into `module_registry_chains.inc`; freshness is enforced
-   at build time) → `inference_init()` + `planning_init()` +
-   `meta_init()` (these three are initialized **twice** — once via the
-   registry chain, once here) → first-message-path wiring:
-   `working_memory`'s real handler is installed, its port is subscribed
-   to the `port_queue_depth` and `process_rss_kb` sensors, and the
-   router table is seeded (four nervous-system channels +
-   sensors→working_memory).
-4. **Network** — prints only. No sockets exist anywhere in the tree.
-5. **Ready** — prints only.
+1. **Memory** — `context_init()`.
+2. **Modules** — `kernel_init()` → `module_registry_register_all()` → source scanner → semantic web / ECC → `module_registry_init_all()` → inference/planning/meta initialization → real message-handler wiring and router seed rules.
+3. **Network** — print-only; no socket transport is active.
+4. **Ready** — print-only.
 
-Back in `main()`: four persistence auto-loads with results explicitly
-discarded (`(void)memory_load(...)`, `wm_load`, `episodic_load`,
-`counterfactual_load` — `knowledge_load` is *not* among them; it happens
-inside `knowledge_init`), `core_init`, a **second** `cognition_init`,
-`srand`, signal handlers, mode dispatch. There is no shutdown path:
-`module_cleanup` has zero callers, no save-on-exit.
+After `init_run()`, `main()` loads the current persistent stores, initializes the separate `AGICore`, installs signal handlers, and dispatches to the selected mode. Startup currently discards several store-load return values; that remains a reliability issue.
+
+### Shutdown
+
+All modes now return through `main()`'s common shutdown path. It calls `save_all_stores()` and then `module_registry_cleanup_all()`. The save routine currently covers knowledge, memory, working memory, episodic memory, counterfactual memory, and long-term memory; cognition and the knowledge-graph triple store are not yet persisted through this path.
 
 ## 2. The real execution paths
 
 ### Autonomous loop (default mode)
 
-Event-driven since 2026-12-06 (issue #13). `main` arms a 250 ms
-heartbeat timer and calls `reactor_loop()`, which repeats:
+The default mode calls `reactor_loop()`. There is no heartbeat timer, tick counter, or periodic module sweep. The kernel waits for a mailbox notification or an explicit timer deadline. A bounded 250 ms wait fallback exists only so a signal-handler shutdown flag is observed; timeout expiry does not activate application work.
 
-1. `kernel_poll_once(timeout)` where `timeout` is the time until the
-   next timer deadline (−1 = block until a message arrives):
-   - Drain every port queue into each module's `handle_message`. All
-     modules still get the registry's `dummy_handler` **except**
-     `working_memory` and `event_bus`, which have real handlers
-     (see below).
-   - Call **all 286** `run_autonomous(state)` in registration order.
-     Still no scheduling, priority, or budget: `Module.has_work`
-     (`module.h`) exists but is set to `NULL` at creation and never
-     consulted; `module_run()` has zero callers.
-   - Block on the global condvar for the remainder of the timeout. A
-     `port_send` wakes it immediately — reaction latency is no longer
-     capped by a 250 ms tick.
-2. `timer_fire_due()` — expired timers send `MSG_TIMER` to their ports
-   (the heartbeat's `MSG_TIMER` lands on the reactor's own port and is
-   absorbed; the wake is the point).
-
-The loop exits on `reactor_request_stop()` or the kernel shutdown flag
-(Ctrl+C sets the flag; observed within one heartbeat, ≤250 ms).
-`kernel_run()` (the old fixed-250 ms poll loop) remains in `kernel.c`
-as the fallback but is no longer called by `main`.
-
-`cognition_run` → `cognition_cycle` still runs on every sweep and
-re-perceives `last_observation` — the same string, forever
-(`cognition.c`, first stage of `cognition_cycle`). The heartbeat
-preserves that cadence; fixing the stale re-perception is cognition
-work, not loop work.
+On a wake, `kernel_poll_once()` currently scans registered mailboxes, submits ready mailboxes to the adaptive scheduler, and dispatches selected work. Handler-generated causal messages are discovered in bounded subsequent rounds (up to 64 per pass). **Callbacks still execute serially on the reactor thread.** This is event-driven activation and adaptive dispatch, not yet concurrent asynchronous execution. The mailbox scan is also still O(number of registered modules) per wake; an explicit ready queue is a future improvement.
 
 ### Interactive path (`-i`)
 
-Direct calls only — no ports, no loop. Each input line: `language_run`,
-then `cognition_perceive(cog, input)`, then `cognition_cycle(cog)` — which
-perceives `last_observation` again internally. **Every chat line is
-perceived twice.** Display commands (`stats`, `wm`, `episodic`, …) read
-singleton state directly. `stats` shows the cognition singleton;
-`microstats` shows kernel counters (including router verdicts).
+Direct calls only — the reactor loop is not running. Each input line goes through the language path, then `cognition_perceive(cog, input)` exactly once, then `cognition_cycle(cog)`. A cycle no longer re-perceives the previous observation. The interactive path uses the same cognition singleton as the `-a` and `think` paths.
 
-### Message/port system: first real traffic (2026-12-06)
+### Research REPL (`-a`)
 
-The port layer is fully implemented and tested (`port.c`: 320 ports,
-64-message ring queues, 256-byte messages, per-port mutex+condvar, global
-wait handle, lost-wakeup-safe predicate waits). As of the emergent
-coding run it carries its first production traffic (issue #12):
+The alternate REPL in `agi.c` uses `cognition_module_state()`; it no longer creates a stack-local cognition instance. It returns through the same main shutdown path, so save and cleanup are not skipped. Its response path is deliberately deterministic and reports stored relations/candidate inferences rather than selecting random claims.
 
-- **One fabric.** The kernel polls the same global `PortManager`
-  (`get_port_manager()`) that sensors/timer/accumulators send on.
-  (Before 2026-12-06 the kernel kept a private manager and every
-  production send went to an uninitialized one.)
-- **Two real receivers.** `working_memory_handle_message` replaces
-  `dummy_handler` for `working_memory` (installed via
-  `kernel_set_module_handler`): `MSG_NOTIFY` float payloads (sensor
-  readings) become chunks named `sensor:<sender-port>`; `MSG_REQUEST`
-  string payloads are stored as named chunks and acknowledged with
-  `MSG_RESPONSE` echoing the correlation id; every store publishes
-  `MEMORY_STORED` to the event bus. `event_bus_handle_message`
-  records fabric traffic as typed events and notifies bus
-  subscribers. Every other module still has `dummy_handler`.
-  Conventions: `docs/PROTOCOLS.md`.
-- **Real senders.** `sensors_run` pushes `MSG_NOTIFY` to subscriber
-  ports on threshold-crossing change and feeds a homeostatic
-  accumulator per sensor; `init.c` subscribes `working_memory` to
-  `port_queue_depth`, `process_rss_kb`, and `port_drops_total`.
-  `timer_fire_due` sends `MSG_TIMER` (heartbeat + any armed timers).
-  Proven end-to-end by `tests/test_message_path.c`.
-- **Router in the send path.** Every successful enqueue passes a
-  router verdict (port send hook installed by `kernel_init`):
-  allowed / undeclared / denied, counted in `KernelStats` and shown
-  by `microstats`. During migration all three are delivered
-  (NERVOUS_SYSTEM.md §4.6); denials are also logged. The table is
-  seeded with the four nervous-system channels +
-  sensors→working_memory.
-- Most coupling is still direct function calls on `*_module_state()`
-  singletons; the message fabric is additive, not yet the primary
-  path.
+### Message/port system
 
-### Reward channel: write-only
+The port fabric is the in-process transport. `working_memory` and `event_bus` have real message handlers; most other registered modules still share `dummy_handler`. Sensors and explicit producers can send events, and the router is consulted on sends. See `docs/PROTOCOLS.md` for the exact message contracts and current consumers.
 
-`emit_action` / `context_add_reward` / `context_add_penalty` fill a 64-slot
-`SystemContext` buffer (`module.c`, `context.c`). The only reader,
-`context_get_score`, has zero callers; nothing clears the buffer. After 64
-emissions everything is silently dropped. Most modules' `run` functions
-exist solely to emit into this unread buffer; several emit on `rand()` coin
-flips. "Interaction via reward" is interaction with a write-only sink.
+### Scheduler/runtime boundary
+
+The kernel owns the scheduler instance that arbitrates ready mailbox work. The separately registered `scheduler` module still has its own state and no-op callback; it is redundant and should be removed or made the single service instance. The current runtime has no worker pool, futures, deadline enforcement for running callbacks, cancellation propagation, or concurrent per-module state ownership.
 
 ## 3. Stores and who owns them
 
@@ -275,54 +187,14 @@ state. "I saved but it forgot" is structural, not a bug to find.
 
 ## 7. Warnings — read before trusting anything
 
-- **The documented architecture is *partially* live — know which part.**
-  Kernel + ports + router + reactor carry real traffic for two handlers
-  (`working_memory`, `event_bus`); 284/286 modules still share
-  `dummy_handler`. Reward buffer still has 0 readers; `schemas/*.json`
-  are consumed by **no code** (CI only syntax-checks them — see
-  `.github/workflows/ci.yml`); `module_manifest.c` is an unvalidated
-  string table. Most coupling is still direct calls on ~285 global
-  singletons. `docs/PROTOCOLS.md` is the honest boundary of what flows.
-- **`knowledge_graph` vs `kg_*`.** Since PR #30 the registry name
-  `"knowledge_graph"` *is* the tested `kg_*` core (`knowledge_graph.c`:
-  `kg_init`/`kg_load`/`kg_save`/`kg_add`/`kg_query`/`kg_cleanup`) — the
-  old `knowledge_graph_module` store was folded in. The trap now:
-  `kg_save`/`kg_load` still have **zero production callers** (persistence
-  wiring is draft PR #34), and no production path queries the graph
-  yet (codegen KG ops do, when a program runs).
-- **Three Cognition instances** (singleton, `agi.c` stack-local, `think.c`
-  private) plus `AGICore`. `-i` and `-a` learn into different brains;
-  satellites are shared, so state can't be attributed.
-- **Registered ≠ running, saved ≠ persisted, initialized ≠ initialized
-  once.** (The 6 silently-unwired modules and the never-running cleanup
-  were fixed 2026-12-06: generated chains + `cleanup_all` at shutdown.)
-  Init is still repeated (cognition ×2, inference/planning/meta ×2);
-  `save` covers 6 of 11 stores; cognition is never persisted.
-- **Name collisions:** 50 singular/plural pairs (`X.c`/`Xs.c`) = 100 files
-  (33% of the tree), each pair two separately-registered modules with no
-  reliable instance/collection split. Worst traps: `port` (real transport)
-  vs `ports` (stub); `module` (core infrastructure) vs `modules`
-  (registry module); STM/LTM means two things (enum tags in `memory.c` vs
-  the `short/long_term_memory.c` files); 7 C-keyword filenames (`int.c`,
-  `const.c`, `struct.c`, `void.c`, `enum.c`, `switch.c`, `restrict.c`).
-  Roughly half the tree belongs to some name cluster — every "where is X?"
-  has 3–7 candidate answers.
-- **Tests cover only the supported core** (see §8). `cognitive_tests.c` and
-  `test_main.c` look like tests but are compiled into the `agi` binary and
-  never run by `make test` (`cognitive_tests` runs only via the
-  interactive `run_tests` command). Do not mistake them for coverage.
-- **Diagnostics fabricate values** in places: `rand()`-based cpu_load
-  (`vitals`), "temperature" relabeled from brain activity, an audit log
-  whose only behavior is emitting random rewards, perception modules that
-  are `rand()` (vision/hearing/sensors read no device, file, or socket).
-  Safety/ethics gates (`safety_check`, `ethics_evaluate`, …) have zero
-  callers; nothing enforces them. Verify any number before citing it.
-- **Module names overclaim** against `AGENTS.md`'s own rule:
-  `consciousness`, `ethics`, `safety`, `backup`, `recall`, `network`,
-  `health` compute counters, substring matches, or nothing. The maintainer's
-  direction is to flesh the 162 dead/dummy modules out into working cells,
-  not delete them yet — treat the verdict table as a worklist, not a
-  deletion list.
+- **The message architecture is partially live.** The kernel/ports/router/reactor carry real traffic for `working_memory` and `event_bus`; most of the 286 registry entries still share `dummy_handler`. Reward buffer still has 0 readers; `schemas/*.json` are consumed by no runtime code (CI syntax-checks them only); `module_manifest.c` is an unvalidated string table. Most coupling is still direct calls on global singletons. `docs/PROTOCOLS.md` is the honest boundary of what flows.
+- **One cognition singleton plus one separate legacy core.** `-i`, `-a`, and `think` now share the registered `Cognition` state; `AGICore` remains separate for legacy beliefs/drives/planning commands. Cognition persistence is not wired.
+- **Registered ≠ supported.** The registry still exposes a large experimental catalogue. Only a small number of modules have real message handlers; registration, compilation, and a callback name are not evidence of working capability.
+- **Initialization still has duplication.** `inference_init`, `planning_init`, and `meta_init` are invoked after the registry initialization chain; review whether these calls are necessary. Startup also ignores some persistence-load return values.
+- **Name collisions remain.** The inventory records many singular/plural pairs and C-keyword-like filenames. Check the actual implementation and callers rather than inferring behavior from names.
+- **Tests cover a narrow subset.** `cognitive_tests.c` and `test_main.c` are not equivalent to the configured component suite. See §8 and `docs/REPOSITORY_REVIEW.md`.
+- **Diagnostics and reward claims must be evidence-based.** This branch removes fabricated telemetry/audit rewards, synthetic vitals values, and random graph mutation. Other experimental perception modules still require source/device evidence. Safety/ethics functions still have no production callers; displayed settings are not enforcement.
+- **Confirmed dead or misleading code is eligible for removal.** Preserve useful research material when it has a clear experimental boundary; do not keep dead code or misleading behavior in the supported runtime merely for compatibility.
 
 ## 8. Build and test — commands and what they actually cover
 
