@@ -209,12 +209,12 @@ propagation.c
 reactor.c
 read.c
 reasoning.c
-research_modules.c
 recall.c
 receive.c
 reflexes.c
 registry.c
 reproduction.c
+research_modules.c
 resource.c
 resource_budget.c
 restrict.c
