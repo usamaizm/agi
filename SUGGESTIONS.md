@@ -24,7 +24,7 @@ counters, `audit.c` emits random rewards, `ports.c`/`ipc.c`
 randomly poke other modules' state (legacy/dummy pass F1–F3,
 F5). Stop the fabrication (return "unmeasured" / do nothing)
 ahead of any flesh-out that might consume these signals.
-Status: `open` — PROJECT_ASSESSMENT Lane F, first in sequence.
+Status: `accepted` — implemented in PR #58; Linux/Windows and sanitizer CI pass; awaiting review/merge.
 
 ### 2026-12-06 — Muse — Decide what reward is for, then sweep reward theater
 
