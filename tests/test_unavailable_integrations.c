@@ -10,6 +10,10 @@
 #include "server.h"
 #include "ipv4.h"
 #include "ipv6.h"
+#include "vision.h"
+#include "hearing.h"
+#include "speech.h"
+#include "motor.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -93,6 +97,27 @@ int main(void) {
     IPv6State ipv6;
     ipv6_init(&ipv6);
     assert(ipv6_generate_link_local(&ipv6, "00:00:00:00:00:00") == IPV6_ERR_UNSUPPORTED);
+
+
+    VisionState vision;
+    vision_init(&vision);
+    assert(vision_get_brightness(&vision) == VISION_ERR_UNSUPPORTED);
+    assert(vision_detect_motion(&vision) == VISION_ERR_UNSUPPORTED);
+
+    HearingState hearing;
+    hearing_init(&hearing);
+    assert(hearing_get_volume(&hearing) < 0.0f);
+    assert(hearing_detect_speech(&hearing) == HEARING_ERR_UNSUPPORTED);
+
+    SpeechState speech;
+    speech_init(&speech);
+    speech_say(&speech, "text-only output");
+    assert(strcmp(speech.output, "text-only output") == 0);
+
+    MotorState motor;
+    motor_init(&motor);
+    motor_run(&motor);
+    assert(motor.plan_count == 0);
 
     puts("unsupported integrations fail explicitly; no simulated success");
     return 0;
