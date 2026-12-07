@@ -104,10 +104,13 @@ guard — if you add the 321st module the build fails loudly, by design.
   `short/long_term_memory.c` files). Check which file you actually mean.
 - **`cognitive_tests.c` / `test_main.c` are not the test suite** — they
   are compiled into the `agi` binary and never run by `make test`.
-- **Diagnostics fabricate values** in places (`rand()`-based cpu_load,
-  relabeled "temperature", random-reward audit log, `rand()` perception).
-  Safety/ethics gates have zero callers. Verify any number before citing
-  it; never present a module's name as evidence of its behavior.
+- **Remaining synthetic behavior:** vision/hearing/sensors still use
+  `rand()` rather than device, file, or socket input, and 81 modules still
+  emit reward without a measured consumer. Vitals now report unavailable
+  measurements, telemetry/audit update only through explicit APIs, and
+  legacy ports/IPC no longer invent traffic (PR #58; CI green, review
+  pending). Safety/ethics gates still have zero callers. Verify any number
+  before citing it; never present a module's name as evidence of behavior.
 
 ### What the checks actually cover
 
