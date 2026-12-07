@@ -46,7 +46,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `clamp` | ✓ | ✓ | 90 | — | — | 1 |
 | `cleanup` | ✓ | ✓ | 122 | — | — | 4 |
 | `cli` | ✓ | ✓ | 173 | — | — | 0 |
-| `clock` | ✓ | ✓ | 143 | ✓ | ✓ | 11 |
+| `clock` | ✓ | ✓ | 143 | ✓ | ✓ | 12 |
 | `code_generation` | ✓ | ✓ | 387 | ✓ | ✓ | 0 |
 | `cognition` | ✓ | ✓ | 675 | — | ✓ | 5 |
 | `command` | ✓ | ✓ | 157 | — | — | 2 |
@@ -222,7 +222,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `review` | ✓ | ✓ | 98 | — | — | 2 |
 | `reviews` | ✓ | ✓ | 85 | — | — | 0 |
 | `router` | ✓ | ✓ | 212 | ✓ | ✓ | 3 |
-| `run` | ✓ | ✓ | 151 | — | — | 15 |
+| `run` | ✓ | ✓ | 151 | — | — | 14 |
 | `running` | ✓ | ✓ | 98 | — | — | 0 |
 | `safety` | ✓ | ✓ | 147 | — | — | 1 |
 | `scan` | ✓ | ✓ | 130 | — | — | 4 |
@@ -260,7 +260,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `symbol` | ✓ | ✓ | 95 | — | — | 3 |
 | `symbols` | ✓ | ✓ | 96 | — | — | 0 |
 | `synapse` | ✓ | ✓ | 150 | ✓ | ✓ | 0 |
-| `task` | ✓ | ✓ | 102 | — | — | 3 |
+| `task` | ✓ | ✓ | 102 | — | — | 2 |
 | `tasks` | ✓ | ✓ | 75 | — | — | 0 |
 | `tcp` | ✓ | ✓ | 125 | — | — | 0 |
 | `telemetry` | ✓ | ✓ | 96 | — | — | 0 |
@@ -270,7 +270,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `theory_of_mind` | ✓ | ✓ | 226 | — | — | 2 |
 | `think` | ✓ | ✓ | 162 | — | — | 3 |
 | `thinking` | ✓ | ✓ | 169 | — | — | 1 |
-| `time` | — | — | 0 | — | ✓ | 13 |
+| `time` | — | — | 0 | — | ✓ | 15 |
 | `timer` | ✓ | ✓ | 192 | ✓ | ✓ | 1 |
 | `token` | ✓ | ✓ | 90 | — | — | 4 |
 | `token_paste` | ✓ | ✓ | 100 | — | — | 0 |
