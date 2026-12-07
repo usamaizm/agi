@@ -83,8 +83,9 @@ guard — if you add the 321st module the build fails loudly, by design.
   folded in). Remaining trap: `kg_save`/`kg_load` have zero production
   callers (draft PR #34) and no production path queries the graph yet.
 - **The message architecture is *partially* live.** 284 of 286 modules
-  still share `dummy_handler`; `working_memory` and `event_bus` have
-  real handlers, sensors/timer really send, and the router is
+  still use the default `dummy_handler`, which now returns failure instead
+  of silently acknowledging and discarding messages; `working_memory` and
+  `event_bus` have real handlers, sensors/timer really send, and the router is
   consulted on every send (`docs/PROTOCOLS.md` is the honest
   boundary). The reward buffer still has 0 readers. Most coupling is
   still direct calls on `*_module_state()` singletons.
