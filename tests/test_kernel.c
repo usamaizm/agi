@@ -27,7 +27,6 @@ int main(void) {
     KernelModule module = {0};
     module.handle_message = handle_message;
     module.run_autonomous = run_autonomous;
-    module.flags = KERNEL_MODULE_EVENT_DRIVEN;
     assert(kernel_register_module("receiver", &module) >= 0);
     assert(kernel_register_module("receiver", &module) == -1);
 
