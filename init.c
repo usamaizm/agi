@@ -8,9 +8,9 @@
  * direct-call paths still work. See docs/PROTOCOLS.md.
  */
 #include "init.h"
+#include "harness.h"
 #include "module.h"
 #include "context.h"
-#include "port.h"
 #include "kernel.h"
 #include "module_registry.h"
 #include "scanner.h"
@@ -20,11 +20,6 @@
 #include "planning.h"
 #include "meta.h"
 #include "reactor.h"
-#include "sensors.h"
-#include "working_memory.h"
-#include "router.h"
-#include "event_bus.h"
-#include "episodic_memory.h"
 #include <stdio.h>
 #include <time.h>
 #include <string.h>
@@ -70,57 +65,11 @@ static int init_phase_modules(void) {
     planning_init();
     meta_init();
 
-    /* First real message path (issue #12): working_memory receives
-     * sensor readings over the port fabric instead of the registry's
-     * dummy_handler. Subscriptions are additive — a failure here is
-     * reported, not fatal, because direct-call paths still work. */
-    if (kernel_set_module_handler("working_memory", working_memory_handle_message) != 0) {
-        AGI_REPORT(AGI_ERR_STATE, "init: could not install working_memory message handler");
-    } else {
-        int wm_port = kernel_get_port("working_memory");
-        struct { const char* sensor; float threshold; } subs[] = {
-            { "port_queue_depth", 1.0f },
-            { "process_rss_kb", 1024.0f },
-            { "port_drops_total", 1.0f },   /* any new drop is news */
-        };
-        for (size_t i = 0; i < sizeof(subs) / sizeof(subs[0]); i++) {
-            int sid = sensor_id_by_name(subs[i].sensor);
-            if (sid < 0 || sensor_subscribe(sid, wm_port, subs[i].threshold) != AGI_OK) {
-                AGI_REPORT(AGI_ERR_STATE, "init: sensor subscription for working_memory failed");
-            }
-        }
+    /* Central composition point for the implemented runtime paths. */
+    harness_init();
+    if (harness_connect() != 0) {
+        AGI_REPORT(AGI_ERR_STATE, "init: runtime harness wiring incomplete");
     }
-
-    /* Event-bus bridge (docs/PROTOCOLS.md): fabric traffic into
-     * the bus becomes typed events; bus publishes notify fabric
-     * subscribers. working_memory already publishes MEMORY_STORED
-     * on every chunk store. */
-    if (kernel_set_module_handler("event_bus", event_bus_handle_message) != 0) {
-        AGI_REPORT(AGI_ERR_STATE, "init: could not install event_bus message handler");
-    }
-
-    /* Working-memory events now have one real downstream consumer. */
-    if (kernel_set_module_handler("episodic_memory", episodic_memory_handle_message) != 0) {
-        AGI_REPORT(AGI_ERR_STATE, "init: could not install episodic_memory message handler");
-    } else {
-        int episodic_port = kernel_get_port("episodic_memory");
-        if (episodic_port < 0 ||
-            event_bus_subscribe(event_bus_module_state(), episodic_port) != 0) {
-            AGI_REPORT(AGI_ERR_STATE, "init: could not subscribe episodic_memory to event_bus");
-        }
-    }
-
-    /* Seed the routing table (issue #12, NERVOUS_SYSTEM.md §4.6):
-     * the four declared nervous-system channels plus the first real
-     * path. Undeclared sends are still delivered and counted, so
-     * this table can grow toward truth without breaking traffic. */
-    RouterState* router = router_module_state();
-    router_allow(router, "vision", "cognition", "*", 1, 0);
-    router_allow(router, "hearing", "cognition", "*", 1, 0);
-    router_allow(router, "cognition", "motor", "*", 1, 0);
-    router_allow(router, "evaluator", "cognition", "*", 1, 0);
-    router_allow(router, "sensors", "working_memory", "MSG_NOTIFY", 1, 0);
-    router_allow(router, "event_bus", "episodic_memory", "MSG_NOTIFY", 1, 0);
     return 0;
 }
 
