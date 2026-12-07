@@ -96,6 +96,7 @@ static void remove_snapshots(void) {
     remove("cognition.dat");
     remove("cognition.dat.tmp");
     remove("knowledge.dat");
+    remove("semantic_web.dat");
     remove("memory.dat");
     remove("wm.dat");
     remove("episodes.dat");
@@ -119,7 +120,9 @@ int main(void) {
     /* Missing snapshots are expected on first startup, not load failures. */
     assert(state_manager_load(&state, &report) == 0);
     assert(report.failed_mask == 0);
-    assert(report.loaded_mask ==
+    assert(report.loaded_mask == 0);
+    assert((report.missing_mask &
+            (STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM)) ==
            (STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM));
     assert((report.missing_mask & STATE_STORE_KNOWLEDGE_GRAPH) != 0);
     assert((report.missing_mask &
@@ -130,6 +133,7 @@ int main(void) {
 
     touch("cognition.dat");
     touch("knowledge.dat");
+    touch("semantic_web.dat");
     touch("memory.dat");
     touch("wm.dat");
     touch("episodes.dat");
@@ -139,10 +143,13 @@ int main(void) {
     assert(state_manager_reload(&state, &report) == 0);
     assert(report.failed_mask == 0);
     assert((report.loaded_mask &
-            (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
-             STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL | STATE_STORE_LTM | STATE_STORE_KNOWLEDGE_GRAPH)) ==
-           (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
-            STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL | STATE_STORE_LTM | STATE_STORE_KNOWLEDGE_GRAPH));
+            (STATE_STORE_COGNITION | STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB |
+             STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY | STATE_STORE_EPISODIC |
+             STATE_STORE_COUNTERFACTUAL | STATE_STORE_KNOWLEDGE_GRAPH)) ==
+           (STATE_STORE_COGNITION | STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB |
+            STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY | STATE_STORE_EPISODIC |
+            STATE_STORE_COUNTERFACTUAL | STATE_STORE_KNOWLEDGE_GRAPH));
+    assert((report.missing_mask & STATE_STORE_LTM) != 0);
     assert(ltm_init_calls == 1);
     assert(graph_reload_calls == 1);
     assert(cognition_load_calls == 1 && load_calls[0] == 1 && load_calls[1] == 1 &&
