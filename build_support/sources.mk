@@ -1,6 +1,8 @@
 AGI_SOURCES := \
     accumulators.c \
+    action_gateway.c \
     adapt.c \
+    adapter_registry.c \
     agent.c \
     agents.c \
     agi.c \
@@ -21,6 +23,7 @@ AGI_SOURCES := \
     bitfield.c \
     brain.c \
     branch.c \
+    bus.c \
     calendar.c \
     calibration.c \
     capabilities.c \
@@ -71,6 +74,7 @@ AGI_SOURCES := \
     dream.c \
     dreams.c \
     drive.c \
+    durable_journal.c \
     ecc.c \
     emotion.c \
     emotions.c \
@@ -87,6 +91,7 @@ AGI_SOURCES := \
     events.c \
     evolve.c \
     experiments.c \
+    fabric.c \
     faith.c \
     feature_flag.c \
     feature_flags.c \
@@ -143,6 +148,7 @@ AGI_SOURCES := \
     learn.c \
     learning.c \
     learning_bridge.c \
+    learning_evaluator.c \
     link.c \
     links.c \
     localization.c \
@@ -331,8 +337,4 @@ AGI_SOURCES := \
     x_macros.c \
     x_y.c \
     x_y_z.c \
-    action_gateway.c \
-    adapter_registry.c \
-    durable_journal.c \
-    learning_evaluator.c \
     x_y_z_t.c
