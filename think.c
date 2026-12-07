@@ -11,17 +11,15 @@
 #include <time.h>
 
 static ThinkState think_state = {0};
-static Cognition think_cog;
 static Module think_mod;
 
 void think_init(void* state) {
     ThinkState* t = (ThinkState*)state;
+    if (!t) return;
     t->result_count = 0;
     t->processing = false;
     t->depth = 0;
     t->focus_level = 0.5f;
-
-    cognition_init(&think_cog);
 }
 
 static void run_cognition_pipeline(ThinkState* t, const char* input) {
@@ -29,9 +27,11 @@ static void run_cognition_pipeline(ThinkState* t, const char* input) {
     ReasoningState* reason = reasoning_module_state();
     KnowledgeState* know = knowledge_module_state();
     BrainState* brain = brain_module_state();
+    Cognition* cognition = cognition_module_state();
+    if (!cognition) return;
 
-    cognition_perceive(&think_cog, input);
-    cognition_cycle(&think_cog);
+    cognition_perceive(cognition, input);
+    cognition_cycle(cognition);
 
     if (reason) {
         reasoning_run(reason);
@@ -62,7 +62,12 @@ int think_process(ThinkState* t, const char* input, char* output, int output_siz
 
     run_cognition_pipeline(t, input);
 
-    const char* prediction = cognition_get_prediction(&think_cog);
+    Cognition* cognition = cognition_module_state();
+    if (!cognition) {
+        t->processing = false;
+        return -1;
+    }
+    const char* prediction = cognition_get_prediction(cognition);
     if (prediction) {
         strncpy(r->output, prediction, THINK_OUTPUT_SIZE - 1);
         r->output[THINK_OUTPUT_SIZE - 1] = '\0';
@@ -99,13 +104,8 @@ void think_clear(ThinkState* t) {
 }
 
 void think_run(void* state) {
-    ThinkState* t = (ThinkState*)state;
-    SystemContext* ctx = agi_context();
-    if (!t || !ctx) return;
-
-    if (!t->processing && t->depth > 0 && t->depth % 10 == 0) {
-        t->focus_level = 0.5f + ((float)rand() / RAND_MAX) * 0.5f;
-    }
+    /* Thinking is requested through think_process; do not synthesize focus. */
+    (void)state;
 }
 
 void think_cleanup(void* state) {
