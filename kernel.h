@@ -17,6 +17,7 @@ typedef struct {
     int (*handle_message)(const Message* msg);
     void (*run_autonomous)(void*);
     void* state;
+    int priority; /* base priority used by adaptive event arbitration */
 } KernelModule;
 
 typedef struct {
