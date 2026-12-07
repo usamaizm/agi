@@ -19,10 +19,11 @@ void vitals_init(void* state) {
     v->tick_count = 0;
     v->error_count = 0;
     v->recovery_count = 0;
+    v->initialized = 1;
 }
 
 float vitals_get_health_score(VitalsState* v) {
-    if (!v || !isfinite(v->cpu_load) ||
+    if (!v || !v->initialized || !isfinite(v->cpu_load) ||
         !isfinite(v->memory_usage) || !isfinite(v->temperature)) {
         return NAN;
     }
