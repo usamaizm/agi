@@ -2,11 +2,9 @@
  * main.c — entry point, modes, REPL, lifecycle.
  *
  * Modes: default (reactor loop), -i (interactive REPL), -a
- * (separate entry in agi.c with its own Cognition — does not
- * pass through the shutdown save). save_all_stores() is the
- * single persistence path, called by `save` and at shutdown,
- * followed by module_registry_cleanup_all(). See SYSTEM_MAP.md
- * and docs/PERSISTENCE.md.
+ * (separate entry in agi.c, sharing canonical Cognition state).
+ * state_manager.c coordinates startup load, explicit reload/save,
+ * and shutdown persistence across the bound application stores.
  */
 #include <stdio.h>
 #include <stdlib.h>
