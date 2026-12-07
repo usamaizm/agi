@@ -85,7 +85,7 @@ wins.
 | `MSG_REQUEST` | string: "remember/do this" | tests, `protocols.h` callers | `working_memory` |
 | `MSG_RESPONSE` | responder-defined; echoes request's `user_data` | `working_memory` (stored chunk name) | requester |
 | `MSG_BROADCAST` | any | `kernel_broadcast` | `event_bus` (records) |
-| `MSG_TIMER` | set by whoever armed the timer | `timer.c`, reactor heartbeat | arming module |
+| `MSG_TIMER` | set by whoever armed the timer | `timer.c` | arming module |
 | `MSG_ERROR` | string describing the failure | callers | `event_bus` (records as `ERROR_RAISED`) |
 | `MSG_SHUTDOWN` | none | — | reserved, unused |
 | `MSG_NONE` | — | — | unused |
