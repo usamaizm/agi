@@ -1,0 +1,8 @@
+#include "health_monitor.h"
+#include <string.h>
+void health_monitor_init(HealthMonitor*m){if(m)memset(m,0,sizeof(*m));}
+const HealthComponent*health_monitor_get(const HealthMonitor*m,const char*n){if(!m||!n)return NULL;for(size_t i=0;i<m->count;i++)if(!strcmp(m->components[i].name,n))return &m->components[i];return NULL;}
+int health_monitor_register(HealthMonitor*m,const char*n,uint64_t timeout){if(!m||!n||!n[0]||strlen(n)>=HEALTH_MONITOR_NAME||!timeout||m->count==HEALTH_MONITOR_MAX_COMPONENTS||health_monitor_get(m,n))return -1;HealthComponent*c=&m->components[m->count];memcpy(c->name,n,strlen(n)+1);c->timeout_ms=timeout;c->status=HEALTH_UNKNOWN;return (int)m->count++;}
+bool health_monitor_heartbeat(HealthMonitor*m,const char*n,uint64_t now){if(!m||!n)return false;for(size_t i=0;i<m->count;i++)if(!strcmp(m->components[i].name,n)){m->components[i].last_heartbeat_ms=now;m->components[i].observed=true;if(m->components[i].status==HEALTH_UNKNOWN||m->components[i].status==HEALTH_STALE)m->components[i].status=HEALTHY;return true;}return false;}
+bool health_monitor_set_status(HealthMonitor*m,const char*n,HealthStatus s){if(!m||!n||s<HEALTH_UNKNOWN||s>HEALTH_FAILED)return false;for(size_t i=0;i<m->count;i++)if(!strcmp(m->components[i].name,n)){m->components[i].status=s;return true;}return false;}
+size_t health_monitor_evaluate(HealthMonitor*m,uint64_t now){size_t stale=0;if(!m)return 0;for(size_t i=0;i<m->count;i++){HealthComponent*c=&m->components[i];if(c->observed&&now>=c->last_heartbeat_ms&&now-c->last_heartbeat_ms>c->timeout_ms)c->status=HEALTH_STALE;if(c->status==HEALTH_STALE||c->status==HEALTH_FAILED)stale++;}return stale;}

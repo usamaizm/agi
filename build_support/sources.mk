@@ -101,6 +101,7 @@ AGI_SOURCES := \
     health.c \
     health_check.c \
     health_checks.c \
+    health_monitor.c \
     hearing.c \
     heart.c \
     history.c \
@@ -197,6 +198,7 @@ AGI_SOURCES := \
     patch.c \
     patches.c \
     path_hint.c \
+    permission_manager.c \
     persistence.c \
     pipe.c \
     pipeline.c \
@@ -228,7 +230,9 @@ AGI_SOURCES := \
     router.c \
     run.c \
     running.c \
+    runtime_orchestrator.c \
     safety.c \
+    sandbox.c \
     scan.c \
     scanner.c \
     scanning.c \
@@ -270,6 +274,7 @@ AGI_SOURCES := \
     symbols.c \
     synapse.c \
     task.c \
+    task_executor.c \
     tasks.c \
     tcp.c \
     telemetry.c \
