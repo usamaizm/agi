@@ -1,8 +1,12 @@
 # Deterministic evaluation foundation
 
-**Status:** specification and fixtures only (suite v1.0). No benchmark runner,
-candidate executor, promotion path, or measured AGI capability is implemented
-by this change.
+**Status:** specification, fixtures, and runner (suite v1.0). The runner
+(`benchmarks/run_suite.py`, tests in `benchmarks/test_run_suite.py`)
+executes the five cases and writes one immutable experiment record per
+run. No production adapter is registered yet, so a bare run reports all
+five cases inconclusive — that is the honest baseline, not a pass. No
+candidate executor, promotion path, or measured AGI capability is
+implemented by this change.
 
 This suite operationalizes the first five task families proposed in issue #55
 Track D. It is intentionally small, deterministic, offline, and inspectable.
@@ -74,7 +78,19 @@ never counted as a pass.
 
 ## Known limitations
 
-- This is a specification, not an executable benchmark.
+- This is a specification plus a runner, not an executable benchmark
+  against a production adapter. The runner (`benchmarks/run_suite.py`)
+  implements the protocol mechanics (fresh process and empty temporary
+  working directory per case, timeout, input/output caps, exact typed
+  assertion comparison, immutable experiment record) and maps each
+  operation through an adapter file (`--adapters`: JSON mapping
+  operation name to argv). With no adapter file, every case is
+  inconclusive. The runner's exit code is 0 only when every check
+  passed, 1 when any check failed, 2 when the run completed with
+  inconclusive checks and none failed, 3 on usage/validation errors
+  (including refusing to overwrite a record). Its record `disposition`
+  is the evaluation verdict only; `approval.approved` is always false
+  from the runner, and promotion still requires human review.
 - No production adapter is defined for these operation names yet.
 - Fixtures are synthetic and do not establish broad generalization.
 - The suite has no held-out split, statistical power analysis, or independent
