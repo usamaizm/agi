@@ -54,7 +54,7 @@ static int select_best(RouterState* r, int consume) {
 void router_run(void* state_ptr) {
     RouterState* r = (RouterState*)state_ptr;
     if (!r) return;
-    select_best(r, 1);   /* route one pending signal per tick */
+    select_best(r, 1);   /* consume at most one pending signal per invocation */
 }
 
 void router_cleanup(void* state_ptr) {
