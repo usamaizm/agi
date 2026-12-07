@@ -1,9 +1,15 @@
+/*
+ * goals.c — experimental goal progress bookkeeping over current stores.
+ * Missing health measurements are left unscored rather than interpreted
+ * as success or failure; progress is not evidence of autonomous agency.
+ */
 #include "goals.h"
 #include "knowledge.h"
 #include "ai.h"
 #include "brain.h"
 #include "vitals.h"
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -70,7 +76,8 @@ void goals_evaluate(GoalsState* g) {
         
         else if (strstr(g->goals[i].description, "health")) {
             if (v) {
-                new_progress = vitals_get_health_score(v);
+                float health = vitals_get_health_score(v);
+                if (isfinite(health)) new_progress = health;
             }
         }
         
