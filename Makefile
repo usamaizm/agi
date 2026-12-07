@@ -141,8 +141,8 @@ tests/test_attention: tests/test_attention.c attention.c attention.h module.c co
 tests/test_safety: tests/test_safety.c safety.c safety.h module.h cognition.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_safety.c safety.c -o $@ $(LDLIBS)
 
-tests/test_state_manager: tests/test_state_manager.c state_manager.c cognition_persistence.c state_manager.h cognition_persistence.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_state_manager.c state_manager.c cognition_persistence.c -o $@ $(LDLIBS)
+tests/test_state_manager: tests/test_state_manager.c state_manager.c state_manager.h cognition_persistence.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_state_manager.c state_manager.c -o $@ $(LDLIBS)
 
 tests/test_cognition_persistence: tests/test_cognition_persistence.c cognition_persistence.c cognition_persistence.h cognition.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_cognition_persistence.c cognition_persistence.c -o $@ $(LDLIBS)
