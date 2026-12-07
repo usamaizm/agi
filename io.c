@@ -43,8 +43,7 @@ void io_init(void* state) {
 
 void io_run(void* state) {
     IOState* io = (IOState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ctx) return;
+    if (!io) return;
 
     if (stdin_ready()) {
         if (fgets(io->input, INPUT_BUFFER_SIZE, stdin) != NULL) {
