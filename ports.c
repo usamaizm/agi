@@ -1,3 +1,8 @@
+/*
+ * ports.c — legacy in-process managed-port compatibility API.
+ * Autonomous traffic is disabled because no real producers/consumers are
+ * registered; explicit send calls are the only source of messages.
+ */
 #include "ports.h"
 #include <stdio.h>
 #include <string.h>
