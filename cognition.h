@@ -98,9 +98,14 @@ typedef struct {
     
     char last_observation[64];
     char last_prediction[64];
-    float prediction_accuracy;
-    
+    float prediction_accuracy; /* -1 until an explicit outcome is scored */
+    int predictions_scored;
+    int predictions_correct;
+    bool prediction_pending;
+
     int cycles;
+    int perceptions;
+    bool observation_pending;
     float appreciation;
 
     long profile_perceive_us;
@@ -136,6 +141,8 @@ const char* cognition_appreciation_message(Cognition* c);
 const char* cognition_get_goal(Cognition* c);
 const char* cognition_get_prediction(Cognition* c);
 float cognition_get_accuracy(Cognition* c);
+void cognition_record_prediction_outcome(Cognition* c, const char* prediction,
+                                         bool occurred);
 
 void cognition_process_with_attention(Cognition* c, const char* input);
 void cognition_update_working_memory(Cognition* c);
