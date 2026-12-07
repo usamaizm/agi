@@ -21,7 +21,59 @@ Message envelope (`Message`, `port.h`): `from_port`, `to_port`,
 `user_data` (correlation word, see §3). A send to a full queue is
 refused and counted (`port_dropped`).
 
-## 2. Message taxonomy
+### Event-driven activation
+
+Every module is event-driven by default. A module's message handler and
+autonomous callback are activated only when its mailbox receives a message
+or an explicit `kernel_wake_module(name)` control token. Idle modules are
+not swept, polled, or periodically invoked. The reactor blocks on the
+shared port fabric until a message, shutdown request, or explicitly
+scheduled timer deadline arrives. A 250 ms wait fallback exists only to observe
+signal-handler shutdown flags; timeout expiry never activates application work.
+
+The kernel has no tick counter, periodic activation flag, or compatibility
+sweep. Uptime is elapsed monotonic time used only for diagnostics. Timers
+are explicit one-shot or periodic deadline events; the reactor does not
+create a heartbeat timer.
+
+This version removes the old periodic callback behavior. Modules that
+previously relied on being called without receiving events must be changed
+to schedule a meaningful timer, subscribe to the event that makes them
+runnable, or be invoked explicitly by a producer.
+
+The kernel dispatches callbacks serially on the reactor thread in this
+stage. Event-driven activation is implemented; concurrent worker execution
+and per-module state ownership are still required before callbacks execute
+asynchronously in parallel.
+
+## 2. Adaptive work arbitration
+
+The scheduler is a capability-oriented event queue, not a tick/interval
+selector. Producers submit work when an event occurs; execution capacity
+requests the next item with `scheduler_next_work`. Work carries a stable
+ID, target capability, priority, urgency, importance, novelty, estimated
+cost, enqueue time, and optional monotonic deadline. Selection also accounts
+for waiting-time aging and observed runtime estimates.
+
+Capabilities are explicitly registered and can be enabled, disabled, or
+unregistered. The queue is bounded; unknown/disabled capabilities,
+duplicate IDs, invalid work, and full queues are rejected. Pending work can
+be cancelled. Completion feedback updates per-capability runtime and
+reliability estimates; reliability remains telemetry and does not silently
+disable a capability. Scoring weights and the scoring function are
+replaceable without changing queue mechanics.
+
+There are no tick, interval, or periodic selection APIs. The kernel submits
+one work item for each ready mailbox and uses the scheduler's selected order
+to decide which module is dispatched next. Causal messages emitted by a
+handler are discovered in subsequent arbitration rounds, with a bounded
+64-round budget per reactor pass to prevent unbounded monopolization. If the
+budget is exhausted, the reactor immediately yields and resumes with queued
+work. Scheduler state is owned by the reactor thread. Dispatch remains serial
+until the bounded worker runtime is introduced; adaptive priority now affects
+real message handling, not just a standalone queue test.
+
+## 3. Message taxonomy
 
 Defined in `port.h` (`MessageType`), conventions in
 `protocols.h`. If this table and `protocols.h` disagree, the code
@@ -44,7 +96,7 @@ module still runs `dummy_handler` (absorbs, returns success).
 That is the honest state of adoption; `NERVOUS_SYSTEM.md` §6.4
 gives the migration order for the rest.
 
-## 3. Request/response
+## 4. Request/response
 
 `proto_request(from, to, data, size, corr_id)` sends `MSG_REQUEST`
 with the correlation id in `Message.user_data`. The responder
@@ -55,7 +107,7 @@ sends `MSG_RESPONSE` back to the requester's port echoing the same
 matching machinery — correlating responses is the requester's job.
 `working_memory` acknowledges every stored chunk name this way.
 
-## 4. Pub/sub
+## 5. Pub/sub
 
 Two pub/sub mechanisms exist, for two different shapes of traffic:
 
@@ -87,7 +139,7 @@ Production producer today: `working_memory` publishes
 subscribes yet; the first real consumer should subscribe rather
 than poll `event_bus_latest`.
 
-## 5. Connection policy (router)
+## 6. Connection policy (router)
 
 Which source→target pairs are intended is declared in the router
 table (`router.c`), consulted on every send via the kernel's send
@@ -111,7 +163,7 @@ Seeded rules (`init.c`): `vision→cognition MSG_NOTIFY`,
 Default-deny is not enforced anywhere yet; flipping it is a
 design decision, not a bug fix.
 
-## 6. Not yet adopted (honest list)
+## 7. Not yet adopted (honest list)
 
 - No module besides `working_memory` and `event_bus` has a real
   handler; all other traffic lands on `dummy_handler`.

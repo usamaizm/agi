@@ -3,6 +3,7 @@
 #include "reactor.h"
 #include "router.h"
 #include "logging.h"
+#include "scheduler.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -12,8 +13,6 @@
 #include <windows.h>
 #else
 #include <unistd.h>
-#include <sys/time.h>
-#include <pthread.h>
 #endif
 
 #define MAX_MODULES MAX_PORTS
@@ -23,14 +22,15 @@ typedef struct {
     int port;
     KernelModule module;
     int active;
-    long last_tick;
 } RegisteredModule;
 
 static RegisteredModule registered_modules[MAX_MODULES];
 static int module_count = 0;
-static long system_tick = 0;
+static long kernel_started_ms = 0;
 static volatile sig_atomic_t shutdown_requested = 0;
 static KernelStats stats = {0};
+static SchedulerState kernel_scheduler;
+static uint64_t next_work_id = 1;
 
 static void kernel_router_hook(int from_port, int to_port, MessageType type);
 
@@ -41,9 +41,9 @@ static long now_ms(void) {
     QueryPerformanceCounter(&count);
     return (long)(count.QuadPart * 1000LL / freq.QuadPart);
 #else
-    struct timeval tv;
-    gettimeofday(&tv, NULL);
-    return (long)tv.tv_sec * 1000L + (long)tv.tv_usec / 1000L;
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (long)ts.tv_sec * 1000L + (long)ts.tv_nsec / 1000000L;
 #endif
 }
 
@@ -57,9 +57,11 @@ int kernel_init(void) {
     if (!get_port_manager()->global_wait_handle) return -1;
     port_set_send_hook(get_port_manager(), kernel_router_hook);
     module_count = 0;
-    system_tick = now_ms();
+    kernel_started_ms = now_ms();
     shutdown_requested = 0;
     memset(&stats, 0, sizeof(stats));
+    scheduler_init(&kernel_scheduler);
+    next_work_id = 1;
     return 0;
 }
 
@@ -78,6 +80,10 @@ int kernel_register_module(const char* name, KernelModule* mod) {
 
     int port = port_create(get_port_manager(), name);
     if (port < 0) return -1;
+    if (scheduler_register_capability(&kernel_scheduler, name, mod->priority) != 0) {
+        port_destroy(get_port_manager(), port);
+        return -1;
+    }
 
     RegisteredModule* entry = &registered_modules[slot];
     strncpy(entry->name, name, sizeof(entry->name) - 1);
@@ -85,7 +91,6 @@ int kernel_register_module(const char* name, KernelModule* mod) {
     entry->port = port;
     entry->module = *mod;
     entry->active = 1;
-    entry->last_tick = now_ms();
     entry->module.self_port = port;
 
     if (slot == module_count) ++module_count;
@@ -97,6 +102,7 @@ int kernel_unregister_module(const char* name) {
     if (!name) return -1;
     for (int i = 0; i < module_count; i++) {
         if (registered_modules[i].active && strcmp(registered_modules[i].name, name) == 0) {
+            if (scheduler_unregister_capability(&kernel_scheduler, name) != 0) return -1;
             if (port_destroy(get_port_manager(), registered_modules[i].port) != 0) return -1;
             registered_modules[i].active = 0;
             printf("[Kernel] Unregistered module '%s'\n", name);
@@ -183,56 +189,121 @@ int kernel_broadcast(int from_port, const void* data, size_t size) {
     return sent;
 }
 
+int kernel_wake_module(const char* module_name) {
+    int port = kernel_get_port(module_name);
+    if (port < 0) return -1;
+    /* MSG_NONE is a control token: it wakes the mailbox without
+     * pretending to be domain data or invoking handle_message. */
+    if (port_send(get_port_manager(), -1, port, NULL, 0, MSG_NONE) != 0) return -1;
+    stats.total_messages++;
+    port_notify(get_port_manager(), port);
+    return 0;
+}
+
+static double message_urgency(MessageType type) {
+    switch (type) {
+        case MSG_ERROR:
+        case MSG_SHUTDOWN:  return 1.0;
+        case MSG_REQUEST:   return 0.85;
+        case MSG_TIMER:     return 0.65;
+        case MSG_NOTIFY:    return 0.55;
+        case MSG_BROADCAST: return 0.40;
+        case MSG_NONE:      return 0.30;
+        case MSG_RESPONSE:  return 0.25;
+        default:            return 0.20;
+    }
+}
+
+static RegisteredModule* registered_by_name(const char* name) {
+    if (!name) return NULL;
+    for (int i = 0; i < module_count; ++i)
+        if (registered_modules[i].active && strcmp(registered_modules[i].name, name) == 0)
+            return &registered_modules[i];
+    return NULL;
+}
+
+static void execute_mailbox_work(RegisteredModule* rm) {
+    if (!rm || !rm->active) return;
+    int mailbox_woken = 0;
+    int succeeded = 1;
+    long started = now_ms();
+    while (port_available(get_port_manager(), rm->port) > 0) {
+        Message msg;
+        if (port_receive(get_port_manager(), rm->port, &msg) != 0) continue;
+        mailbox_woken = 1;
+        if (msg.type != MSG_NONE && rm->module.handle_message) {
+            int result = rm->module.handle_message(&msg);
+            reactor_note_handler_result(rm->name, result);
+            if (result != 0) succeeded = 0;
+        }
+    }
+    if (mailbox_woken && rm->active && rm->module.run_autonomous) {
+        rm->module.run_autonomous(rm->module.state);
+        stats.modules_woken++;
+    }
+    if (mailbox_woken) {
+        double runtime_ms = (double)(now_ms() - started);
+        scheduler_report_outcome(&kernel_scheduler, rm->name, succeeded, runtime_ms);
+    }
+}
+
 int kernel_poll_once(long timeout_ms) {
     stats.total_wakeups++;
     long start_wait = now_ms();
 
-    for (int i = 0; i < module_count; i++) {
-        RegisteredModule* rm = &registered_modules[i];
-        if (!rm->active) continue;
-        while (port_available(get_port_manager(), rm->port) > 0) {
-            Message msg;
-            if (port_receive(get_port_manager(), rm->port, &msg) == 0 && rm->module.handle_message) {
-                int handler_result = rm->module.handle_message(&msg);
-                reactor_note_handler_result(rm->name, handler_result);
+    /* Process causal chains in bounded rounds: a handler may enqueue a
+     * response or notification for a module already scanned this round.
+     * The next round sees that event without introducing periodic polling. */
+    int round = 0;
+    for (; round < 64; ++round) {
+        int ready_count = 0;
+        for (int i = 0; i < module_count; ++i) {
+            RegisteredModule* rm = &registered_modules[i];
+            if (!rm->active || port_available(get_port_manager(), rm->port) <= 0) continue;
+            Message first;
+            if (port_peek(get_port_manager(), rm->port, &first) != 0) continue;
+            SchedulerWork work = {0};
+            work.id = next_work_id++;
+            if (work.id == 0) work.id = next_work_id++;
+            strncpy(work.capability, rm->name, sizeof(work.capability) - 1);
+            work.urgency = message_urgency(first.type);
+            work.importance = (first.type == MSG_ERROR || first.type == MSG_SHUTDOWN) ? 1.0 : 0.5;
+            work.enqueued_ms = (uint64_t)now_ms();
+            if (scheduler_submit_work(&kernel_scheduler, &work) == 0) {
+                ++ready_count;
+            } else {
+                LOG(LOG_WARN, "scheduler rejected ready mailbox for '%s'", rm->name);
             }
         }
-    }
+        if (ready_count == 0) break;
 
-    for (int i = 0; i < module_count; i++) {
-        RegisteredModule* rm = &registered_modules[i];
-        if (rm->active && rm->module.run_autonomous) {
-            rm->module.run_autonomous(rm->module.state);
+        SchedulerWork selected;
+        while (scheduler_next_work(&kernel_scheduler, (uint64_t)now_ms(), &selected) == 1) {
+            RegisteredModule* rm = registered_by_name(selected.capability);
+            if (rm) execute_mailbox_work(rm);
         }
     }
 
-    if (timeout_ms == 0) return 0;
-
-    long remaining = -1;
+    if (round == 64 || timeout_ms == 0) return 0;
+    /* This bounded wait only observes signal-handler shutdown flags; a
+     * timeout never schedules application work. */
+    long remaining = timeout_ms < 0 ? 250 : timeout_ms;
     if (timeout_ms > 0) {
         long elapsed = now_ms() - start_wait;
         remaining = (elapsed >= timeout_ms) ? 0 : timeout_ms - elapsed;
     }
-
     stats.idle_cycles++;
     return port_wait(get_port_manager(), -1, NULL, remaining);
 }
 
 void kernel_run(void) {
-    printf("[Kernel] Event loop started (bounded interruptible wait)\n");
-    while (!shutdown_requested) {
-        /* Signal handlers only set a flag; bounded waits let this loop observe it. */
-        kernel_poll_once(250);
-    }
+    printf("[Kernel] Event loop started (blocking event wait)\n");
+    while (!shutdown_requested) kernel_poll_once(-1);
     printf("[Kernel] Event loop stopped\n");
 }
 
 int kernel_get_port(const char* module_name) {
     return port_find(get_port_manager(), module_name);
-}
-
-long kernel_get_tick(void) {
-    return now_ms() - system_tick;
 }
 
 void kernel_set_module_state(const char* name, void* state) {
@@ -275,7 +346,7 @@ const char* kernel_module_name(int index) {
 }
 
 const KernelStats* kernel_get_stats(void) {
-    stats.tick_count = kernel_get_tick();
+    stats.uptime_ms = now_ms() - kernel_started_ms;
     return &stats;
 }
 

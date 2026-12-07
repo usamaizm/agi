@@ -7,9 +7,9 @@ Do not edit by hand — regenerate with
 every build by `check_source_manifest.py` (issue #17).
 
 - Registered modules: **286** (284 with a `.c` file)
-- With a header comment (`.c` or `.h`): **24**
-- Linked into a `make test` binary: **19**
-- Zero external references (see method note): **151**
+- With a header comment (`.c` or `.h`): **25**
+- Linked into a `make test` binary: **20**
+- Zero external references (see method note): **149**
 
 **Method note.** *Ext refs* counts other root `.c` files containing
 the module's `<name>_` prefix (excluding its own file and
@@ -46,7 +46,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `clamp` | ✓ | ✓ | 90 | — | — | 1 |
 | `cleanup` | ✓ | ✓ | 122 | — | — | 4 |
 | `cli` | ✓ | ✓ | 173 | — | — | 0 |
-| `clock` | ✓ | ✓ | 143 | ✓ | ✓ | 11 |
+| `clock` | ✓ | ✓ | 143 | ✓ | ✓ | 12 |
 | `code_generation` | ✓ | ✓ | 387 | ✓ | ✓ | 0 |
 | `cognition` | ✓ | ✓ | 675 | — | ✓ | 5 |
 | `command` | ✓ | ✓ | 157 | — | — | 2 |
@@ -112,7 +112,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `gut` | ✓ | ✓ | 143 | — | — | 0 |
 | `header_file` | ✓ | ✓ | 91 | — | — | 1 |
 | `header_files` | ✓ | ✓ | 84 | — | — | 0 |
-| `health` | ✓ | ✓ | 142 | — | — | 5 |
+| `health` | ✓ | ✓ | 130 | — | — | 5 |
 | `health_check` | ✓ | ✓ | 101 | — | — | 0 |
 | `health_checks` | ✓ | ✓ | 74 | — | — | 0 |
 | `hearing` | ✓ | ✓ | 102 | — | — | 1 |
@@ -169,7 +169,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `metric` | ✓ | ✓ | 80 | — | — | 3 |
 | `metrics` | ✓ | ✓ | 87 | — | — | 0 |
 | `module_manifest` | ✓ | ✓ | 114 | — | — | 0 |
-| `modules` | ✓ | ✓ | 225 | — | — | 0 |
+| `modules` | ✓ | ✓ | 225 | — | — | 1 |
 | `morals` | ✓ | ✓ | 96 | — | — | 0 |
 | `motor` | ✓ | ✓ | 160 | — | — | 1 |
 | `must_check` | ✓ | ✓ | 107 | — | — | 0 |
@@ -206,7 +206,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `ports` | ✓ | ✓ | 247 | — | — | 0 |
 | `programming` | ✓ | ✓ | 289 | — | — | 0 |
 | `propagation` | ✓ | ✓ | 131 | — | — | 0 |
-| `reactor` | ✓ | ✓ | 230 | ✓ | ✓ | 3 |
+| `reactor` | ✓ | ✓ | 199 | ✓ | ✓ | 3 |
 | `read` | ✓ | ✓ | 161 | — | — | 4 |
 | `reasoning` | ✓ | ✓ | 557 | — | — | 13 |
 | `recall` | ✓ | ✓ | 86 | — | — | 6 |
@@ -222,12 +222,12 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `review` | ✓ | ✓ | 98 | — | — | 2 |
 | `reviews` | ✓ | ✓ | 85 | — | — | 0 |
 | `router` | ✓ | ✓ | 212 | ✓ | ✓ | 3 |
-| `run` | ✓ | ✓ | 151 | — | — | 15 |
+| `run` | ✓ | ✓ | 151 | — | — | 14 |
 | `running` | ✓ | ✓ | 98 | — | — | 0 |
 | `safety` | ✓ | ✓ | 147 | — | — | 1 |
 | `scan` | ✓ | ✓ | 130 | — | — | 4 |
 | `scanning` | ✓ | ✓ | 151 | — | — | 0 |
-| `scheduler` | ✓ | ✓ | 110 | — | — | 0 |
+| `scheduler` | ✓ | ✓ | 279 | ✓ | ✓ | 1 |
 | `scope` | ✓ | ✓ | 91 | — | — | 0 |
 | `self` | ✓ | ✓ | 131 | — | — | 20 |
 | `self_awareness` | ✓ | ✓ | 122 | — | — | 0 |
@@ -260,7 +260,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `symbol` | ✓ | ✓ | 95 | — | — | 3 |
 | `symbols` | ✓ | ✓ | 96 | — | — | 0 |
 | `synapse` | ✓ | ✓ | 150 | ✓ | ✓ | 0 |
-| `task` | ✓ | ✓ | 102 | — | — | 3 |
+| `task` | ✓ | ✓ | 102 | — | — | 2 |
 | `tasks` | ✓ | ✓ | 75 | — | — | 0 |
 | `tcp` | ✓ | ✓ | 125 | — | — | 0 |
 | `telemetry` | ✓ | ✓ | 96 | — | — | 0 |
@@ -270,7 +270,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `theory_of_mind` | ✓ | ✓ | 226 | — | — | 2 |
 | `think` | ✓ | ✓ | 162 | — | — | 3 |
 | `thinking` | ✓ | ✓ | 169 | — | — | 1 |
-| `time` | — | — | 0 | — | ✓ | 12 |
+| `time` | — | — | 0 | — | ✓ | 15 |
 | `timer` | ✓ | ✓ | 192 | ✓ | ✓ | 1 |
 | `token` | ✓ | ✓ | 90 | — | — | 4 |
 | `token_paste` | ✓ | ✓ | 100 | — | — | 0 |
@@ -289,7 +289,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `variable` | ✓ | ✓ | 92 | — | — | 2 |
 | `variables` | ✓ | ✓ | 97 | — | — | 0 |
 | `vision` | ✓ | ✓ | 103 | — | — | 3 |
-| `vitals` | ✓ | ✓ | 146 | — | — | 2 |
+| `vitals` | ✓ | ✓ | 138 | — | — | 2 |
 | `vocabulary` | ✓ | ✓ | 376 | — | — | 0 |
 | `void` | ✓ | ✓ | 132 | — | — | 1 |
 | `void_pointer` | ✓ | ✓ | 103 | — | — | 0 |
@@ -301,7 +301,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `working_memory` | ✓ | ✓ | 344 | ✓ | ✓ | 5 |
 | `world_model` | ✓ | ✓ | 123 | — | — | 0 |
 | `write` | ✓ | ✓ | 171 | — | — | 3 |
-| `x` | ✓ | ✓ | 64 | — | — | 46 |
+| `x` | ✓ | ✓ | 64 | — | — | 47 |
 | `x_macro` | ✓ | ✓ | 96 | — | — | 0 |
 | `x_macros` | ✓ | ✓ | 461 | — | — | 0 |
 | `x_y` | ✓ | ✓ | 75 | — | — | 2 |

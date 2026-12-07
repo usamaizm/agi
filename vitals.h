@@ -10,7 +10,6 @@ typedef struct {
     float memory_usage;
     float temperature;
     float uptime_hours;
-    int tick_count;
     int error_count;
     int recovery_count;
 } VitalsState;

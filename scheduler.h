@@ -1,32 +1,90 @@
 #ifndef SCHEDULER_H
 #define SCHEDULER_H
 
+/*
+ * scheduler.h — event-driven capability and work arbitration.
+ *
+ * There is no tick, interval, or periodic selection API. Producers submit
+ * work when a real event occurs; the runtime requests the next item when
+ * execution capacity is available. Time is only a deadline/aging signal.
+ */
+
 #include "module.h"
+#include <stdint.h>
 
-#define SCHEDULER_MAX_TASKS 128
+#define SCHEDULER_MAX_CAPABILITIES 320
+#define SCHEDULER_MAX_PENDING 320
+#define SCHEDULER_NAME_MAX 32
 
 typedef struct {
-    char module_name[32];
-    int priority;
-    int interval_ticks;
-    int last_tick;
+    char name[SCHEDULER_NAME_MAX];
+    int base_priority;
     int enabled;
-} SchedulerTask;
+    double reliability_ewma;
+    double runtime_ewma_ms;
+    uint64_t completed;
+    uint64_t failed;
+} SchedulerCapability;
 
 typedef struct {
-    SchedulerTask tasks[SCHEDULER_MAX_TASKS];
-    int task_count;
-    int current_tick;
-    char selected_module[32];
+    uint64_t id;
+    char capability[SCHEDULER_NAME_MAX];
+    int priority;
+    double urgency;
+    double importance;
+    double novelty;
+    double estimated_cost_ms;
+    uint64_t deadline_ms;
+    uint64_t enqueued_ms;
+} SchedulerWork;
+
+typedef struct {
+    double urgency_weight;
+    double importance_weight;
+    double novelty_weight;
+    double aging_per_second;
+    double deadline_weight;
+    double cost_weight;
+    uint64_t deadline_horizon_ms;
+} SchedulerPolicyConfig;
+
+typedef double (*SchedulerScorePolicy)(
+    const SchedulerWork* work, const SchedulerCapability* capability,
+    uint64_t now_ms, const SchedulerPolicyConfig* config, void* user_data);
+
+typedef struct {
+    SchedulerCapability capabilities[SCHEDULER_MAX_CAPABILITIES];
+    int capability_count;
+    SchedulerWork pending[SCHEDULER_MAX_PENDING];
+    int pending_count;
+    SchedulerPolicyConfig policy;
+    SchedulerScorePolicy score_policy;
+    void* score_policy_data;
+    uint64_t last_selected_id;
+    uint64_t submitted;
+    uint64_t selected;
+    uint64_t cancelled;
+    uint64_t rejected;
 } SchedulerState;
 
 void scheduler_init(void* state);
 void scheduler_run(void* state);
 void scheduler_cleanup(void* state);
 
-int scheduler_add(SchedulerState* sch, const char* module_name, int priority, int interval_ticks);
-const char* scheduler_select(SchedulerState* sch);
-int scheduler_set_enabled(SchedulerState* sch, const char* module_name, int enabled);
+int scheduler_register_capability(SchedulerState* state, const char* name, int base_priority);
+int scheduler_unregister_capability(SchedulerState* state, const char* name);
+int scheduler_set_capability_enabled(SchedulerState* state, const char* name, int enabled);
+int scheduler_submit_work(SchedulerState* state, const SchedulerWork* work);
+int scheduler_next_work(SchedulerState* state, uint64_t now_ms, SchedulerWork* selected);
+int scheduler_cancel_work(SchedulerState* state, uint64_t work_id);
+void scheduler_set_policy(SchedulerState* state, const SchedulerPolicyConfig* config);
+void scheduler_set_score_policy(SchedulerState* state, SchedulerScorePolicy policy, void* user_data);
+void scheduler_report_outcome(SchedulerState* state, const char* capability,
+                              int succeeded, double runtime_ms);
+double scheduler_default_score(const SchedulerWork* work,
+                               const SchedulerCapability* capability,
+                               uint64_t now_ms, const SchedulerPolicyConfig* config,
+                               void* user_data);
 
 SchedulerState* scheduler_module_state(void);
 Module* scheduler_module(void);

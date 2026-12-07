@@ -65,33 +65,29 @@ int main(void) {
     reactor_request_stop();
     assert(pthread_join(th, NULL) == 0);
 
-    /* heartbeat: the loop wakes on cadence even with no traffic,
-     * and the kernel shutdown flag ends the loop (issue #13).
-     * kernel_init() again: reactor_request_stop() above set the
-     * kernel shutdown flag, which now also ends reactor_loop. */
+    /* An explicit one-shot deadline wakes a blocked reactor; there is
+     * no recurring heartbeat or periodic sweep. */
     assert(kernel_init() == 0);
     reactor_init(reactor_module_state());
     timer_init(timer_module_state());
     KernelModule mod2 = {0};
     mod2.handle_message = test_handler;
     mod2.run_autonomous = test_run;
-    assert(kernel_register_module("reactor_test_mod", &mod2) >= 0);
-    KernelModule reactor_mod = {0};
-    reactor_mod.run_autonomous = test_run;
-    assert(kernel_register_module("reactor", &reactor_mod) >= 0);
-    assert(reactor_arm_heartbeat(50) > 0);
-    long iters_before = reactor_module_state()->iterations;
+    int timer_port = kernel_register_module("reactor_test_mod", &mod2);
+    assert(timer_port >= 0);
+    assert(timer_set(50, timer_port, "deadline", sizeof("deadline")) > 0);
     long t0 = clock_now_ms();
-    reactor_loop_n(4);
+    reactor_loop_n(1);
+    assert(kernel_poll_once(0) == 0); /* deliver the timer event queued at the deadline */
     long elapsed = clock_now_ms() - t0;
-    assert(reactor_module_state()->iterations >= iters_before + 4);
-    assert(elapsed >= 100);    /* heartbeat-paced, not a busy spin */
-    assert(elapsed < 5000);    /* and not hung */
+    assert(handled == 2);
+    assert(elapsed >= 30);
+    assert(elapsed < 5000);
 
     assert(pthread_create(&th, NULL, loop_thread, NULL) == 0);
-    busy_wait_ms(120);
-    kernel_request_shutdown();
-    assert(pthread_join(th, NULL) == 0);   /* exits within one heartbeat */
+    busy_wait_ms(50);
+    kernel_shutdown();
+    assert(pthread_join(th, NULL) == 0);   /* shutdown posts an explicit wake */
 
     /* supervision: consecutive failures -> restart -> escalation */
     reactor_set_restart_hook(test_restart);

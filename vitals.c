@@ -15,7 +15,6 @@ void vitals_init(void* state) {
     v->memory_usage = 0.4f;
     v->temperature = 0.5f;
     v->uptime_hours = 0.0f;
-    v->tick_count = 0;
     v->error_count = 0;
     v->recovery_count = 0;
 }
@@ -41,7 +40,7 @@ void vitals_run(void* state) {
     BrainState* b = brain_module_state();
 
     const KernelStats* s = kernel_get_stats();
-    v->uptime_hours = s ? (float)s->tick_count / 3600000.0f : 0.0f;
+    v->uptime_hours = s ? (float)s->uptime_ms / 3600000.0f : 0.0f;
 
     if (s && s->total_wakeups > 0) {
         v->cpu_load = 1.0f - (float)s->idle_cycles / (float)s->total_wakeups;
@@ -88,12 +87,6 @@ void vitals_run(void* state) {
     }
 
     
-    if (v->tick_count % 100 == 0) {
-        
-        if (v->cpu_load > 0.8f) {
-            v->cpu_load *= 0.95f;
-        }
-    }
 }
 
 void vitals_cleanup(void* state) {

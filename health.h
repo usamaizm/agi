@@ -10,7 +10,6 @@ typedef struct {
     float learning_rate;
     float emotional_stability;
     int system_uptime;
-    int last_check_tick;
 } HealthState;
 
 void health_init(void* state);
