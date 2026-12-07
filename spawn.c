@@ -1,3 +1,8 @@
+/*
+ * spawn.c — experimental readiness bookkeeping for the spawn proposal.
+ * Health-dependent decisions require a finite, measured health score;
+ * this module does not establish a real reproduction capability.
+ */
 #include "spawn.h"
 #include "knowledge.h"
 #include "ai.h"
