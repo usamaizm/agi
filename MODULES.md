@@ -7,7 +7,7 @@ Do not edit by hand — regenerate with
 every build by `check_source_manifest.py` (issue #17).
 
 - Registered modules: **286** (284 with a `.c` file)
-- With a header comment (`.c` or `.h`): **25**
+- With a header comment (`.c` or `.h`): **31**
 - Linked into a `make test` binary: **24**
 - Zero external references (see method note): **151**
 
@@ -32,7 +32,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `api` | ✓ | ✓ | 111 | — | — | 0 |
 | `aspirations` | ✓ | ✓ | 83 | — | — | 0 |
 | `attention` | ✓ | ✓ | 249 | — | — | 4 |
-| `audit` | ✓ | ✓ | 95 | — | ✓ | 2 |
+| `audit` | ✓ | ✓ | 100 | ✓ | ✓ | 2 |
 | `autonomous` | ✓ | ✓ | 128 | — | — | 1 |
 | `awareness` | ✓ | ✓ | 126 | — | — | 2 |
 | `backup` | ✓ | ✓ | 126 | — | — | 0 |
@@ -108,7 +108,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `function` | ✓ | ✓ | 98 | — | — | 6 |
 | `functions` | ✓ | ✓ | 96 | — | — | 0 |
 | `goal` | ✓ | ✓ | 210 | — | — | 15 |
-| `goals` | ✓ | ✓ | 204 | — | — | 0 |
+| `goals` | ✓ | ✓ | 209 | ✓ | — | 0 |
 | `gut` | ✓ | ✓ | 143 | — | — | 0 |
 | `header_file` | ✓ | ✓ | 91 | — | — | 1 |
 | `header_files` | ✓ | ✓ | 84 | — | — | 0 |
@@ -137,7 +137,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `invariants` | ✓ | ✓ | 81 | — | — | 0 |
 | `io` | ✓ | ✓ | 114 | — | — | 7 |
 | `ip` | ✓ | ✓ | 106 | — | — | 3 |
-| `ipc` | ✓ | ✓ | 176 | — | ✓ | 0 |
+| `ipc` | ✓ | ✓ | 181 | ✓ | ✓ | 0 |
 | `ipv4` | ✓ | ✓ | 103 | — | — | 0 |
 | `ipv6` | ✓ | ✓ | 103 | — | — | 0 |
 | `jump` | ✓ | ✓ | 91 | — | — | 0 |
@@ -171,7 +171,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `module_manifest` | ✓ | ✓ | 114 | — | — | 0 |
 | `modules` | ✓ | ✓ | 225 | — | — | 0 |
 | `morals` | ✓ | ✓ | 96 | — | — | 0 |
-| `motor` | ✓ | ✓ | 160 | — | — | 0 |
+| `motor` | ✓ | ✓ | 160 | — | — | 1 |
 | `must_check` | ✓ | ✓ | 107 | — | — | 0 |
 | `mutation` | ✓ | ✓ | 107 | — | — | 4 |
 | `mutations` | ✓ | ✓ | 85 | — | — | 1 |
@@ -203,7 +203,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `pipeline` | ✓ | ✓ | 132 | — | — | 0 |
 | `pipelines` | ✓ | ✓ | 187 | — | — | 0 |
 | `pipes` | ✓ | ✓ | 152 | — | — | 1 |
-| `ports` | ✓ | ✓ | 205 | — | ✓ | 0 |
+| `ports` | ✓ | ✓ | 210 | ✓ | ✓ | 0 |
 | `programming` | ✓ | ✓ | 289 | — | — | 0 |
 | `propagation` | ✓ | ✓ | 131 | — | — | 0 |
 | `reactor` | ✓ | ✓ | 230 | ✓ | ✓ | 3 |
@@ -249,7 +249,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `source_file` | ✓ | ✓ | 93 | — | — | 1 |
 | `source_files` | ✓ | ✓ | 84 | — | — | 0 |
 | `spatial` | ✓ | ✓ | 113 | — | — | 2 |
-| `spawn` | ✓ | ✓ | 142 | — | — | 1 |
+| `spawn` | ✓ | ✓ | 147 | ✓ | — | 1 |
 | `speech` | ✓ | ✓ | 87 | — | — | 3 |
 | `spine` | ✓ | ✓ | 169 | — | — | 0 |
 | `stand` | ✓ | ✓ | 84 | — | — | 0 |
@@ -263,7 +263,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `task` | ✓ | ✓ | 102 | — | — | 3 |
 | `tasks` | ✓ | ✓ | 75 | — | — | 0 |
 | `tcp` | ✓ | ✓ | 125 | — | — | 0 |
-| `telemetry` | ✓ | ✓ | 88 | — | ✓ | 0 |
+| `telemetry` | ✓ | ✓ | 93 | ✓ | ✓ | 0 |
 | `terminal` | ✓ | ✓ | 126 | — | — | 0 |
 | `test` | ✓ | ✓ | 155 | — | — | 5 |
 | `tests` | ✓ | ✓ | 189 | ✓ | — | 2 |
@@ -289,7 +289,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `variable` | ✓ | ✓ | 92 | — | — | 2 |
 | `variables` | ✓ | ✓ | 97 | — | — | 0 |
 | `vision` | ✓ | ✓ | 103 | — | — | 3 |
-| `vitals` | ✓ | ✓ | 93 | ✓ | ✓ | 2 |
+| `vitals` | ✓ | ✓ | 98 | ✓ | ✓ | 2 |
 | `vocabulary` | ✓ | ✓ | 376 | — | — | 0 |
 | `void` | ✓ | ✓ | 132 | — | — | 1 |
 | `void_pointer` | ✓ | ✓ | 103 | — | — | 0 |
