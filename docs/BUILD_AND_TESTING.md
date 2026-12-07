@@ -16,7 +16,7 @@ From the repository root:
 make
 ~~~
 
-The default target first runs python3 build_support/check_source_manifest.py and python3 build_support/check_self_containment.py. The latter guards explicitly unsupported network adapters against regressing to fabricated success or simulated activity. That validator checks the explicit source manifests and generated artifacts before the compiler is invoked. The build then compiles the listed C sources into the agi executable in one compiler invocation; the Makefile does not define per-source object-file or incremental compilation rules.
+The default target runs python3 build_support/check_source_manifest.py, which validates source manifests and generated artifacts including the complete module maturity inventory, and python3 build_support/check_self_containment.py, which guards known unsupported integrations against regressing to fabricated success or simulated activity. The build then compiles the listed C sources into the agi executable in one compiler invocation; the Makefile does not define per-source object-file or incremental compilation rules.
 
 Useful commands:
 
@@ -56,6 +56,7 @@ make test builds and runs the test programs listed in TEST_BINS, followed by the
 - test_message_path
 - test_checked_alloc
 - test_scheduler
+- test_unavailable_integrations (explicit unsupported results for unimplemented network, server, camera, microphone, and actuator adapters)
 - test_smoke (scripted interactive session)
 
 A passing test establishes only the assertions in that test. Most source files are not directly linked into a dedicated test binary, so a successful full build must not be described as behavioral test coverage for every module. When changing a component without a focused test, add one or provide a reproducible manual/scripted verification and state its limits.
@@ -72,7 +73,7 @@ The current Windows CI job validates the source manifests and builds with MSVC. 
 
 ## Continuous integration
 
-The workflow in .github/workflows/ci.yml currently defines three jobs:
+The workflow in .github/workflows/ci.yml currently defines four jobs:
 
 1. **build-and-test (Ubuntu):** JSON syntax-checks the module-manifest and experiment-record schemas, runs make, exercises interactive teaching, reasoning, statistics, provider reporting, save/restart recall, then runs make test and make clean.
 2. **sanitizers (Ubuntu):** runs make test with AddressSanitizer and UndefinedBehaviorSanitizer compiler/linker flags.
@@ -83,7 +84,7 @@ A green workflow means these jobs passed for that revision. It does not prove th
 
 ## Source and generated-file maintenance
 
-When adding, removing, or renaming a root-level .c file, update both build_support/sources.txt and build_support/sources.mk. Follow [AGENTS.md](../AGENTS.md) for module registration and generated registry/index steps. Do not hand-edit generated registry chains or the generated module inventory. Run the same validator used by the build:
+When adding, removing, or renaming a root-level .c file, update both build_support/sources.txt and build_support/sources.mk. Follow [AGENTS.md](../AGENTS.md) for module registration and generated registry/index steps. Do not hand-edit generated registry chains, module names, or the module maturity inventory. Regenerate the maturity inventory with `python3 build_support/gen_module_maturity.py` when changing `x_macros.h` or the maturity manifest. Run the same validator used by the build:
 
 ~~~sh
 python3 build_support/check_source_manifest.py
