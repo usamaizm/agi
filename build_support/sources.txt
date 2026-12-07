@@ -1,7 +1,5 @@
 accumulators.c
-action_gateway.c
 adapt.c
-adapter_registry.c
 agent.c
 agents.c
 agi.c
@@ -73,7 +71,6 @@ dispatch.c
 dream.c
 dreams.c
 drive.c
-durable_journal.c
 ecc.c
 emotion.c
 emotions.c
@@ -147,7 +144,6 @@ language.c
 learn.c
 learning.c
 learning_bridge.c
-learning_evaluator.c
 link.c
 links.c
 localization.c
@@ -336,4 +332,9 @@ x_macro.c
 x_macros.c
 x_y.c
 x_y_z.c
+action_gateway.c
+adapter_registry.c
+durable_journal.c
+learning_evaluator.c
+x_y_z_t.c
 x_y_z_t.c
