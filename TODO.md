@@ -29,8 +29,9 @@ Issue links: https://github.com/usamaizm/agi/issues/<number>
       (docs/PROJECT_ASSESSMENT.md)
 - [x] Documentation: MODULES.md (#17), PERSISTENCE.md (#18),
       header comments on core files (#18, partial), doc sweep
-- [ ] Neutralize fabricated diagnostics (vitals/telemetry/
-      audit/ports/ipc) — PROJECT_ASSESSMENT Lane F
+- [x] Neutralize fabricated diagnostics (vitals/telemetry/
+      audit/ports/ipc) — PR #58, CI green; awaiting human review/merge.
+- [ ] Make safety policy enforcement real or stop displaying it as enforced — PROJECT_ASSESSMENT Lane F
 - [ ] Resolve draft PRs #32/#33/#34 — Lane A
 - [ ] One brain + cognition upgrade (17 PRs) — Lane B
 - [ ] Close the self-improvement loop: bench harness,
