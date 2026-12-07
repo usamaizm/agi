@@ -96,6 +96,18 @@ jobs:
             -o /tmp/test_message_path_san -lm -pthread -fsanitize=address,undefined
           /tmp/test_message_path_san
 
+  evaluation-runner:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pinned schema validator
+        run: python -m pip install --disable-pip-version-check "jsonschema==4.23.0"
+      - name: Test deterministic evaluation runner
+        run: python3 benchmarks/test_run_suite.py
+
   focused-bus-fabric:
     runs-on: ubuntu-latest
     steps:
