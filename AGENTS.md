@@ -109,8 +109,7 @@ guard — if you add the 321st module the build fails loudly, by design.
   emit reward without a measured consumer. Vitals now report unavailable
   measurements, telemetry/audit update only through explicit APIs, and
   legacy ports/IPC no longer invent traffic (PR #58; CI green, review
-  pending). Safety/ethics gates still have zero callers. Verify any number
-  before citing it; never present a module's name as evidence of behavior.
+  pending). Safety/ethics gates still have zero callers; PR #59 makes the CLI explicitly say its safety flags are configuration only, not enforcement. Verify any number before citing it; never present a module's name as evidence of behavior.
 
 ### What the checks actually cover
 
