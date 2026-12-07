@@ -16,12 +16,13 @@ From the repository root:
 make
 ~~~
 
-The default target first runs python3 build_support/check_source_manifest.py. That validator checks the explicit source manifests and generated artifacts before the compiler is invoked. The build then compiles the listed C sources into the agi executable in one compiler invocation; the Makefile does not define per-source object-file or incremental compilation rules.
+The default target first runs python3 build_support/check_source_manifest.py and python3 build_support/check_self_containment.py. The latter guards explicitly unsupported network adapters against regressing to fabricated success or simulated activity. That validator checks the explicit source manifests and generated artifacts before the compiler is invoked. The build then compiles the listed C sources into the agi executable in one compiler invocation; the Makefile does not define per-source object-file or incremental compilation rules.
 
 Useful commands:
 
 ~~~sh
 make test
+make check-self-containment
 ./agi -i
 ./agi
 ./agi -a
@@ -76,6 +77,7 @@ The workflow in .github/workflows/ci.yml currently defines three jobs:
 1. **build-and-test (Ubuntu):** JSON syntax-checks the module-manifest and experiment-record schemas, runs make, exercises interactive teaching, reasoning, statistics, provider reporting, save/restart recall, then runs make test and make clean.
 2. **sanitizers (Ubuntu):** runs make test with AddressSanitizer and UndefinedBehaviorSanitizer compiler/linker flags.
 3. **windows-msvc (Windows):** validates the shared source manifests and runs build.bat.
+4. **offline-core (Ubuntu):** performs a clean build and full default test suite inside a network-disabled Linux network namespace. This is the CI evidence for the offline build/test requirement; it does not claim that every experimental module is behaviorally complete.
 
 A green workflow means these jobs passed for that revision. It does not prove that all registered modules work, that optional model integrations are configured, or that research-level capabilities have been achieved.
 
