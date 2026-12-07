@@ -1,7 +1,10 @@
+/*
+ * telemetry.c — named counters updated by explicit producer calls.
+ * The autonomous callback does not synthesize activity or reward;
+ * counter values represent only calls to telemetry_inc().
+ */
 #include "telemetry.h"
-#include "context.h"
 #include <string.h>
-#include <stdlib.h>
 
 static TelemetryState state = {0};
 
@@ -12,13 +15,8 @@ void telemetry_init(void* state_ptr) {
 }
 
 void telemetry_run(void* state_ptr) {
-    TelemetryState* ts = (TelemetryState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!ts || !ctx) return;
-    if (ts->counter_count > 0 && rand() % 100 < 20) {
-        ts->counters[rand() % ts->counter_count].value++;
-        emit_action(ctx, ACTION_REWARD, 0.01f, 0);
-    }
+    /* Counters change only through explicit telemetry_inc() calls. */
+    (void)state_ptr;
 }
 
 void telemetry_cleanup(void* state_ptr) {
@@ -26,7 +24,7 @@ void telemetry_cleanup(void* state_ptr) {
 }
 
 static TelemetryCounter* telemetry_find_or_add(TelemetryState* ts, const char* name) {
-    if (!ts || !name) return NULL;
+    if (!ts || !name || !name[0]) return NULL;
     for (int i = 0; i < ts->counter_count; i++) {
         if (strcmp(ts->counters[i].name, name) == 0) return &ts->counters[i];
     }
@@ -64,4 +62,3 @@ Module* telemetry_module(void) {
     }
     return &m;
 }
-

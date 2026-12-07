@@ -1,8 +1,11 @@
+/*
+ * audit.c — bounded in-memory records of explicitly reported actions.
+ * Records are created only through audit_record(); the module callback
+ * does not invent events or infer successful outcomes.
+ */
 #include "audit.h"
-#include "context.h"
 #include <string.h>
 #include <time.h>
-#include <stdlib.h>
 
 static AuditState state = {0};
 
@@ -14,12 +17,8 @@ void audit_init(void* state_ptr) {
 }
 
 void audit_run(void* state_ptr) {
-    AuditState* al = (AuditState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!al || !ctx) return;
-    if (al->record_count > 0 && rand() % 100 < 10) {
-        emit_action(ctx, ACTION_REWARD, 0.01f, 0);
-    }
+    /* Audit records are created only by explicit audit_record() calls. */
+    (void)state_ptr;
 }
 
 void audit_cleanup(void* state_ptr) {

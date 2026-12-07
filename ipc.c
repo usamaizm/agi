@@ -1,12 +1,10 @@
+/*
+ * ipc.c — legacy in-process IPC channel compatibility API.
+ * Channels remain explicitly driven; the module callback does not invent
+ * traffic or imply inter-module communication that has not occurred.
+ */
 #include "ipc.h"
-#include "knowledge.h"
-#include "ai.h"
-#include "reasoning.h"
-#include "brain.h"
-#include "language.h"
-#include "motor.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -103,54 +101,9 @@ int ipc_route(IPCState* ipc, const char* from_module, const char* to_module, con
 }
 
 void ipc_run(void* state) {
-    IPCState* ipc = (IPCState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ipc || !ctx) return;
-
-    KnowledgeState* k = knowledge_module_state();
-    AIState* ai = ai_module_state();
-    ReasoningState* r = reasoning_module_state();
-    BrainState* b = brain_module_state();
-
-    
-    if (k && k->fact_count > 0 && rand() % 100 < 12) {
-        char data[64];
-        snprintf(data, 64, "knowledge:%d", k->fact_count);
-        ipc_route(ipc, "knowledge", "reasoning", data, strlen(data));
-        ipc_send(ipc, "knowledge_port", data, strlen(data));
-    }
-
-    if (ai && ai->training_iterations > 0 && rand() % 100 < 15) {
-        char data[64];
-        snprintf(data, 64, "ai:%.2f", ai->total_error);
-        ipc_route(ipc, "ai", "brain", data, strlen(data));
-    }
-
-    if (r && r->conclusion_count > 0 && rand() % 100 < 12) {
-        ipc_route(ipc, "reasoning", "brain", "reasoning_done", 14);
-    }
-
-    if (b && b->global_activity > 0.5f && rand() % 100 < 10) {
-        char data[64];
-        snprintf(data, 64, "brain:%.2f", b->global_activity);
-        ipc_route(ipc, "brain", "heart", data, strlen(data));
-    }
-
-    
-    int active_channels = 0;
-    int total_messages = 0;
-    for (int i = 0; i < ipc->channel_count; i++) {
-        if (ipc->channels[i].active) {
-            active_channels++;
-            total_messages += ipc->channels[i].message_count;
-        }
-    }
-
-    
-    if (active_channels > 0) {
-        float activity = (float)active_channels / ipc->channel_count;
-        emit_action(ctx, 1, activity * 0.5f, 25);
-    }
+    /* Channels have no registered autonomous producers.  Messages
+       are created only by explicit ipc_send()/ipc_route() calls. */
+    (void)state;
 }
 
 void ipc_cleanup(void* state) {
