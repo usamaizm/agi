@@ -19,6 +19,10 @@ Start with:
 
 Check open issues and pull requests before starting substantial work. The repository is a mosaic of ongoing ideas; extending an existing thread is often better than creating a duplicate.
 
+## Self-contained engineering requirement
+
+All contributions must follow the [self-contained repository policy](docs/SELF_CONTAINMENT.md). In particular, the supported core build and default tests must not require external services, network access, API credentials, proprietary tools, or undeclared dependencies. Integrations may exist only as explicit optional adapters. PRs that add dependencies or change build/runtime behavior must address the policy's acceptance checklist and report the exact checks run.
+
 ## Ways to contribute
 
 ### Research and ideas
