@@ -170,11 +170,19 @@ int state_manager_reload(AGIState *state, StatePersistenceReport *report) {
                 report->missing_mask &= ~STATE_STORE_KNOWLEDGE;
             }
         } else {
-            if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
+            if (report) {
+                report->loaded_mask &= ~STATE_STORE_KNOWLEDGE;
+                report->missing_mask &= ~STATE_STORE_KNOWLEDGE;
+                report->failed_mask |= STATE_STORE_KNOWLEDGE;
+            }
             result = -1;
         }
     } else if (knowledge_status < 0) {
-        if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
+        if (report) {
+            report->loaded_mask &= ~STATE_STORE_KNOWLEDGE;
+            report->missing_mask &= ~STATE_STORE_KNOWLEDGE;
+            report->failed_mask |= STATE_STORE_KNOWLEDGE;
+        }
         result = -1;
     }
     if (knowledge_graph_reload() == 0) {
