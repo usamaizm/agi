@@ -1,72 +1,90 @@
-# Persistence — what is saved, where, and when
+# Persistence — current application lifecycle
 
-Ground truth for durable state, verified against the code
-(issue #18). If this document and the code disagree, the code
-wins. All files are written to the process's working directory
-unless noted.
+**Verified against the current source on 2026-12-07.** The application
+persistence coordinator is `state_manager.c`; the individual stores still
+own their formats and serializers. All default paths are relative to the
+process working directory.
 
-## Stores wired into the application lifecycle
+## Stores saved by the application coordinator
 
-`save_all_stores()` in `main.c` is the single save path. It is
-called by the interactive `save` command **and at shutdown**
-(after both the reactor loop and the REPL exit), followed by
-`module_registry_cleanup_all()` (every module's cleanup in
-reverse registration order). Exception: `-a` mode returns via
-`agi_entry_point` and does **not** pass through the shutdown
-block, so `-a` sessions do not save on exit.
+`state_manager_save()` writes nine stores. It is used by the interactive
+`save` command and by the shutdown paths for `./agi`, `./agi -i`, and
+`./agi -a`.
 
-| Store | File | Format | Saved by | Loaded by |
+| Store | File | Format | Save path | Load path |
 |---|---|---|---|---|
-| knowledge (taught facts) | `knowledge.dat` | text | `save_all_stores` | `knowledge_init` (at startup) |
-| memory | `memory.dat` | binary | `save_all_stores` | startup (`main.c`) |
-| working memory | `wm.dat` | text (`persistence.c`) | `save_all_stores` | startup (`main.c`) |
-| episodic memory | `episodes.dat` | text (`persistence.c`) | `save_all_stores` | startup (`main.c`) |
-| counterfactuals | `counterfactuals.dat` | text (`persistence.c`) | `save_all_stores` | startup (`main.c`) |
-| long-term memory (ltm) | `ltm.dat` | binary | `save_all_stores` (`ltm_save`) | `ltm_init` (at startup) |
-| semantic web | `semantic_web.dat` | text | **on every mutation** (5 call sites in `semantic_web.c`) | `semantic_web_init` |
+| Cognition | `cognition.dat` | Versioned binary snapshot (`AGICOGN1`, little-endian fields, payload checksum) | `state_manager_save` / `cognition_save` | `state_manager_load` / `cognition_load` |
+| Taught knowledge | `knowledge.dat` | Text, count followed by one fact per line | `state_manager_save` / `knowledge_save` | `knowledge_init` and `state_manager_load` |
+| General memory | `memory.dat` | Versioned text records (`AGI_MEMORY 1`) | `state_manager_save` / `memory_save` | `state_manager_load` / `memory_load` |
+| Working memory | `wm.dat` | Text | `state_manager_save` / `wm_save` | `state_manager_load` / `wm_load` |
+| Episodic memory | `episodes.dat` | Text | `state_manager_save` / `episodic_save` | `state_manager_load` / `episodic_load` |
+| Counterfactual memory | `counterfactuals.dat` | Text | `state_manager_save` / `counter_factual_save` | `state_manager_load` / `counter_factual_load` |
+| Semantic web | `semantic_web.dat` | Delimited text | `state_manager_save` / `semantic_web_save` | `semantic_web_init` during module initialization |
+| Long-term memory | `ltm.dat` | Binary records | `state_manager_save` / `ltm_save` | `state_manager_load` / `ltm_init` |
+| Knowledge graph | `knowledge_graph.dat` | Escaped TSV with `# AGI-KG 1` header | `state_manager_save` / `kg_save` | `knowledge_graph_init` during module initialization; explicit reload via `knowledge_graph_reload` |
 
-Notes:
+Cognition, general memory, and knowledge-graph saves use temporary-file
+replacement paths; the other store implementations do not all provide the
+same crash-atomic replacement guarantee. The coordinator saves stores
+sequentially, not as one cross-store transaction.
 
-- The interactive `load` command reloads the first five stores
-  (not ltm, not semantic web).
-- Startup load failures are ignored (`(void)` casts in
-  `main.c`): a missing or malformed file means starting empty,
-  silently. `ltm` load is bounds-checked (truncated files are
-  rejected — `tests/test_ltm_truncated.c`).
-- `counterfactuals.dat` kept its pre-rename filename when the
-  module became `counter_factual`, so existing saved data still
-  loads.
-- Saves are whole-file rewrites (not append, not atomic except
-  where noted below). A crash mid-save can corrupt the file
-  being written. `make clean` deletes all of the above plus
-  `state.kb` (which nothing writes) and `agi_log.txt`.
+## Startup, reload, and shutdown
 
-## Stores with save/load code that is NOT wired in
+1. `init_run()` registers and initializes modules. The knowledge,
+   semantic-web, and knowledge-graph modules perform their own initial loads.
+2. `state_manager_bind()` binds the application to the canonical
+   `cognition_module_state()` singleton and the other store singletons.
+3. `state_manager_load()` loads cognition, memory, working memory, episodic
+   memory, and counterfactual snapshots; it initializes long-term memory and
+   checks the knowledge-graph load result. It also records whether the
+   knowledge and semantic-web files exist.
+4. The interactive `load` command calls `state_manager_reload()`: it reloads
+   the coordinator-managed snapshots, taught knowledge, and the knowledge
+   graph. Semantic-web state is not explicitly reloaded by that command;
+   long-term memory initialization is one-shot for the process.
+5. All three application modes save through `state_manager_save()` when
+   exiting. In `-a` mode this occurs after `agi_entry_point()` returns.
 
-| Store | Mechanism | State |
-|---|---|---|
-| knowledge graph (`kg_*`) | `kg_save`/`kg_load` (escaped text format, transactional load, atomic save) | Zero production callers in `main`. Wiring is draft PR #34's scope; do not document kg persistence as shipped until it lands. |
-| calibration ledger | Optional append-only file via `calibration_set_persist_path()`; `calibration_load()` reads it back | No production caller sets a path → in-memory only. Append-only by design (never rewritten whole). |
-| cognition (concepts/relations/hypotheses) | — | **Never persisted.** Every restart starts cognition empty. Canonical-ownership decision pending (see PROJECT_ASSESSMENT.md Lane E). |
-| backup | `agi_backup.dat` written by `backup_run` on its interval (knowledge snapshot) | Runs as a module callback; not part of `save_all_stores`. |
-| config | `config.c` read/write of its config path | Module-local; not an application store. |
+The `-i`, `-a`, and `think.c` paths share the canonical cognition singleton.
+The separate legacy `AGICore` beliefs/drives structure is not part of the
+cognition snapshot and is not persisted.
 
-## What is NOT durable
+## Other persistence-like files
 
-- In-flight port messages (queues die with the process).
-- Accumulator values, neuron potentials, router rules (seeded
-  fresh in `init.c` every start), event-bus contents, sensor
-  readings, calibration records (unless a persist path is set),
-  metacognition's open predictions.
-- Anything learned in `-a` mode (separate Cognition instance,
-  no shutdown save).
+- `agi_backup.dat` is written by the legacy backup module. Its current
+  implementation records metadata and a tick value; it is not a restorable
+  full application snapshot.
+- The calibration ledger can append records to a path configured through
+  `calibration_set_persist_path()`. No default application path is configured,
+  and it is not part of `state_manager_save()`.
+- Configuration files are module-local and are not part of the nine-store
+  application snapshot.
 
-## Known gaps (honest list)
+## State that is not durable
 
-1. Cognition is never persisted (above).
-2. No cross-store atomicity or transaction: stores save
-   independently, in sequence.
-3. Startup load failures are silent.
-4. Whole-file rewrites are not crash-atomic (except `kg_save`,
-   which is unwired).
-5. No format versioning/migration in any store.
+- In-flight port queues, event-bus contents, sensor readings, accumulators,
+  neuron potentials, router/fabric runtime rules, and open metacognitive
+  predictions.
+- The legacy `AGICore` beliefs/drives.
+- Calibration records unless a persistence path is explicitly configured.
+
+## Known limitations
+
+1. Saves are sequential across stores. A process failure can leave a mixed
+   snapshot from different save generations.
+2. Not every store has a versioned format or crash-atomic replacement.
+3. Knowledge and semantic-web initialization have weaker parse/error reporting
+   than cognition, memory, and the knowledge graph. The semantic-web loader is
+   permissive, and its startup parse status is not fully represented in the
+   coordinator report.
+4. Long-term-memory initialization is one-shot per process; the interactive
+   reload command does not re-read it.
+5. The calibration ledger has an optional persistence API but no default
+   application wiring.
+
+## Cleaning build artifacts versus deleting state
+
+`make clean` removes generated executables, test binaries, and the build
+directory. It **preserves** persisted application state. Use
+`make clean-state` only when you deliberately intend to delete the saved
+stores (and have backed them up first).
