@@ -92,7 +92,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `ethics` | ✓ | ✓ | 130 | — | — | 0 |
 | `evaluator` | ✓ | ✓ | 102 | — | — | 0 |
 | `event` | ✓ | ✓ | 101 | — | — | 9 |
-| `event_bus` | ✓ | ✓ | 201 | ✓ | ✓ | 2 |
+| `event_bus` | ✓ | ✓ | 202 | ✓ | ✓ | 2 |
 | `event_log` | ✓ | ✓ | 123 | — | — | 0 |
 | `events` | ✓ | ✓ | 121 | ✓ | — | 1 |
 | `evolve` | ✓ | ✓ | 430 | — | — | 2 |
