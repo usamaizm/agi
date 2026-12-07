@@ -19,10 +19,11 @@
  *   read it; router gives it its meaning).
  * - Signals are pending (source, target, priority) requests.
  *   router_select() returns the target of the highest-priority
- *   active signal whose rule allows it (non-consuming, like
- *   attention_router_select). router_run() consumes one such signal
- *   per call — bounded work per tick; reactor's loop drives it
- *   through the standard run_autonomous sweep.
+ *   active signal whose pair rule allows it (non-consuming).
+ *   router_run() consumes one such signal per call; its caller controls
+ *   invocation frequency.
+ *   when the caller invokes router_run(). There is no timer or tick
+ *   requirement; the caller determines when another selection is made.
  * - Blocked signals stay pending: rules can change. Selection skips
  *   them and picks the highest-priority allowed signal instead.
  *
@@ -67,15 +68,19 @@ void router_init(void* state);
 void router_run(void* state);
 void router_cleanup(void* state);
 
+/* Append a route rule; returns its zero-based index or -1 on invalid input/full table. */
 int router_allow(RouterState* r, const char* source, const char* target, const char* signal_type, int allowed, int advisory_only);
-/* Three-way verdict for the send path: 1 = a rule allows (advisory
- * rules always allow), 0 = a rule explicitly denies, -1 = no rule
- * (undeclared connection). A rule whose signal_type is "*" matches
- * any signal type. First matching rule decides. */
+/* Query a typed route: 1 = allowed (including advisory), 0 = denied,
+ * -1 = no matching rule or invalid arguments. A signal_type of "*"
+ * matches any type. The first matching rule decides. */
 int router_lookup(RouterState* r, const char* source, const char* target, const char* signal_type);
+/* Boolean convenience wrapper around router_lookup(); no-match is false. */
 int router_is_allowed(RouterState* r, const char* source, const char* target, const char* signal_type);
+/* Append a pending source/target signal; returns its index or -1 on failure. */
 int router_add_signal(RouterState* r, const char* source, const char* target, float priority);
+/* Return the selected target without consuming its pending signal, or NULL. */
 const char* router_select(RouterState* r);
+/* Discard all pending signals and clear current_target; rules are retained. */
 void router_clear(RouterState* r);
 
 RouterState* router_module_state(void);
