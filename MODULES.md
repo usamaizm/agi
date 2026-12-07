@@ -21,11 +21,11 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 
 | Module | .c | .h | LOC | Header comment | In tests | Ext refs |
 |---|:-:|:-:|---:|:-:|:-:|---:|
-| `accumulators` | ✓ | ✓ | 291 | ✓ | ✓ | 1 |
+| `accumulators` | ✓ | ✓ | 291 | ✓ | ✓ | 2 |
 | `adapt` | ✓ | ✓ | 160 | — | — | 2 |
 | `agent` | ✓ | ✓ | 112 | — | — | 3 |
 | `agents` | ✓ | ✓ | 124 | — | — | 0 |
-| `ai` | ✓ | ✓ | 797 | — | — | 21 |
+| `ai` | ✓ | ✓ | 897 | — | — | 21 |
 | `alert` | ✓ | ✓ | 111 | — | — | 0 |
 | `alertness` | ✓ | ✓ | 119 | — | — | 0 |
 | `alignment` | ✓ | ✓ | 84 | — | — | 1 |
@@ -301,7 +301,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `working_memory` | ✓ | ✓ | 344 | ✓ | ✓ | 5 |
 | `world_model` | ✓ | ✓ | 123 | — | — | 0 |
 | `write` | ✓ | ✓ | 171 | — | — | 3 |
-| `x` | ✓ | ✓ | 64 | — | ✓ | 48 |
+| `x` | ✓ | ✓ | 64 | — | ✓ | 49 |
 | `x_macro` | ✓ | ✓ | 96 | — | — | 0 |
 | `x_macros` | ✓ | ✓ | 461 | — | — | 0 |
 | `x_y` | ✓ | ✓ | 75 | — | — | 2 |
