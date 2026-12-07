@@ -141,7 +141,10 @@ The repository contains overlapping singular/plural modules, legacy APIs,
 direct access to module singletons, and documentation that can drift from
 implementation. The source manifest and generated registry are useful
 controls; module-maturity metadata and the architecture map should remain
-fresh and evidence-based.
+fresh and evidence-based. Branch protection and required review/check rules
+remain open in issue #79; the available GitHub connection lacks the
+administration permission needed to inspect or change those settings, so
+protection was not verified in this assessment.
 
 ## 4. Additional correctness findings under repair
 
