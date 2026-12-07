@@ -95,6 +95,7 @@ static void touch(const char *path) {
 static void remove_snapshots(void) {
     remove("cognition.dat");
     remove("cognition.dat.tmp");
+    remove("ltm.dat");
     remove("knowledge.dat");
     remove("semantic_web.dat");
     remove("memory.dat");
