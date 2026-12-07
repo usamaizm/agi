@@ -85,7 +85,7 @@ static void print_prompt(void) {
 
 static void run_interactive(void) {
     printf("[Interactive Mode] Type 'quit' to exit, 'help' for commands.\n\n");
-    printf("Hello! I am your AGI assistant. What would you like to talk about?\n");
+    printf("Hello. This is an experimental research prototype. What would you like to explore?\\n");
 
     IOState* io = io_module_state();
     LanguageState* lang = language_module_state();
@@ -104,8 +104,6 @@ static void run_interactive(void) {
                 print_prompt();
                 continue;
             }
-
-            cognition_handle_user_feedback(cog, io->input);
 
             if (strcmp(io->input, "quit") == 0 || strcmp(io->input, "exit") == 0) {
                 printf("[AGI] Goodbye! It was nice talking with you.\n");
@@ -427,7 +425,7 @@ static void run_interactive(void) {
             } else if (cog->relation_count > 0) {
                 snprintf(response, 127, "Stored %d relation(s).", cog->relation_count);
             } else if (cog->concept_count > 0) {
-                snprintf(response, 127, "I have %d concepts in my mind", cog->concept_count);
+                snprintf(response, 127, "Stored concepts: %d", cog->concept_count);
             } else if (io->output[0] != '\0') {
                 safe_strcpy(response, io->output, sizeof(response));
             } else {
