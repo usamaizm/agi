@@ -53,7 +53,7 @@ if modules_error:
     errors.append(modules_error)
     current = (root / "MODULES.md").read_text(encoding="utf-8").splitlines()
     expected = gen_modules_md.generate().splitlines()
-    print("\\n".join(difflib.unified_diff(current, expected, fromfile="MODULES.md", tofile="generated")), file=sys.stderr)
+    print("\n".join(difflib.unified_diff(current, expected, fromfile="MODULES.md", tofile="generated")), file=sys.stderr)
 
 if errors:
     for error in errors:
