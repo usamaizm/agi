@@ -1,0 +1,29 @@
+name: Episodic memory event integration
+
+on:
+  pull_request:
+    paths:
+      - "episodic_memory.c"
+      - "episodic_memory.h"
+      - "event_bus.c"
+      - "event_bus.h"
+      - "working_memory.c"
+      - "working_memory.h"
+      - "init.c"
+      - "tests/test_message_path.c"
+      - ".github/workflows/message-path-integration.yml"
+
+jobs:
+  message-path-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build focused end-to-end message-path test
+        run: |
+          cc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -O1 -g -I. \
+            tests/test_message_path.c kernel.c reactor.c logging.c timer.c clock.c \
+            module.c context.c port.c sensors.c sense.c working_memory.c \
+            router.c event_bus.c episodic_memory.c accumulators.c \
+            -o /tmp/test_message_path -lm -pthread
+      - name: Verify working-memory to episodic-memory delivery
+        run: /tmp/test_message_path
