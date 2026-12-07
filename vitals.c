@@ -37,12 +37,12 @@ void vitals_run(void* state) {
 void vitals_cleanup(void* state) {
     VitalsState* v = (VitalsState*)state;
     if (!v) return;
-    printf("[Vitals] CPU/memory/temperature/uptime: unmeasured\\n");
+    printf("[Vitals] CPU/memory/temperature/uptime: unmeasured\n");
     printf("[Vitals] Health score: ");
     float health = vitals_get_health_score(v);
-    if (isfinite(health)) printf("%.2f\\n", health);
-    else printf("unavailable\\n");
-    printf("[Vitals] Errors: %d, Recoveries: %d\\n",
+    if (isfinite(health)) printf("%.2f\n", health);
+    else printf("unavailable\n");
+    printf("[Vitals] Errors: %d, Recoveries: %d\n",
            v->error_count, v->recovery_count);
 }
 
