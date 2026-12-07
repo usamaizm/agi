@@ -4,6 +4,7 @@
 #include "module.h"
 #include <stddef.h>
 
+#define P2P_ERR_UNSUPPORTED (-2) /* No peer transport is implemented. */
 #define P2P_MAX_PEERS 32
 #define P2P_MAX_STREAMS 16
 
@@ -34,6 +35,7 @@ void p2p_init(void* state);
 void p2p_run(void* state);
 void p2p_cleanup(void* state);
 
+/* Peer transport operations return P2P_ERR_UNSUPPORTED. */
 int p2p_connect(P2PState* p, const char* peer_id, const char* address, int port);
 int p2p_disconnect(P2PState* p, const char* peer_id);
 int p2p_send(P2PState* p, const char* peer_id, const void* data, size_t len);
