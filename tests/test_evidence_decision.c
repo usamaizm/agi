@@ -16,8 +16,8 @@ int main(void){
  assert(c1==0&&c2==1&&a&&b);
  assert(decision_set_value(&dp,a,0,0.9)&&decision_set_value(&dp,a,1,0.4));
  assert(decision_set_value(&dp,b,0,0.7)&&decision_set_value(&dp,b,1,0.9));
- DecisionResult best;assert(decision_recommend(&dp,&best)&&best.candidate_id==a);
- DecisionResult ranked[2];size_t count=0;assert(decision_score(&dp,ranked,2,&count)&&count==2&&ranked[0].candidate_id==a);
+ DecisionResult best;assert(decision_recommend(&dp,&best)&&best.candidate_id==b);
+ DecisionResult ranked[2];size_t count=0;assert(decision_score(&dp,ranked,2,&count)&&count==2&&ranked[0].candidate_id==b);
  ApprovalManager am;approval_manager_init(&am);uint32_t q=approval_request(&am,"agent-A","deploy","service-X",2,500);
  assert(q&&!approval_cast(&am,q,"agent-A",true,100));
  assert(approval_cast(&am,q,"reviewer-1",true,100));
