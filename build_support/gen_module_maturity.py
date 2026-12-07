@@ -62,19 +62,30 @@ def render():
     return "\n".join(lines) + "\n"
 
 
-def main():
+def check():
+    """Return an error string when the generated inventory is stale."""
     try:
         expected = render()
     except (OSError, ValueError, json.JSONDecodeError) as error:
-        print(f"module maturity manifest error: {error}", file=sys.stderr)
-        return 1
+        return f"module maturity manifest error: {error}"
+    if not OUTPUT.exists() or OUTPUT.read_text(encoding="utf-8") != expected:
+        return "MODULE_MATURITY.md is stale; run: python3 build_support/gen_module_maturity.py"
+    return None
+
+
+def main():
     if "--check" in sys.argv:
-        if not OUTPUT.exists() or OUTPUT.read_text(encoding="utf-8") != expected:
-            print("MODULE_MATURITY.md is stale; run: python3 build_support/gen_module_maturity.py", file=sys.stderr)
+        error = check()
+        if error:
+            print(error, file=sys.stderr)
             return 1
         print("Module maturity inventory is fresh.")
         return 0
-    OUTPUT.write_text(expected, encoding="utf-8")
+    try:
+        OUTPUT.write_text(render(), encoding="utf-8")
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        print(f"module maturity manifest error: {error}", file=sys.stderr)
+        return 1
     print(f"Wrote {OUTPUT}")
     return 0
 
