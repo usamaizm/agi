@@ -4,6 +4,7 @@
 #include "brain.h"
 #include "vitals.h"
 #include <stdio.h>
+#include <math.h>
 #include <stdlib.h>
 #include <time.h>
 
@@ -60,8 +61,9 @@ void spawn_run(void* state) {
         
         if (v) {
             float health = vitals_get_health_score(v);
-            
-            s->maturity = 0.9f * s->maturity + 0.1f * health;
+            if (isfinite(health)) {
+                s->maturity = 0.9f * s->maturity + 0.1f * health;
+            }
         }
         
         
@@ -79,7 +81,7 @@ void spawn_run(void* state) {
     
     if (s->energy > 0.7f && s->maturity > 0.8f && v) {
         float health = vitals_get_health_score(v);
-        if (health > 0.6f) {
+        if (isfinite(health) && health > 0.6f) {
             s->spawn_ready = 1;
         }
     }
