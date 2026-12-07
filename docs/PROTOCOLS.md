@@ -23,11 +23,11 @@ refused and counted (`port_dropped`).
 
 ## 2. System bus and fabric
 
-The system-wide communication facade is `bus.c` / `bus.h`. Modules
-use `bus_send`, `bus_send_typed`, `bus_broadcast`, and the receive
-helpers rather than depending directly on kernel internals. The bus
-resolves module names to kernel-owned ports and delegates delivery to
-`kernel_send` / `kernel_broadcast`; it owns no second queue.
+The system-wide communication facade is `bus.c` / `bus.h`. New integrations should use `bus_send`, `bus_send_typed`,
+`bus_broadcast`, and the receive helpers rather than depending directly
+on kernel internals. Existing producers are being migrated incrementally.
+The bus resolves module names to kernel-owned ports and delegates
+delivery to `kernel_send` / `kernel_broadcast`; it owns no second queue.
 
 The topology layer is `fabric.c` / `fabric.h`. A fabric connection
 declares a source, destination, and message type, and installs the
@@ -147,7 +147,7 @@ design decision, not a bug fix.
   `dummy_handler`.
 - The event-bus consumer receives event payload text only; original
   event type and producer metadata are not encoded on the wire.
-- No request timeouts, retries, or response matching.
+- Existing module producers have not all migrated to the bus facade; direct kernel/port calls remain during adoption.\n- No request timeouts, retries, or response matching.
 - Router denials do not block delivery.
 - No cross-process or cross-node transport (see
   `PHY_EVALUATION.md` for the evaluation and revisit triggers).
