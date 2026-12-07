@@ -1,6 +1,12 @@
 #ifndef SAFETY_H
 #define SAFETY_H
 
+/*
+ * safety.h — configurable safety policy and explicit check/enforcement APIs.
+ * These APIs are not a system-wide boundary until all relevant operations
+ * call them; the CLI must state that limitation.
+ */
+
 #include "module.h"
 #include "cognition.h"
 #include <stdbool.h>
