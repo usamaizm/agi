@@ -1,3 +1,8 @@
+/*
+ * ipc.c — legacy in-process IPC channel compatibility API.
+ * Channels remain explicitly driven; the module callback does not invent
+ * traffic or imply inter-module communication that has not occurred.
+ */
 #include "ipc.h"
 #include <stdio.h>
 #include <string.h>
