@@ -188,18 +188,6 @@ int kernel_wake_module(const char* module_name) {
     return 0;
 }
 
-int kernel_set_module_flags(const char* module_name, unsigned int flags) {
-    if (!module_name) return -1;
-    for (int i = 0; i < module_count; ++i) {
-        RegisteredModule* rm = &registered_modules[i];
-        if (rm->active && strcmp(rm->name, module_name) == 0) {
-            rm->flags = flags;
-            return 0;
-        }
-    }
-    return -1;
-}
-
 int kernel_poll_once(long timeout_ms) {
     stats.total_wakeups++;
     long start_wait = now_ms();
