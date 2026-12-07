@@ -73,7 +73,33 @@ work. Scheduler state is owned by the reactor thread. Dispatch remains serial
 until the bounded worker runtime is introduced; adaptive priority now affects
 real message handling, not just a standalone queue test.
 
-## 3. Message taxonomy
+## 3. System bus and fabric
+
+The system-wide communication facade is `bus.c` / `bus.h`. New
+integrations can use `bus_send`, `bus_send_typed`,
+`bus_broadcast`, and the receive helpers instead of depending
+directly on kernel internals. The bus resolves module names to
+kernel-owned ports and delegates delivery to `kernel_send` /
+`kernel_broadcast`; it owns no second queue. Existing producers
+are being migrated incrementally.
+
+The topology layer is `fabric.c` / `fabric.h`. A fabric connection
+declares a source, destination, and message type, and installs the
+corresponding rule in `router.c`. `fabric_send` only sends over a
+declared connection. Actual delivery still follows the existing
+kernel → port transport path, including bounded queues and router
+accounting. Explicit denials are recorded but are not yet a global
+delivery block.
+
+These layers have distinct responsibilities:
+
+- `fabric`: logical topology and connection declarations
+- `bus`: stable system-wide messaging API
+- `kernel` / `router`: module dispatch and connection policy
+- `port`: bounded in-process transport
+- `event_bus`: typed event log and event subscriptions
+
+## 4. Message taxonomy
 
 Defined in `port.h` (`MessageType`), conventions in
 `protocols.h`. If this table and `protocols.h` disagree, the code
@@ -97,7 +123,7 @@ module still uses the default handler, which rejects unhandled messages with a f
 That is the honest state of adoption; `NERVOUS_SYSTEM.md` §6.4
 gives the migration order for the rest.
 
-## 4. Request/response
+## 5. Request/response
 
 `proto_request(from, to, data, size, corr_id)` sends `MSG_REQUEST`
 with the correlation id in `Message.user_data`. The responder
@@ -108,7 +134,7 @@ sends `MSG_RESPONSE` back to the requester's port echoing the same
 matching machinery — correlating responses is the requester's job.
 `working_memory` acknowledges every stored chunk name this way.
 
-## 5. Pub/sub
+## 6. Pub/sub
 
 Two pub/sub mechanisms exist, for two different shapes of traffic:
 
@@ -144,7 +170,7 @@ payloads and reports failure when its bounded episode store is full.
 The current wire payload does not carry the original event type or
 producer metadata, so consumers must not infer those fields.
 
-## 6. Connection policy (router)
+## 7. Connection policy (router)
 
 Which source→target pairs are intended is declared in the router
 table (`router.c`), consulted on every send via the kernel's send
@@ -168,13 +194,15 @@ Seeded rules (`init.c`): `vision→cognition MSG_NOTIFY`,
 Default-deny is not enforced anywhere yet; flipping it is a
 design decision, not a bug fix.
 
-## 7. Not yet adopted (honest list)
+## 8. Not yet adopted (honest list)
 
 - No module besides `working_memory`, `event_bus`, and
   `episodic_memory` has a real handler; all other traffic lands on
   the failure-returning default handler and is reported as unhandled.
 - The event-bus consumer receives payload text only; original event
   type and producer metadata are not encoded on the wire.
+- Existing module producers have not all migrated to the bus facade;
+  direct kernel/port calls remain during adoption.
 - No request timeouts, retries, or response matching.
 - Router denials do not block delivery.
 - No cross-process or cross-node transport (see
