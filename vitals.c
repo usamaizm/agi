@@ -12,6 +12,7 @@ static VitalsState vitals_state = {0};
 void vitals_init(void* state) {
     VitalsState* v = (VitalsState*)state;
     if (!v) return;
+    /* NAN is the explicit unavailable sentinel until real platform probes exist. */
     v->cpu_load = NAN;
     v->memory_usage = NAN;
     v->temperature = NAN;
