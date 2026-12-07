@@ -1,6 +1,7 @@
 #include "harness.h"
 
 #include "episodic_memory.h"
+#include "fabric.h"
 #include "event_bus.h"
 #include "kernel.h"
 #include "router.h"
