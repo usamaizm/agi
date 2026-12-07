@@ -311,10 +311,12 @@ state. "I saved but it forgot" is structural, not a bug to find.
   `test_main.c` look like tests but are compiled into the `agi` binary and
   never run by `make test` (`cognitive_tests` runs only via the
   interactive `run_tests` command). Do not mistake them for coverage.
-- **Diagnostics fabricate values** in places: `rand()`-based cpu_load
-  (`vitals`), "temperature" relabeled from brain activity, an audit log
-  whose only behavior is emitting random rewards, perception modules that
-  are `rand()` (vision/hearing/sensors read no device, file, or socket).
+- **Remaining synthetic behavior:** vision/hearing/sensors still use
+  `rand()` (no device, file, or socket input), and reward-theater run paths
+  remain. PR #58 removes fabricated vitals, telemetry, audit, legacy-port,
+  and IPC activity: vitals are explicitly unmeasured until real sources
+  exist, and the other callbacks no longer synthesize traffic or rewards.
+  The change is CI-green and awaiting review; do not treat it as merged.
   Safety/ethics gates (`safety_check`, `ethics_evaluate`, …) have zero
   callers; nothing enforces them. Verify any number before citing it.
 - **Module names overclaim** against `AGENTS.md`'s own rule:
