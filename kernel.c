@@ -215,7 +215,9 @@ int kernel_poll_once(long timeout_ms) {
 
     if (timeout_ms == 0) return 0;
 
-    long remaining = -1;
+    /* A bounded wait observes shutdown flags set by signal handlers; this
+     * timeout never activates modules or schedules application work. */
+    long remaining = timeout_ms < 0 ? 250 : timeout_ms;
     if (timeout_ms > 0) {
         long elapsed = now_ms() - start_wait;
         remaining = (elapsed >= timeout_ms) ? 0 : timeout_ms - elapsed;
