@@ -25,6 +25,7 @@ typedef struct {
 
 static RegisteredModule registered_modules[MAX_MODULES];
 static int module_count = 0;
+static long kernel_started_ms = 0;
 static volatile sig_atomic_t shutdown_requested = 0;
 static KernelStats stats = {0};
 
@@ -53,6 +54,7 @@ int kernel_init(void) {
     if (!get_port_manager()->global_wait_handle) return -1;
     port_set_send_hook(get_port_manager(), kernel_router_hook);
     module_count = 0;
+    kernel_started_ms = now_ms();
     shutdown_requested = 0;
     memset(&stats, 0, sizeof(stats));
     return 0;
@@ -273,6 +275,7 @@ const char* kernel_module_name(int index) {
 }
 
 const KernelStats* kernel_get_stats(void) {
+    stats.uptime_ms = now_ms() - kernel_started_ms;
     return &stats;
 }
 
