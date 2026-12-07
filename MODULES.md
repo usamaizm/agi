@@ -7,8 +7,8 @@ Do not edit by hand — regenerate with
 every build by `check_source_manifest.py` (issue #17).
 
 - Registered modules: **286** (284 with a `.c` file)
-- With a header comment (`.c` or `.h`): **24**
-- Linked into a `make test` binary: **21**
+- With a header comment (`.c` or `.h`): **25**
+- Linked into a `make test` binary: **22**
 - Zero external references (see method note): **150**
 
 **Method note.** *Ext refs* counts other root `.c` files containing
@@ -224,7 +224,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `router` | ✓ | ✓ | 212 | ✓ | ✓ | 3 |
 | `run` | ✓ | ✓ | 151 | — | — | 15 |
 | `running` | ✓ | ✓ | 98 | — | — | 0 |
-| `safety` | ✓ | ✓ | 147 | — | — | 1 |
+| `safety` | ✓ | ✓ | 160 | ✓ | ✓ | 1 |
 | `scan` | ✓ | ✓ | 130 | — | — | 4 |
 | `scanning` | ✓ | ✓ | 151 | — | — | 0 |
 | `scheduler` | ✓ | ✓ | 110 | — | — | 0 |
