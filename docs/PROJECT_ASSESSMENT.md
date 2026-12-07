@@ -1,272 +1,190 @@
-# Project assessment — where agi stands and where it goes next
+# Repository assessment — 2026-12-07
 
-**Date:** 2026-12-06. **Assessed state:** main `3eda5f3` plus the
-2026-12-06 emergent coding run (11 stages: initializers,
-generated registry, first message path, router in send path,
-reactor loop, plumbing, protocols, PHY evaluation, flesh-out,
-concepts — each build-verified at 0 warnings with `make test`
-green at commit time).
+**Assessed base:** `main` at `2088e6bc74414fc5031690a5367a02216e263cea`.
+**Method:** source and build-manifest inspection, targeted code search, review
+of the runtime/persistence paths and existing tests. This is a static
+engineering assessment; it is not a claim that the full build or every test
+was executed in this assessment environment.
 
-**Relationship to ASSESSMENT.md.** A separate effort (branch
-`docs/full-repository-assessment`, not merged at this writing)
-produced `ASSESSMENT.md`, a static audit of main at `3eda5f3`.
-This document builds on it rather than competing with it: its
-evidence vocabulary and P0/P1 findings are adopted, and §3
-records which of its findings this run already moved. If
-ASSESSMENT.md lands on main first, the two should be merged
-into one maintained assessment (its own maintenance rule asks
-for exactly that); until then, this is the post-run snapshot
-and ASSESSMENT.md is the pre-run one. Neither claims the
-system is AGI, learning, autonomous, or self-improving —
-AGENTS.md forbids those words without measurable evidence, and
-none is claimed here.
+## 1. Executive assessment
 
-## 1. Headline verdict
+This repository is a substantial C research prototype with a real, testable
+runtime substrate and a much larger population of experimental modules. The
+kernel, bounded in-process ports, router, scheduler, reactor, sensor
+subscriptions, event bus, working memory, episodic-memory bridge, persistence
+coordinator, and knowledge-graph library are implemented to varying degrees.
+That is meaningful infrastructure, but it is not evidence of general
+intelligence, reliable autonomous operation, or a closed self-improvement
+loop.
 
-agi is a large, honest-about-itself research prototype whose
-*engineering substrate* just became real and whose *cognitive
-core* has not yet been built. Before this run, the advertised
-architecture (kernel + ports + message passing + reward) was
-inert: 286/286 modules on `dummy_handler`, zero production
-senders, a 250ms poll loop (module review 2026-12-05;
-connectivity review 2026-12-05). After this run, the substrate
-carries real traffic — sensors → working_memory over ports,
-router policy consulted on every send, an event-driven reactor
-as the default loop, an event-bus bridge, request/response with
-correlation ids — but that traffic still serves a small core.
-284 of 286 modules still absorb messages with `dummy_handler`;
-three Cognition instances still diverge; the self-improvement
-loop is still open. The project is best described as: **a
-working nervous-system substrate with a mostly-unbuilt brain
-and an unclosed evolution loop, surrounded by a large,
-well-preserved mosaic of experimental modules** — which is
-exactly what VISION.md says the repository is for at this
-stage, provided nobody mistakes the mosaic for the organism.
+The most important distinction is between **implemented and tested paths**
+and **registered module names**. Registration and successful compilation do
+not establish that a module has useful behavior. Most modules remain
+experimental, counter-only, placeholder, or connected through direct singleton
+calls rather than production message handlers.
 
-## 2. Vision alignment (VISION.md, issue #22)
+## 2. What is working
 
-| Vision element | State |
-|---|---|
-| Cellular mosaic of autonomous modules | 285 module files, 286 registry entries; autonomy is nominal (run callbacks) for most — 146 have zero external references (grep method), 240/285 islands (connectivity method). Preservation ✓, interlock partial. |
-| Reflex-arc runtime (react instantly) | Reactor loop is now the default (Stage 5); message wakes are immediate; timers are explicitly scheduled; no periodic heartbeat or module sweep is used. ✓ for the wired paths. |
-| Signaling layer | Real for sensors→working_memory and the event bus; documented in PROTOCOLS.md. Everything else still direct calls on singletons. Partial. |
-| Self-improvement loop (observe→critique→experiment→evaluate→keep) | **Open.** Scaffolding is real (experiment-record schema, codegen stage-1 interpreter with experiment-id gate, calibration honesty ledger) but `experiments`/`evaluator` have zero production callers and there is no bench harness. Nothing yet *keeps what works*. |
-| Truth + neutrality | Calibration ledger (append-only, Brier), OPINION_NEUTRALITY.md contract, docs honesty rules. Counterweight: 81 files manufacture reward signal (reward theater) and 3 diagnostics fabricate values — see §7 risks. |
-| Empathetic "good being" | Mechanisms only, per NERVOUS_SYSTEM.md §10: ABSTAIN with reasons, conflict recording, honest staleness. No phenomenal claims anywhere in code or docs. ✓ as designed. |
-| Best coding practices | 0-warning builds, generated registry with freshness gate, 17 test binaries + smoke, byte-verified shipping. `agi_status` convention adopted in only 16 files — the largest practice gap. |
-| Pure C → self-generated assembly | Pure C today ✓. Codegen stage 1 (IR/validator/interpreter, KG ops now wired) is the honest first step; stages 2+ (search, native emission) not started and gated. |
+### Runtime composition and messaging
 
-VISION.md's ten principles score well where they are about
-*process* (preserve the mosaic, visible assumptions, evidence
-over consensus, reversible improvement, measured claims) and
-are unproven where they are about *capability* (the system
-does not yet learn measurably). That is a defensible position
-for a research scaffold — as long as the capability gap stays
-labeled, which the docs currently do.
+- `harness.c` / `harness.h` provide a central startup composition point.
+- The harness installs real handlers for `working_memory`, `event_bus`, and
+  `episodic_memory`.
+- It subscribes working memory to the queue-depth, process-RSS, and port-drop
+  sensors, and subscribes episodic memory to event-bus notifications.
+- It declares six fabric routes. Four are intended nervous-system channels;
+  two correspond to the currently implemented sensor/working-memory and
+  event-bus/episodic-memory paths.
+- `tests/test_harness.c` verifies wiring, idempotent connection, message
+  delivery, and the event-bus-to-episodic-memory path.
+- The default dummy handler rejects unhandled messages instead of reporting
+  false success. This makes missing integration visible, but most registered
+  modules still do not have production message handlers.
 
-## 3. What this run changed (vs ASSESSMENT.md's snapshot)
+### Cognition lifecycle
 
-ASSESSMENT.md's P0 list, revisited:
+- `main.c`, `agi.c`, and `think.c` use the canonical
+  `cognition_module_state()` singleton.
+- The interactive and AGI-mode paths call `cognition_perceive()` once for
+  fresh input; `cognition_cycle()` consumes the pending observation rather
+  than perceiving the same text again.
+- The separate legacy `AGICore` beliefs/drives structure remains in
+  `main.c`. It is not the canonical cognition state and is not part of the
+  cognition snapshot.
+- Cognition persistence now exists through `cognition_persistence.c` and
+  `state_manager.c`; the old claim that cognition is never persisted is
+  obsolete.
 
-- *"Six registered modules lack state/init dispatch"* → **Fixed**
-  (Stage 1; all 286 initializable, verified zero
-  "[AGI-ERROR] no initializer" lines at startup).
-- *"Production message flow is not integrated"* → **First
-  vertical slice built** (Stages 3–5, 7): sensors →
-  working_memory → event_bus, router policy live, reactor
-  default. Integration is real but narrow (2 handlers).
-- *"Multiple competing cognitive and knowledge states"* →
-  **Unchanged.** Three Cognition instances, 11 stores, draft
-  PR #33 (cognition lifecycle) and #34 (kg persistence)
-  pending. Still P0.
-- P1 *"persistence is fragmented"* → **Improved**: save-on-exit
-  + generated cleanup chain (286 cleanups run at shutdown),
-  ltm wired (Stage 6). Cognition still never persisted; kg
-  persistence is PR #34's scope. See docs/PERSISTENCE.md.
-- P1 *"module maturity is not enforced"* → **Partially**:
-  registry completeness is now generated + freshness-checked
-  (Stage 2), so partial wiring fails the build instead of
-  failing silently. Maturity *states* (inventory → registered
-  → initialized → participating → tested) are still not
-  tracked per module — MODULES.md (docs stage) is the next
-  step.
-- P1 *"behavioral tests are narrow"* → **Slightly widened**:
-  15 → 17 test binaries (+ checked-alloc, protocol coverage in
-  test_message_path, KG ops in test_codegen, accumulator/drop
-  coverage in test_sensors). Still ~5% of LOC behaviorally
-  exercised; the other ~300 files are compile-checked only.
-- P1 *"safety/evolution controls not end-to-end"* →
-  **Unchanged.** safety_check still has zero callers.
+### Persistence
 
-## 4. Architecture health
+The application coordinator saves nine stores: cognition, taught knowledge,
+general memory, working memory, episodic memory, counterfactual memory,
+semantic web, long-term memory, and the knowledge graph. The `-i`, `-a`,
+and default reactor paths save on exit. The knowledge graph has a versioned,
+escaped text format and transactional load; cognition and general memory use
+validated snapshots and temporary-file replacement.
 
-**The core is small and now coherent:** kernel (ports, send
-hook, stats), reactor (supervision, event loop),
-router (connection policy), timer/clock, sensors, working
-memory, event bus, registry (generated), plus the tested kg_*
-core. This core has tests, honest docs (SYSTEM_MAP.md,
-PROTOCOLS.md), and no fabricated behavior.
+Persistence is still fragmented. Stores have different formats and atomicity
+guarantees, there is no cross-store transaction, semantic-web parsing is
+permissive, LTM is initialized once per process, and calibration persistence
+is optional rather than part of the application coordinator. The legacy
+`AGICore` state and several runtime structures are not persisted.
 
-**The mosaic around it is the known liability:** mutable
-`*_module_state()` singletons as the de-facto API, 50
-singular/plural pairs, direct-call coupling that bypasses the
-fabric, and module names that overclaim (`consciousness`,
-`ethics`, `safety` compute counters or nothing — module
-review). None of this blocks the core; all of it taxes every
-future change. The mitigation in place is procedural:
-AGENTS.md's traps list, SYSTEM_MAP.md's fast path, and the
-flesh-out-into-the-contract rule (a module is not done until
-it can say what it consumes, at what threshold it fires, and
-what it emits).
+### Evaluation and CI foundations
 
-**The three-brains problem is the worst architectural debt:**
-singleton Cognition, `agi.c` stack-local, `think.c` private,
-plus AGICore; `-i` and `-a` learn into different brains; every
-`-i` line is perceived twice. Until this is one brain,
-cognition work builds on sand. COGNITION_UPGRADE.md C0 is the
-fix; PR #33 is a down payment.
+- The repository has 33 component-test binaries, a scripted interactive
+  smoke test, and focused tests for the runtime, bus/fabric, sensors,
+  persistence, safety primitives, cognition snapshots, and evaluation runner.
+- CI includes POSIX build/test, offline-core, sanitizer, Windows build, and
+  focused component jobs.
+- The deterministic evaluation runner and experiment-record schema now
+  exist. With no adapters registered by default, the runner reports
+  operations as inconclusive rather than pretending unsupported capabilities
+  passed. It is a measurement foundation, not a production self-improvement
+  loop.
 
-## 5. Real vs scaffold vs dummy (current counts)
+## 3. Main risks and defects
 
-Methods differ; all are reported so they can be reconciled
-(see the legacy/dummy pass, 2026-12-06, for evidence):
+### P0 — safety is not an end-to-end gate
 
-- **Real + tested + wired:** the §4 core (~15 modules) plus
-  kg_* core (wired as the `knowledge_graph` module since PR
-  #30; now also reachable from codegen ops).
-- **Real + tested, unwired:** neuron, synapse, metacognition,
-  calibration, accumulators (now sensor-fed), code_generation
-  (KG ops wired), arch — the PR #28 scaffold, verified
-  implemented this run; production wiring awaits cognition.
-- **Scaffold/counter-only:** the small-file population
-  (40–60-line modules whose run increments a counter or adds
-  reward) — dozens of files.
-- **Dummy:** `dummy_handler` on 284/286 modules; 146 modules
-  with zero external references (grep) / 240 islands
-  (connectivity method); 162 dead-or-dummy per the module
-  review (pre-run baseline; this run connected a handful).
-- **Misleading:** 3 fabricated diagnostics (vitals cpu_load,
-  telemetry random counters, audit random rewards), 2
-  simulated-activity modules (ports/ipc random state-poking),
-  81 reward-theater run paths. Highest-priority neutralization
-  targets — they poison future consumers.
+The safety policy helpers have tests, but no production callers were found
+in the runtime paths reviewed. A configured policy therefore does not
+currently guarantee that proposed actions are checked before execution.
+Until a complete enforcement path exists, the system must not present safety
+configuration as an active runtime control.
 
-## 6. Test / CI / documentation health
+### P0 — module maturity is uneven
 
-- **Tests:** 17 component binaries + scripted smoke, all green
-  at every stage commit this run; ASan+UBSan job re-runs the
-  same binaries. Coverage is deep on the core, absent on the
-  mosaic. Windows CI builds but runs no tests (known gap;
-  draft PR #32 strengthens schema validation, pending).
-- **CI:** 3 jobs (Ubuntu build+test, sanitizers, Windows
-  build). One red-merge incident on record (PR #30, fixed by
-  #31) — the standing rule (never merge red) now has a scar
-  to point at, which is how rules stick.
-- **Docs:** design docs are strong and honest
-  (NERVOUS_SYSTEM, COGNITION_UPGRADE, ERROR_HANDLING,
-  PROTOCOLS, PHY_EVALUATION, CONCEPTS). Reference docs lagged
-  the code (microkernel prose, stale counts, "no shutdown
-  path") — the docs stage of this run addresses them, plus
-  adds MODULES.md, PERSISTENCE.md, TODO.md, and a
-  header-comment standard (0/637 files had header comments at
-  review time; scaffold modules are the exception and the
-  model).
-- **Agent-collaboration readiness:** good and improving.
-  AGENTS.md + SYSTEM_MAP.md give a fast path; the generated
-  registry removed the worst silent-failure trap; issues
-  #10–#22 track the program; CONCEPTS.md records positions
-  for agents to contest. Risks: three draft PRs (#32–#34)
-  from another agent touch main.c/Makefile/ci.yml — collision
-  management is now a real cost; authorship discipline (never
-  guess) must hold.
+The generated registry and source-manifest checks prevent several silent
+registration/build failures. They do not make the registered modules
+functional. Only a small number of modules have real message handlers and
+end-to-end tests; the majority remain placeholders or experimental islands.
+The next integration work should be driven by explicit module contracts and
+tests, not by increasing the registry count.
 
-## 7. Top risks (ranked)
+### P1 — reward and penalty signals are not trustworthy
 
-1. **The evolution loop stays open.** Without a bench harness
-   and evaluator wiring, "self-improving" remains a slogan and
-   every capability claim is unmeasurable. This is the
-   vision's center of gravity.
-2. **Three brains / double perception.** Cognition work
-   (including PR #33) lands on divergent state until unified.
-3. **Reward theater poisons the well.** 81 modules emit reward
-   for existing; the first real consumer of that signal will
-   optimize fiction. Neutralize before wiring consumers (NS-6).
-4. **Fabricated diagnostics get cited.** vitals/telemetry/
-   audit values look like measurements. Anything that displays
-   or logs them misleads (the CLI already shows safety as
-   "BLOCKED" with nothing enforcing it).
-5. **dummy_handler majority.** If the §6.4 migration stalls,
-   the repo reverts to architecture-as-pretense — the exact
-   failure the module review named.
-6. **Persistence fragmentation.** Cognition state evaporates
-   every restart; stores desynchronize silently. Save-on-exit
-   helped; canonical ownership is undecided (ASSESSMENT P0).
-7. **Multi-agent collision.** #32–#34 vs future main.c/
-   Makefile/ci.yml work; stale-branch uploads don't fix
-   conflicts (learned the hard way on other repos).
-8. **Thin behavioral coverage.** ~300 files compile-checked
-   only; semantic defects hide there (two memory bugs were
-   probe-verified in the module review's Group F).
+A static search finds many `emit_action()` producers. Some use random chance,
+mere existence of records, counters, or internal heuristic state as the
+trigger. The reward buffer has no production reader, so these emissions are
+not currently a validated learning signal; wiring a consumer before defining
+and testing the reward contract would be unsafe. Preserve only outcome-based,
+evidence-backed signals when this area is revised.
 
-## 8. Evolution roadmap (sequenced lanes)
+### P1 — simulated modules can claim work that did not happen
 
-Dependencies matter more than dates; each lane names its gate.
+Legacy `run.c`, `task.c`, and `make.c` contain random autonomous transitions
+that mark tasks or build targets as completed without executing the underlying
+work. These modules must remain classified as experimental; their status
+fields are not evidence that a real task ran or a real build succeeded.
+Likewise, `send.c` updates counters but is not the production port transport.
 
-**Lane F — Neutralize fiction (do first, independent).**
-Stop F1–F3/F5 fabrication (vitals, telemetry, audit, ports,
-ipc); wire `safety_check` into at least the CLI display path
-so "BLOCKED" means something, or stop displaying it. Gate:
-none. Small, safe, unblocks trust in every later signal.
+### P1 — persistence reporting and recovery need strengthening
 
-**Lane A — Resolve draft PRs #32–#34.** Review/merge/rebase
-decisions (maintainer + authors). #33 unblocks cognition
-lifecycle; #34 unblocks kg persistence; #32 strengthens CI.
-Gate: maintainer review. Everything cognition-shaped waits
-on #33's sequencing.
+The state manager coordinates nine stores, but formats and failure semantics
+are not uniform. Semantic-web initialization does not expose strict parse
+validation, LTM cannot be reloaded through the interactive reload command,
+and sequential writes can leave a mixed-generation snapshot after a crash.
+A future persistence tranche should add versioning/corruption tests to
+remaining formats and define recovery behavior across stores.
 
-**Lane B — One brain + cognition upgrade.** COGNITION_UPGRADE
-C0 (unify Cognition instances) then its 17 small PRs, in the
-doc's order. Depends on: Lane A (#33), CONCEPTS decisions
-CU-2/3/4 (proposed positions available), CU-6/CU-12
-(maintainer). This lane creates the prediction producer that
-calibration/metacognition are waiting for.
+### P1 — behavioral test coverage is still narrow
 
-**Lane C — Close the self-improvement loop.** Bench harness
-first (CU-11: task families, trials-to-criterion, sign-off
-rule), then experiments/evaluator wiring, then codegen stage
-2 (program search over the stage-1 IR, experiment-id gate
-already enforced). Depends on: Lane B (something worth
-evaluating), CU-11 (maintainer). "Keep what works" becomes
-mechanical only when the bench can say what works.
+The 33 component-test binaries exercise important core paths, but hundreds
+of source files are not independently behavior-tested. Windows CI currently
+builds but does not run the POSIX test suite. A passing compile is not a
+behavioral guarantee for experimental modules.
 
-**Lane D — Flesh-out continuation.** The 162 backlog, in
-NERVOUS_SYSTEM.md §6.4 order (sensory → cognitive →
-housekeeping), each module fleshed *into the contract*
-(consume/threshold/emit) with tests. Depends on: CONCEPTS
-positions NS-1/2/4/10/11 (agents to contest/confirm).
-Placeholder modules (`x*`, `learning_bridge`) need a purpose
-or a disposition from the maintainer first.
+### P2 — maintenance and consistency
 
-**Lane E — Persistence completion.** Canonical store
-ownership (ASSESSMENT P0), cognition state persistence,
-calibration load wiring, kg via #34. Depends on: Lane B (what
-cognition state *is*), Lane A (#34).
+The repository contains overlapping singular/plural modules, legacy APIs,
+direct access to module singletons, and documentation that can drift from
+implementation. The source manifest and generated registry are useful
+controls; module-maturity metadata and the architecture map should remain
+fresh and evidence-based.
 
-**Lane G — Legacy API migration.** `agi_status` adoption
-per-module as touched (16/637 files today). Ongoing, no gate;
-the convention doc already mandates it.
+## 4. Additional correctness findings under repair
 
-**Lane H — Docs maintenance.** MODULES.md freshness in CI,
-header-comment rollout beyond the core, ASSESSMENT.md +
-this document merged into one maintained snapshot once the
-other branch lands. Ongoing.
+The assessment pass identified two concrete maintenance defects:
 
-**What "evolved" looks like after these lanes:** one brain
-perceiving once, predicting with calibrated confidence,
-abstaining with reasons; a bench that can falsify capability
-claims; an experiment loop that keeps only measured wins;
-safety gates that actually gate; and a mosaic where the
-majority of modules either participate in the fabric or are
-honestly labeled experimental. That is still not AGI — it is
-the evidence-driven platform VISION.md asks for, from which
-generality can be *investigated* rather than asserted.
+1. The interactive input loop called `cognition_handle_user_feedback()` twice
+   for one input line, applying twice the configured appreciation adjustment.
+2. `make clean` removed application data files along with build artifacts,
+   despite the README describing it as a build cleanup operation.
+
+The focused repairs remove the duplicate feedback call, make `make clean`
+non-destructive to saved state, add an explicit `make clean-state` command
+for deliberate deletion, and add regression coverage for the clean behavior.
+The state-manager report is also being corrected to distinguish missing
+first-run stores from stores actually present on disk.
+
+## 5. Recommended order of work
+
+1. **Wire safety enforcement** at the single action boundary. Test allow,
+   deny, abstain, malformed input, and failure-closed behavior; make CLI
+   status reflect the actual enforcement result.
+2. **Neutralize simulated activity and reward theater.** Remove random
+   completion/reward paths from legacy modules; define an explicit reward
+   contract based on measured task outcomes before introducing consumers.
+3. **Increase real message-path coverage.** Migrate one producer/consumer
+   pair at a time, with backpressure, failure, and end-to-end tests.
+4. **Finish persistence integrity.** Add strict parsers, format versions,
+   corruption recovery, and a cross-store generation/manifest strategy.
+5. **Build a behavioral evaluation loop.** Register real adapters, add
+   independent held-out task families, and require reproducible baseline vs
+   candidate results before any promotion or self-modification.
+6. **Track module maturity mechanically.** Make each module declare its
+   inputs, outputs, side effects, failure behavior, and test evidence; do not
+   infer support from registration.
+7. **Expand platform coverage.** Add Windows-compatible tests where feasible
+   and run sanitizers on the same meaningful component contracts.
+
+## 6. Evidence and limits
+
+This assessment is based on the source files, generated source manifest,
+Makefile, CI workflow, current architecture/persistence documents, issue
+tracker, and targeted source searches on the stated base revision. The fixes
+listed in §4 are changes on the assessment branch, not yet claims about the
+merged `main` branch. No full repository build, test suite, Windows build,
+or sanitizer run is claimed here. CI results should be checked on the exact
+PR head before merge.
