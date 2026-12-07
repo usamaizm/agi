@@ -237,7 +237,7 @@ static void execute_mailbox_work(RegisteredModule* rm) {
                 reactor_note_handler_result(rm->name, result);
                 if (result != 0) succeeded = 0;
             } else {
-                fprintf(stderr, "[Kernel] module '%s' has no message handler; message rejected\\n",
+                fprintf(stderr, "[Kernel] module '%s' has no message handler; message rejected\n",
                         rm->name);
                 reactor_note_handler_result(rm->name, -1);
                 succeeded = 0;
