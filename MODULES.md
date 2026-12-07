@@ -9,7 +9,7 @@ every build by `check_source_manifest.py` (issue #17).
 - Registered modules: **286** (284 with a `.c` file)
 - With a header comment (`.c` or `.h`): **25**
 - Linked into a `make test` binary: **20**
-- Zero external references (see method note): **150**
+- Zero external references (see method note): **149**
 
 **Method note.** *Ext refs* counts other root `.c` files containing
 the module's `<name>_` prefix (excluding its own file and
