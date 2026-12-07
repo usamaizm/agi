@@ -289,7 +289,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `variable` | ✓ | ✓ | 92 | — | — | 2 |
 | `variables` | ✓ | ✓ | 97 | — | — | 0 |
 | `vision` | ✓ | ✓ | 103 | — | — | 3 |
-| `vitals` | ✓ | ✓ | 99 | ✓ | ✓ | 2 |
+| `vitals` | ✓ | ✓ | 100 | ✓ | ✓ | 2 |
 | `vocabulary` | ✓ | ✓ | 376 | — | — | 0 |
 | `void` | ✓ | ✓ | 132 | — | — | 1 |
 | `void_pointer` | ✓ | ✓ | 103 | — | — | 0 |
