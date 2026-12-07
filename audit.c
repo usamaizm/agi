@@ -1,8 +1,7 @@
 #include "audit.h"
-#include "context.h"
+#include <limits.h>
 #include <string.h>
 #include <time.h>
-#include <stdlib.h>
 
 static AuditState state = {0};
 
@@ -14,12 +13,8 @@ void audit_init(void* state_ptr) {
 }
 
 void audit_run(void* state_ptr) {
-    AuditState* al = (AuditState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!al || !ctx) return;
-    if (al->record_count > 0 && rand() % 100 < 10) {
-        emit_action(ctx, ACTION_REWARD, 0.01f, 0);
-    }
+    /* Audit records are written only by explicit audit_record calls. */
+    (void)state_ptr;
 }
 
 void audit_cleanup(void* state_ptr) {
@@ -27,7 +22,12 @@ void audit_cleanup(void* state_ptr) {
 }
 
 int audit_record(AuditState* al, const char* source, const char* action, const char* result) {
-    if (!al || !source || !action || !result) return -1;
+    if (!al || !source || !action || !result ||
+        source[0] == '\0' || action[0] == '\0' ||
+        strlen(source) >= sizeof(al->records[0].source) ||
+        strlen(action) >= sizeof(al->records[0].action) ||
+        strlen(result) >= sizeof(al->records[0].result) ||
+        al->next_id <= 0 || al->next_id == INT_MAX) return -1;
     if (al->record_count >= AUDIT_MAX_RECORDS) {
         al->dropped++;
         return -1;
