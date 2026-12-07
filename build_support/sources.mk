@@ -21,6 +21,7 @@ AGI_SOURCES := \
     bitfield.c \
     brain.c \
     branch.c \
+    bus.c \
     calendar.c \
     calibration.c \
     capabilities.c \
@@ -87,6 +88,7 @@ AGI_SOURCES := \
     events.c \
     evolve.c \
     experiments.c \
+    fabric.c \
     faith.c \
     feature_flag.c \
     feature_flags.c \
@@ -217,7 +219,6 @@ AGI_SOURCES := \
     propagation.c \
     rate_limiter.c \
     reactor.c \
-    research_modules.c \
     read.c \
     reasoning.c \
     recall.c \
@@ -225,6 +226,7 @@ AGI_SOURCES := \
     reflexes.c \
     registry.c \
     reproduction.c \
+    research_modules.c \
     resource.c \
     resource_budget.c \
     restrict.c \

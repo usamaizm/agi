@@ -20,6 +20,7 @@ backup.c
 bitfield.c
 brain.c
 branch.c
+bus.c
 calendar.c
 calibration.c
 capabilities.c
@@ -86,6 +87,7 @@ event_log.c
 events.c
 evolve.c
 experiments.c
+fabric.c
 faith.c
 feature_flag.c
 feature_flags.c
@@ -216,7 +218,6 @@ programming.c
 propagation.c
 rate_limiter.c
 reactor.c
-research_modules.c
 read.c
 reasoning.c
 recall.c
@@ -224,6 +225,7 @@ receive.c
 reflexes.c
 registry.c
 reproduction.c
+research_modules.c
 resource.c
 resource_budget.c
 restrict.c
