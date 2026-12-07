@@ -14,6 +14,7 @@ int main(void) {
     int b=knowledge_store_put(&k,"sky","color","green",pid);
     assert(a==0 && b==1);
     assert(knowledge_store_get(&k,0)->status==RM_ASSERTION_DISPUTED);
+    assert(knowledge_store_get(&k,1)->status==RM_ASSERTION_DISPUTED);
 
     SafetyGateState gate; safety_gate_init(&gate);
     assert(safety_gate_check(&gate,RM_ACTION_READ));
