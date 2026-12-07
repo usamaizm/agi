@@ -6,10 +6,24 @@
 
 static int handled_messages = 0;
 static int autonomous_runs = 0;
+static int dispatch_order[2];
+static int dispatch_order_count = 0;
 
 static void run_autonomous(void* state) {
     (void)state;
     autonomous_runs++;
+}
+
+static int handle_low_priority(const Message* message) {
+    (void)message;
+    dispatch_order[dispatch_order_count++] = 1;
+    return 0;
+}
+
+static int handle_high_priority(const Message* message) {
+    (void)message;
+    dispatch_order[dispatch_order_count++] = 2;
+    return 0;
 }
 
 static int handle_message(const Message* message) {
@@ -50,6 +64,21 @@ int main(void) {
     assert(kernel_poll_once(0) == 0);
     assert(handled_messages == 2);
     assert(autonomous_runs == 3);
+
+    /* Adaptive arbitration must choose module priority, not registry order. */
+    KernelModule low = {0}, high = {0};
+    low.handle_message = handle_low_priority;
+    high.handle_message = handle_high_priority;
+    high.priority = 10;
+    assert(kernel_register_module("low_priority", &low) >= 0);
+    assert(kernel_register_module("high_priority", &high) >= 0);
+    assert(kernel_send(-1, "low_priority", "l", 2, MSG_NOTIFY) == 0);
+    assert(kernel_send(-1, "high_priority", "h", 2, MSG_NOTIFY) == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(dispatch_order_count == 2);
+    assert(dispatch_order[0] == 2 && dispatch_order[1] == 1);
+    assert(kernel_unregister_module("low_priority") == 0);
+    assert(kernel_unregister_module("high_priority") == 0);
 
     for (int i = 0; i < 280; i++) {
         char name[32];
