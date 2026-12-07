@@ -1,0 +1,144 @@
+/*
+ * harness.c — central runtime integration and wiring.
+ *
+ * This is the single composition point for the real message paths.
+ * Module implementations remain independent; the harness connects their
+ * handlers, sensor subscriptions, event subscriptions, and fabric routes.
+ * It does not claim that placeholder modules have working behavior.
+ */
+#include "harness.h"
+
+#include "error.h"
+#include "event_bus.h"
+#include "episodic_memory.h"
+#include "fabric.h"
+#include "kernel.h"
+#include "sensors.h"
+#include "working_memory.h"
+
+#include <string.h>
+
+typedef struct {
+    const char* source;
+    const char* target;
+    const char* type;
+} HarnessRoute;
+
+static const HarnessRoute routes[] = {
+    { "vision", "cognition", "*" },
+    { "hearing", "cognition", "*" },
+    { "cognition", "motor", "*" },
+    { "evaluator", "cognition", "*" },
+    { "sensors", "working_memory", "MSG_NOTIFY" },
+    { "event_bus", "episodic_memory", "MSG_NOTIFY" }
+};
+
+static const struct {
+    const char* name;
+    float threshold;
+} sensor_links[] = {
+    { "port_queue_depth", 1.0f },
+    { "process_rss_kb", 1024.0f },
+    { "port_drops_total", 1.0f }
+};
+
+static HarnessState state;
+static int handler_ready[3];
+static int sensor_ready[sizeof(sensor_links) / sizeof(sensor_links[0])];
+static int route_ready[sizeof(routes) / sizeof(routes[0])];
+static int episodic_ready;
+
+void harness_init(void) {
+    memset(&state, 0, sizeof(state));
+    memset(handler_ready, 0, sizeof(handler_ready));
+    memset(sensor_ready, 0, sizeof(sensor_ready));
+    memset(route_ready, 0, sizeof(route_ready));
+    episodic_ready = 0;
+    fabric_init(fabric_state());
+    state.initialized = 1;
+}
+
+int harness_connect(void) {
+    if (!state.initialized) harness_init();
+    if (state.connected) return 0;
+
+    if (!handler_ready[0]) {
+        if (kernel_set_module_handler("working_memory",
+                                      working_memory_handle_message) == 0) {
+            handler_ready[0] = 1;
+            state.handlers_installed++;
+        } else {
+            state.errors++;
+        }
+    }
+
+    if (!handler_ready[1]) {
+        if (kernel_set_module_handler("event_bus",
+                                      event_bus_handle_message) == 0) {
+            handler_ready[1] = 1;
+            state.handlers_installed++;
+        } else {
+            state.errors++;
+        }
+    }
+
+    if (!handler_ready[2]) {
+        if (kernel_set_module_handler("episodic_memory",
+                                      episodic_memory_handle_message) == 0) {
+            handler_ready[2] = 1;
+            state.handlers_installed++;
+        } else {
+            state.errors++;
+        }
+    }
+
+    if (handler_ready[0]) {
+        int wm_port = kernel_get_port("working_memory");
+        for (unsigned int i = 0;
+             i < sizeof(sensor_links) / sizeof(sensor_links[0]); ++i) {
+            if (sensor_ready[i]) continue;
+            int sid = sensor_id_by_name(sensor_links[i].name);
+            if (wm_port >= 0 && sid >= 0 &&
+                sensor_subscribe(sid, wm_port, sensor_links[i].threshold) == AGI_OK) {
+                sensor_ready[i] = 1;
+                state.sensor_subscriptions++;
+            } else {
+                state.errors++;
+            }
+        }
+    }
+
+    if (handler_ready[2] && !episodic_ready) {
+        int episodic_port = kernel_get_port("episodic_memory");
+        if (episodic_port >= 0 &&
+            event_bus_subscribe(event_bus_module_state(), episodic_port) == 0) {
+            episodic_ready = 1;
+            state.event_subscriptions++;
+        } else {
+            state.errors++;
+        }
+    }
+
+    for (unsigned int i = 0; i < sizeof(routes) / sizeof(routes[0]); ++i) {
+        if (route_ready[i]) continue;
+        if (fabric_connect(fabric_state(), routes[i].source, routes[i].target,
+                           routes[i].type, 1, 0) >= 0) {
+            route_ready[i] = 1;
+            state.fabric_links++;
+        } else {
+            state.errors++;
+        }
+    }
+
+    state.connected = state.handlers_installed == 3 &&
+                      state.sensor_subscriptions ==
+                          (int)(sizeof(sensor_links) / sizeof(sensor_links[0])) &&
+                      state.event_subscriptions == 1 &&
+                      state.fabric_links ==
+                          (int)(sizeof(routes) / sizeof(routes[0]));
+    return state.connected ? 0 : -1;
+}
+
+const HarnessState* harness_state(void) {
+    return &state;
+}
