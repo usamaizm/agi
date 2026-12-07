@@ -47,13 +47,17 @@ void timer_run(void* state);
 void timer_cleanup(void* state);
 
 /* Returns timer id > 0 on success, 0 on failure (reported). */
+/* Arm a one-shot timer; returns positive id or 0 on invalid input/table exhaustion. */
 int timer_set(long delay_ms, int port, const void* payload, size_t size);
+/* Arm a repeating timer with a positive interval; returns id or 0 on failure. */
 int timer_set_periodic(long interval_ms, int port, const void* payload, size_t size);
+/* Cancel an armed timer; AGI_OK or a reported not-found/error status. */
 agi_status timer_cancel(int timer_id);
 /* Milliseconds until the next deadline (>= 0), or -1 when no timers
  * are armed (the caller may then block indefinitely). */
 long timer_next_deadline_ms(void);
 int timer_active_count(void);   /* armed timers right now (diagnostics) */
+/* Deliver every currently due timer once; periodic timers skip missed intervals. */
 void timer_fire_due(void);
 
 TimerState* timer_module_state(void);
