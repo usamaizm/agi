@@ -137,7 +137,7 @@ double scheduler_default_score(const SchedulerWork* work, const SchedulerTask* t
 
 int scheduler_submit_work(SchedulerState* sch, const SchedulerWork* work) {
     if (!sch || !work || work->id == 0 || !work->module_name[0] ||
-        memchr(work->module_name, '\\0', sizeof(work->module_name)) == NULL ||
+        memchr(work->module_name, '\0', sizeof(work->module_name)) == NULL ||
         !isfinite(work->estimated_cost_ms) || work->estimated_cost_ms < 0.0)
         return -1;
     SchedulerTask* task = find_task(sch, work->module_name);
