@@ -21,6 +21,7 @@ typedef struct {
     long last_update;
 } MotorState;
 
+/* In-memory action-plan bookkeeping only; no physical actuator is connected. */
 void motor_init(void* state);
 void motor_run(void* state);
 void motor_cleanup(void* state);
