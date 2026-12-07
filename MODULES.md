@@ -25,7 +25,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `adapt` | ✓ | ✓ | 160 | — | — | 2 |
 | `agent` | ✓ | ✓ | 112 | — | — | 3 |
 | `agents` | ✓ | ✓ | 124 | — | — | 0 |
-| `ai` | ✓ | ✓ | 897 | — | — | 21 |
+| `ai` | ✓ | ✓ | 799 | — | — | 21 |
 | `alert` | ✓ | ✓ | 111 | — | — | 0 |
 | `alertness` | ✓ | ✓ | 119 | — | — | 0 |
 | `alignment` | ✓ | ✓ | 84 | — | — | 1 |

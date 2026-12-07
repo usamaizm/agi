@@ -15,7 +15,8 @@ int main(void){
  ActionGateway g;action_gateway_init(&g,&pm,&sb,NULL,NULL,NULL,&ids,&tr,&now);
  ActionGatewayRequest req={PERMISSION_WRITE,"test","write","file","k1","fp1",0,0};
  char result[128];assert(action_gateway_execute(&g,&req,execute,NULL,result,sizeof(result)));assert(!strcmp(result,"ok"));
- assert(action_gateway_execute(&g,&req,execute,NULL,result,sizeof(result))&&!strcmp(result,"ok")&&g.replayed==1);\n ActionGatewayRequest sensitive={PERMISSION_EXECUTE,"test","execute","file",NULL,NULL,0,0};assert(!action_gateway_execute(&g,&sensitive,execute,NULL,result,sizeof(result)));
+ assert(action_gateway_execute(&g,&req,execute,NULL,result,sizeof(result))&&!strcmp(result,"ok")&&g.replayed==1);
+ ActionGatewayRequest sensitive={PERMISSION_EXECUTE,"test","execute","file",NULL,NULL,0,0};assert(!action_gateway_execute(&g,&sensitive,execute,NULL,result,sizeof(result)));
  AdapterRegistry ar;adapter_registry_init(&ar);assert(adapter_registry_register(&ar,"inc",1,adapt,NULL));int in=4,out=0;assert(!adapter_registry_invoke(&ar,"inc",0,&in,sizeof(in),&out,sizeof(out)));assert(adapter_registry_invoke(&ar,"inc",1,&in,sizeof(in),&out,sizeof(out))&&out==5);
  LearningEvaluator le;learning_evaluator_init(&le,3,0.1);assert(learning_evaluator_decide(&le,NULL)==LEARNING_HOLD);assert(learning_evaluator_add(&le,1,1.2));assert(learning_evaluator_add(&le,1,1.1));assert(learning_evaluator_add(&le,1,1.3));double delta=0;assert(learning_evaluator_decide(&le,&delta)==LEARNING_PROMOTE&&delta>0.1);
  DurableJournal j;assert(durable_journal_open(&j,"test-journal.tmp"));remove("test-journal.tmp");assert(durable_journal_append(&j,7,"hi",2));int count=0;assert(durable_journal_replay(&j,replay,&count)==1&&count==1);remove("test-journal.tmp");
