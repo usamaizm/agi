@@ -311,9 +311,6 @@ int kg_save(const char *filename) {
  */
 #ifndef KG_CORE_ONLY
 
-#include "context.h"
-#include "knowledge.h"
-#include "reasoning.h"
 #include <time.h>
 
 static KnowledgeGraphState kg_module_state = {0};
@@ -373,53 +370,15 @@ void knowledge_graph_init(void* state) {
     kg->edge_count = 0;
     kg->last_update = time(NULL);
 
-    kg_init();
-
-    knowledge_graph_add_node(kg, "self", "I");
-    knowledge_graph_add_node(kg, "learn", "learning");
-    knowledge_graph_add_node(kg, "know", "knowledge");
-    knowledge_graph_add_node(kg, "exist", "existence");
-
-    knowledge_graph_add_edge(kg, "self", "learn", "enables");
-    knowledge_graph_add_edge(kg, "learn", "know", "produces");
-    knowledge_graph_add_edge(kg, "self", "exist", "is");
+    if (kg_init() != 0) {
+        kg->node_count = 0;
+        kg->edge_count = 0;
+    }
 }
 
 void knowledge_graph_run(void* state) {
-    KnowledgeGraphState* kg = (KnowledgeGraphState*)state;
-    SystemContext* ctx = agi_context();
-    if (!kg || !ctx) return;
-
-    KnowledgeState* k = knowledge_module_state();
-    ReasoningState* r = reasoning_module_state();
-
-    if (k && rand() % 100 < 10) {
-        for (int i = 0; i < 3 && i < k->fact_count; i++) {
-            char node_id[64];
-            snprintf(node_id, 64, "fact_%d", i);
-            knowledge_graph_add_node(kg, node_id, k->facts[i]);
-        }
-
-        if (k->fact_count >= 2) {
-            knowledge_graph_add_edge(kg, "fact_0", "fact_1", "relates_to");
-        }
-    }
-
-    if (r && r->conclusion_count > 0 && rand() % 100 < 5) {
-        for (int i = 0; i < r->conclusion_count && i < 3; i++) {
-            char node_id[64];
-            snprintf(node_id, 64, "concl_%d", i);
-            knowledge_graph_add_node(kg, node_id, r->conclusions[i].conclusion);
-            knowledge_graph_add_edge(kg, "self", node_id, "thinks");
-        }
-    }
-
-    float connectivity = (float)kg->edge_count / 256.0f;
-    if (connectivity > 0.3f) {
-        emit_action(ctx, 1, connectivity * 0.3f, 3);
-    }
-
-    kg->last_update = time(NULL);
+    /* Graph changes require explicit, attributable kg_add/module API calls. */
+    (void)state;
 }
 
 void knowledge_graph_cleanup(void* state) {
