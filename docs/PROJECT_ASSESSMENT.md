@@ -192,11 +192,12 @@ Methods differ; all are reported so they can be reconciled
 3. **Reward theater poisons the well.** 81 modules emit reward
    for existing; the first real consumer of that signal will
    optimize fiction. Neutralize before wiring consumers (NS-6).
-4. **Safety controls overclaim.** `safety_check` and
-   `ethics_evaluate` still have zero production callers. The CLI labels
-   self-modification, network, and file-write permissions "BLOCKED" even
-   though no execution path consults those settings. Wire real enforcement
-   or stop presenting configuration as an enforced boundary.
+4. **Safety controls are not wired.** `safety_check` and
+   `ethics_evaluate` still have zero production callers. PR #59 changes
+   the CLI to say "Enforcement: NOT CONNECTED" and labels the flags as
+   configuration only; it does not add operation-level enforcement.
+   Wire real checks before any self-modification, network, or file-write
+   capability is enabled.
 5. **dummy_handler majority.** If the §6.4 migration stalls,
    the repo reverts to architecture-as-pretense — the exact
    failure the module review named.
@@ -217,10 +218,11 @@ Dependencies matter more than dates; each lane names its gate.
 **Lane F — Neutralize fiction (do first, independent).**
 PR #58 implements the F1–F3/F5 fabrication-removal tranche (vitals,
 telemetry, audit, legacy ports, IPC); Linux/Windows and sanitizer CI pass,
-pending human review and merge. Remaining Lane F work: wire `safety_check`
-into the operations it claims to block, or stop displaying "BLOCKED" as
-an enforced state. Gate: safety behavior tests proving denied operations
-cannot execute. Small, safe, unblocks trust in every later signal.
+pending human review and merge. PR #59 makes the safety CLI honest about
+its configuration-only status (CI green, review pending). Remaining Lane F
+work: wire `safety_check` into operations before risky capabilities are
+enabled. Gate: safety behavior tests proving denied operations cannot
+execute. Small, safe, unblocks trust in every later signal.
 
 **Lane A — Resolve draft PRs #32–#34.** Review/merge/rebase
 decisions (maintainer + authors). #33 unblocks cognition
