@@ -229,7 +229,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `scanning` | ✓ | ✓ | 151 | — | — | 0 |
 | `scheduler` | ✓ | ✓ | 110 | — | — | 0 |
 | `scope` | ✓ | ✓ | 91 | — | — | 0 |
-| `self` | ✓ | ✓ | 131 | — | — | 20 |
+| `self` | ✓ | ✓ | 131 | — | — | 21 |
 | `self_awareness` | ✓ | ✓ | 122 | — | — | 0 |
 | `self_improvement_proposal` | — | ✓ | 42 | — | — | 1 |
 | `self_preservation` | ✓ | ✓ | 152 | — | — | 0 |
