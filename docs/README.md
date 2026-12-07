@@ -7,6 +7,8 @@ This directory contains detailed engineering, research, and collaboration docume
 | Need | Canonical document |
 |---|---|
 | Build, run, test, and understand CI | [Build and testing](BUILD_AND_TESTING.md) |
+| Self-contained build/runtime/test requirements | [Self-containment policy](SELF_CONTAINMENT.md) |
+| Verified compliance findings and remaining gaps | [Self-containment audit](SELF_CONTAINMENT_AUDIT.md) |
 | Current execution paths and source ownership | [System map](../SYSTEM_MAP.md) |
 | Current message, timer, scheduler, and router behavior | [Protocols](PROTOCOLS.md) |
 | Which state is durable and when it is written | [Persistence](PERSISTENCE.md) |
