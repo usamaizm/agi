@@ -7,7 +7,8 @@ static BusStats stats;
 
 static int resolve_sender(const char* name) {
     if (!name || strcmp(name, "system") == 0) return -1;
-    return kernel_get_port(name);
+    int port = kernel_get_port(name);
+    return port < 0 ? -2 : port;
 }
 
 int bus_resolve_endpoint(const char* module) {
