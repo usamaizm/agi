@@ -112,7 +112,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `gut` | ✓ | ✓ | 143 | — | — | 0 |
 | `header_file` | ✓ | ✓ | 91 | — | — | 1 |
 | `header_files` | ✓ | ✓ | 84 | — | — | 0 |
-| `health` | ✓ | ✓ | 142 | — | — | 5 |
+| `health` | ✓ | ✓ | 130 | — | — | 5 |
 | `health_check` | ✓ | ✓ | 101 | — | — | 0 |
 | `health_checks` | ✓ | ✓ | 74 | — | — | 0 |
 | `hearing` | ✓ | ✓ | 102 | — | — | 1 |
@@ -206,7 +206,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `ports` | ✓ | ✓ | 247 | — | — | 0 |
 | `programming` | ✓ | ✓ | 289 | — | — | 0 |
 | `propagation` | ✓ | ✓ | 131 | — | — | 0 |
-| `reactor` | ✓ | ✓ | 230 | ✓ | ✓ | 3 |
+| `reactor` | ✓ | ✓ | 201 | ✓ | ✓ | 3 |
 | `read` | ✓ | ✓ | 161 | — | — | 4 |
 | `reasoning` | ✓ | ✓ | 557 | — | — | 13 |
 | `recall` | ✓ | ✓ | 86 | — | — | 6 |
@@ -227,7 +227,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `safety` | ✓ | ✓ | 147 | — | — | 1 |
 | `scan` | ✓ | ✓ | 130 | — | — | 4 |
 | `scanning` | ✓ | ✓ | 151 | — | — | 0 |
-| `scheduler` | ✓ | ✓ | 328 | ✓ | ✓ | 0 |
+| `scheduler` | ✓ | ✓ | 281 | ✓ | ✓ | 0 |
 | `scope` | ✓ | ✓ | 91 | — | — | 0 |
 | `self` | ✓ | ✓ | 131 | — | — | 20 |
 | `self_awareness` | ✓ | ✓ | 122 | — | — | 0 |
