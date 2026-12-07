@@ -10,13 +10,13 @@ HEADERS := $(wildcard *.h)
 TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_scheduler
 TEST_SMOKE_BIN := tests/test_smoke
 
-.PHONY: all test clean check-source-manifest
-all: check-source-manifest $(TARGET)
+.PHONY: all test clean check-source-manifest check-self-containment
+all: check-source-manifest check-self-containment $(TARGET)
 
 $(TARGET): check-source-manifest $(SOURCES) $(HEADERS) build_support/sources.mk
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(SOURCES) -o $@ $(LDLIBS)
 
-test: check-source-manifest $(TEST_BINS) $(TEST_SMOKE_BIN)
+test: check-source-manifest check-self-containment $(TEST_BINS) $(TEST_SMOKE_BIN)
 	./tests/test_knowledge_graph
 	./tests/test_runtime
 	./tests/test_kernel
@@ -96,6 +96,9 @@ $(TEST_SMOKE_BIN): tests/test_smoke.c | $(TARGET)
 
 check-source-manifest:
 	python3 build_support/check_source_manifest.py
+
+check-self-containment:
+	python3 build_support/check_self_containment.py
 
 clean:
 	rm -f $(TARGET) $(TEST_BINS) $(TEST_SMOKE_BIN) state.kb ltm.dat agi_log.txt knowledge.dat semantic_web.dat memory.dat wm.dat episodes.dat counterfactuals.dat
