@@ -2,7 +2,7 @@
  * init.c — startup wiring.
  *
  * Registers/initializes all modules, installs the real message
- * handlers (working_memory, event_bus), subscribes
+ * handlers (working_memory, event_bus, episodic_memory), subscribes
  * working_memory to the built-in sensors, and seeds the router
  * table. Failures here are reported (AGI_REPORT), not fatal:
  * direct-call paths still work. See docs/PROTOCOLS.md.
@@ -24,6 +24,7 @@
 #include "working_memory.h"
 #include "router.h"
 #include "event_bus.h"
+#include "episodic_memory.h"
 #include <stdio.h>
 #include <time.h>
 #include <string.h>
@@ -98,6 +99,17 @@ static int init_phase_modules(void) {
         AGI_REPORT(AGI_ERR_STATE, "init: could not install event_bus message handler");
     }
 
+    /* Working-memory events now have one real downstream consumer. */
+    if (kernel_set_module_handler("episodic_memory", episodic_memory_handle_message) != 0) {
+        AGI_REPORT(AGI_ERR_STATE, "init: could not install episodic_memory message handler");
+    } else {
+        int episodic_port = kernel_get_port("episodic_memory");
+        if (episodic_port < 0 ||
+            event_bus_subscribe(event_bus_module_state(), episodic_port) != 0) {
+            AGI_REPORT(AGI_ERR_STATE, "init: could not subscribe episodic_memory to event_bus");
+        }
+    }
+
     /* Seed the routing table (issue #12, NERVOUS_SYSTEM.md §4.6):
      * the four declared nervous-system channels plus the first real
      * path. Undeclared sends are still delivered and counted, so
@@ -108,6 +120,7 @@ static int init_phase_modules(void) {
     router_allow(router, "cognition", "motor", "*", 1, 0);
     router_allow(router, "evaluator", "cognition", "*", 1, 0);
     router_allow(router, "sensors", "working_memory", "MSG_NOTIFY", 1, 0);
+    router_allow(router, "event_bus", "episodic_memory", "MSG_NOTIFY", 1, 0);
     return 0;
 }
 

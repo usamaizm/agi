@@ -2,6 +2,7 @@
 #define EPISODIC_MEMORY_H
 
 #include "module.h"
+#include "port.h"
 
 #define EPISODIC_MEMORY_MAX_EPISODES 128
 #define EPISODIC_MEMORY_TEXT_MAX 128
@@ -30,6 +31,7 @@ typedef struct {
 void episodic_memory_init(void* state);
 void episodic_memory_run(void* state);
 void episodic_memory_cleanup(void* state);
+int episodic_memory_handle_message(const Message* msg);
 
 int episodic_memory_record(EpisodicMemoryState* em, const char* source, const char* event, float significance);
 const EpisodicMemoryEntry* episodic_memory_latest(EpisodicMemoryState* em);
