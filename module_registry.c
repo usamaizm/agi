@@ -1,3 +1,12 @@
+/*
+ * module_registry.c — module lookup, init, and cleanup chains.
+ *
+ * The lookup/init/cleanup chains are generated from x_macros.h
+ * (build_support/gen_registry_chains.py); never hand-edit
+ * module_registry_chains.inc. The registry maps port names to
+ * module state and run callbacks. See AGENTS.md, "Adding a module".
+ */
+
 #include "module_registry.h"
 #include "kernel.h"
 #include "modules.h"

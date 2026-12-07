@@ -1,6 +1,14 @@
 #ifndef LANGUAGE_H
 #define LANGUAGE_H
 
+/*
+ * language.h — tokenizer and sentence generator.
+ *
+ * Splits input into at most 128 tokens and generates from a
+ * 256-byte sentence buffer. Part of the running core listed in
+ * AGENTS.md; an experimental module, not a general language core.
+ */
+
 #include "module.h"
 
 #ifndef MAX_TOKENS

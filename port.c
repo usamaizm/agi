@@ -1,3 +1,12 @@
+/*
+ * port.c — the in-process port fabric: message transport.
+ *
+ * PortManager owns bounded per-port queues; port_create/send/peek
+ * move Message envelopes between module ports. This is the only
+ * shipping transport (in-process queues). See docs/PROTOCOLS.md
+ * for what flows today.
+ */
+
 #include "port.h"
 #include "checked_alloc.h"
 

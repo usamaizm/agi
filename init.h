@@ -1,6 +1,14 @@
 #ifndef INIT_H
 #define INIT_H
 
+/*
+ * init.h — phased startup: bootstrap, memory, modules, network, ready.
+ *
+ * InitStep table (up to 32 steps) with per-step phase, completion,
+ * and timing; init tracks the current phase and any failure. See
+ * SYSTEM_MAP.md for where the phases run.
+ */
+
 #include <stdbool.h>
 
 #define INIT_PHASE_BOOTSTRAP 1
