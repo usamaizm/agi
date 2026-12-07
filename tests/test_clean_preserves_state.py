@@ -11,6 +11,7 @@ PERSISTENT_FILES = (
     "cognition.dat",
     "ltm.dat",
     "agi_log.txt",
+    "agi_backup.dat",
     "knowledge.dat",
     "semantic_web.dat",
     "memory.dat",
