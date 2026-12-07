@@ -25,6 +25,7 @@ AGI_SOURCES := \
     calibration.c \
     capabilities.c \
     case_range.c \
+    circuit_breaker.c \
     clamp.c \
     cleanup.c \
     cli.c \
@@ -113,6 +114,7 @@ AGI_SOURCES := \
     hypothesis_engine.c \
     i2p.c \
     id.c \
+    idempotency_store.c \
     identification.c \
     identifications.c \
     identity.c \
@@ -213,6 +215,7 @@ AGI_SOURCES := \
     ports.c \
     programming.c \
     propagation.c \
+    rate_limiter.c \
     reactor.c \
     read.c \
     reasoning.c \
@@ -295,6 +298,7 @@ AGI_SOURCES := \
     token.c \
     token_paste.c \
     tokens.c \
+    trace_context.c \
     track.c \
     tracking.c \
     translate.c \
