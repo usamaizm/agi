@@ -31,7 +31,7 @@ Issue links: https://github.com/usamaizm/agi/issues/<number>
       header comments on core files (#18, partial), doc sweep
 - [x] Neutralize fabricated diagnostics (vitals/telemetry/
       audit/ports/ipc) — PR #58, CI green; awaiting human review/merge.
-- [ ] Make safety policy enforcement real or stop displaying it as enforced — PROJECT_ASSESSMENT Lane F
+- [ ] Wire safety_check into relevant operations before enabling risky capabilities — PR #59 makes the CLI honest, but actual operation gates remain absent.
 - [ ] Resolve draft PRs #32/#33/#34 — Lane A
 - [ ] One brain + cognition upgrade (17 PRs) — Lane B
 - [ ] Close the self-improvement loop: bench harness,
