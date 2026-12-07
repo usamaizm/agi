@@ -8,8 +8,8 @@ every build by `check_source_manifest.py` (issue #17).
 
 - Registered modules: **286** (284 with a `.c` file)
 - With a header comment (`.c` or `.h`): **31**
-- Linked into a `make test` binary: **26**
-- Zero external references (see method note): **151**
+- Linked into a `make test` binary: **28**
+- Zero external references (see method note): **150**
 
 **Method note.** *Ext refs* counts other root `.c` files containing
 the module's `<name>_` prefix (excluding its own file and
@@ -21,11 +21,11 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 
 | Module | .c | .h | LOC | Header comment | In tests | Ext refs |
 |---|:-:|:-:|---:|:-:|:-:|---:|
-| `accumulators` | ✓ | ✓ | 291 | ✓ | ✓ | 2 |
+| `accumulators` | ✓ | ✓ | 291 | ✓ | ✓ | 1 |
 | `adapt` | ✓ | ✓ | 160 | — | — | 2 |
 | `agent` | ✓ | ✓ | 112 | — | — | 3 |
 | `agents` | ✓ | ✓ | 124 | — | — | 0 |
-| `ai` | ✓ | ✓ | 799 | — | — | 21 |
+| `ai` | ✓ | ✓ | 797 | — | — | 21 |
 | `alert` | ✓ | ✓ | 111 | — | — | 0 |
 | `alertness` | ✓ | ✓ | 119 | — | — | 0 |
 | `alignment` | ✓ | ✓ | 84 | — | — | 1 |
