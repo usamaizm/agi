@@ -127,6 +127,7 @@ MemoryItem* memory_retrieve(MemoryState* mem, const char* content) {
         mem->stm_count < 0 || mem->ltm_count < 0 ||
         mem->stm_count + mem->ltm_count > MAX_MEMORIES) return NULL;
 
+    /* Prefer exact matches, then importance, durability, recency and use. */
     MemoryItem* best = NULL;
     int best_exact = -1;
     for (int i = 0; i < MAX_MEMORIES; ++i) {
