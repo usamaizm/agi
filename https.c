@@ -24,7 +24,9 @@ void https_cleanup(void* state) {
 
 int https_request(HTTPSState* h, const char* url, HTTPMethod method, const char* body) {
     if (!h || !url) return -1;
-    return http_request(&h->http, url, method, body);
+    (void)method;
+    (void)body;
+    return HTTP_ERR_UNSUPPORTED;
 }
 
 int https_get(HTTPSState* h, const char* url) {

@@ -1,10 +1,10 @@
 # Agent instructions
 
-Before making changes, read [README.md](README.md), [CONTRIBUTOR_PROTOCOL.md](CONTRIBUTOR_PROTOCOL.md), and the shared [ecosystem integration contract](https://github.com/usamaizm/AIDB/blob/main/docs/ECOSYSTEM_INTEGRATION.md). Check the current default branch, open work, and latest CI rather than relying on chat history.
+Before making changes, read [README.md](README.md), [CONTRIBUTOR_PROTOCOL.md](CONTRIBUTOR_PROTOCOL.md), and the in-repository [self-containment policy](docs/SELF_CONTAINMENT.md). The repository must remain buildable and testable without another repository, hosted service, or proprietary development tool. Check the current default branch, open work, and latest CI rather than relying on chat history.
 
 ## Project boundary
 
-AGI is an experimental research repository. The supported build includes the interactive kernel entry point and the tested knowledge-graph persistence/reasoning core. Most other modules (cognition, memory, attention, language, emotion, networking, and similar files) are experiments; their presence does not mean they work. Do not call the current behavior AGI, learning, autonomy, or self-improvement without measurable evidence.
+AGI is an experimental research repository. The supported capabilities are limited to the narrow contracts classified as supported in [MODULE_MATURITY.md](MODULE_MATURITY.md). Other registered modules are experimental, optional integrations, or placeholders; their presence and successful compilation do not mean they work. Do not call the current behavior AGI, learning, autonomy, or self-improvement without measurable evidence.
 
 Unsupported early boilerplate modules live in `experiments/legacy-remote/` and are intentionally excluded from the build.
 
@@ -36,7 +36,7 @@ plus `knowledge_graph.c` (the `kg_*` API), wired as the
 `knowledge_graph` module since PR #30 and callable from
 `code_generation` KG ops, but with **no production query path in
 `main` yet** and `kg_save`/`kg_load` still unwired (draft PR #34; do
-not claim kg persistence is shipped). Everything else is experimental;
+not claim kg persistence is shipped). See [MODULE_MATURITY.md](MODULE_MATURITY.md) for the explicit classification of every registered module. The files listed above are linked into the application path, but that does not mean each one is independently supported; untested cognitive subsystems remain experimental;
 162 of 311 reviewed files were dead-or-dummy at the 2026-12-05 review
 (zero callers, stub bodies, or fabricated behavior) — flesh-out is in
 progress (issue #14). The maintainer's direction is to flesh those
@@ -83,8 +83,9 @@ guard — if you add the 321st module the build fails loudly, by design.
   folded in). Remaining trap: `kg_save`/`kg_load` have zero production
   callers (draft PR #34) and no production path queries the graph yet.
 - **The message architecture is *partially* live.** 284 of 286 modules
-  still share `dummy_handler`; `working_memory` and `event_bus` have
-  real handlers, sensors/timer really send, and the router is
+  still use the default `dummy_handler`, which now returns failure instead
+  of silently acknowledging and discarding messages; `working_memory` and
+  `event_bus` have real handlers, sensors/timer really send, and the router is
   consulted on every send (`docs/PROTOCOLS.md` is the honest
   boundary). The reward buffer still has 0 readers. Most coupling is
   still direct calls on `*_module_state()` singletons.
@@ -111,13 +112,13 @@ guard — if you add the 321st module the build fails loudly, by design.
 
 ### What the checks actually cover
 
-`make && make test` is necessary but thin: the 17 test binaries link
+`make && make test` is necessary but thin: the 19 test binaries link
 **~20 of 318 files** (~5% of LOC — knowledge_graph, port, kernel,
 reactor, router, timer, clock, sensors, working_memory, event_bus,
 accumulators, calibration, metacognition, neuron, synapse,
 code_generation, memory, module, context, model_provider,
 long_term_memory, checked_alloc) plus a scripted interactive smoke
-test. The other ~300 files are compile-checked only. If your change
+test. The remaining source files are compile-checked only. If your change
 touches anything outside those files, `make test` passing proves
 compilation, not behavior — verify with a scripted `./agi -i` session
 (or a new test) and report exactly what you ran.

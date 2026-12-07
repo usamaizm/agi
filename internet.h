@@ -4,6 +4,7 @@
 #include "module.h"
 #include "http.h"
 
+#define INTERNET_ERR_UNSUPPORTED (-2) /* No Internet transport is implemented. */
 #define MAX_URLS 16
 #define MAX_REQUESTS 8
 
@@ -28,6 +29,7 @@ void internet_init(void* state);
 void internet_run(void* state);
 void internet_cleanup(void* state);
 
+/* Returns INTERNET_ERR_UNSUPPORTED until a real transport is supplied. */
 int internet_request(InternetState* i, const char* url, HTTPMethod method, const char* data);
 int internet_download(InternetState* i, const char* url, const char* filename);
 char* internet_get_response(InternetState* i, int index);

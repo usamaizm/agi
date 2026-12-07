@@ -1,0 +1,154 @@
+{
+  "default_status": "experimental",
+  "default_rationale": "Research or scaffold module without a verified supported-core contract. Treat as experimental; registration is not evidence of implementation.",
+  "modules": {
+    "knowledge_graph": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "memory": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "working_memory": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "event_bus": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "sensors": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "scheduler": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "reactor": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "router": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "clock": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "timer": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "metacognition": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "calibration": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "accumulators": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "neuron": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "synapse": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "code_generation": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "language": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "episodic_memory": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "server": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "vision": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "hearing": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "speech": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "network": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "motor": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "networks": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "internet": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "http": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "https": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "ip": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "ipv4": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "ipv6": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "tcp": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "socket": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "sockets": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "i2p": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "p2p": {
+      "status": "placeholder",
+      "rationale": "The named external capability is not implemented. Its operation APIs return an explicit unsupported status; local parsing or metadata helpers do not imply a live transport/device."
+    },
+    "io": {
+      "status": "optional integration",
+      "rationale": "Local console adapter using standard input/output; optional and not a hosted service."
+    }
+  }
+}

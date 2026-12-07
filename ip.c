@@ -1,9 +1,6 @@
 #include "ip.h"
-#include "context.h"
 #include <stdio.h>
 #include <string.h>
-#include <time.h>
-#include <stdlib.h>
 
 static IPState ip_state = {0};
 
@@ -14,15 +11,9 @@ void ip_init(void* state) {
 }
 
 void ip_run(void* state) {
-    IPState* ip = (IPState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ip || !ctx) return;
-    for (int i = 0; i < ip->interface_count; i++) {
-        if (ip->interfaces[i].up && rand() % 100 < 5) {
-            ip->interfaces[i].up = 0;
-        }
-    }
-    if (ip->interface_count > 0) emit_action(ctx, ACTION_REWARD, 0.02f, 0);
+    /* This module stores caller-supplied interface metadata only.
+     * It does not inspect or change operating-system network interfaces. */
+    (void)state;
 }
 
 void ip_cleanup(void* state) {

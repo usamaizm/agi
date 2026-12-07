@@ -3,6 +3,7 @@
 
 #include "module.h"
 
+#define NETWORK_ERR_UNSUPPORTED (-2) /* No network transport is implemented. */
 #define MAX_URL_LENGTH 256
 #define MAX_RESPONSE_SIZE 4096
 #define MAX_HEADERS 16
@@ -20,6 +21,7 @@ void network_init(void* state);
 void network_run(void* state);
 void network_cleanup(void* state);
 
+/* Returns NETWORK_ERR_UNSUPPORTED; this scaffold has no network transport. */
 int network_fetch(NetworkState* net, const char* url);
 const char* network_get_response(NetworkState* net);
 bool network_is_connected(NetworkState* net);

@@ -1,63 +1,48 @@
 #include "tcp.h"
-#include <stdio.h>
 #include <string.h>
-#include <time.h>
 
 static TCPModuleState tcp_state = {0};
 
 void tcp_init(void* state) {
     TCPModuleState* t = (TCPModuleState*)state;
-    t->connection_count = 0;
-    t->listen_port = 0;
-    t->active_listen = 0;
+    if (t) memset(t, 0, sizeof(*t));
 }
 
 void tcp_run(void* state) {
-    TCPModuleState* t = (TCPModuleState*)state;
-    for (int i = 0; i < t->connection_count; i++) {
-        t->connections[i].last_update = time(NULL);
-    }
+    /* No TCP transport is implemented; do not simulate connection progress. */
+    (void)state;
 }
 
 void tcp_cleanup(void* state) {
-    (void)state;
+    TCPModuleState* t = (TCPModuleState*)state;
+    if (t) memset(t, 0, sizeof(*t));
 }
 
 int tcp_listen(TCPModuleState* t, int port) {
     if (!t || port <= 0) return -1;
-    t->listen_port = port;
-    t->active_listen = 1;
-    return 0;
+    return TCP_ERR_UNSUPPORTED;
 }
 
 int tcp_connect(TCPModuleState* t, const char* ip, int port) {
-    if (!t || !ip || port <= 0 || t->connection_count >= TCP_MAX_CONNECTIONS) return -1;
-    TCPConnection* c = &t->connections[t->connection_count++];
-    strncpy(c->remote_ip, ip, 15);
-    c->remote_ip[15] = '\0';
-    c->remote_port = port;
-    c->state = TCP_STATE_SYN_SENT;
-    c->sequence = 0;
-    c->acknowledgment = 0;
-    c->window_size = TCP_MAX_WINDOW;
-    c->last_update = time(NULL);
-    return t->connection_count - 1;
+    if (!t || !ip || port <= 0) return -1;
+    return TCP_ERR_UNSUPPORTED;
 }
 
 int tcp_accept(TCPModuleState* t) {
-    (void)t;
-    return -1;
+    if (!t) return -1;
+    return TCP_ERR_UNSUPPORTED;
 }
 
 int tcp_send(TCPModuleState* t, int connection_id, const void* data, size_t len) {
-    (void)t; (void)connection_id; (void)data; (void)len;
-    return -1;
+    (void)connection_id; (void)data; (void)len;
+    if (!t) return -1;
+    return TCP_ERR_UNSUPPORTED;
 }
 
 int tcp_close(TCPModuleState* t, int connection_id) {
-    if (!t || connection_id < 0 || connection_id >= t->connection_count) return -1;
-    t->connections[connection_id].state = TCP_STATE_CLOSED;
-    return 0;
+    (void)connection_id;
+    if (!t) return -1;
+    return TCP_ERR_UNSUPPORTED;
 }
 
 TCPModuleState* tcp_module_state(void) {

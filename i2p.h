@@ -3,6 +3,7 @@
 
 #include "module.h"
 
+#define I2P_ERR_UNSUPPORTED (-2) /* No I2P transport or daemon adapter. */
 #define I2P_MAX_TUNNELS 8
 #define I2P_MAX_PEERS 16
 #define I2P_DEST_LEN 512
@@ -34,6 +35,7 @@ void i2p_init(void* state);
 void i2p_run(void* state);
 void i2p_cleanup(void* state);
 
+/* Tunnel and peer operations return I2P_ERR_UNSUPPORTED. */
 int i2p_create_tunnel(I2PState* i, const char* destination);
 int i2p_add_peer(I2PState* i, const char* peer_id, const char* destination);
 

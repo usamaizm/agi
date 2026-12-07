@@ -151,13 +151,18 @@ This stores an exact-match condition/result rule. It is a small deterministic de
 
 For detailed build assumptions and limitations, see [Evaluation](EVALUATION.md) and [Roadmap](ROADMAP.md).
 
+## Self-contained by default
+
+The supported core is intended to build, run, and test from a clean clone using the documented standard toolchain, without requiring hosted AI services, API credentials, proprietary development tools, or network access for the default test path. External providers and services must remain optional integrations. See the [self-contained repository policy](docs/SELF_CONTAINMENT.md) for the requirements every contribution must meet, and the [current compliance audit](docs/SELF_CONTAINMENT_AUDIT.md) for verified status and outstanding gaps.
+
 ## How the work is organized
 
 | Path | What belongs here |
 |---|---|
 | VISION.md | Founding purpose, principles, and north-star objective |
 | SYSTEM_MAP.md | How the system actually runs today (entry points, stores, registry) |
-| MODULES.md | Generated per-module index (freshness-checked on every build) |
+| MODULES.md | Generated registered-module name index (freshness-checked on every build) |
+| MODULE_MATURITY.md | Generated supported/experimental/optional/placeholder classification for all registered modules |
 | TODO.md | At-a-glance mirror of the open GitHub issues (issues are the source of truth) |
 | ARCHITECTURE.md | System boundaries, layering, and engineering invariants |
 | ROADMAP.md | Staged engineering milestones and open work |

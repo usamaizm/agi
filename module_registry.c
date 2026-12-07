@@ -402,9 +402,14 @@ typedef char module_registry_capacity_check[
     (sizeof(module_port_names) / sizeof(module_port_names[0]) <= MAX_PORTS) ? 1 : -1
 ];
 
+/*
+ * Explicitly reject messages for modules without a real handler.
+ * Returning success here used to discard messages while telling the
+ * scheduler that the module had processed them correctly.
+ */
 static int dummy_handler(const Message* msg) {
     (void)msg;
-    return 0;
+    return -1;
 }
 
 #include "module_registry_chains.inc"

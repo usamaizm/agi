@@ -1,27 +1,16 @@
 #include "hearing.h"
-#include <stdio.h>
 #include <string.h>
-#include <stdlib.h>
 
 void hearing_init(void* state) {
     HearingState* h = (HearingState*)state;
-    h->sound_count = 0;
-    h->volume = 0.0f;
-    h->frequency_count = 0;
-    h->noise_level = 0.0f;
-    h->speech_detected = 0;
+    if (!h) return;
+    memset(h, 0, sizeof(*h));
+    h->volume = -1.0f;
 }
 
 void hearing_run(void* state) {
-    HearingState* h = (HearingState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ctx) return;
-
-    h->volume = (float)(rand() % 100) / 100.0f;
-
-    if ((rand() % 100) < 6) {
-        emit_action(ctx, 1, 0.15f, 8);
-    }
+    /* No microphone/audio acquisition backend is implemented. */
+    (void)state;
 }
 
 void hearing_cleanup(void* state) {
@@ -45,11 +34,11 @@ void hearing_detect_frequency(HearingState* h, float freq) {
 }
 
 float hearing_get_volume(HearingState* h) {
-    return h ? h->volume : 0.0f;
+    return h ? h->volume : -1.0f;
 }
 
 int hearing_detect_speech(HearingState* h) {
-    if (!h) return 0;
+    if (!h || h->volume < 0.0f) return HEARING_ERR_UNSUPPORTED;
     h->speech_detected = (h->volume > 0.3f) ? 1 : 0;
     return h->speech_detected;
 }

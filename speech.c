@@ -1,24 +1,18 @@
 #include "speech.h"
 #include <stdio.h>
 #include <string.h>
-#include <stdlib.h>
 
 void speech_init(void* state) {
     SpeechState* s = (SpeechState*)state;
-    s->output[0] = '\0';
+    if (!s) return;
+    memset(s, 0, sizeof(*s));
     s->pitch = 1.0f;
     s->rate = 1.0f;
 }
 
 void speech_run(void* state) {
-    SpeechState* s = (SpeechState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ctx || !s) return;
-
-    if ((rand() % 100) < 4) {
-        emit_action(ctx, 1, 0.1f, 9);
-    }
-    (void)s;
+    /* No audio synthesis or output device backend is implemented. */
+    (void)state;
 }
 
 void speech_cleanup(void* state) {
@@ -37,11 +31,11 @@ SpeechState* speech_module_state(void) {
     return &state;
 }
 
+/* This is explicitly text output, not synthesized speech. */
 void speech_say_text(const char* text) {
     if (!text) return;
     speech_say(&state, text);
-    
-    printf("[Speech] %s\n", text);
+    printf("[Speech text only] %s\n", text);
 }
 
 Module* speech_module(void) {

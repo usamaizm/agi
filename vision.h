@@ -3,6 +3,7 @@
 
 #include "module.h"
 
+#define VISION_ERR_UNSUPPORTED (-2) /* No camera/frame source is configured. */
 #define MAX_OBJECTS 32
 #define MAX_COLORS 8
 
@@ -24,6 +25,7 @@ void vision_detect(VisionState* vision, const char* object);
 int vision_count(VisionState* vision);
 
 void vision_detect_color(VisionState* vision, int rgb);
+/* Returns VISION_ERR_UNSUPPORTED until a camera/frame adapter is supplied. */
 int vision_get_brightness(VisionState* vision);
 int vision_detect_motion(VisionState* vision);
 

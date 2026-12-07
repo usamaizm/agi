@@ -53,8 +53,7 @@ int ipv4_configure(IPv4State* s, const char* address, const char* netmask, const
 
 int ipv4_dhcp_request(IPv4State* s) {
     if (!s) return -1;
-    s->dhcp_enabled = 1;
-    return 0;
+    return IPV4_ERR_UNSUPPORTED;
 }
 
 IPv4State* ipv4_module_state(void) {

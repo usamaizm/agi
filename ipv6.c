@@ -53,9 +53,9 @@ int ipv6_configure(IPv6State* s, const char* address, const char* gateway) {
 }
 
 int ipv6_generate_link_local(IPv6State* s, const char* mac) {
-    (void)s; (void)mac;
-    s->link_local = 1;
-    return 0;
+    (void)mac;
+    if (!s) return -1;
+    return IPV6_ERR_UNSUPPORTED;
 }
 
 IPv6State* ipv6_module_state(void) {

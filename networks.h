@@ -3,6 +3,7 @@
 
 #include "module.h"
 
+#define NETWORKS_ERR_UNSUPPORTED (-2) /* No network discovery/transport is implemented. */
 #define MAX_NETWORK_ENTRIES 16
 #define NETWORK_NAME_MAX 32
 
@@ -31,7 +32,8 @@ int networks_connect(NetworksState* ns, const char* name);
 int networks_disconnect(NetworksState* ns, const char* name);
 int networks_send(NetworksState* ns, const char* name, const void* data, int size);
 int networks_get_status(NetworksState* ns, const char* name);
-void networks_scan_all(NetworksState* ns);
+/* Returns NETWORKS_ERR_UNSUPPORTED; no discovery backend is available. */
+int networks_scan_all(NetworksState* ns);
 
 NetworksState* networks_module_state(void);
 Module* networks_module(void);

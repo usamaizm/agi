@@ -4,6 +4,7 @@
 #include "module.h"
 #include <stddef.h>
 
+#define TCP_ERR_UNSUPPORTED (-2) /* No TCP transport is implemented. */
 #define TCP_MAX_CONNECTIONS 16
 #define TCP_MAX_WINDOW 65536
 
@@ -40,6 +41,7 @@ void tcp_init(void* state);
 void tcp_run(void* state);
 void tcp_cleanup(void* state);
 
+/* TCP operations return TCP_ERR_UNSUPPORTED until a real transport exists. */
 int tcp_listen(TCPModuleState* t, int port);
 int tcp_connect(TCPModuleState* t, const char* ip, int port);
 int tcp_accept(TCPModuleState* t);

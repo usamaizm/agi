@@ -3,6 +3,7 @@
 
 #include "module.h"
 
+#define HEARING_ERR_UNSUPPORTED (-2) /* No microphone/audio source is configured. */
 #define MAX_SOUNDS 16
 #define MAX_FREQUENCIES 8
 
@@ -24,7 +25,9 @@ void hearing_detect(HearingState* h, const char* sound);
 int hearing_count(HearingState* h);
 
 void hearing_detect_frequency(HearingState* h, float freq);
+/* Returns -1.0f when no audio source has supplied a measurement. */
 float hearing_get_volume(HearingState* h);
+/* Returns HEARING_ERR_UNSUPPORTED when no audio measurement is available. */
 int hearing_detect_speech(HearingState* h);
 
 HearingState* hearing_module_state(void);

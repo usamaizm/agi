@@ -1,4 +1,5 @@
 #include "kernel.h"
+#include "reactor.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -6,8 +7,14 @@
 
 static int handled_messages = 0;
 static int autonomous_runs = 0;
+static int unhandled_autonomous_runs = 0;
 static int dispatch_order[2];
 static int dispatch_order_count = 0;
+
+static void run_unhandled(void* state) {
+    (void)state;
+    unhandled_autonomous_runs++;
+}
 
 static void run_autonomous(void* state) {
     (void)state;
@@ -36,6 +43,7 @@ static int handle_message(const Message* message) {
 }
 
 int main(void) {
+    reactor_init(reactor_module_state());
     assert(kernel_init() == 0);
 
     KernelModule module = {0};
@@ -64,6 +72,19 @@ int main(void) {
     assert(kernel_poll_once(0) == 0);
     assert(handled_messages == 2);
     assert(autonomous_runs == 3);
+
+    /* A rejected or unhandled data message must not trigger autonomous work.
+     * Explicit MSG_NONE wakeups remain a supported control path. */
+    KernelModule unhandled = {0};
+    unhandled.run_autonomous = run_unhandled;
+    assert(kernel_register_module("unhandled", &unhandled) >= 0);
+    assert(kernel_send(-1, "unhandled", "payload", sizeof("payload"), MSG_REQUEST) == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(unhandled_autonomous_runs == 0);
+    assert(kernel_wake_module("unhandled") == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(unhandled_autonomous_runs == 1);
+    assert(kernel_unregister_module("unhandled") == 0);
 
     /* Adaptive arbitration must choose module priority, not registry order. */
     KernelModule low = {0}, high = {0};

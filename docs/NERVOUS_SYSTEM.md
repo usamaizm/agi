@@ -59,7 +59,7 @@ point, stated plainly:
   `port.c`/`microkernel.c` is `tests/test_runtime.c`. Production senders: **0**
   (grep-verified at `f335dcf`).
 - **Nobody listens.** All 280 modules are registered with one shared
-  `dummy_handler` that discards the message (`module_registry.c:400`, assigned
+  `dummy_handler` that rejects the message with a failure result (`module_registry.c`, assigned
   at `module_registry.c:696` in `module_registry_register_all`).
 - **Thinking bypasses the fabric.** Real coupling is direct function calls on
   `*_module_state()` singletons. In the default loop, `cognition_run`
@@ -177,7 +177,7 @@ message on the module's port, followed by the module's cycle if its
 integrator crossed threshold. Output is zero or more `microkernel_send` calls
 made during that dispatch.
 
-Today `handle_message` is `dummy_handler` for every module
+Today `handle_message` is the failure-returning `dummy_handler` for every module
 (`module_registry.c:400`). The design replaces it with a **default
 integrating handler** (§6) that every module gets unless it registers its
 own.
@@ -216,7 +216,7 @@ Semantics, per dispatch pass:
    has elapsed: fire — run the module's handler/cycle, reset `potential` to
    0 (or subtract threshold; open question), stamp `last_fired_ms`. Otherwise
    the signal is absorbed: counted, not acted on. Absorption is a feature:
-   it is how 280 modules avoid all reacting to everything.
+   it is how unimplemented modules reject messages rather than falsely acknowledge them.
 4. **Refractory.** During `refractory_ms` after a firing, integration
    continues but firing is suppressed. This bounds any feedback loop's
    maximum frequency to `1000 / refractory_ms` Hz per module and gives the
@@ -441,7 +441,7 @@ zero readers) is redesigned as the **modulatory system**:
 ### 6.1 What replaces `dummy_handler`
 
 `module_registry_register_all` (`module_registry.c:692`) currently assigns
-`dummy_handler` to every module (`module_registry.c:696`). It is replaced by
+`dummy_handler` to every module (`module_registry.c`). A future implementation may replace it with
 a **default integrating handler** in `microkernel.c`:
 
 ```c

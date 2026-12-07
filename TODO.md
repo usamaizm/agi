@@ -41,7 +41,7 @@ Issue links: https://github.com/usamaizm/agi/issues/<number>
 ## Open issues
 
 - [ ] [#10](https://github.com/usamaizm/agi/issues/10) Error-handling tranche 2 — initializers wired; legacy `int` API migration remains (agi_status in 16 files)
-- [ ] [#12](https://github.com/usamaizm/agi/issues/12) Real message flow — 2 real handlers live (working_memory, event_bus); 284 modules still on dummy_handler
+- [ ] [#12](https://github.com/usamaizm/agi/issues/12) Real message flow — 2 real handlers live (working_memory, event_bus); 284 modules still lack real handlers; the default handler now rejects messages
 - [ ] [#13](https://github.com/usamaizm/agi/issues/13) Event-driven runtime — reactor default; interactive unification remains (CONCEPTS NS-8)
 - [ ] [#14](https://github.com/usamaizm/agi/issues/14) Module flesh-out — batch 1 done; ~162 backlog remains
 - [ ] [#15](https://github.com/usamaizm/agi/issues/15) Agent fast-path — SYSTEM_MAP.md + AGENTS.md orientation (done in substance; close when maintainer confirms)

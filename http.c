@@ -1,27 +1,17 @@
 #include "http.h"
-#include "context.h"
-#include <stdio.h>
 #include <string.h>
-#include <time.h>
-#include <stdlib.h>
 
 static HTTPState http_state = {0};
 
 void http_init(void* state) {
     HTTPState* h = (HTTPState*)state;
-    h->request_count = 0;
-    h->response_count = 0;
-    h->last_url[0] = '\0';
+    if (!h) return;
+    memset(h, 0, sizeof(*h));
 }
 
 void http_run(void* state) {
-    HTTPState* h = (HTTPState*)state;
-    SystemContext* ctx = agi_context();
-    if (!h || !ctx) return;
-    if (h->request_count > 0 && rand() % 100 < 30) {
-        h->response_count++;
-        emit_action(ctx, ACTION_REWARD, 0.05f, 0);
-    }
+    /* No HTTP transport is implemented. */
+    (void)state;
 }
 
 void http_cleanup(void* state) {
@@ -32,10 +22,7 @@ int http_request(HTTPState* h, const char* url, HTTPMethod method, const char* b
     (void)method;
     (void)body;
     if (!h || !url) return -1;
-    h->request_count++;
-    strncpy(h->last_url, url, HTTP_MAX_URL - 1);
-    h->last_url[HTTP_MAX_URL - 1] = '\0';
-    return 0;
+    return HTTP_ERR_UNSUPPORTED;
 }
 
 int http_get(HTTPState* h, const char* url) {
