@@ -92,7 +92,7 @@ wins.
 
 Only two modules currently install real handlers beyond the
 supervision default: `working_memory` and `event_bus`. Every other
-module still runs `dummy_handler` (absorbs, returns success).
+module still uses the default handler, which rejects unhandled messages with a failure result. These modules do not implement message handling.
 That is the honest state of adoption; `NERVOUS_SYSTEM.md` §6.4
 gives the migration order for the rest.
 
@@ -166,7 +166,7 @@ design decision, not a bug fix.
 ## 7. Not yet adopted (honest list)
 
 - No module besides `working_memory` and `event_bus` has a real
-  handler; all other traffic lands on `dummy_handler`.
+  handler; all other traffic lands on the failure-returning default handler and is reported as unhandled.
 - No event-bus consumer in production.
 - No request timeouts, retries, or response matching.
 - Router denials do not block delivery.
