@@ -9,7 +9,8 @@
 #include <stdio.h>
 
 int main(void) {
-    VitalsState vitals;
+    VitalsState vitals = {0};
+    assert(isnan(vitals_get_health_score(&vitals)));
     vitals_init(&vitals);
     assert(isnan(vitals.cpu_load));
     assert(isnan(vitals.memory_usage));
