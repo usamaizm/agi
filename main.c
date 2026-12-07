@@ -291,7 +291,7 @@ static void run_interactive(void) {
                 const KernelStats* s = kernel_get_stats();
                 if (s) {
                     printf("[AGI] Kernel Stats:\n");
-                    printf("       Uptime: %ld ms\n", s->tick_count);
+                    printf("       Uptime: %ld ms\n", s->uptime_ms);
                     printf("       Messages: %ld\n", s->total_messages);
                     printf("       Wakeups: %ld\n", s->total_wakeups);
                     printf("       Idle cycles: %ld\n", s->idle_cycles);
@@ -487,11 +487,8 @@ int main(int argc, char* argv[]) {
         printf("[Kernel] Use './agi -a' for AGI mode.\n");
         printf("[Kernel] Ctrl+C to stop.\n\n");
 
-        /* Event-driven default (issue #13): block until a message
-         * or timer arrives instead of polling every 250 ms. The
-         * 250 ms heartbeat preserves the old housekeeping cadence
-         * (the run_autonomous sweep) while message wakes are
-         * immediate. kernel_run() remains as the fallback loop. */
+        /* The reactor blocks until a real mailbox event or the next
+         * explicitly scheduled timer deadline. No heartbeat sweep. */
         reactor_loop();
     }
 
