@@ -7,7 +7,7 @@ TARGET := agi
 include build_support/sources.mk
 SOURCES := $(AGI_SOURCES)
 HEADERS := $(wildcard *.h)
-TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules
+TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services
 TEST_SMOKE_BIN := tests/test_smoke
 
 .PHONY: all test clean check-source-manifest
@@ -37,6 +37,7 @@ test: check-source-manifest $(TEST_BINS) $(TEST_SMOKE_BIN)
 	./tests/test_truthful_diagnostics
 	./tests/test_diagnostics
 	./tests/test_research_modules
+	./tests/test_runtime_services
 	./$(TEST_SMOKE_BIN)
 
 tests/test_knowledge_graph: tests/test_knowledge_graph.c knowledge_graph.c knowledge_graph.h
@@ -108,3 +109,7 @@ check-source-manifest:
 clean:
 	rm -f $(TARGET) $(TEST_BINS) $(TEST_SMOKE_BIN) state.kb ltm.dat agi_log.txt knowledge.dat semantic_web.dat memory.dat wm.dat episodes.dat counterfactuals.dat
 	rm -rf build
+
+tests/test_runtime_services: tests/test_runtime_services.c runtime_orchestrator.c task_executor.c permission_manager.c sandbox.c health_monitor.c runtime_orchestrator.h task_executor.h permission_manager.h sandbox.h health_monitor.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_runtime_services.c runtime_orchestrator.c task_executor.c permission_manager.c sandbox.c health_monitor.c -o $@ $(LDLIBS)
+
