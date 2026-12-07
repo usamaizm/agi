@@ -86,8 +86,8 @@ int main(void) {
 
     assert(pthread_create(&th, NULL, loop_thread, NULL) == 0);
     busy_wait_ms(50);
-    kernel_request_shutdown();
-    assert(pthread_join(th, NULL) == 0);   /* shutdown wake is immediate */
+    kernel_shutdown();
+    assert(pthread_join(th, NULL) == 0);   /* shutdown posts an explicit wake */
 
     /* supervision: consecutive failures -> restart -> escalation */
     reactor_set_restart_hook(test_restart);
