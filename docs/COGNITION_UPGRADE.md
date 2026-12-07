@@ -1,6 +1,6 @@
 # Cognition upgrade design — a thinking system for agi
 
-> **Status (2026-12-06): design only, nothing implemented yet.**
+> **Status (2026-12-06): partially implemented in the cognitive-core-foundations branch.**
 > Grounded in the pre-rename tree (read `kernel.c` for
 > `microkernel.c`). The substrate it composes with now exists
 > (reactor loop, first message paths — see `docs/PROTOCOLS.md`), and
@@ -12,7 +12,7 @@
 > `docs/PROJECT_ASSESSMENT.md`.
 
 
-**Status:** design document, drafted 2026-12-05 at the maintainer's direction ("the cognition module needs to be heavily upgraded"). Design only — no code changes. Base: `origin/main` @ `f335dcf`. Every current-code claim cites the file it was verified in; every research claim cites a source URL.
+**Status:** architectural blueprint, drafted 2026-12-05 at the maintainer's direction. A first implementation slice now makes attention selection deterministic, ranks memory retrieval, and requires explicit recorded inferences before reasoning promotes conclusions. The broader architecture below remains a target design, not an implemented system. Base: `origin/main` @ `f335dcf`. Every current-code claim cites the file it was verified in; every research claim cites a source URL.
 
 **Vision constraints (maintainer, 2026-12-05):** a cellular, evolving, self-improving system; values: based on truth, neutral, empathetic, sympathetic, responsive, active — "a good being." The repo's own boundary rule applies throughout (`AGENTS.md`): do not call behavior learning, autonomy, or self-improvement without measurable evidence. This design therefore ships its measurement harness *with* the mechanisms, not after them.
 
@@ -346,3 +346,44 @@ Sequencing constraints: the nervous-system migration runs **handlers/senders →
 ---
 
 *Companion documents: `research-cog-architectures.md`, `research-memory-affect.md` (research notes with full sources); `nervous-system-design.md` (the substrate this composes with); module review + system analysis (2026-12-05, goal hidden_files). Prepared by Muse (AI assistant), self-declared, working through the maintainer's account; design only, nothing pushed.*
+
+
+## Implementation status — cognitive foundations branch
+
+The following corrections are implemented in `upgrade/cognitive-core-foundations` and are covered by regression tests (CI must pass before they are treated as verified):
+
+- Attention now records bottom-up stimuli without automatically giving the latest token the spotlight. It ranks all tracked candidates, uses a decaying inhibition-of-return penalty, returns spotlight items in salience order, and validates non-finite feature values and corrupted focus state.
+- Memory retrieval is lexicographically ranked: exact match first, then importance, durability, recency, and access count. Matching is case-insensitive. Exactness cannot be outweighed by popularity or importance. Overlong stored strings are rejected rather than silently truncated.
+- Reasoning no longer invents conclusions from knowledge counts, AI error counters, random timer events, or random module actions. A conclusion is created only from a recorded inference above the configured threshold.
+- Evidence is explicitly linked to one hypothesis and marked as supporting or contradicting it. Unscoped evidence cannot verify an arbitrary hypothesis. Verification recomputes support and contradiction counts, so new counter-evidence can revoke a previously verified hypothesis.
+- Deduction requires a currently verified hypothesis. Induction requires multiple supporting observations for the same hypothesis. Abduction, analogy, and causal inference now fail closed until their missing candidate/evidence structures exist; the former implementations merely reworded unrelated strings.
+- Inference chains now require linked premise/conclusion edges. Their strength is the product of the confidence values along the chain, not an average of unrelated statements.
+- Strategy effectiveness starts neutral. The old self-scoring loop that treated a strategy's own confidence as proof of its success has been removed.
+
+### Remaining work (not represented as complete)
+
+- Cognition's main loop no longer re-perceives stale observations, invents random hypotheses, randomly selects predictions, or raises confidence/strength merely because cycles elapsed. Observed relation and untested-hypothesis priors are neutral; prediction accuracy stays uncalibrated until an explicit outcome is recorded. The observation lifecycle changes are now incorporated from the work tracked in PR #33.
+- The reasoning module still needs a prediction registry with outcome scoring, provenance identifiers, source independence, and explicit candidate sets for abductive/analogical reasoning.
+- Memory now writes versioned text snapshots through an exclusive temporary file, flushes and syncs the file, then atomically replaces the destination. It still needs provenance-aware records, stronger consolidation semantics, and integration with the canonical knowledge substrate (PR #53).
+- Attention still needs a production consumer path into working memory and reasoning; its current interface remains a direct-call API.
+- These changes do not establish AGI, consciousness, neutrality, or emergence. Those are research goals requiring operational definitions and reproducible evaluation.
+
+
+
+### Additional cognition and self-modification safeguards
+
+- Each perception increments an explicit counter and sets a pending-observation flag. The module run callback only starts a cycle for a pending observation; a cycle no longer perceives the same stored text again.
+- Episodic recording occurs once per new observation, not once per subsequent reasoning tick.
+- Curiosity registers a deterministic candidate rather than randomly selecting a concept or counting every repeated cycle as new knowledge.
+- Causal relations and untested hypotheses begin with neutral priors. Repeated observations do not silently increase relation strength or hypothesis confidence.
+- Predictions are created only when a causal antecedent is present in the current observation. Their accuracy is unknown until `cognition_record_prediction_outcome()` receives an explicit outcome; user sentiment words and the current observation are not treated as prediction evaluation.
+- Theory-of-mind beliefs are no longer fabricated by assigning random beliefs to random agents.
+- The evolution module no longer uses concept/relation counts or appreciation as a capability fitness score, and it cannot mutate live cognition state. Automatic self-modification is disabled until external benchmark scores, candidate isolation, regression gates, and rollback are implemented.
+
+### Remaining cognition work
+
+- The goal and plan tables still contain a small hardcoded starter objective and a static two-step plan. They need goal lifecycle, success criteria, dependency tracking, plan execution, and explicit completion/failure feedback.
+- Prediction scoring currently supports one pending prediction at a time and has no persistent provenance or evaluation horizon. A multi-prediction registry with source independence and calibrated scoring is still required.
+- The interactive, `-a`, and `think.c` paths now share the canonical cognition singleton, with a regression test for the think path. The separate legacy `AGICore` belief/drive model is still not unified with `Cognition`.
+- The theory-of-mind module needs evidence-backed belief updates before it is reconnected to cognition.
+- Self-improvement remains a design goal, not an enabled runtime capability. It must operate on isolated candidate versions, run reproducible benchmarks and safety tests, and support rollback before any candidate can replace live code.
