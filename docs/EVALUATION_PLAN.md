@@ -1,0 +1,87 @@
+# Deterministic evaluation foundation
+
+**Status:** specification and fixtures only (suite v1.0). No benchmark runner,
+candidate executor, promotion path, or measured AGI capability is implemented
+by this change.
+
+This suite operationalizes the first five task families proposed in issue #55
+Track D. It is intentionally small, deterministic, offline, and inspectable.
+The fixtures describe behavioral contracts; they do not assert that the current
+runtime already exposes the required operations.
+
+## Contents
+
+- `fixtures/v1.json`: five fixed, hand-checkable cases.
+- `../schemas/benchmark-suite.schema.json`: structural validation contract.
+- `../schemas/experiment-record.schema.json`: the existing immutable result
+  record format used to preserve outcomes.
+
+## Task families
+
+| ID | Family | What it measures | Primary assertion |
+|---|---|---|---|
+| RET-001 | Knowledge retrieval | Exact retrieval from explicit assertions | Exact fact and provenance are returned |
+| CON-001 | Contradiction handling | Conflicting assertions remain visible | Conflict is surfaced; neither claim is silently erased |
+| CMP-001 | Multi-step composition | Applying two explicit premises in sequence | Result is 14 with both steps traceable |
+| MEM-001 | Memory recall | Retrieving a stored item from a cue | Exact stored content and source are returned |
+| COR-001 | Adaptation after correction | Updating a superseded assertion | Corrected value is used and old value remains auditable |
+
+The operation names are adapter-level contracts, not claims about existing CLI
+commands or production APIs. A future runner must map each operation to a
+versioned, tested interface and fail as unsupported if no adapter exists.
+
+## Execution protocol (for a future runner)
+
+1. Pin the parent revision, candidate revision/digest, suite version, fixture
+   digest, compiler, OS, architecture, and relevant configuration.
+2. Run each case in a fresh process with an empty temporary working directory.
+   Do not load production state, credentials, or user data.
+3. Disable network access. The runner must enforce process and filesystem
+   isolation; a timeout checked only before a callback is not isolation.
+4. Use the exact input bytes from the fixture. No generated paraphrases,
+   stochastic sampling, hidden retries, or adaptive prompts.
+5. Compare typed output fields exactly unless an assertion explicitly declares
+   a numeric tolerance. Missing, malformed, or unsupported output is not a pass.
+6. Preserve stdout, stderr, exit status, resource use, and every case result.
+   A crash, timeout, budget violation, or malformed result is a failed check.
+7. Write one immutable experiment record conforming to
+   `schemas/experiment-record.schema.json`. Never overwrite failures.
+
+## Scoring
+
+- Score each case as pass (1) or fail (0); no partial credit in v1.
+- Report per-family pass rate and the macro-average across the five families.
+  Always include the raw numerator/denominator; never report only a single
+  aggregate.
+- A case passes only when every required assertion passes and resource limits
+  are respected.
+- A candidate must not trade a regression in one family for a gain in another.
+  Promotion policy is deliberately out of scope; results are evidence for
+  human review, not authorization to deploy or modify trusted runtime.
+
+## Initial budgets and stop conditions
+
+Per case: 2,000 ms wall time, 64 MiB peak resident memory, one process, no
+network, and at most 1 MiB input or output. These are conservative initial
+caps for a future harness, not measurements of current runtime needs. A runner
+must record the measurement source and report unavailable metrics as
+unavailable, never as zero.
+
+Stop the case on timeout, memory-budget breach, non-zero exit, malformed
+output, or isolation failure. Stop the suite if isolation cannot be guaranteed.
+A skipped or unsupported operation is reported as unsupported/inconclusive,
+never counted as a pass.
+
+## Known limitations
+
+- This is a specification, not an executable benchmark.
+- No production adapter is defined for these operation names yet.
+- Fixtures are synthetic and do not establish broad generalization.
+- The suite has no held-out split, statistical power analysis, or independent
+  reviewer sign-off.
+- No candidate promotion, automatic code modification, or rollback is
+  enabled by this work.
+
+Before using this suite for a capability claim, implement and test adapters,
+add adversarial and held-out fixtures, independently review expected outputs,
+and publish reproducible runner results.
