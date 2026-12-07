@@ -40,7 +40,33 @@ bounded worker execution with per-module serialization, cancellation,
 shutdown/join, and explicit state-ownership rules before claiming
 concurrent cognition.
 
-## 2. Message taxonomy
+
+## 2. Adaptive work arbitration
+
+The scheduler exposes an event-submission API (scheduler_submit_work)
+and on-demand selection (scheduler_next_work). Work carries a stable
+ID, target capability/module name, baseline priority, normalized urgency,
+importance and novelty, estimated cost, enqueue time, and optional
+monotonic deadline. Selection considers those signals plus waiting-time
+aging and observed runtime estimates. The default weights are configurable;
+a caller may replace the scoring function without changing queue mechanics.
+
+The queue is bounded (SCHEDULER_MAX_PENDING); submissions to unknown or
+disabled tasks, duplicate IDs, invalid work, and full queues are rejected.
+Pending work can be cancelled. Completion feedback updates per-task
+reliability and runtime moving averages; reliability is telemetry and does
+not silently disable a module. The legacy interval/tick API remains for
+incremental migration.
+
+The scheduler arbitrates and returns work metadata; it does not execute
+work, create threads, or own module state. Callers must serialize access
+to SchedulerState. Integrating this queue with a bounded worker pool,
+per-module execution serialization, futures, cancellation propagation,
+and lifecycle supervision remains a subsequent runtime step. This API is
+an implemented adaptive policy foundation, not a claim that the whole
+application is concurrently asynchronous.
+
+## 3. Message taxonomy
 
 Defined in `port.h` (`MessageType`), conventions in
 `protocols.h`. If this table and `protocols.h` disagree, the code
@@ -63,7 +89,7 @@ module still runs `dummy_handler` (absorbs, returns success).
 That is the honest state of adoption; `NERVOUS_SYSTEM.md` §6.4
 gives the migration order for the rest.
 
-## 3. Request/response
+## 4. Request/response
 
 `proto_request(from, to, data, size, corr_id)` sends `MSG_REQUEST`
 with the correlation id in `Message.user_data`. The responder
@@ -74,7 +100,7 @@ sends `MSG_RESPONSE` back to the requester's port echoing the same
 matching machinery — correlating responses is the requester's job.
 `working_memory` acknowledges every stored chunk name this way.
 
-## 4. Pub/sub
+## 5. Pub/sub
 
 Two pub/sub mechanisms exist, for two different shapes of traffic:
 
@@ -106,7 +132,7 @@ Production producer today: `working_memory` publishes
 subscribes yet; the first real consumer should subscribe rather
 than poll `event_bus_latest`.
 
-## 5. Connection policy (router)
+## 6. Connection policy (router)
 
 Which source→target pairs are intended is declared in the router
 table (`router.c`), consulted on every send via the kernel's send
@@ -130,7 +156,7 @@ Seeded rules (`init.c`): `vision→cognition MSG_NOTIFY`,
 Default-deny is not enforced anywhere yet; flipping it is a
 design decision, not a bug fix.
 
-## 6. Not yet adopted (honest list)
+## 7. Not yet adopted (honest list)
 
 - No module besides `working_memory` and `event_bus` has a real
   handler; all other traffic lands on `dummy_handler`.
