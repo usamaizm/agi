@@ -9,7 +9,7 @@ every build by `check_source_manifest.py` (issue #17).
 - Registered modules: **286** (284 with a `.c` file)
 - With a header comment (`.c` or `.h`): **25**
 - Linked into a `make test` binary: **20**
-- Zero external references (see method note): **151**
+- Zero external references (see method note): **150**
 
 **Method note.** *Ext refs* counts other root `.c` files containing
 the module's `<name>_` prefix (excluding its own file and
@@ -169,7 +169,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `metric` | ✓ | ✓ | 80 | — | — | 3 |
 | `metrics` | ✓ | ✓ | 87 | — | — | 0 |
 | `module_manifest` | ✓ | ✓ | 114 | — | — | 0 |
-| `modules` | ✓ | ✓ | 225 | — | — | 0 |
+| `modules` | ✓ | ✓ | 225 | — | — | 1 |
 | `morals` | ✓ | ✓ | 96 | — | — | 0 |
 | `motor` | ✓ | ✓ | 160 | — | — | 1 |
 | `must_check` | ✓ | ✓ | 107 | — | — | 0 |
@@ -270,7 +270,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `theory_of_mind` | ✓ | ✓ | 226 | — | — | 2 |
 | `think` | ✓ | ✓ | 162 | — | — | 3 |
 | `thinking` | ✓ | ✓ | 169 | — | — | 1 |
-| `time` | — | — | 0 | — | ✓ | 12 |
+| `time` | — | — | 0 | — | ✓ | 13 |
 | `timer` | ✓ | ✓ | 192 | ✓ | ✓ | 1 |
 | `token` | ✓ | ✓ | 90 | — | — | 4 |
 | `token_paste` | ✓ | ✓ | 100 | — | — | 0 |
@@ -301,7 +301,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `working_memory` | ✓ | ✓ | 344 | ✓ | ✓ | 5 |
 | `world_model` | ✓ | ✓ | 123 | — | — | 0 |
 | `write` | ✓ | ✓ | 171 | — | — | 3 |
-| `x` | ✓ | ✓ | 64 | — | — | 46 |
+| `x` | ✓ | ✓ | 64 | — | — | 47 |
 | `x_macro` | ✓ | ✓ | 96 | — | — | 0 |
 | `x_macros` | ✓ | ✓ | 461 | — | — | 0 |
 | `x_y` | ✓ | ✓ | 75 | — | — | 2 |
