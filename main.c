@@ -492,7 +492,6 @@ int main(int argc, char* argv[]) {
          * 250 ms heartbeat preserves the old housekeeping cadence
          * (the run_autonomous sweep) while message wakes are
          * immediate. kernel_run() remains as the fallback loop. */
-        reactor_arm_heartbeat(250);
         reactor_loop();
     }
 
