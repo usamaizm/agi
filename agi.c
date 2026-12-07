@@ -1,3 +1,8 @@
+/*
+ * agi.c — command-line entry point for the legacy AGI interaction mode.
+ * Safety output describes configured policy only; it must not imply that
+ * runtime operations are gated when no operation calls safety_check().
+ */
 
 #define _POSIX_C_SOURCE 200809L
 
@@ -151,17 +156,19 @@ int agi_entry_point(int argc, char* argv[]) {
             SafetyState* s = safety_module_state();
             if (s) {
                 printf("=========================================\n");
-                printf("  SAFETY SETTINGS\n");
+                printf("  SAFETY POLICY CONFIGURATION\n");
                 printf("=========================================\n");
-                printf("  Enabled:       %s\n", s->enabled ? "YES" : "NO");
-                printf("  Max curiosity: %.0f%%\n", s->max_curiosity * 100);
-                printf("  Max learning:  %.0f%%\n", s->max_learning_rate * 100);
-                printf("  Max concepts:  %d\n", s->max_concepts);
-                printf("  Max relations: %d\n", s->max_relations);
-                printf("  Violations:    %d\n", s->violations);
-                printf("  Self-modify:   %s\n", s->allow_self_modification ? "ALLOWED" : "BLOCKED");
-                printf("  Network:       %s\n", s->allow_network_access ? "ALLOWED" : "BLOCKED");
-                printf("  File write:    %s\n", s->allow_file_write ? "ALLOWED" : "BLOCKED");
+                printf("  Enforcement:   NOT CONNECTED\n");
+                printf("  These flags are configuration only; runtime operations do not consult them.\n");
+                printf("  Policy enabled: %s (configuration flag only)\n", s->enabled ? "YES" : "NO");
+                printf("  Max curiosity:  %.0f%%\n", s->max_curiosity * 100);
+                printf("  Max learning:   %.0f%%\n", s->max_learning_rate * 100);
+                printf("  Max concepts:   %d\n", s->max_concepts);
+                printf("  Max relations:  %d\n", s->max_relations);
+                printf("  Recorded violations: %d\n", s->violations);
+                printf("  Self-modify configured: %s\n", s->allow_self_modification ? "ON" : "OFF");
+                printf("  Network configured:     %s\n", s->allow_network_access ? "ON" : "OFF");
+                printf("  File-write configured:  %s\n", s->allow_file_write ? "ON" : "OFF");
                 printf("=========================================\n");
             }
             continue;
