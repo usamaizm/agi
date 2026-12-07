@@ -14,10 +14,6 @@ jobs:
         run: |
           python -m json.tool schemas/module-manifest.schema.json > /dev/null
           python -m json.tool schemas/experiment-record.schema.json > /dev/null
-      - name: Diagnose generated module index
-        run: |
-          python3 build_support/gen_modules_md.py
-          git diff -- MODULES.md
       - name: Build the runnable AGI prototype
         run: make
       - name: Exercise interactive learning, reasoning, statistics, and persistence
