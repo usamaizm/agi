@@ -106,6 +106,10 @@ An exception must be explicit in the pull request and recorded in the relevant a
 
 Changing the self-containment requirement itself requires a deliberate maintainer decision and a corresponding update to this policy. Convenience alone is not sufficient justification.
 
+## Current compliance status
+
+The implementation audit is tracked in [SELF_CONTAINMENT_AUDIT.md](SELF_CONTAINMENT_AUDIT.md). It is intentionally marked partial until every registered module has been reviewed; passing the offline build/test job is necessary but not sufficient for whole-repository compliance.
+
 ## Related guidance
 
 - [Contributing](../CONTRIBUTING.md)
