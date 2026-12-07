@@ -222,7 +222,7 @@ static RegisteredModule* registered_by_name(const char* name) {
     return NULL;
 }
 
-static void dispatch_module_mailbox(RegisteredModule* rm) {
+static void execute_mailbox_work(RegisteredModule* rm) {
     if (!rm || !rm->active) return;
     int mailbox_woken = 0;
     int succeeded = 1;
@@ -277,7 +277,7 @@ int kernel_poll_once(long timeout_ms) {
     SchedulerWork selected;
     while (scheduler_next_work(&dispatch_scheduler, (uint64_t)now_ms(), &selected) == 1) {
         RegisteredModule* rm = registered_by_name(selected.capability);
-        if (rm) dispatch_module_mailbox(rm);
+        if (rm) execute_mailbox_work(rm);
     }
 
     if (timeout_ms == 0) return 0;
