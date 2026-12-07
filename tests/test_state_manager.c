@@ -120,7 +120,7 @@ int main(void) {
     assert(state_manager_load(&state, &report) == 0);
     assert(report.failed_mask == 0);
     assert(report.loaded_mask ==
-           (STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM | STATE_STORE_KNOWLEDGE_GRAPH));
+           (STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM));
     assert((report.missing_mask & STATE_STORE_KNOWLEDGE_GRAPH) != 0);
     assert((report.missing_mask &
             (STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
@@ -144,6 +144,7 @@ int main(void) {
            (STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
             STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL | STATE_STORE_LTM | STATE_STORE_KNOWLEDGE_GRAPH));
     assert(ltm_init_calls == 1);
+    assert(graph_reload_calls == 1);
     assert(cognition_load_calls == 1 && load_calls[0] == 1 && load_calls[1] == 1 &&
            load_calls[2] == 1 && load_calls[3] == 1 && load_calls[4] == 1);
 
@@ -160,7 +161,7 @@ int main(void) {
              STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM | STATE_STORE_KNOWLEDGE_GRAPH)) ==
            (STATE_STORE_COGNITION | STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY |
             STATE_STORE_WORKING_MEMORY | STATE_STORE_COUNTERFACTUAL |
-            STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM));
+            STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM | STATE_STORE_KNOWLEDGE_GRAPH));
     for (int i = 0; i < 8; ++i) assert(save_calls[i] == 1);
     assert(cognition_save_calls == 1);
 
