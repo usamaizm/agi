@@ -237,7 +237,7 @@ static void dispatch_module_mailbox(RegisteredModule* rm) {
             if (result != 0) succeeded = 0;
         }
     }
-    if (mailbox_woken && rm->module.run_autonomous) {
+    if (mailbox_woken && rm->active && rm->module.run_autonomous) {
         rm->module.run_autonomous(rm->module.state);
         stats.modules_woken++;
     }
