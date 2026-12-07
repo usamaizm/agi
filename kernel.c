@@ -6,6 +6,7 @@
 #include "scheduler.h"
 #include <stdio.h>
 #include <string.h>
+#include "memory_safety.h"
 #include <time.h>
 #include <signal.h>
 
@@ -231,20 +232,13 @@ static void execute_mailbox_work(RegisteredModule* rm) {
         Message msg;
         if (port_receive(get_port_manager(), rm->port, &msg) != 0) continue;
         mailbox_woken = 1;
-        if (msg.type != MSG_NONE) {
-            if (rm->module.handle_message) {
-                int result = rm->module.handle_message(&msg);
-                reactor_note_handler_result(rm->name, result);
-                if (result != 0) succeeded = 0;
-            } else {
-                fprintf(stderr, "[Kernel] module '%s' has no message handler; message rejected\n",
-                        rm->name);
-                reactor_note_handler_result(rm->name, -1);
-                succeeded = 0;
-            }
+        if (msg.type != MSG_NONE && rm->module.handle_message) {
+            int result = rm->module.handle_message(&msg);
+            reactor_note_handler_result(rm->name, result);
+            if (result != 0) succeeded = 0;
         }
     }
-    if (mailbox_woken && succeeded && rm->active && rm->module.run_autonomous) {
+    if (mailbox_woken && rm->active && rm->module.run_autonomous) {
         rm->module.run_autonomous(rm->module.state);
         stats.modules_woken++;
     }
@@ -272,8 +266,7 @@ int kernel_poll_once(long timeout_ms) {
             SchedulerWork work = {0};
             work.id = next_work_id++;
             if (work.id == 0) work.id = next_work_id++;
-            memcpy(work.capability, rm->name, sizeof(work.capability) - 1);
-            work.capability[sizeof(work.capability) - 1] = '\0';
+            safe_strcpy(work.capability, rm->name, sizeof(work.capability));
             work.urgency = message_urgency(first.type);
             work.importance = (first.type == MSG_ERROR || first.type == MSG_SHUTDOWN) ? 1.0 : 0.5;
             work.enqueued_ms = (uint64_t)now_ms();
