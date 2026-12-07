@@ -47,6 +47,10 @@ int main(void) {
     SocketState sockets;
     socket_init(&sockets);
     assert(socket_create(&sockets, SOCKET_DOMAIN_INET, SOCKET_TYPE_STREAM) == SOCKET_ERR_UNSUPPORTED);
+    assert(socket_bind(&sockets, 1, "127.0.0.1", 8080) == SOCKET_ERR_UNSUPPORTED);
+    assert(socket_listen(&sockets, 1, 4) == SOCKET_ERR_UNSUPPORTED);
+    assert(socket_connect(&sockets, 1, "127.0.0.1", 8080) == SOCKET_ERR_UNSUPPORTED);
+    assert(socket_accept(&sockets, 1) == SOCKET_ERR_UNSUPPORTED);
 
     TCPModuleState tcp;
     tcp_init(&tcp);
@@ -54,11 +58,13 @@ int main(void) {
     assert(tcp_connect(&tcp, "127.0.0.1", 8080) == TCP_ERR_UNSUPPORTED);
     assert(tcp_accept(&tcp) == TCP_ERR_UNSUPPORTED);
     assert(tcp_send(&tcp, 0, "x", 1) == TCP_ERR_UNSUPPORTED);
+    assert(tcp_close(&tcp, 0) == TCP_ERR_UNSUPPORTED);
 
     NetworksState networks;
     networks_init(&networks);
     assert(networks_add(&networks, "local-profile", 0) == 0);
     assert(networks_connect(&networks, "local-profile") == NETWORKS_ERR_UNSUPPORTED);
+    assert(networks_disconnect(&networks, "local-profile") == NETWORKS_ERR_UNSUPPORTED);
     assert(networks_send(&networks, "local-profile", "x", 1) == NETWORKS_ERR_UNSUPPORTED);
     assert(networks_scan_all(&networks) == NETWORKS_ERR_UNSUPPORTED);
 
@@ -70,11 +76,15 @@ int main(void) {
     P2PState p2p;
     p2p_init(&p2p);
     assert(p2p_connect(&p2p, "peer", "127.0.0.1", 9000) == P2P_ERR_UNSUPPORTED);
+    assert(p2p_disconnect(&p2p, "peer") == P2P_ERR_UNSUPPORTED);
     assert(p2p_send(&p2p, "peer", "x", 1) == P2P_ERR_UNSUPPORTED);
 
     ServerModuleState server;
     server_init(&server);
     assert(server_start(&server, "test", 8080) == SERVER_ERR_UNSUPPORTED);
+    assert(server_stop(&server, "test") == SERVER_ERR_UNSUPPORTED);
+    assert(server_restart(&server, "test") == SERVER_ERR_UNSUPPORTED);
+    assert(server_get_status(&server, "test") == SERVER_ERR_UNSUPPORTED);
 
     IPv4State ipv4;
     ipv4_init(&ipv4);
