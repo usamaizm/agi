@@ -376,6 +376,7 @@ void knowledge_graph_init(void* state) {
     kg->last_update = time(NULL);
 
     if (kg_init() != 0) {
+        kg_store_load_status = -1;
         fprintf(stderr, "[Knowledge Graph] Failed to initialize triple storage.\n");
         return;
     }
