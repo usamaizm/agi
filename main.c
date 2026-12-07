@@ -105,6 +105,7 @@ static void run_interactive(void) {
                 continue;
             }
 
+            /* Only explicit feedback tokens are interpreted as feedback. */
             cognition_handle_user_feedback(cog, io->input);
 
             cognition_handle_user_feedback(cog, io->input);
