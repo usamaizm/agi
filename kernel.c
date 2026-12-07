@@ -23,6 +23,7 @@ typedef struct {
     int port;
     KernelModule module;
     int active;
+    unsigned int flags;
     long last_tick;
 } RegisteredModule;
 
@@ -85,6 +86,7 @@ int kernel_register_module(const char* name, KernelModule* mod) {
     entry->port = port;
     entry->module = *mod;
     entry->active = 1;
+    entry->flags = mod->flags;
     entry->last_tick = now_ms();
     entry->module.self_port = port;
 
@@ -183,6 +185,29 @@ int kernel_broadcast(int from_port, const void* data, size_t size) {
     return sent;
 }
 
+int kernel_wake_module(const char* module_name) {
+    int port = kernel_get_port(module_name);
+    if (port < 0) return -1;
+    /* MSG_NONE is a control token: it wakes the mailbox without
+     * pretending to be domain data or invoking handle_message. */
+    if (port_send(get_port_manager(), -1, port, NULL, 0, MSG_NONE) != 0) return -1;
+    stats.total_messages++;
+    port_notify(get_port_manager(), port);
+    return 0;
+}
+
+int kernel_set_module_flags(const char* module_name, unsigned int flags) {
+    if (!module_name) return -1;
+    for (int i = 0; i < module_count; ++i) {
+        RegisteredModule* rm = &registered_modules[i];
+        if (rm->active && strcmp(rm->name, module_name) == 0) {
+            rm->flags = flags;
+            return 0;
+        }
+    }
+    return -1;
+}
+
 int kernel_poll_once(long timeout_ms) {
     stats.total_wakeups++;
     long start_wait = now_ms();
@@ -190,19 +215,20 @@ int kernel_poll_once(long timeout_ms) {
     for (int i = 0; i < module_count; i++) {
         RegisteredModule* rm = &registered_modules[i];
         if (!rm->active) continue;
+        int mailbox_woken = 0;
         while (port_available(get_port_manager(), rm->port) > 0) {
             Message msg;
-            if (port_receive(get_port_manager(), rm->port, &msg) == 0 && rm->module.handle_message) {
+            if (port_receive(get_port_manager(), rm->port, &msg) != 0) continue;
+            mailbox_woken = 1;
+            if (msg.type != MSG_NONE && rm->module.handle_message) {
                 int handler_result = rm->module.handle_message(&msg);
                 reactor_note_handler_result(rm->name, handler_result);
             }
         }
-    }
-
-    for (int i = 0; i < module_count; i++) {
-        RegisteredModule* rm = &registered_modules[i];
-        if (rm->active && rm->module.run_autonomous) {
+        if (rm->module.run_autonomous &&
+            (!(rm->flags & KERNEL_MODULE_EVENT_DRIVEN) || mailbox_woken)) {
             rm->module.run_autonomous(rm->module.state);
+            stats.modules_woken++;
         }
     }
 
