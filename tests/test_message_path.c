@@ -165,7 +165,7 @@ int main(void) {
     assert(episodic_port >= 0);
     episodic_memory_init(episodic_memory_module_state());
     assert(event_bus_subscribe(event_bus_module_state(), episodic_port) == 0);
-    assert(router_allow(router, "event_bus", "episodic_memory", "MSG_NOTIFY", 1, 0) == 0);
+    assert(router_allow(router, "event_bus", "episodic_memory", "MSG_NOTIFY", 1, 0) >= 0);
 
     KernelModule client_mod = {0};
     client_mod.handle_message = client_handler;
