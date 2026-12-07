@@ -19,6 +19,7 @@ typedef struct {
     int tick_count;
     int error_count;
     int recovery_count;
+    int initialized;
 } VitalsState;
 
 void vitals_init(void* state);
