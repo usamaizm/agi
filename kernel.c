@@ -224,11 +224,8 @@ int kernel_poll_once(long timeout_ms) {
 }
 
 void kernel_run(void) {
-    printf("[Kernel] Event loop started (bounded interruptible wait)\n");
-    while (!shutdown_requested) {
-        /* Signal handlers only set a flag; bounded waits let this loop observe it. */
-        kernel_poll_once(250);
-    }
+    printf("[Kernel] Event loop started (blocking event wait)\n");
+    while (!shutdown_requested) kernel_poll_once(-1);
     printf("[Kernel] Event loop stopped\n");
 }
 
