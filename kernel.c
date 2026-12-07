@@ -53,8 +53,10 @@ int kernel_init(void) {
      * (Previously the kernel kept a private manager and every
      * production send went to an uninitialized one — issue #12.) */
     port_manager_destroy(get_port_manager());
-    port_manager_init(get_port_manager());
-    if (!get_port_manager()->global_wait_handle) return -1;
+    if (port_manager_init(get_port_manager()) != 0) {
+        fprintf(stderr, "[Kernel] Port manager initialization failed.\n");
+        return -1;
+    }
     port_set_send_hook(get_port_manager(), kernel_router_hook);
     module_count = 0;
     kernel_started_ms = now_ms();
