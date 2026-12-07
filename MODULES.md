@@ -73,7 +73,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `create` | ✓ | ✓ | 121 | — | — | 3 |
 | `creativity` | ✓ | ✓ | 129 | — | — | 0 |
 | `danger` | ✓ | ✓ | 118 | — | — | 0 |
-| `date` | ✓ | ✓ | 227 | — | — | 14 |
+| `date` | ✓ | ✓ | 227 | — | — | 15 |
 | `decrypt` | ✓ | ✓ | 127 | — | — | 0 |
 | `dependencies` | ✓ | ✓ | 81 | — | — | 0 |
 | `dependency` | ✓ | ✓ | 95 | — | — | 1 |

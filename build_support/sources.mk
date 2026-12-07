@@ -9,7 +9,9 @@ AGI_SOURCES := \
     alertness.c \
     alignment.c \
     api.c \
+    approval_manager.c \
     arch.c \
+    artifact_integrity.c \
     aspirations.c \
     attention.c \
     audit.c \
@@ -58,6 +60,7 @@ AGI_SOURCES := \
     curiosity.c \
     danger.c \
     date.c \
+    decision_engine.c \
     decrypt.c \
     dependencies.c \
     dependency.c \
@@ -107,6 +110,7 @@ AGI_SOURCES := \
     history.c \
     http.c \
     https.c \
+    hypothesis_engine.c \
     i2p.c \
     id.c \
     identification.c \
