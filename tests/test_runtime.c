@@ -53,7 +53,7 @@ static void* consume_messages(void* opaque) {
 
 static void test_concurrent_producers_consumers(void) {
     PortManager concurrent_manager;
-    port_manager_init(&concurrent_manager);
+    assert(port_manager_init(&concurrent_manager) == 0);
     int port = port_create(&concurrent_manager, "concurrent");
     assert(port >= 0);
 
@@ -86,7 +86,7 @@ static void test_concurrent_producers_consumers(void) {
 static PortManager manager;
 
 int main(void) {
-    port_manager_init(&manager);
+    assert(port_manager_init(NULL) == -1);\n    assert(port_manager_init(&manager) == 0);
     assert(port_wait(&manager, -1, NULL, 5) == -1);
     int sender = port_create(&manager, "sender");
     int receiver = port_create(&manager, "receiver");
