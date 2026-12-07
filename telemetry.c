@@ -1,3 +1,8 @@
+/*
+ * telemetry.c — named counters updated by explicit producer calls.
+ * The autonomous callback does not synthesize activity or reward;
+ * counter values represent only calls to telemetry_inc().
+ */
 #include "telemetry.h"
 #include <string.h>
 
