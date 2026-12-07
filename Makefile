@@ -168,4 +168,4 @@ clean:
 
 # Explicitly destructive: remove persisted application state after backing it up.
 clean-state:
-	rm -f state.kb cognition.dat ltm.dat agi_log.txt knowledge.dat semantic_web.dat memory.dat wm.dat episodes.dat counterfactuals.dat knowledge_graph.dat
+	rm -f state.kb cognition.dat ltm.dat agi_log.txt agi_backup.dat knowledge.dat semantic_web.dat memory.dat wm.dat episodes.dat counterfactuals.dat knowledge_graph.dat
