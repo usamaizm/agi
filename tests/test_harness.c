@@ -72,6 +72,15 @@ int main(void) {
     assert(strcmp(episode->source, "event_bus") == 0);
     assert(strcmp(episode->event, "harness-smoke") == 0);
 
+    /* Recall returns public episode IDs, not array positions. */
+    int recalled_ids[8] = {0};
+    int recalled = episodic_memory_recall_by_similarity(
+        episodic_memory_module_state(), "harness-smoke", recalled_ids, 8);
+    assert(recalled == 1);
+    assert(recalled_ids[0] == episode->id);
+    assert(episodic_memory_get(episodic_memory_module_state(),
+                               recalled_ids[0]) == episode);
+
     /* The fabric topology is inspectable and used by the same bus/port path. */
     assert(fabric_is_connected(fabric_state(), "sensors", "working_memory",
                                MSG_NOTIFY) == 1);
