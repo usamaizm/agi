@@ -10,10 +10,13 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate architecture schema JSON
-        run: |
-          python -m json.tool schemas/module-manifest.schema.json > /dev/null
-          python -m json.tool schemas/experiment-record.schema.json > /dev/null
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Install schema validation dependency
+        run: python -m pip install --disable-pip-version-check "jsonschema==4.23.0"
+      - name: Validate JSON schemas and representative records
+        run: python build_support/validate_schemas.py
       - name: Build the runnable AGI prototype
         run: make
       - name: Exercise interactive learning, reasoning, statistics, and persistence
