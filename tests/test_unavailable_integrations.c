@@ -17,6 +17,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 
 /* The test exercises APIs only; module factory functions are not under test. */
 void module_create(Module* m, const char* name, void* state,
