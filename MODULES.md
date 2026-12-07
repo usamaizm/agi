@@ -227,7 +227,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `safety` | ✓ | ✓ | 147 | — | — | 1 |
 | `scan` | ✓ | ✓ | 130 | — | — | 4 |
 | `scanning` | ✓ | ✓ | 151 | — | — | 0 |
-| `scheduler` | ✓ | ✓ | 110 | — | — | 0 |
+| `scheduler` | ✓ | ✓ | 328 | ✓ | ✓ | 0 |
 | `scope` | ✓ | ✓ | 91 | — | — | 0 |
 | `self` | ✓ | ✓ | 131 | — | — | 20 |
 | `self_awareness` | ✓ | ✓ | 122 | — | — | 0 |
