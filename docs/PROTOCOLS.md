@@ -21,7 +21,31 @@ Message envelope (`Message`, `port.h`): `from_port`, `to_port`,
 `user_data` (correlation word, see §3). A send to a full queue is
 refused and counted (`port_dropped`).
 
-## 2. Message taxonomy
+## 2. System bus and fabric
+
+The system-wide communication facade is `bus.c` / `bus.h`. Modules
+use `bus_send`, `bus_send_typed`, `bus_broadcast`, and the receive
+helpers rather than depending directly on kernel internals. The bus
+resolves module names to kernel-owned ports and delegates delivery to
+`kernel_send` / `kernel_broadcast`; it owns no second queue.
+
+The topology layer is `fabric.c` / `fabric.h`. A fabric connection
+declares a source, destination, and message type, and installs the
+corresponding rule in `router.c`. `fabric_send` only sends over a
+declared connection. Actual delivery still follows the existing
+kernel → port transport path, including bounded queues and router
+accounting. The router's migration behavior remains unchanged:
+explicit denials are recorded but are not yet a global delivery block.
+
+These layers have distinct responsibilities:
+
+- `fabric`: logical topology and connection declarations
+- `bus`: stable system-wide messaging API
+- `kernel` / `router`: module dispatch and connection policy
+- `port`: bounded in-process transport
+- `event_bus`: typed event log and event subscriptions
+
+## 3. Message taxonomy
 
 Defined in `port.h` (`MessageType`), conventions in
 `protocols.h`. If this table and `protocols.h` disagree, the code
@@ -45,7 +69,7 @@ module still runs `dummy_handler` (absorbs, returns success).
 That is the honest state of adoption; `NERVOUS_SYSTEM.md` §6.4
 gives the migration order for the rest.
 
-## 3. Request/response
+## 4. Request/response
 
 `proto_request(from, to, data, size, corr_id)` sends `MSG_REQUEST`
 with the correlation id in `Message.user_data`. The responder
@@ -56,7 +80,7 @@ sends `MSG_RESPONSE` back to the requester's port echoing the same
 matching machinery — correlating responses is the requester's job.
 `working_memory` acknowledges every stored chunk name this way.
 
-## 4. Pub/sub
+## 5. Pub/sub
 
 Two pub/sub mechanisms exist, for two different shapes of traffic:
 
@@ -92,7 +116,7 @@ payloads and reports failure when its bounded episode store is full.
 The current wire payload does not carry the original event type or
 producer metadata, so consumers must not infer those fields.
 
-## 5. Connection policy (router)
+## 6. Connection policy (router)
 
 Which source→target pairs are intended is declared in the router
 table (`router.c`), consulted on every send via the kernel's send
@@ -116,7 +140,7 @@ Seeded rules (`init.c`): `vision→cognition MSG_NOTIFY`,
 Default-deny is not enforced anywhere yet; flipping it is a
 design decision, not a bug fix.
 
-## 6. Not yet adopted (honest list)
+## 7. Not yet adopted (honest list)
 
 - No module besides `working_memory`, `event_bus`, and
   `episodic_memory` has a real handler; all other traffic lands on
