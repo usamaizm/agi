@@ -64,6 +64,16 @@ int main(void) {
     assert(restored.stm_count == memory.stm_count);
     assert(restored.ltm_count == memory.ltm_count);
     assert(strcmp(restored.items[0].content, memory.items[0].content) == 0);
+
+    /* Replacing an existing save must leave a complete, readable snapshot. */
+    MemoryState replacement;
+    memory_init(&replacement);
+    assert(memory_store(&replacement, "replacement snapshot", MEMORY_LTM, 0.9f));
+    assert(memory_save(&replacement, path) == 0);
+    memory_init(&restored);
+    assert(memory_load(&restored, path) == 0);
+    assert(restored.stm_count == 0 && restored.ltm_count == 1);
+    assert(strcmp(restored.items[0].content, "replacement snapshot") == 0);
     assert(memory_load(&restored, "tests/.missing_memory_file") == -1);
     remove(path);
     return 0;
