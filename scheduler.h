@@ -71,14 +71,19 @@ void scheduler_init(void* state);
 void scheduler_run(void* state);
 void scheduler_cleanup(void* state);
 
+/* Register a selectable capability; returns 0 on success, nonzero on failure. */
 int scheduler_register_capability(SchedulerState* state, const char* name, int base_priority);
 int scheduler_unregister_capability(SchedulerState* state, const char* name);
 int scheduler_set_capability_enabled(SchedulerState* state, const char* name, int enabled);
+/* Add a pending item; rejects invalid/duplicate/full submissions. */
 int scheduler_submit_work(SchedulerState* state, const SchedulerWork* work);
+/* Select and remove the best eligible item at now_ms; 0 on success. */
 int scheduler_next_work(SchedulerState* state, uint64_t now_ms, SchedulerWork* selected);
+/* Remove a pending item by id; nonzero when it is not pending. */
 int scheduler_cancel_work(SchedulerState* state, uint64_t work_id);
 void scheduler_set_policy(SchedulerState* state, const SchedulerPolicyConfig* config);
 void scheduler_set_score_policy(SchedulerState* state, SchedulerScorePolicy policy, void* user_data);
+/* Update capability outcome/runtime statistics after an execution. */
 void scheduler_report_outcome(SchedulerState* state, const char* capability,
                               int succeeded, double runtime_ms);
 double scheduler_default_score(const SchedulerWork* work,
