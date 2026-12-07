@@ -8,7 +8,7 @@ bool action_gateway_execute(ActionGateway*g,const ActionGatewayRequest*r,ActionG
  out[0]='\0';uint64_t now=*g->now_ms;
  if(!g->permissions||!permission_manager_check(g->permissions,r->permission,r->resource))return deny(g);
  if(!g->sandbox||!sandbox_policy_authorize(g->sandbox,r->permission,r->resource))return deny(g);
- if(r->approval_id){const ApprovalRequest*a=g->approvals?approval_get(g->approvals,r->approval_id,now):NULL;if(!a||a->status!=APPROVAL_GRANTED||strcmp(a->requester,r->requester)||strcmp(a->action,r->action)||strcmp(a->resource,r->resource))return deny(g);}
+ bool approval_required=(r->permission==PERMISSION_EXECUTE||r->permission==PERMISSION_SELF_MODIFY||r->approval_id!=0);if(approval_required){const ApprovalRequest*a=(r->approval_id&&g->approvals)?approval_get(g->approvals,r->approval_id,now):NULL;if(!a||a->status!=APPROVAL_GRANTED||strcmp(a->requester,r->requester)||strcmp(a->action,r->action)||strcmp(a->resource,r->resource))return deny(g);}
  if(g->circuit&&!circuit_breaker_allow(g->circuit,now))return deny(g);
  if(g->limiter&&(!r->rate_cost||!rate_limiter_consume(g->limiter,r->rate_cost,now)))return deny(g);
  if(g->idempotency){
