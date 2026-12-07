@@ -272,7 +272,7 @@ int kernel_poll_once(long timeout_ms) {
             SchedulerWork work = {0};
             work.id = next_work_id++;
             if (work.id == 0) work.id = next_work_id++;
-            strncpy(work.capability, rm->name, sizeof(work.capability) - 1);
+            snprintf(work.capability, sizeof(work.capability), "%s", rm->name);
             work.urgency = message_urgency(first.type);
             work.importance = (first.type == MSG_ERROR || first.type == MSG_SHUTDOWN) ? 1.0 : 0.5;
             work.enqueued_ms = (uint64_t)now_ms();
