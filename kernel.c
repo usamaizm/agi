@@ -254,7 +254,8 @@ int kernel_poll_once(long timeout_ms) {
     /* Process causal chains in bounded rounds: a handler may enqueue a
      * response or notification for a module already scanned this round.
      * The next round sees that event without introducing periodic polling. */
-    for (int round = 0; round < 64; ++round) {
+    int round = 0;
+    for (; round < 64; ++round) {
         int ready_count = 0;
         for (int i = 0; i < module_count; ++i) {
             RegisteredModule* rm = &registered_modules[i];
@@ -283,7 +284,7 @@ int kernel_poll_once(long timeout_ms) {
         }
     }
 
-    if (timeout_ms == 0) return 0;
+    if (round == 64 || timeout_ms == 0) return 0;
     /* This bounded wait only observes signal-handler shutdown flags; a
      * timeout never schedules application work. */
     long remaining = timeout_ms < 0 ? 250 : timeout_ms;
