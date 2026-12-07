@@ -45,6 +45,7 @@ void safety_cleanup(void* state) {
     }
 }
 
+/* Missing or empty action names are invalid, never implicit approval. */
 bool safety_check(SafetyState* s, const char* action) {
     if (!s || !action || action[0] == '\0') return false;
     if (!s->enabled) return true;
