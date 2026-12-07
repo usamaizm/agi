@@ -420,15 +420,13 @@ static void run_interactive(void) {
             if (io->output[0] != '\0' && strcmp(io->output, "Teach me something new.") != 0) {
                 strncpy(response, io->output, sizeof(response) - 1);
                 response[sizeof(response) - 1] = '\0';
-            } else if (cog->hypo_count > 0 && rand() % 3 == 0) {
-                snprintf(response, 127, "I infer: %s", cognition_get_prediction(cog));
+            } else if (cog->hypo_count > 0) {
+                snprintf(response, 127, "Candidate inference: %s", cognition_get_prediction(cog));
             } else if (cog->goal_count > 0) {
-                snprintf(response, 127, "I'm working on: %s", cognition_get_goal(cog));
-            } else if (cog->relation_count > 2) {
-                int idx = rand() % cog->relation_count;
-                snprintf(response, 127, "I know %s leads to %s", 
-                    cog->relations[idx].from, cog->relations[idx].to);
-            } else if (cog->concept_count > 5) {
+                snprintf(response, 127, "Current goal: %s", cognition_get_goal(cog));
+            } else if (cog->relation_count > 0) {
+                snprintf(response, 127, "Stored %d relation(s).", cog->relation_count);
+            } else if (cog->concept_count > 0) {
                 snprintf(response, 127, "I have %d concepts in my mind", cog->concept_count);
             } else if (io->output[0] != '\0') {
                 safe_strcpy(response, io->output, sizeof(response));
@@ -466,19 +464,18 @@ int main(int argc, char* argv[]) {
     core_init(&core);
     printf("[Core] Beliefs, drives, goals\n");
     
-    cognition_init(cognition_module_state());
     printf("[Cognition] perceiving, learning, reasoning, planning\n");
 
-    srand((unsigned)time(NULL));
     signal(SIGINT, sigint_handler);
     signal(SIGTERM, sigint_handler);
 
     int interactive = (argc > 1 && strcmp(argv[1], "-i") == 0);
     int agi_mode = (argc > 1 && strcmp(argv[1], "-a") == 0);
 
+    int app_result = 0;
     if (agi_mode) {
         extern int agi_entry_point(int, char**);
-        return agi_entry_point(argc - 1, argv + 1);
+        app_result = agi_entry_point(argc - 1, argv + 1);
     } else if (interactive) {
         run_interactive();
     } else {
@@ -501,5 +498,5 @@ int main(int argc, char* argv[]) {
     }
     printf("[Kernel] Cleaned up %d modules.\n", module_registry_cleanup_all());
     printf("[Kernel] Done.\n");
-    return 0;
+    return app_result;
 }
