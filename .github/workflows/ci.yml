@@ -10,6 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Regenerate and capture the module inventory
+        run: |
+          python3 build_support/gen_modules_md.py
+          cat MODULES.md
       - name: Validate architecture schema JSON
         run: |
           python -m json.tool schemas/module-manifest.schema.json > /dev/null
@@ -39,6 +43,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Regenerate generated module inventory
+        run: python3 build_support/gen_modules_md.py
       - name: Run tests with AddressSanitizer and UndefinedBehaviorSanitizer
         run: |
           make test CFLAGS="-std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" LDLIBS="-lm -pthread -fsanitize=address,undefined"
@@ -47,6 +53,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Regenerate generated module inventory
+        run: python build_support/gen_modules_md.py
       - name: Validate shared source manifests
         run: python build_support/check_source_manifest.py
       - name: Build with MSVC
