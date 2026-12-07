@@ -51,7 +51,7 @@ stage, provided nobody mistakes the mosaic for the organism.
 | Reflex-arc runtime (react instantly) | Reactor loop is now the default (Stage 5); message wakes are immediate, 250ms heartbeat preserves housekeeping cadence. ✓ for the wired paths. |
 | Signaling layer | Real for sensors→working_memory and the event bus; documented in PROTOCOLS.md. Everything else still direct calls on singletons. Partial. |
 | Self-improvement loop (observe→critique→experiment→evaluate→keep) | **Open.** Scaffolding is real (experiment-record schema, codegen stage-1 interpreter with experiment-id gate, calibration honesty ledger) but `experiments`/`evaluator` have zero production callers and there is no bench harness. Nothing yet *keeps what works*. |
-| Truth + neutrality | Calibration ledger (append-only, Brier), OPINION_NEUTRALITY.md contract, docs honesty rules. Counterweight: 81 files manufacture reward signal (reward theater) and 3 diagnostics fabricate values — see §7 risks. |
+| Truth + neutrality | Calibration ledger (append-only, Brier), OPINION_NEUTRALITY.md contract, docs honesty rules. Counterweight: 81 files still manufacture reward signal (reward theater); PR #58 removes fabricated vitals/telemetry/audit values and legacy ports/IPC activity (CI green, review pending) — see §7 risks. |
 | Empathetic "good being" | Mechanisms only, per NERVOUS_SYSTEM.md §10: ABSTAIN with reasons, conflict recording, honest staleness. No phenomenal claims anywhere in code or docs. ✓ as designed. |
 | Best coding practices | 0-warning builds, generated registry with freshness gate, 17 test binaries + smoke, byte-verified shipping. `agi_status` convention adopted in only 16 files — the largest practice gap. |
 | Pure C → self-generated assembly | Pure C today ✓. Codegen stage 1 (IR/validator/interpreter, KG ops now wired) is the honest first step; stages 2+ (search, native emission) not started and gated. |
@@ -145,11 +145,12 @@ Methods differ; all are reported so they can be reconciled
   with zero external references (grep) / 240 islands
   (connectivity method); 162 dead-or-dummy per the module
   review (pre-run baseline; this run connected a handful).
-- **Misleading:** 3 fabricated diagnostics (vitals cpu_load,
-  telemetry random counters, audit random rewards), 2
-  simulated-activity modules (ports/ipc random state-poking),
-  81 reward-theater run paths. Highest-priority neutralization
-  targets — they poison future consumers.
+- **Misleading (baseline, now partly neutralized):** PR #58 makes vitals
+  explicitly unmeasured until platform sources exist, restricts telemetry
+  and audit to explicit producer APIs, and disables synthetic ports/IPC
+  traffic. Its Linux, Windows, and sanitizer CI jobs pass; review/merge is
+  still pending. The 81 reward-theater run paths remain and must be removed
+  before any reward consumer is trusted.
 
 ## 6. Test / CI / documentation health
 
@@ -191,10 +192,11 @@ Methods differ; all are reported so they can be reconciled
 3. **Reward theater poisons the well.** 81 modules emit reward
    for existing; the first real consumer of that signal will
    optimize fiction. Neutralize before wiring consumers (NS-6).
-4. **Fabricated diagnostics get cited.** vitals/telemetry/
-   audit values look like measurements. Anything that displays
-   or logs them misleads (the CLI already shows safety as
-   "BLOCKED" with nothing enforcing it).
+4. **Safety controls overclaim.** `safety_check` and
+   `ethics_evaluate` still have zero production callers. The CLI labels
+   self-modification, network, and file-write permissions "BLOCKED" even
+   though no execution path consults those settings. Wire real enforcement
+   or stop presenting configuration as an enforced boundary.
 5. **dummy_handler majority.** If the §6.4 migration stalls,
    the repo reverts to architecture-as-pretense — the exact
    failure the module review named.
@@ -213,10 +215,12 @@ Methods differ; all are reported so they can be reconciled
 Dependencies matter more than dates; each lane names its gate.
 
 **Lane F — Neutralize fiction (do first, independent).**
-Stop F1–F3/F5 fabrication (vitals, telemetry, audit, ports,
-ipc); wire `safety_check` into at least the CLI display path
-so "BLOCKED" means something, or stop displaying it. Gate:
-none. Small, safe, unblocks trust in every later signal.
+PR #58 implements the F1–F3/F5 fabrication-removal tranche (vitals,
+telemetry, audit, legacy ports, IPC); Linux/Windows and sanitizer CI pass,
+pending human review and merge. Remaining Lane F work: wire `safety_check`
+into the operations it claims to block, or stop displaying "BLOCKED" as
+an enforced state. Gate: safety behavior tests proving denied operations
+cannot execute. Small, safe, unblocks trust in every later signal.
 
 **Lane A — Resolve draft PRs #32–#34.** Review/merge/rebase
 decisions (maintainer + authors). #33 unblocks cognition
