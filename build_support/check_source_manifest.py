@@ -13,6 +13,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gen_registry_chains
 import gen_modules_md
+import gen_module_maturity
 
 root = Path(__file__).resolve().parent.parent
 support = root / "build_support"
@@ -50,6 +51,10 @@ if chain_error:
 modules_error = gen_modules_md.check()
 if modules_error:
     errors.append(modules_error)
+
+maturity_error = gen_module_maturity.check()
+if maturity_error:
+    errors.append(maturity_error)
 
 if errors:
     for error in errors:
