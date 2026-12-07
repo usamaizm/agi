@@ -60,12 +60,12 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
     report_reset(report);
     uint32_t failures = 0;
 
-    /* Knowledge is reloaded here so its parse result reaches the caller.
-     * The module initializer may already have attempted the same load. */
+    /* knowledge_init() loads this store before the coordinator runs.
+     * Do not load it again here: knowledge_load() is not an append-safe API. */
     int knowledge_status = state_file_status("knowledge.dat");
     if (knowledge_status == 0) {
         if (report) report->missing_mask |= STATE_STORE_KNOWLEDGE;
-    } else if (knowledge_status < 0 || knowledge_load(state->knowledge) != 0) {
+    } else if (knowledge_status < 0) {
         failures |= STATE_STORE_KNOWLEDGE;
         if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
     } else if (report) {
@@ -153,6 +153,21 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
 int state_manager_reload(AGIState *state, StatePersistenceReport *report) {
     if (!state || !state->knowledge) return -1;
     int result = state_manager_load(state, report);
+    int knowledge_status = state_file_status("knowledge.dat");
+    if (knowledge_status > 0) {
+        if (knowledge_load(state->knowledge) == 0) {
+            if (report) {
+                report->loaded_mask |= STATE_STORE_KNOWLEDGE;
+                report->missing_mask &= ~STATE_STORE_KNOWLEDGE;
+            }
+        } else {
+            if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
+            result = -1;
+        }
+    } else if (knowledge_status < 0) {
+        if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
+        result = -1;
+    }
     if (knowledge_graph_reload() == 0) {
         int graph_status = knowledge_graph_load_status();
         if (report) {
