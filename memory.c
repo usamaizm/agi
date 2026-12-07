@@ -7,6 +7,7 @@
 #include <limits.h>
 #include <ctype.h>
 #include <errno.h>
+#include <stdint.h>
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
@@ -20,6 +21,20 @@
 #endif
 
 static MemoryState memory_state;
+
+static int contains_case_insensitive(const char* text, const char* query) {
+    if (!text || !query || query[0] == '\0') return 0;
+    size_t query_length = strlen(query);
+    for (const char* p = text; *p; ++p) {
+        size_t i = 0;
+        while (i < query_length && p[i] &&
+               tolower((unsigned char)p[i]) == tolower((unsigned char)query[i])) {
+            ++i;
+        }
+        if (i == query_length) return 1;
+    }
+    return 0;
+}
 
 void memory_init(void* state) {
     MemoryState* mem = (MemoryState*)state;
@@ -60,7 +75,10 @@ Module* memory_module(void) {
 
 bool memory_store(MemoryState* mem, const char* content, MemoryType type, float importance) {
     if (!mem || !content || content[0] == '\0' ||
-        (type != MEMORY_STM && type != MEMORY_LTM) || !isfinite(importance)) {
+        strlen(content) >= MAX_MEMORY_SIZE ||
+        (type != MEMORY_STM && type != MEMORY_LTM) || !isfinite(importance) ||
+        mem->stm_count < 0 || mem->ltm_count < 0 ||
+        mem->stm_count + mem->ltm_count > MAX_MEMORIES) {
         return false;
     }
 
@@ -68,8 +86,7 @@ bool memory_store(MemoryState* mem, const char* content, MemoryType type, float 
     if (importance > 1.0f) importance = 1.0f;
 
     char normalized[MAX_MEMORY_SIZE];
-    strncpy(normalized, content, sizeof(normalized) - 1);
-    normalized[sizeof(normalized) - 1] = '\0';
+    memcpy(normalized, content, strlen(content) + 1);
 
     for (int i = 0; i < MAX_MEMORIES; ++i) {
         MemoryItem* item = &mem->items[i];
@@ -106,15 +123,44 @@ bool memory_store(MemoryState* mem, const char* content, MemoryType type, float 
 }
 
 MemoryItem* memory_retrieve(MemoryState* mem, const char* content) {
-    if (!mem || !content || content[0] == '\0') return NULL;
+    if (!mem || !content || content[0] == '\0' ||
+        mem->stm_count < 0 || mem->ltm_count < 0 ||
+        mem->stm_count + mem->ltm_count > MAX_MEMORIES) return NULL;
+
+    MemoryItem* best = NULL;
+    int best_exact = -1;
     for (int i = 0; i < MAX_MEMORIES; ++i) {
         MemoryItem* item = &mem->items[i];
-        if (item->active && strstr(item->content, content) != NULL) {
-            if (item->access_count < INT_MAX) ++item->access_count;
-            return item;
+        if (!item->active || !contains_case_insensitive(item->content, content)) continue;
+
+        int exact = strcmp(item->content, content) == 0;
+        uint32_t age = mem->current_time >= item->timestamp
+            ? mem->current_time - item->timestamp : UINT32_MAX;
+
+        /* Lexicographic ranking makes exactness absolute: no amount of
+         * importance, durability, recency, or popularity can outrank it. */
+        int better = !best || exact > best_exact;
+        if (!better && exact == best_exact) {
+            if (item->importance > best->importance) better = 1;
+            else if (item->importance == best->importance) {
+                if (item->type == MEMORY_LTM && best->type != MEMORY_LTM) better = 1;
+                else if (item->type == best->type) {
+                    uint32_t best_age = mem->current_time >= best->timestamp
+                        ? mem->current_time - best->timestamp : UINT32_MAX;
+                    if (age < best_age) better = 1;
+                    else if (age == best_age && item->access_count > best->access_count)
+                        better = 1;
+                }
+            }
+        }
+        if (better) {
+            best = item;
+            best_exact = exact;
         }
     }
-    return NULL;
+
+    if (best && best->access_count < INT_MAX) ++best->access_count;
+    return best;
 }
 
 void memory_consolidate(MemoryState* mem) {
@@ -146,7 +192,7 @@ void memory_update_time(MemoryState* mem, uint32_t time_value) {
 
 #define MEMORY_FILE "memory.dat"
 
-/* Save beside the destination so the final rename stays on one filesystem. */
+/* Save beside the destination so replacement stays on one filesystem. */
 static unsigned long memory_temp_counter;
 
 static FILE* memory_open_temp(const char* path, char** temp_path) {
@@ -202,31 +248,44 @@ static int memory_commit_temp(FILE* file, const char* temporary,
 }
 
 int memory_save(const MemoryState* mem, const char* filepath) {
-    if (!mem) return -1;
+    if (!mem || mem->stm_count < 0 || mem->ltm_count < 0 ||
+        mem->stm_count > MAX_MEMORIES || mem->ltm_count > MAX_MEMORIES ||
+        mem->stm_count > MAX_MEMORIES - mem->ltm_count) return -1;
     const char* path = filepath ? filepath : MEMORY_FILE;
+    if (path[0] == '\0') return -1;
+
+    int active_count = 0;
+    int stm_count = 0;
+    int ltm_count = 0;
+    for (int i = 0; i < MAX_MEMORIES; ++i) {
+        const MemoryItem* item = &mem->items[i];
+        if (!item->active) continue;
+        if (item->type == MEMORY_STM) ++stm_count;
+        else if (item->type == MEMORY_LTM) ++ltm_count;
+        else return -1;
+        if (!memchr(item->content, '\0', sizeof(item->content))) return -1;
+        if (!isfinite(item->importance) || item->importance < 0.0f ||
+            item->importance > 1.0f || item->timestamp > mem->current_time ||
+            item->access_count < 0) return -1;
+        ++active_count;
+    }
+    if (stm_count != mem->stm_count || ltm_count != mem->ltm_count) return -1;
+
     char* temporary = NULL;
     FILE* file = memory_open_temp(path, &temporary);
     if (!file) return -1;
 
-    int active_count = 0;
-    for (int i = 0; i < MAX_MEMORIES; ++i) {
-        if (mem->items[i].active) ++active_count;
-    }
-
     int ok = fprintf(file, "AGI_MEMORY 1\n%u\n%d\n",
-                     (unsigned int)mem->current_time, active_count) >= 0;
+                     mem->current_time, active_count) >= 0;
     for (int i = 0; ok && i < MAX_MEMORIES; ++i) {
         const MemoryItem* item = &mem->items[i];
         if (!item->active) continue;
         size_t length = strlen(item->content);
-        if (length >= MAX_MEMORY_SIZE ||
-            fprintf(file, "%d %.9g %u %d %zu\n",
-                    (int)item->type, (double)item->importance,
-                    (unsigned int)item->timestamp, item->access_count, length) < 0 ||
+        if (fprintf(file, "%d %.9g %u %d %zu\n", (int)item->type,
+                    item->importance, item->timestamp, item->access_count,
+                    length) < 0 ||
             fwrite(item->content, 1, length, file) != length ||
-            fputc('\n', file) == EOF) {
-            ok = 0;
-        }
+            fputc('\n', file) == EOF) ok = 0;
     }
 
     int result = memory_commit_temp(file, temporary, path, ok);
