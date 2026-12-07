@@ -29,8 +29,8 @@ static int module_count = 0;
 static long kernel_started_ms = 0;
 static volatile sig_atomic_t shutdown_requested = 0;
 static KernelStats stats = {0};
-static SchedulerState dispatch_scheduler;
-static uint64_t next_dispatch_id = 1;
+static SchedulerState kernel_scheduler;
+static uint64_t next_work_id = 1;
 
 static void kernel_router_hook(int from_port, int to_port, MessageType type);
 
@@ -60,8 +60,8 @@ int kernel_init(void) {
     kernel_started_ms = now_ms();
     shutdown_requested = 0;
     memset(&stats, 0, sizeof(stats));
-    scheduler_init(&dispatch_scheduler);
-    next_dispatch_id = 1;
+    scheduler_init(&kernel_scheduler);
+    next_work_id = 1;
     return 0;
 }
 
@@ -80,7 +80,7 @@ int kernel_register_module(const char* name, KernelModule* mod) {
 
     int port = port_create(get_port_manager(), name);
     if (port < 0) return -1;
-    if (scheduler_register_capability(&dispatch_scheduler, name, mod->priority) != 0) {
+    if (scheduler_register_capability(&kernel_scheduler, name, mod->priority) != 0) {
         port_destroy(get_port_manager(), port);
         return -1;
     }
@@ -102,7 +102,7 @@ int kernel_unregister_module(const char* name) {
     if (!name) return -1;
     for (int i = 0; i < module_count; i++) {
         if (registered_modules[i].active && strcmp(registered_modules[i].name, name) == 0) {
-            if (scheduler_unregister_capability(&dispatch_scheduler, name) != 0) return -1;
+            if (scheduler_unregister_capability(&kernel_scheduler, name) != 0) return -1;
             if (port_destroy(get_port_manager(), registered_modules[i].port) != 0) return -1;
             registered_modules[i].active = 0;
             printf("[Kernel] Unregistered module '%s'\n", name);
@@ -243,7 +243,7 @@ static void execute_mailbox_work(RegisteredModule* rm) {
     }
     if (mailbox_woken) {
         double runtime_ms = (double)(now_ms() - started);
-        scheduler_report_outcome(&dispatch_scheduler, rm->name, succeeded, runtime_ms);
+        scheduler_report_outcome(&kernel_scheduler, rm->name, succeeded, runtime_ms);
     }
 }
 
@@ -260,8 +260,8 @@ int kernel_poll_once(long timeout_ms) {
         Message first;
         if (port_peek(get_port_manager(), rm->port, &first) != 0) continue;
         SchedulerWork work = {0};
-        work.id = next_dispatch_id++;
-        if (work.id == 0) work.id = next_dispatch_id++;
+        work.id = next_work_id++;
+        if (work.id == 0) work.id = next_work_id++;
         strncpy(work.capability, rm->name, sizeof(work.capability) - 1);
         work.priority = 0;
         work.urgency = message_urgency(first.type);
@@ -269,13 +269,13 @@ int kernel_poll_once(long timeout_ms) {
         work.novelty = 0.0;
         work.estimated_cost_ms = 0.0;
         work.enqueued_ms = (uint64_t)now_ms();
-        if (scheduler_submit_work(&dispatch_scheduler, &work) != 0) {
+        if (scheduler_submit_work(&kernel_scheduler, &work) != 0) {
             LOG(LOG_WARN, "scheduler rejected ready mailbox for '%s'", rm->name);
         }
     }
 
     SchedulerWork selected;
-    while (scheduler_next_work(&dispatch_scheduler, (uint64_t)now_ms(), &selected) == 1) {
+    while (scheduler_next_work(&kernel_scheduler, (uint64_t)now_ms(), &selected) == 1) {
         RegisteredModule* rm = registered_by_name(selected.capability);
         if (rm) execute_mailbox_work(rm);
     }
