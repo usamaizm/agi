@@ -1,3 +1,8 @@
+/*
+ * audit.c — bounded in-memory records of explicitly reported actions.
+ * Records are created only through audit_record(); the module callback
+ * does not invent events or infer successful outcomes.
+ */
 #include "audit.h"
 #include <string.h>
 #include <time.h>
