@@ -19,7 +19,8 @@ int knowledge_store_put(KnowledgeStoreState*s,const char*sub,const char*pred,con
  if(!s||s->count==RM_CAPACITY||!sub||!pred||!obj||!sub[0]||!pred[0]||!obj[0])return -1;
  RmAssertion x={0};if(!copy_text(x.subject,sizeof x.subject,sub)||!copy_text(x.predicate,sizeof x.predicate,pred)||!copy_text(x.object,sizeof x.object,obj))return -1;
  x.provenance_id=pid;x.status=RM_ASSERTION_ACTIVE;
- for(size_t i=0;i<s->count;i++)if(!strcmp(s->items[i].subject,sub)&&!strcmp(s->items[i].predicate,pred)&&strcmp(s->items[i].object,obj)&&s->items[i].status==RM_ASSERTION_ACTIVE)s->items[i].status=RM_ASSERTION_DISPUTED;
+ bool conflict=false; for(size_t i=0;i<s->count;i++)if(!strcmp(s->items[i].subject,sub)&&!strcmp(s->items[i].predicate,pred)&&strcmp(s->items[i].object,obj)&&s->items[i].status==RM_ASSERTION_ACTIVE){s->items[i].status=RM_ASSERTION_DISPUTED;conflict=true;}
+ if(conflict)x.status=RM_ASSERTION_DISPUTED;
  s->items[s->count]=x;return (int)s->count++;
 }
 const RmAssertion*knowledge_store_get(const KnowledgeStoreState*s,size_t i){return s&&i<s->count?&s->items[i]:NULL;}
@@ -49,5 +50,5 @@ void communication_init(CommunicationState*s){if(s){memset(s,0,sizeof(*s));s->ne
 uint32_t communication_send(CommunicationState*s,const char*from,const char*to,const char*p){if(!s||s->count==RM_QUEUE_CAPACITY){if(s)s->dropped++;return 0;}RmMessage x={0};if(!copy_text(x.sender,sizeof x.sender,from)||!copy_text(x.recipient,sizeof x.recipient,to)||!copy_text(x.payload,sizeof x.payload,p))return 0;x.id=s->next_id++;if(!x.id)x.id=s->next_id++;size_t at=(s->head+s->count)%RM_QUEUE_CAPACITY;s->items[at]=x;s->count++;return x.id;}
 bool communication_receive(CommunicationState*s,RmMessage*out){if(!s||!out||!s->count)return false;*out=s->items[s->head];s->head=(s->head+1)%RM_QUEUE_CAPACITY;s->count--;return true;}
 void resource_manager_init(ResourceManagerState*s,uint32_t cap){if(s){memset(s,0,sizeof(*s));s->capacity=cap;}}
-bool resource_manager_acquire(ResourceManagerState*s,uint32_t n){if(!s||n>s->capacity-s->used){if(s)s->rejected++;return false;}s->used+=n;return true;}
+bool resource_manager_acquire(ResourceManagerState*s,uint32_t n){if(!s||s->used>s->capacity||n>s->capacity-s->used){if(s)s->rejected++;return false;}s->used+=n;return true;}
 bool resource_manager_release(ResourceManagerState*s,uint32_t n){if(!s||n>s->used)return false;s->used-=n;return true;}
