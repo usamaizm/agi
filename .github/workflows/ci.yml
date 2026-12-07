@@ -19,10 +19,14 @@ jobs:
       - name: Exercise interactive learning, reasoning, statistics, and persistence
         run: |
           set -o pipefail
-          first="$(printf 'teach: sky = blue\nwater causes fire\nrelations\nstats\nmicrostats\nmodel\nsave\nquit\n' | ./agi -i)"
+          first="$(printf 'teach: sky = blue\nwater causes fire\nrelations\nstats\nrun_tests\nmicrostats\nmodel\nsave\nquit\n' | ./agi -i)"
           printf '%s\n' "$first"
           grep -F 'I will remember the complete rule: sky = blue' <<< "$first"
           grep -F 'water --causal--> fire' <<< "$first"
+          grep -F 'Cycles: 1' <<< "$first"
+          grep -F 'Perceptions: 1' <<< "$first"
+          grep -F 'prediction_outcome_scoring' <<< "$first"
+          grep -F '0 failed' <<< "$first"
           grep -F 'Kernel Stats:' <<< "$first"
           grep -F 'Language model provider: none' <<< "$first"
           grep -F 'Cognitive state saved.' <<< "$first"
