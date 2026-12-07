@@ -8,6 +8,7 @@ runtime (issues #10/#16), and that MODULES.md is fresh against the
 registry (issue #17).
 """
 from pathlib import Path
+import difflib
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -51,6 +52,9 @@ if chain_error:
 modules_error = gen_modules_md.check()
 if modules_error:
     errors.append(modules_error)
+    current = (root / "MODULES.md").read_text(encoding="utf-8").splitlines()
+    expected = gen_modules_md.generate().splitlines()
+    print("\n".join(difflib.unified_diff(current, expected, fromfile="MODULES.md", tofile="generated")), file=sys.stderr)
 
 maturity_error = gen_module_maturity.check()
 if maturity_error:
