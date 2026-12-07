@@ -157,6 +157,12 @@ int main(void) {
     assert(cognition_load_calls == 1 && load_calls[0] == 1 && load_calls[1] == 1 &&
            load_calls[2] == 1 && load_calls[3] == 1 && load_calls[4] == 1);
 
+    load_knowledge_result = -1;
+    assert(state_manager_reload(&state, &report) == -1);
+    assert(report.failed_mask == STATE_STORE_KNOWLEDGE);
+    assert((report.loaded_mask & STATE_STORE_KNOWLEDGE) == 0);
+    load_knowledge_result = 0;
+
     load_memory_result = -1;
     assert(state_manager_reload(&state, &report) == -1);
     assert(report.failed_mask == STATE_STORE_MEMORY);
