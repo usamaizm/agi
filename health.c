@@ -13,7 +13,6 @@ void health_init(void* state_ptr) {
     memset(hs, 0, sizeof(HealthState));
     hs->overall_health = 1.0f;
     hs->system_uptime = (int)time(NULL);
-    hs->last_check_tick = 0;
     printf("[Health] Module initialized\n");
 }
 
@@ -25,18 +24,8 @@ void health_run(void* state_ptr) {
     // Update system uptime
     hs->system_uptime = (int)time(NULL);
     
-    // Perform periodic health assessment every 100 ticks
-    int current_tick = 0;
-    if (ctx) {
-        // In a real implementation, we'd get the tick from context
-        // For now, we'll simulate it
-        current_tick = hs->system_uptime % 1000;
-    }
-    
-    if (current_tick - hs->last_check_tick >= 100) {
-        health_assess_overall(hs);
-        hs->last_check_tick = current_tick;
-    }
+    /* Reassess on each actual health event; never poll on a tick. */
+    health_assess_overall(hs);
 }
 
 void health_cleanup(void* state_ptr) {
