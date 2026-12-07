@@ -62,6 +62,7 @@ AGI_SOURCES := \
     dependencies.c \
     dependency.c \
     deprecated.c \
+    diagnostics.c \
     dispatch.c \
     dream.c \
     dreams.c \
