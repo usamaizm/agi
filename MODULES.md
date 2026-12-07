@@ -108,7 +108,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `function` | ✓ | ✓ | 98 | — | — | 6 |
 | `functions` | ✓ | ✓ | 96 | — | — | 0 |
 | `goal` | ✓ | ✓ | 210 | — | — | 15 |
-| `goals` | ✓ | ✓ | 209 | ✓ | — | 0 |
+| `goals` | ✓ | ✓ | 211 | ✓ | — | 0 |
 | `gut` | ✓ | ✓ | 143 | — | — | 0 |
 | `header_file` | ✓ | ✓ | 91 | — | — | 1 |
 | `header_files` | ✓ | ✓ | 84 | — | — | 0 |
@@ -137,7 +137,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `invariants` | ✓ | ✓ | 81 | — | — | 0 |
 | `io` | ✓ | ✓ | 114 | — | — | 7 |
 | `ip` | ✓ | ✓ | 106 | — | — | 3 |
-| `ipc` | ✓ | ✓ | 181 | ✓ | ✓ | 0 |
+| `ipc` | ✓ | ✓ | 183 | ✓ | ✓ | 0 |
 | `ipv4` | ✓ | ✓ | 103 | — | — | 0 |
 | `ipv6` | ✓ | ✓ | 103 | — | — | 0 |
 | `jump` | ✓ | ✓ | 91 | — | — | 0 |
@@ -203,7 +203,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `pipeline` | ✓ | ✓ | 132 | — | — | 0 |
 | `pipelines` | ✓ | ✓ | 187 | — | — | 0 |
 | `pipes` | ✓ | ✓ | 152 | — | — | 1 |
-| `ports` | ✓ | ✓ | 210 | ✓ | ✓ | 0 |
+| `ports` | ✓ | ✓ | 212 | ✓ | ✓ | 0 |
 | `programming` | ✓ | ✓ | 289 | — | — | 0 |
 | `propagation` | ✓ | ✓ | 131 | — | — | 0 |
 | `reactor` | ✓ | ✓ | 230 | ✓ | ✓ | 3 |
@@ -249,7 +249,7 @@ in docs/PROJECT_ASSESSMENT.md and the traps in AGENTS.md.
 | `source_file` | ✓ | ✓ | 93 | — | — | 1 |
 | `source_files` | ✓ | ✓ | 84 | — | — | 0 |
 | `spatial` | ✓ | ✓ | 113 | — | — | 2 |
-| `spawn` | ✓ | ✓ | 147 | ✓ | — | 1 |
+| `spawn` | ✓ | ✓ | 149 | ✓ | — | 1 |
 | `speech` | ✓ | ✓ | 87 | — | — | 3 |
 | `spine` | ✓ | ✓ | 169 | — | — | 0 |
 | `stand` | ✓ | ✓ | 84 | — | — | 0 |
