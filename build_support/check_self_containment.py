@@ -13,9 +13,33 @@ ROOT = Path(__file__).resolve().parent.parent
 FUNCTIONS = {
     "network.c": {"network_fetch": "NETWORK_ERR_UNSUPPORTED"},
     "http.c": {"http_request": "HTTP_ERR_UNSUPPORTED"},
+    "https.c": {"https_request": "HTTP_ERR_UNSUPPORTED"},
     "internet.c": {
         "internet_request": "INTERNET_ERR_UNSUPPORTED",
         "internet_download": "INTERNET_ERR_UNSUPPORTED",
+    },
+    "networks.c": {
+        "networks_connect": "NETWORKS_ERR_UNSUPPORTED",
+        "networks_disconnect": "NETWORKS_ERR_UNSUPPORTED",
+        "networks_send": "NETWORKS_ERR_UNSUPPORTED",
+        "networks_scan_all": "NETWORKS_ERR_UNSUPPORTED",
+    },
+    "i2p.c": {
+        "i2p_create_tunnel": "I2P_ERR_UNSUPPORTED",
+        "i2p_add_peer": "I2P_ERR_UNSUPPORTED",
+    },
+    "p2p.c": {
+        "p2p_connect": "P2P_ERR_UNSUPPORTED",
+        "p2p_disconnect": "P2P_ERR_UNSUPPORTED",
+        "p2p_send": "P2P_ERR_UNSUPPORTED",
+    },
+    "ipv4.c": {"ipv4_dhcp_request": "IPV4_ERR_UNSUPPORTED"},
+    "ipv6.c": {"ipv6_generate_link_local": "IPV6_ERR_UNSUPPORTED"},
+    "server.c": {
+        "server_start": "SERVER_ERR_UNSUPPORTED",
+        "server_stop": "SERVER_ERR_UNSUPPORTED",
+        "server_restart": "SERVER_ERR_UNSUPPORTED",
+        "server_get_status": "SERVER_ERR_UNSUPPORTED",
     },
     "socket.c": {
         "socket_create": "SOCKET_ERR_UNSUPPORTED",
@@ -73,9 +97,9 @@ def main():
     except ValueError as error:
         failures.append(str(error))
 
-    for filename in ("network.c", "http.c", "internet.c", "socket.c", "tcp.c"):
+    for filename in ("network.c", "http.c", "internet.c", "socket.c", "tcp.c", "networks.c", "i2p.c", "p2p.c", "server.c", "ip.c"):
         source = (ROOT / filename).read_text(encoding="utf-8")
-        for function in ("network_run", "http_run", "internet_run", "socket_run", "tcp_run"):
+        for function in ("network_run", "http_run", "internet_run", "socket_run", "tcp_run", "networks_run", "i2p_run", "p2p_run", "server_run", "ip_run"):
             if function not in source:
                 continue
             try:
