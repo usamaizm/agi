@@ -118,9 +118,9 @@ auditable. **Open for agents.**
 
 **NS-11 / CU-5 — Broadcast scope.**
 Position: scoped to declared subscribers, not all 286 modules.
-Today only `event_bus` records broadcasts and 284 modules run
-`dummy_handler`; a global fan-out would mostly manufacture
-absorbed no-ops and call it communication. The router table is
+Today only `event_bus` records broadcasts and 284 modules use the
+failure-returning default handler; a global fan-out would mostly
+produce rejected deliveries, not working communication. The router table is
 the natural subscription registry. **Open for agents.**
 
 ## 2. Cognition questions
