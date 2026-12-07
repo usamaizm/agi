@@ -23,48 +23,48 @@ refused and counted (`port_dropped`).
 
 ### Event-driven activation
 
-`kernel_wake_module(name)` posts a zero-payload `MSG_NONE` control
-token to the target mailbox. The reactor consumes the token without
-calling the module's domain-message handler, then activates its
-`run_autonomous` callback. Normal mailbox traffic also activates an
-event-driven module once after its queued messages have been drained.
-Set `KernelModule.flags = KERNEL_MODULE_EVENT_DRIVEN` at registration,
-or use `kernel_set_module_flags`, to opt in. Idle reactor polls do not
-run opted-in callbacks. Modules without the flag retain the legacy
-periodic sweep during migration.
+Every module is event-driven by default. A module's message handler and
+autonomous callback are activated only when its mailbox receives a message
+or an explicit `kernel_wake_module(name)` control token. Idle modules are
+not swept, polled, or periodically invoked. The reactor blocks on the
+shared port fabric until a message, shutdown request, or explicitly
+scheduled timer deadline arrives.
 
-This is asynchronous message submission with event-triggered activation,
-not parallel callback execution: handlers and autonomous callbacks still
-run serially on the reactor thread. The next runtime stage must introduce
-bounded worker execution with per-module serialization, cancellation,
-shutdown/join, and explicit state-ownership rules before claiming
-concurrent cognition.
+The kernel has no tick counter, periodic activation flag, or compatibility
+sweep. Uptime is elapsed monotonic time used only for diagnostics. Timers
+are explicit one-shot or periodic deadline events; the reactor does not
+create a heartbeat timer.
 
+This version removes the old periodic callback behavior. Modules that
+previously relied on being called without receiving events must be changed
+to schedule a meaningful timer, subscribe to the event that makes them
+runnable, or be invoked explicitly by a producer.
+
+The kernel dispatches callbacks serially on the reactor thread in this
+stage. Event-driven activation is implemented; concurrent worker execution
+and per-module state ownership are still required before callbacks execute
+asynchronously in parallel.
 
 ## 2. Adaptive work arbitration
 
-The scheduler exposes an event-submission API (scheduler_submit_work)
-and on-demand selection (scheduler_next_work). Work carries a stable
-ID, target capability/module name, baseline priority, normalized urgency,
-importance and novelty, estimated cost, enqueue time, and optional
-monotonic deadline. Selection considers those signals plus waiting-time
-aging and observed runtime estimates. The default weights are configurable;
-a caller may replace the scoring function without changing queue mechanics.
+The scheduler is a capability-oriented event queue, not a tick/interval
+selector. Producers submit work when an event occurs; execution capacity
+requests the next item with `scheduler_next_work`. Work carries a stable
+ID, target capability, priority, urgency, importance, novelty, estimated
+cost, enqueue time, and optional monotonic deadline. Selection also accounts
+for waiting-time aging and observed runtime estimates.
 
-The queue is bounded (SCHEDULER_MAX_PENDING); submissions to unknown or
-disabled tasks, duplicate IDs, invalid work, and full queues are rejected.
-Pending work can be cancelled. Completion feedback updates per-task
-reliability and runtime moving averages; reliability is telemetry and does
-not silently disable a module. The legacy interval/tick API remains for
-incremental migration.
+Capabilities are explicitly registered and can be enabled, disabled, or
+unregistered. The queue is bounded; unknown/disabled capabilities,
+duplicate IDs, invalid work, and full queues are rejected. Pending work can
+be cancelled. Completion feedback updates per-capability runtime and
+reliability estimates; reliability remains telemetry and does not silently
+disable a capability. Scoring weights and the scoring function are
+replaceable without changing queue mechanics.
 
-The scheduler arbitrates and returns work metadata; it does not execute
-work, create threads, or own module state. Callers must serialize access
-to SchedulerState. Integrating this queue with a bounded worker pool,
-per-module execution serialization, futures, cancellation propagation,
-and lifecycle supervision remains a subsequent runtime step. This API is
-an implemented adaptive policy foundation, not a claim that the whole
-application is concurrently asynchronous.
+There are no tick, interval, or periodic selection APIs. The scheduler
+currently arbitrates and returns work metadata; it is not yet connected to
+a concurrent worker pool. Scheduler state must be externally serialized.
 
 ## 3. Message taxonomy
 
