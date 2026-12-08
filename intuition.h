@@ -2,6 +2,7 @@
 #define INTUITION_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_INTUITION_ITEMS 24
 
@@ -9,7 +10,7 @@ typedef struct {
     char description[96];
     float confidence;
     float alignment;
-    long timestamp;
+    time_t timestamp;
     int source;
 } Intuition;
 
@@ -17,7 +18,7 @@ typedef struct {
     Intuition intuitions[MAX_INTUITION_ITEMS];
     int intuition_count;
     float trust_level;
-    float last_insight_time;
+    time_t last_insight_time;
 } IntuitionState;
 
 void intuition_init(void* state);
