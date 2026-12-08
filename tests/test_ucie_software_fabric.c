@@ -53,6 +53,26 @@ int main(void) {
         assert(interconnect_select_provider(&physical_only, &selected) ==
                AGI_ERR_NOT_FOUND);
     }
+    /* A UCIe-labelled software message adapter is not a substitute for
+     * coherent memory, DMA, or remote-host transport. */
+    {
+        InterconnectRequirements coherent = req;
+        coherent.required_flags |= INTERCONNECT_CAP_COHERENT_MEMORY;
+        assert(interconnect_select_provider(&coherent, &selected) ==
+               AGI_ERR_NOT_FOUND);
+    }
+    {
+        InterconnectRequirements dma = req;
+        dma.required_flags |= INTERCONNECT_CAP_DMA;
+        assert(interconnect_select_provider(&dma, &selected) ==
+               AGI_ERR_NOT_FOUND);
+    }
+    {
+        InterconnectRequirements remote = req;
+        remote.required_flags |= INTERCONNECT_CAP_REMOTE;
+        assert(interconnect_select_provider(&remote, &selected) ==
+               AGI_ERR_NOT_FOUND);
+    }
     assert(interconnect_unregister_provider("agi-ucie-software-fabric") == AGI_OK);
     assert(interconnect_unregister_provider("agi-in-process-bus") == AGI_OK);
     interconnect_reset();
