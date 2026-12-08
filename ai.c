@@ -114,11 +114,11 @@ void ai_observe(AIState* ai, const char* observation) {
     obs_buffer[obs_head].observation[127] = '\0';
     obs_buffer[obs_head].timestamp = time(NULL);
     
-    int len = strlen(observation);
-    for (int i = 0; i < 8 && i < len; i++) {
+    size_t len = strlen(observation);
+    for (size_t i = 0; i < 8 && i < len; i++) {
         obs_buffer[obs_head].encoding[i] = (float)observation[i] / 128.0f;
     }
-    for (int i = len; i < 8; i++) {
+    for (size_t i = len; i < 8; i++) {
         obs_buffer[obs_head].encoding[i] = 0.0f;
     }
     
@@ -381,12 +381,12 @@ void ai_backward(AIState* ai, float* target) {
 void ai_encode_input(AIState* ai, const char* text, float* output) {
     if (!ai || !text || !output) return;
     
-    int len = strlen(text);
+    size_t len = strlen(text);
     for (int i = 0; i < MAX_INPUTS; i++) {
         output[i] = 0.0f;
     }
     
-    for (int i = 0; i < len && i < MAX_INPUTS; i++) {
+    for (size_t i = 0; i < len && i < MAX_INPUTS; i++) {
         output[i] = (float)text[i] / 128.0f;
     }
     
@@ -426,8 +426,8 @@ void ai_train_on_io(AIState* ai, const char* input_text, const char* target_text
     
     ai_encode_input(ai, input_text, input_enc);
     
-    int tlen = strlen(target_text);
-    for (int i = 0; i < MAX_OUTPUTS && i < tlen; i++) {
+    size_t tlen = strlen(target_text);
+    for (size_t i = 0; i < MAX_OUTPUTS && i < tlen; i++) {
         target_enc[i] = (float)target_text[i] / 128.0f;
     }
     
