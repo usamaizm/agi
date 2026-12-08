@@ -51,8 +51,8 @@ int calendar_get_events(CalendarState* cs, CalendarEvent* out, int max, int year
 
 void calendar_tick(CalendarState* cs) {
     if (!cs) return;
-    long now = time(NULL);
-    long elapsed = now - cs->last_update;
+    time_t now = time(NULL);
+    time_t elapsed = now - cs->last_update;
     if (elapsed <= 0) return;
 
     int total_minutes = (int)(elapsed * cs->time_scale);
