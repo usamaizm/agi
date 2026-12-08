@@ -2,6 +2,7 @@
 #define SELF_AWARENESS_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_METACOGNITIVE_STATES 16
 #define MAX_STATE_DESC_LEN 64
@@ -17,7 +18,7 @@ typedef struct {
     char description[MAX_STATE_DESC_LEN];
     MetacognitiveMode mode;
     float clarity;
-    long timestamp;
+    time_t timestamp;
 } MetacognitiveState;
 
 typedef struct {
@@ -26,7 +27,7 @@ typedef struct {
     float self_awareness_level;
     MetacognitiveMode current_mode;
     int can_reflect;
-    long last_self_check;
+    time_t last_self_check;
     float introspection_depth;
 } SelfAwarenessState;
 
