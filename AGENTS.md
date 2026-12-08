@@ -6,7 +6,7 @@ AGI is an experimental C11 research prototype. Source presence, compilation, or 
 
 1. Read the issue/PR and identify the exact behavior and acceptance criteria.
 2. Inspect the target source/header, direct callers, and the narrowest relevant test.
-3. For code changes, consult [the agent guide](docs/AGENT_GUIDE.md). Open only the subsystem document it points to when needed.
+3. For code changes, consult [the agent guide](docs/AGENT_GUIDE.md) and follow the [C engineering standard](docs/CODING_STANDARD.md). For API comments and source documentation, follow [the code documentation standard](docs/CODE_DOCUMENTATION_STANDARD.md). Open only the subsystem document it points to when needed.
 4. Do not preload all root Markdown files, generated inventories, or research/design documents.
 5. Work on a focused topic branch. Add a regression test for behavior changes and report exact commands and outcomes.
 
