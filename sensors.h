@@ -17,7 +17,7 @@
  * lidar_top, gyro) have no source attached: no device exists.
  *
  * Sensor.last_updated is now clock_now_ms() (monotonic ms), not
- * time(NULL) seconds. The field type (long) is unchanged.
+ * time(NULL) seconds. The field type is fixed-width int64_t.
  *
  * Built-in real sensors registered at init: "port_queue_depth"
  * (total queued messages, or one watched port) and "process_rss_kb"
@@ -29,6 +29,7 @@
  */
 
 #include "sensor.h"
+#include <stdint.h>
 #include "module.h"
 #include "error.h"
 
@@ -45,7 +46,7 @@ void sensors_cleanup(void* state);
 
 agi_status sensor_register(const char* name, int type, SensorReadFn read_fn, void* ctx);
 int sensor_id_by_name(const char* name);   /* sensor id, or -1 if unknown */
-agi_status sensor_read(int id, float* value_out, long* timestamp_ms_out, float* precision_out);
+agi_status sensor_read(int id, float* value_out, int64_t* timestamp_ms_out, float* precision_out);
 agi_status sensor_subscribe(int id, int port, float change_threshold);
 agi_status sensor_set_precision(int id, float precision);
 void sensors_watch_port(int port);              /* port for the queue-depth sensor; -1 = total */
