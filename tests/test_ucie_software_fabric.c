@@ -38,7 +38,7 @@ int main(void) {
     assert(selected.transport == INTERCONNECT_TRANSPORT_UCIE);
     assert(strcmp(selected.provider_name, "agi-ucie-software-fabric") == 0);
     assert(interconnect_send_auto(&req, "chiplet-a", "chiplet-b", payload,
-           sizeof(payload), 0x1234u, &selected) == AGI_OK);
+           sizeof(payload), MSG_NOTIFY, 0x1234u, &selected) == AGI_OK);
     assert(calls == 1);
     assert(strcmp(seen_source, "chiplet-a") == 0);
     assert(strcmp(seen_target, "chiplet-b") == 0);
