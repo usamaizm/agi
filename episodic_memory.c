@@ -131,13 +131,13 @@ int episodic_memory_recall_temporal_cluster(EpisodicMemoryState* em, long time_w
     if (em->episode_count == 0) return 0;
 
     int ref = em->episode_count - 1;
-    long ref_time = em->episodes[ref].timestamp;
+    time_t ref_time = em->episodes[ref].timestamp;
     int count = 0;
 
     for (int i = em->episode_count - 1; i >= 0 && count < max_results; i--) {
-        long diff = labs(em->episodes[i].timestamp - ref_time);
-        if (diff <= time_window) {
-            out_ids[count++] = i;
+        double diff = difftime(em->episodes[i].timestamp, ref_time);
+        if (diff >= -(double)time_window && diff <= (double)time_window) {
+            out_ids[count++] = em->episodes[i].id;
         }
     }
 

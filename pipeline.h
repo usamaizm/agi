@@ -2,6 +2,7 @@
 #define PIPELINE_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_PIPELINE_STAGES 8
 #define MAX_PIPELINES 4
@@ -17,7 +18,7 @@ typedef struct {
     Pipeline pipelines[MAX_PIPELINES];
     int pipeline_count;
     int active_pipeline;
-    long last_execution;
+    time_t last_execution;
 } PipelineState;
 
 void pipeline_init(void* state);

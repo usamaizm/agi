@@ -2,13 +2,14 @@
 #define HEART_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_HEART_INTUITIONS 16
 
 typedef struct {
     char intuition[128];
     float clarity;
-    long timestamp;
+    time_t timestamp;
     float felt_meaning; 
 } HeartIntuition;
 
@@ -20,7 +21,7 @@ typedef struct {
     float peace;       
     HeartIntuition intuitions[MAX_HEART_INTUITIONS];
     int intuition_count;
-    long last_beat;
+    time_t last_beat;
 } HeartState;
 
 void heart_init(void* state);

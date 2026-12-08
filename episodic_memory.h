@@ -10,6 +10,7 @@
  */
 
 #include "module.h"
+#include <time.h>
 #include "port.h"
 
 #define EPISODIC_MEMORY_MAX_EPISODES 128
@@ -22,9 +23,9 @@ typedef struct {
     char event[EPISODIC_MEMORY_TEXT_MAX];
     float significance;
     float base_significance;
-    long timestamp;
+    time_t timestamp;
     int recall_count;
-    long last_recalled;
+    time_t last_recalled;
 } EpisodicMemoryEntry;
 
 typedef struct {
@@ -33,7 +34,7 @@ typedef struct {
     int next_id;
     int total_recalls;
     int consolidated_count;
-    long last_consolidation;
+    time_t last_consolidation;
 } EpisodicMemoryState;
 
 void episodic_memory_init(void* state);
@@ -45,6 +46,7 @@ int episodic_memory_record(EpisodicMemoryState* em, const char* source, const ch
 const EpisodicMemoryEntry* episodic_memory_latest(EpisodicMemoryState* em);
 int episodic_memory_count(EpisodicMemoryState* em);
 
+/* Recall APIs return stable public episode IDs, never array positions. */
 int episodic_memory_recall_by_similarity(EpisodicMemoryState* em, const char* query, int* out_ids, int max_results);
 int episodic_memory_recall_temporal_cluster(EpisodicMemoryState* em, long time_window, int* out_ids, int max_results);
 void episodic_memory_consolidate(EpisodicMemoryState* em);

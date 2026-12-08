@@ -113,8 +113,8 @@ void obj_perceive(const char* observation, int x, int y) {
         existing = obj_create(name, "physical");
         if (existing) {
             obj_set_property(existing, 0, 1.0f);  
-            obj_set_property(existing, 1, x);        
-            obj_set_property(existing, 2, y);        
+            obj_set_property(existing, 1, (float)x);        
+            obj_set_property(existing, 2, (float)y);        
             printf("[ObjectLibrary] Created '%s' at (%d,%d)\n", name, x, y);
         }
     }

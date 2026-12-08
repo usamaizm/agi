@@ -11,6 +11,7 @@
  */
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_FACTS 256
 #define MAX_FACT_LEN 128
@@ -23,7 +24,7 @@
 typedef struct {
     char pattern[64];
     int count;
-    long last_match;
+    time_t last_match;
     float importance;
 } Pattern;
 
@@ -59,7 +60,7 @@ typedef struct {
     int association_count;
     KnowledgeAssociation associations[MAX_ASSOCIATIONS];
     float curiosity;
-    long last_learned_time;
+    time_t last_learned_time;
     
     int category_count;
     KnowledgeCategory categories[MAX_CATEGORIES];

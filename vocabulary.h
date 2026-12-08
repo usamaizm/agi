@@ -2,6 +2,7 @@
 #define VOCABULARY_H
 
 #include "module.h"
+#include <time.h>
 
 #define VOCAB_MAX_WORDS 512
 #define VOCAB_MAX_DEFINITIONS 256
@@ -29,7 +30,7 @@ typedef struct {
     WordType type;
     int count;
     float salience;
-    long last_used;
+    time_t last_used;
     char definition[VOCAB_DEF_LEN];
     char examples[4][VOCAB_EXAMPLE_LEN];
     int example_count;
@@ -63,7 +64,7 @@ typedef struct {
     int relation_count;
     VocabRelation relations[VOCAB_MAX_WORDS * 2];
     float total_salience;
-    long last_update;
+    time_t last_update;
 } VocabularyState;
 
 void vocabulary_init(void* state);

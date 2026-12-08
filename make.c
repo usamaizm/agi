@@ -1,13 +1,14 @@
 #include "make.h"
+
 #include <stdio.h>
 #include <string.h>
-#include <time.h>
 
 static MakeState make_state;
 static Module make_mod;
 
 void make_init(void* state) {
     MakeState* m = (MakeState*)state;
+    if (!m) return;
     m->target_count = 0;
     m->current_target[0] = '\0';
     m->verbose = 0;
@@ -15,8 +16,8 @@ void make_init(void* state) {
     printf("[Make] Initialized\n");
 }
 
+/* Build execution is unavailable until a real command adapter is configured. */
 void make_run(void* state) {
-    /* Targets are metadata only until a real recipe executor is connected. */
     (void)state;
 }
 
@@ -26,11 +27,16 @@ void make_cleanup(void* state) {
 }
 
 int make_add_target(MakeState* m, const char* name, const char* recipe, const char* deps) {
-    if (m->target_count >= MAX_MAKE_TARGETS) return -1;
+    if (!m || !name || !recipe || !deps || m->target_count >= MAX_MAKE_TARGETS) {
+        return -1;
+    }
     MakeTarget* t = &m->targets[m->target_count++];
-    strncpy(t->name, name, 31);
-    strncpy(t->recipe, recipe, 127);
-    strncpy(t->dependencies, deps, 63);
+    strncpy(t->name, name, sizeof(t->name) - 1);
+    t->name[sizeof(t->name) - 1] = '\0';
+    strncpy(t->recipe, recipe, sizeof(t->recipe) - 1);
+    t->recipe[sizeof(t->recipe) - 1] = '\0';
+    strncpy(t->dependencies, deps, sizeof(t->dependencies) - 1);
+    t->dependencies[sizeof(t->dependencies) - 1] = '\0';
     t->is_built = 0;
     t->last_build = 0;
     return 0;
@@ -38,12 +44,12 @@ int make_add_target(MakeState* m, const char* name, const char* recipe, const ch
 
 int make_build(MakeState* m, const char* target) {
     if (!m || !target) return -1;
-
-    /* Do not report a target built without executing and checking its recipe. */
+    /* Never mark a target built unless a real build executor reports success. */
     return -1;
 }
 
 void make_clean(MakeState* m) {
+    if (!m) return;
     for (int i = 0; i < m->target_count; i++) {
         m->targets[i].is_built = 0;
     }
@@ -55,6 +61,8 @@ MakeState* make_module_state(void) {
 }
 
 Module* make_module(void) {
-    module_create(&make_mod, "make", &make_state, make_init, make_run, make_cleanup);
+    if (!make_mod.name[0]) {
+        module_create(&make_mod, "make", &make_state, make_init, make_run, make_cleanup);
+    }
     return &make_mod;
 }

@@ -2,6 +2,7 @@
 #define THINK_H
 
 #include "module.h"
+#include <time.h>
 #include <stdbool.h>
 
 #define MAX_THINK_RESULTS 64
@@ -13,7 +14,7 @@ typedef struct {
     char output[THINK_OUTPUT_SIZE];
     float confidence;
     int steps;
-    long timestamp;
+    time_t timestamp;
     bool complete;
 } ThinkResult;
 

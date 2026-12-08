@@ -2,6 +2,7 @@
 #define CONFUSION_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_AMBIGUITIES 8
 
@@ -9,7 +10,7 @@ typedef struct {
     float confusion_level;
     float clarity_threshold;
     int ambiguous_count;
-    long last_clarification;
+    time_t last_clarification;
     int need_input;
 } ConfusionState;
 

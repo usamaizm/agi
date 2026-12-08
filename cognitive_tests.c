@@ -196,8 +196,11 @@ static int test_episodic_recall_by_similarity(void) {
     memset(&em, 0, sizeof(em));
     episodic_memory_init(&em);
 
-    episodic_memory_record(&em, "science", "gravity event test", 0.9f);
+    episodic_memory_record(&em, "obsolete", "old event", 0.01f);
+    int expected_id = episodic_memory_record(
+        &em, "science", "gravity event test", 0.9f);
     episodic_memory_record(&em, "history", "rome fell", 0.7f);
+    episodic_memory_forget(&em, 0.05f);
 
     if (em.episode_count != 2) return 90;
 
@@ -206,9 +209,10 @@ static int test_episodic_recall_by_similarity(void) {
     if (count < 1) return 1;
 
     /* Recall returns stable public IDs, not mutable array positions. */
+    if (ids[0] != expected_id) return 2;
     const EpisodicMemoryEntry* entry = episodic_memory_get(&em, ids[0]);
-    if (!entry) return 2;
-    if (strcmp(entry->event, "gravity event test") != 0) return 3;
+    if (!entry) return 3;
+    if (strcmp(entry->event, "gravity event test") != 0) return 4;
 
     return 0;
 }

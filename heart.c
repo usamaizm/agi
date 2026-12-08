@@ -46,7 +46,7 @@ void heart_run(void* state) {
     IdentityState* id = identity_module_state();
     EmotionState* e = emotion_module_state();
 
-    long now = time(NULL);
+    time_t now = time(NULL);
 
     
     

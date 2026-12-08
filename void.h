@@ -2,6 +2,7 @@
 #define VOID_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_VOID_NODES 32
 #define MAX_VOID_CONNECTIONS 8
@@ -9,7 +10,7 @@
 typedef struct {
     char label[32];
     float activation;
-    long last_fired;
+    time_t last_fired;
 } VoidNode;
 
 typedef struct {

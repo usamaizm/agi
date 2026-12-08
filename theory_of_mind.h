@@ -2,6 +2,7 @@
 #define THEORY_OF_MIND_H
 
 #include "module.h"
+#include <time.h>
 
 #define TOM_MAX_AGENTS 8
 #define TOM_AGENT_NAME_MAX 24
@@ -19,7 +20,7 @@ typedef struct {
     char proposition[TOM_BELIEF_TEXT_MAX];
     ToMBeliefValue value;
     float confidence;
-    long acquired;
+    time_t acquired;
 } ToMBelief;
 
 typedef struct {
@@ -31,7 +32,7 @@ typedef struct {
     int goal_count;
     float rapport;
     int interactions;
-    long last_seen;
+    time_t last_seen;
 } ToMAgent;
 
 typedef struct {

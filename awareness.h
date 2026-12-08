@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include <stdbool.h>
+#include <time.h>
 
 
 typedef struct {
@@ -11,7 +12,7 @@ typedef struct {
     struct {
         int modality;   
         float value;
-        long ts;
+        time_t ts;
     } senses[32];
     int sense_count;
 } AwarenessState;

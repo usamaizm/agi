@@ -2,6 +2,7 @@
 #define MOTOR_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_ACTION_PLANS 16
 #define MAX_PLAN_STEPS 8
@@ -18,7 +19,7 @@ typedef struct {
     int plan_count;
     ActionPlan plans[MAX_ACTION_PLANS];
     int active_plan;
-    long last_update;
+    time_t last_update;
 } MotorState;
 
 /* In-memory action-plan bookkeeping only; no physical actuator is connected. */

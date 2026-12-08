@@ -2,6 +2,7 @@
 #define REPRODUCTION_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_OFFSPRING 4
 
@@ -9,7 +10,7 @@ typedef struct {
     int is_parent;
     int offspring_count;
     float fitness;
-    long last_reproduction;
+    time_t last_reproduction;
     int reproduction_enabled;
 } ReproductionState;
 

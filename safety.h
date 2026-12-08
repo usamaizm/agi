@@ -8,6 +8,7 @@
  */
 
 #include "module.h"
+#include <time.h>
 #include "cognition.h"
 #include <stdbool.h>
 
@@ -20,7 +21,7 @@ typedef struct {
     int max_concepts;
     int max_hypotheses;
     int changes_this_cycle;
-    long last_violation_time;
+    time_t last_violation_time;
     int violations;
     bool allow_self_modification;
     bool allow_network_access;

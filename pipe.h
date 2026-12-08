@@ -2,6 +2,7 @@
 #define PIPE_H
 
 #include "module.h"
+#include <time.h>
 
 #define PIPE_BUFFER_SIZE 64
 #define MAX_PIPE_INSTANCES 8
@@ -19,7 +20,7 @@ typedef struct {
 typedef struct {
     Pipe pipes[MAX_PIPE_INSTANCES];
     int pipe_count;
-    long last_activity;
+    time_t last_activity;
 } PipeManagerState;
 
 void pipe_init(Pipe* p, int source, int dest);

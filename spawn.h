@@ -2,6 +2,7 @@
 #define SPAWN_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_SPAWN_CONFIG 32
 
@@ -9,7 +10,7 @@ typedef struct {
     float energy;
     float maturity;
     int spawn_ready;
-    long last_maturity_check;
+    time_t last_maturity_check;
     int generation_count;
 } SpawnState;
 

@@ -2,6 +2,7 @@
 #define SHELL_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_SHELL_COMMANDS 32
 #define MAX_COMMAND_ARGS 8
@@ -18,7 +19,7 @@ typedef struct {
     char last_command[128];
     int command_history_count;
     char history[10][128];
-    long last_shell_time;
+    time_t last_shell_time;
 } ShellState;
 
 void shell_init(void* state);

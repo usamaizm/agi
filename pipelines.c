@@ -86,7 +86,7 @@ void pipelines_run(void* state) {
     SystemContext* ctx = agi_context();
     if (!p || !ctx) return;
 
-    long now = time(NULL);
+    time_t now = time(NULL);
 
     
     if (now - p->last_rotation > 10) {

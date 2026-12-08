@@ -2,6 +2,7 @@
 #define LEARN_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_LEARNED 64
 #define MAX_TEACHERS 8
@@ -9,14 +10,14 @@
 typedef struct {
     char concept[48];
     float strength;
-    long learned_at;
+    time_t learned_at;
     int times_recalled;
 } LearnedItem;
 
 typedef struct {
     char teacher[32];
     float trust;
-    long last_lesson;
+    time_t last_lesson;
 } Teacher;
 
 typedef struct {
@@ -26,7 +27,7 @@ typedef struct {
     int teacher_count;
     float learning_rate;
     float retention_rate;
-    long last_learn;
+    time_t last_learn;
 } LearnState;
 
 void learn_init(void* state);

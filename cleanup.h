@@ -2,6 +2,7 @@
 #define CLEANUP_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_CLEANUP_TASKS 24
 
@@ -17,7 +18,7 @@ typedef enum {
 typedef struct {
     char path[64];
     long size;
-    long last_cleaned;
+    time_t last_cleaned;
     int auto_clean;
 } CleanupTarget;
 

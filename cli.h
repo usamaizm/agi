@@ -2,6 +2,7 @@
 #define CLI_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_CLI_OPTIONS 24
 
@@ -16,7 +17,7 @@ typedef struct {
     int option_count;
     char current_context[32];
     int verbose_mode;
-    long last_command_time;
+    time_t last_command_time;
 } CLIState;
 
 void cli_init(void* state);

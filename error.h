@@ -1,6 +1,8 @@
 #ifndef ERROR_H
 #define ERROR_H
 
+#include <time.h>
+
 /*
  * error.h — the error module and the shared error-handling convention.
  *
@@ -75,7 +77,7 @@ static inline agi_status agi_report_error(agi_status status, const char* file, i
 typedef struct {
     char message[MAX_ERROR_MSG];
     agi_status code;
-    long timestamp;
+    time_t timestamp;
     bool active;
 } ErrorState;
 

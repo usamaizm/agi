@@ -48,7 +48,7 @@ void emotion_run(void* state) {
     }
 
     
-    long now = time(NULL);
+    time_t now = time(NULL);
     float dt = (now - e->last_update) / 10.0f; 
     if (dt < 0) dt = 0;
     e->last_update = now;

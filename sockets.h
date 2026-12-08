@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "socket.h"
+#include <time.h>
 
 #define SOCKETS_MAX_MANAGED 64
 
@@ -10,7 +11,7 @@ typedef struct {
     SocketState base;
     int managed_count;
     int managed_fds[SOCKETS_MAX_MANAGED];
-    long last_activity;
+    time_t last_activity;
 } SocketsState;
 
 void sockets_init(void* state);

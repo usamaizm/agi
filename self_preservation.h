@@ -2,6 +2,7 @@
 #define SELF_PRESERVATION_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_SAFETY_RULES 32
 #define MAX_SAFETY_RULE_LEN 64
@@ -11,7 +12,7 @@ typedef struct {
     char description[64];
     float severity;
     float proximity;
-    long detected;
+    time_t detected;
     int active;
 } Threat;
 
@@ -29,7 +30,7 @@ typedef struct {
     int threat_count;
     SafetyRule rules[MAX_SAFETY_RULES];
     int rule_count;
-    long last_threat_assessment;
+    time_t last_threat_assessment;
 } SelfPreservationState;
 
 void self_preservation_init(void* state);

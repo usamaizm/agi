@@ -2,6 +2,7 @@
 #define ALERTNESS_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_ALERTNESS_HISTORY 32
 #define ALERTNESS_MIN 0.0f
@@ -12,7 +13,7 @@ typedef struct {
     float sustained_focus;
     float distractibility;
     float vigilance;
-    long timestamp;
+    time_t timestamp;
 } AlertnessSnapshot;
 
 typedef struct {
@@ -21,7 +22,7 @@ typedef struct {
     float current_level;
     float baseline;
     float fatigue;
-    long last_update;
+    time_t last_update;
     int sustained_cycles;
 } AlertnessState;
 

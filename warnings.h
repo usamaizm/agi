@@ -2,6 +2,7 @@
 #define WARNINGS_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_WARNINGS 64
 #define MAX_WARN_MSG_LEN 128
@@ -10,7 +11,7 @@ typedef struct {
     char message[MAX_WARN_MSG_LEN];
     int level;
     char source[32];
-    long timestamp;
+    time_t timestamp;
     int acknowledged;
 } WarningEntry;
 

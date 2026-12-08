@@ -21,6 +21,7 @@
 #include "planning.h"
 #include "meta.h"
 #include "reactor.h"
+#include <inttypes.h>
 #include <stdio.h>
 #include <time.h>
 #include <string.h>
@@ -166,10 +167,13 @@ int init_run(void) {
         init_state.current_phase = step->phase + 1;
     }
 
-    init_state.total_duration_ms = (time(NULL) - init_state.start_time) * 1000;
+    const double elapsed_seconds = difftime(time(NULL), init_state.start_time);
+    init_state.total_duration_ms = elapsed_seconds > 0.0
+                                       ? (uint64_t)(elapsed_seconds * 1000.0)
+                                       : 0;
     init_state.initialized = true;
 
-    printf("[Init] Total time: %ldms\n", init_state.total_duration_ms);
+    printf("[Init] Total time: %" PRIu64 "ms\n", init_state.total_duration_ms);
     printf("[Init] Initialization complete.\n");
 
     return 0;

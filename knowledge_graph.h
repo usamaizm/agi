@@ -37,11 +37,12 @@ void kg_cleanup(void);
 #ifndef KG_CORE_ONLY
 
 #include "module.h"
+#include <time.h>
 
 typedef struct {
     int node_count;
     int edge_count;
-    long last_update;
+    time_t last_update;
 } KnowledgeGraphState;
 
 void knowledge_graph_init(void* state);

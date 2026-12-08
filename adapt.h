@@ -2,6 +2,7 @@
 #define ADAPT_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_ADAPTATIONS 32
 #define MAX_LEARNING_RATE 1.0f
@@ -12,7 +13,7 @@ typedef struct {
     float old_value;
     float new_value;
     float improvement;
-    long timestamp;
+    time_t timestamp;
 } Adaptation;
 
 typedef struct {
@@ -22,7 +23,7 @@ typedef struct {
     float adaptation_rate;
     float success_rate;
     int failed_attempts;
-    long last_adaptation;
+    time_t last_adaptation;
     float convergence_threshold;
 } AdaptState;
 

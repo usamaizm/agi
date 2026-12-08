@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include <stdbool.h>
+#include <time.h>
 
 #define MAX_AGENTS 16
 #define AGENT_NAME_SIZE 32
@@ -13,7 +14,7 @@ typedef struct {
     float energy;
     int generation;
     bool alive;
-    long created;
+    time_t created;
 } Agent;
 
 typedef struct {

@@ -2,6 +2,7 @@
 #define DANGER_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_DANGER_SIGNALS 32
 #define MAX_SIGNAL_LEN 64
@@ -11,7 +12,7 @@ typedef struct {
     char signal[MAX_SIGNAL_LEN];
     int severity;
     float probability;
-    long last_detected;
+    time_t last_detected;
     int times_detected;
 } DangerSignal;
 
@@ -20,7 +21,7 @@ typedef struct {
     int signal_count;
     int current_danger_level;
     float overall_threat;
-    long last_assessment;
+    time_t last_assessment;
 } DangerState;
 
 void danger_init(void* state);

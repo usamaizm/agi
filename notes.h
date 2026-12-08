@@ -2,13 +2,14 @@
 #define NOTES_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_NOTES 64
 #define MAX_NOTE_LENGTH 256
 
 typedef struct {
     char content[MAX_NOTE_LENGTH];
-    long timestamp;
+    time_t timestamp;
     float importance;
     char tags[4][32]; 
     int tag_count;
@@ -18,7 +19,7 @@ typedef struct {
     Note notes[MAX_NOTES];
     int note_count;
     int current_note_index;
-    long last_update;
+    time_t last_update;
     int milestone_logged;
 } NotesState;
 

@@ -2,6 +2,7 @@
 #define TRACK_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_TRACKED_ITEMS 32
 #define MAX_TRACK_LABEL 48
@@ -9,7 +10,7 @@
 typedef struct {
     char label[MAX_TRACK_LABEL];
     int value;
-    long timestamp;
+    time_t timestamp;
     int is_active;
 } TrackedItem;
 
@@ -17,7 +18,7 @@ typedef struct {
     TrackedItem items[MAX_TRACKED_ITEMS];
     int item_count;
     int tracking_id;
-    long last_update;
+    time_t last_update;
 } TrackState;
 
 void track_init(void* state);

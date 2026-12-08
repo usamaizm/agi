@@ -3,12 +3,13 @@
 
 #include "module.h"
 #include "knowledge.h"
+#include <time.h>
 
 #define CONSOLIDATION_INTERVAL 30 
 #define MAX_CONSOLIDATION_EVENTS 64
 
 typedef struct {
-    long last_consolidation;
+    time_t last_consolidation;
     int events_since_last;
     float consolidation_rate;
 } ConsolidationState;

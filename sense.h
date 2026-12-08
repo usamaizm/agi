@@ -10,12 +10,13 @@
  */
 
 #include "module.h"
+#include <time.h>
 #include <stdbool.h>
 #include <time.h>
 
 typedef struct {
     float value;
-    long timestamp;
+    time_t timestamp;
 } SenseState;
 
 void sense_init(void* state);

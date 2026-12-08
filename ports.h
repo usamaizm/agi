@@ -2,6 +2,7 @@
 #define PORTS_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_MANAGED_PORTS 32
 
@@ -11,13 +12,13 @@ typedef struct {
     int message_count;
     int max_messages;
     int active;
-    long created;
+    time_t created;
 } ManagedPort;
 
 typedef struct {
     ManagedPort ports[MAX_MANAGED_PORTS];
     int port_count;
-    long last_activity;
+    time_t last_activity;
 } PortsState;
 
 void ports_init(void* state);

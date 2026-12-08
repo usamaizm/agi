@@ -1,5 +1,6 @@
 #include "scan.h"
 #include <string.h>
+#include <inttypes.h>
 #include <stdio.h>
 #include <time.h>
 
@@ -18,10 +19,10 @@ void scan_init(void* state) {
 
 void scan_run(void* state) {
     ScanState* ss = (ScanState*)state;
-    long now = time(NULL);
+    time_t now = time(NULL);
     int rate = ss->total_scans > 0
         ? (ss->successful_scans * 100) / ss->total_scans : 0;
-    printf("[scan] %d scans (%d%% success), %d targets, last=%ld\n",
+    printf("[scan] %d scans (%d%% success), %d targets, last=%" PRIdMAX "\n",
            ss->total_scans, rate, ss->result_count,
            now - ss->last_scan_time);
 }

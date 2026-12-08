@@ -38,7 +38,7 @@ void walk_cleanup(void* state) {
 
 void walk_set_direction(WalkState* w, float dir) {
     if (!w) return;
-    w->direction = fmod(dir, 360.0f);
+    w->direction = fmodf(dir, 360.0f);
     if (w->direction < 0.0f) w->direction += 360.0f;
     w->is_walking = 1;
 }

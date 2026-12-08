@@ -2,6 +2,7 @@
 #define EMOTION_H
 
 #include "module.h"
+#include <time.h>
 
 #define EMOTION_CURIOSITY 0
 #define EMOTION_REWARD 1
@@ -13,7 +14,7 @@ typedef struct {
     float dimensions[5]; 
     float homeostasis_target[5];
     float drive[5];
-    long last_update;
+    time_t last_update;
 } EmotionState;
 
 void emotion_init(void* state);

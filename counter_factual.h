@@ -2,6 +2,7 @@
 #define COUNTER_FACTUAL_H
 
 #include "module.h"
+#include <time.h>
 
 #define COUNTER_FACTUAL_MAX_SCENARIOS 16
 #define COUNTER_FACTUAL_TEXT_MAX 64
@@ -12,7 +13,7 @@ typedef struct {
     char imagined[COUNTER_FACTUAL_TEXT_MAX];
     float confidence;
     float utility;
-    long generated;
+    time_t generated;
     int times_used;
 } CounterFactual;
 
@@ -23,7 +24,7 @@ typedef struct {
     int useful_count;
     float imagination_depth;
     float learning_rate;
-    long last_generated;
+    time_t last_generated;
 } CounterFactualState;
 
 void counter_factual_init(void* state);

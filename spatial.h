@@ -3,13 +3,14 @@
 
 #include "module.h"
 #include <stdbool.h>
+#include <time.h>
 
 typedef struct {
     int x;
     int y;
     int type;
     float confidence;
-    long timestamp;
+    time_t timestamp;
 } Landmark;
 
 typedef struct {

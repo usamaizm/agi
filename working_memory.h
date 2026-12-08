@@ -13,6 +13,7 @@
  */
 
 #include "module.h"
+#include <time.h>
 #include "port.h"
 
 #define WM_MAX_CHUNKS 9
@@ -31,7 +32,7 @@ typedef struct {
     char name[WM_CHUNK_NAME_MAX];
     float activation;
     float decay_rate;
-    long last_accessed;
+    time_t last_accessed;
     int access_count;
     WMRehearsalType rehearsal;
     char sub_chunks[3][WM_CHUNK_NAME_MAX];
@@ -52,7 +53,7 @@ typedef struct {
     char episodic_buffer[WM_EP_BUF_SIZE][64];
     int ep_buf_count;
 
-    long last_rehearsal;
+    time_t last_rehearsal;
     int total_chunks_processed;
     float avg_activation;
     float decay_global;
