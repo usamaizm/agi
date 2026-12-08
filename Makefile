@@ -9,7 +9,7 @@ SOURCES := $(AGI_SOURCES)
 OBJECT_DIR := build/obj
 OBJECTS := $(patsubst %.c,$(OBJECT_DIR)/%.o,$(SOURCES))
 DEPFILES := $(OBJECTS:.o=.d)
-TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_drive tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_integer tests/test_episodic_recall tests/test_bus_fabric tests/test_attention tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_harness tests/test_values tests/test_simulation_guards tests/test_interconnect tests/test_ucie_simulator tests/test_ucie_software_fabric
+TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_drive tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_integer tests/test_episodic_recall tests/test_bus_fabric tests/test_attention tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_harness tests/test_values tests/test_simulation_guards tests/test_interconnect tests/test_ucie_simulator tests/test_ucie_software_fabric tests/test_shared_memory
 TEST_SMOKE_BIN := tests/test_smoke
 
 .PHONY: all test clean check-source-manifest check-self-containment
@@ -98,8 +98,12 @@ tests/test_interconnect: tests/test_interconnect.c interconnect.c interconnect.h
 tests/test_ucie_simulator: tests/test_ucie_simulator.c tests/ucie_simulator.c tests/ucie_simulator.h interconnect.c interconnect.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests tests/test_ucie_simulator.c tests/ucie_simulator.c interconnect.c -o $@ $(LDLIBS)
 
-tests/test_ucie_software_fabric: tests/test_ucie_software_fabric.c interconnect.c interconnect_bus.c interconnect.h bus.h port.h error.h
+tests/test_ucie_software_fabric: tests/test_ucie_software_fabric.c interconnect.c interconnect_bus.c local_bus.h local_bus.c interconnect.h bus.h port.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_ucie_software_fabric.c interconnect.c interconnect_bus.c -o $@ $(LDLIBS)
+
+
+tests/test_shared_memory: tests/test_shared_memory.c shared_memory.c shared_memory.h error.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_shared_memory.c shared_memory.c -o $@ $(LDLIBS)
 
 tests/test_values: tests/test_values.c values.c values.h module.c module.h context.c context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_values.c values.c module.c context.c -o $@ $(LDLIBS)
@@ -137,8 +141,8 @@ tests/test_integer: tests/test_integer.c integer.c integer.h module.c module.h c
 tests/test_episodic_recall: tests/test_episodic_recall.c episodic_memory.c episodic_memory.h module.c module.h context.c context.h port.c port.h clock.c clock.h checked_alloc.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_episodic_recall.c episodic_memory.c module.c context.c port.c clock.c -o $@ $(LDLIBS)
 
-tests/test_bus_fabric: tests/test_bus_fabric.c bus.c interconnect.c interconnect_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c bus.h fabric.h kernel.h scheduler.h reactor.h timer.h clock.h module.h context.h port.h router.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_bus_fabric.c bus.c interconnect.c interconnect_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c -o $@ $(LDLIBS)
+tests/test_bus_fabric: tests/test_bus_fabric.c bus.c interconnect.c interconnect_bus.c local_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c bus.h fabric.h kernel.h scheduler.h reactor.h timer.h clock.h module.h context.h port.h router.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_bus_fabric.c bus.c interconnect.c interconnect_bus.c local_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c -o $@ $(LDLIBS)
 
 tests/test_reasoning: tests/test_reasoning.c reasoning.c reasoning.h module.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_reasoning.c reasoning.c -o $@ $(LDLIBS)
