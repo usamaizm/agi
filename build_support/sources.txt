@@ -1,5 +1,7 @@
 accumulators.c
+action_gateway.c
 adapt.c
+adapter_registry.c
 agent.c
 agents.c
 agi.c
@@ -72,9 +74,9 @@ dispatch.c
 dream.c
 dreams.c
 drive.c
+durable_journal.c
 ecc.c
 emotion.c
-emotions.c
 encrypt.c
 enum.c
 episodic_memory.c
@@ -97,7 +99,6 @@ format.c
 function.c
 functions.c
 goal.c
-goals.c
 gut.c
 harness.c
 header_file.c
@@ -143,6 +144,7 @@ language.c
 learn.c
 learning.c
 learning_bridge.c
+learning_evaluator.c
 link.c
 links.c
 localization.c
@@ -250,7 +252,6 @@ self_preservation.c
 semantic.c
 semantic_memory.c
 semantic_web.c
-state_manager.c
 semantics.c
 send.c
 sense.c
@@ -272,6 +273,7 @@ spawn.c
 speech.c
 spine.c
 stand.c
+state_manager.c
 stream.c
 struct.c
 structs.c
@@ -329,8 +331,4 @@ x_macro.c
 x_macros.c
 x_y.c
 x_y_z.c
-action_gateway.c
-adapter_registry.c
-durable_journal.c
-learning_evaluator.c
 x_y_z_t.c
