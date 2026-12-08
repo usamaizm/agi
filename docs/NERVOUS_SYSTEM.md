@@ -1,15 +1,17 @@
 # The nervous system: a neuron-firing communication layer for AGI
 
-> **Status (2026-12-07): partially implemented.** This is a design record
-> with a historical baseline from the pre-rename tree (`microkernel.c`,
-> 280 modules). Since that baseline, the default runtime uses the event-driven
-> reactor, the router is consulted on sends, and the central harness connects
-> sensors → working_memory → event_bus → episodic_memory. Three of 286
-> registered modules have real message handlers; 283 still use the default
-> rejecting handler. Threshold-gated dispatch, reflex queue, and STDP
-> enablement remain design work. `docs/PROTOCOLS.md` is the ground truth for
-> current message flow; open questions §9 are worked through in
-> `docs/CONCEPTS.md`.
+> **Status (2026-12-06): partially implemented.** This document is the
+> design record, grounded in the pre-rename tree (`microkernel.c`,
+> 280 modules — read `kernel.c`, 286 modules today). Implemented by
+> the 2026-12-06 emergent run: the event-driven reactor loop as default (§6.4
+> step 4's loop flip; the running reactor has no periodic heartbeat), the first real senders and
+> receivers (sensors → working_memory, event-bus bridge), the router
+> consulted on every send (§4.6 migration semantics: delivered +
+> counted), and the message taxonomy (`docs/PROTOCOLS.md` is the
+> ground truth for what flows). Not yet: threshold-gated dispatch
+> replacing the `run_autonomous` sweep, reflex queue, STDP enablement,
+> and 284 modules still on `dummy_handler`. Open questions §9 are
+> worked through in `docs/CONCEPTS.md`.
 
 
 **Status:** Design proposal for open discussion. Not implemented.
@@ -18,6 +20,15 @@ cites the file (and line, where verified at this commit) it was read from.
 **Tracks:** GitHub issues #12 (real message flow), #13 (event-driven runtime),
 #22 (vision). Companion reading: `ARCHITECTURE.md`, `SELF_IMPROVEMENT.md`,
 `docs/ERROR_HANDLING.md`, the 2026-12-05 module review and system analysis.
+
+
+
+> **Implementation update (2026-12-08):** the `-i`, `-a`, and `think.c`
+> paths now use the same module-owned `Cognition` state, and the observation
+> lifecycle no longer re-perceives a stored input during `cognition_cycle()`.
+> The old three-instance statements in the original design discussion are
+> historical. Interactive `-i` and default reactor dispatch are still
+> separate execution paths; this update does not claim they have been unified.
 
 ## Why this document exists
 
@@ -490,7 +501,7 @@ In migration order (each is a small, independently verifiable change):
 | `inference.c` / `semantic_web.c` | Inferred-link strength propagation (§3.3) replacing flat `0.5f`. |
 | `cognition.c` | Cycle outputs become messages; self-stimulus via heartbeat replaces stale `last_observation` re-perception (`cognition.c:356`). |
 | `main.c` | Interactive stdin becomes a sensory adapter feeding the loop; `-i` and default modes share one dispatch path. |
-| `agi.c` | `-a` mode: fold into the unified loop or keep as a thin adapter (open question; three Cognition instances must be reconciled — system analysis §1.1). |
+| `agi.c` | `-a` remains a separate UI entry path but uses the canonical module-owned `Cognition` singleton; unifying its dispatch path with the default reactor remains open. |
 | `init.c` | New init step after module registration: load/declare routing table, verify every declared channel's endpoints exist (fail loudly, per `docs/ERROR_HANDLING.md`). |
 | `tests/` | New `test_nervous.c` (§7); smoke test gains a stimulus→response assertion. |
 | `docs/` | This document lands as `docs/NERVOUS_SYSTEM.md`; `SYSTEM_MAP.md` (issue #15) gains the signal-flow section. |

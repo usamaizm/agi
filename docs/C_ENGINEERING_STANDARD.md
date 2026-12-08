@@ -1,0 +1,139 @@
+# C engineering standard
+
+This is the repository-wide standard for maintained C11 code. It complements
+[error handling](ERROR_HANDLING.md), [module contracts](MODULE_CONTRACT.md),
+and the [code documentation standard](CODE_DOCUMENTATION_STANDARD.md). It
+describes engineering requirements; it does not upgrade an experimental module
+to supported status.
+
+## 1. Boundaries and ownership
+
+- Give each module one explicit responsibility and one authoritative owner for
+  its mutable state. Do not add a second store, registry, cache, or lifecycle
+  path when an existing owner can provide the required contract.
+- Keep public interfaces in the module header and implementation details
+  private. Do not expose internal structs or mutable globals without a
+  documented need.
+- Prefer explicit dependencies passed through function arguments or module
+  initialization over hidden lookups into unrelated global singletons.
+- Avoid circular dependencies. Shared primitives belong in a lower-level
+  component with a narrow API, not in a high-level module.
+- Before creating a module, search for an existing implementation and record
+  why extending it would be wrong. Similar names are not proof of duplication;
+  distinct responsibilities must be documented.
+- Keep experimental and optional integrations behind explicit boundaries.
+  Registration or compilation alone is not evidence that a capability works.
+
+## 2. Public API contracts
+
+- Use C11 and include the owning header first in each implementation file.
+- Give public functions one clear contract: accepted inputs, output ownership,
+  side effects, failure behavior, units, and thread/lifetime constraints.
+- Use `agi_status` for new fallible APIs in the supported core, following
+  [ERROR_HANDLING.md](ERROR_HANDLING.md). Do not mix sentinel values and status
+  codes without documenting the distinction.
+- Validate pointers, lengths, capacities, enum values, and arithmetic before
+  use. Reject invalid input explicitly; never convert an error into success.
+- Keep functions focused and bounded. Extract helpers when they clarify a
+  stable responsibility, not merely to reduce line count.
+- Avoid public API changes without updating callers, tests, and the canonical
+  subsystem documentation in the same change.
+
+## 3. Memory and resource safety
+
+- Every allocation must have a clear owner and a matching release path.
+  Document ownership transfer and borrowed-pointer lifetimes.
+- Check allocation and I/O results. Use the repository's checked allocation
+  helpers where their contract applies; do not silently continue after failure.
+- Use size-aware operations and explicit termination for bounded strings.
+  Avoid unchecked copies, unbounded formatting, and assumptions that input is
+  already terminated.
+- Check integer overflow before computing allocation sizes, offsets, counters,
+  or serialized lengths.
+- Initialize state deterministically. Do not read uninitialized fields or rely
+  on zeroed memory unless zero is a documented valid initial state.
+- File updates that must survive interruption should use the established
+  temporary-file, flush, close, and atomic-replacement pattern. Document
+  format versioning and corruption behavior.
+
+## 4. Errors, diagnostics, and observability
+
+- Return explicit failure for unsupported operations. A placeholder must not
+  fabricate activity, measurements, reward, delivery, or successful results.
+- Report an error once at the boundary that can act on it; lower-level helpers
+  should return status rather than printing or mutating unrelated diagnostics.
+- Distinguish measured values, estimates, configured values, and unavailable
+  values. Never relabel a synthetic value as a measurement.
+- Keep diagnostics observational: reading status must not change application
+  behavior or manufacture a successful outcome.
+- Do not use random values as substitutes for sensors, model output, or
+  evaluation evidence.
+
+## 5. State, lifecycle, and concurrency
+
+- Define initialization, repeated initialization, shutdown, and cleanup
+  semantics. Initialization and wiring should be idempotent where the public
+  contract requires it.
+- Make ownership of global state explicit. Do not create parallel instances
+  that are assumed to represent one shared cognitive or application state.
+- Document thread-safety and synchronization at the API boundary. Protect
+  shared mutable state consistently and define lock ordering where locks
+  interact.
+- Avoid holding locks while invoking arbitrary callbacks or performing
+  potentially blocking I/O unless the contract explicitly requires it.
+- Use monotonic time for deadlines and elapsed durations. State units in names
+  or comments and check overflow when converting units.
+
+## 6. Tests and verification
+
+- Put maintained automated tests under `tests/`; do not link a test harness
+  into the application merely because it has a `.c` extension.
+- Test public behavior, failure paths, boundaries, repeated calls, and resource
+  cleanup. Prefer deterministic tests with explicit fixtures over timing or
+  randomness.
+- Add regression tests for every fixed defect. Tests should fail against the
+  old behavior and pass against the corrected behavior.
+- Use focused tests for module contracts and integration tests for actual
+  connected runtime paths. A compile-only check is not behavioral coverage.
+- Run the focused test, `make`, `make test`, manifest checks, and relevant
+  sanitizers for changes that affect them. Report commands and results exactly.
+- Do not increase test scope by duplicating assertions already owned by a
+  lower-level test unless the new test verifies a distinct integration contract.
+
+## 7. Dependencies and build
+
+- Keep the default build offline and self-contained. Optional network or model
+  integrations must not become required build dependencies.
+- Add each maintained application source to the canonical
+  `build_support/sources.txt`; regenerate derived source lists rather than
+  editing them by hand.
+- Keep test-only sources out of the application source list.
+- Prefer incremental compilation with compiler-generated header dependencies.
+  Do not add broad dependencies that force unrelated modules to rebuild.
+- Do not hand-edit generated registry chains, module inventories, or other
+  generated artifacts. Change their inputs and run their generators.
+- Keep POSIX and Windows source membership consistent through the canonical
+  manifest, and update build documentation when commands or targets change.
+
+## 8. Formatting and naming
+
+- Follow the repository `.editorconfig` and `.clang-format` for new and
+  materially changed C code.
+- Use descriptive snake_case names. Avoid introducing singular/plural module
+  pairs or near-synonyms without an explicit distinction in responsibility.
+- Use project constants for capacities and units; avoid unexplained numeric
+  literals in public contracts.
+- Keep include guards unique and stable. Include only what the declaration or
+  implementation needs.
+
+## Review checklist
+
+- [ ] One authoritative owner exists for each mutable state and behavior.
+- [ ] The change reuses existing code where responsibilities match.
+- [ ] Public contracts, errors, ownership, and lifecycle are explicit.
+- [ ] Bounds, overflow, allocation, and cleanup paths are checked.
+- [ ] Unsupported paths fail honestly and diagnostics remain truthful.
+- [ ] Focused regression and integration tests cover the changed behavior.
+- [ ] Test-only and generated files are handled by their owning workflows.
+- [ ] The relevant canonical documentation is updated without copying it.
+- [ ] Verification commands and limitations are reported accurately.

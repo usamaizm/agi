@@ -16,13 +16,14 @@ From the repository root:
 make
 ~~~
 
-The default target runs python3 build_support/check_source_manifest.py, which validates source manifests and generated artifacts including the complete module maturity inventory, and python3 build_support/check_self_containment.py, which guards known unsupported integrations against regressing to fabricated success or simulated activity. The build then compiles the listed C sources into the agi executable in one compiler invocation; the Makefile does not define per-source object-file or incremental compilation rules.
+The default target runs `build_support/check_source_manifest.py`, which validates the canonical source list and generated artifacts (registry chains, module index, module maturity inventory, and derived Makefile source list), plus `build_support/check_self_containment.py`, which guards known unsupported integrations against regressing to fabricated success or simulated activity. The default POSIX compiler flags include `-Werror`: warnings in application or test code fail the build. The build compiles each C translation unit into `build/obj/` and links those objects into `agi`. Compiler-generated `.d` files track included headers, so changing one source or one of its included headers rebuilds only affected objects. The first build compiles all listed sources; later builds reuse unchanged objects.
 
 Useful commands:
 
 ~~~sh
 make test
 make check-self-containment
+python3 build_support/check_markdown_links.py
 ./agi -i
 ./agi
 ./agi -a
@@ -32,32 +33,28 @@ make clean
 - ./agi -i starts the interactive REPL.
 - ./agi starts the event-driven reactor mode.
 - ./agi -a starts the separate AGI-mode interaction path. Do not assume it shares all state or persistence behavior with the interactive mode; consult [Persistence](PERSISTENCE.md) and [System map](../SYSTEM_MAP.md).
-- make clean removes the executable, declared test binaries, and the state files listed in the Makefile. It is not a general-purpose backup or data migration command.
+- make clean removes the POSIX and Windows executables, declared test binaries, the object/dependency directory, and the state files listed in the Makefile. It is not a general-purpose backup or data migration command.
 
 ## Test suite
 
-make test builds and runs the test programs listed in TEST_BINS, followed by the scripted smoke test. The current named test programs are:
+`make test` builds and runs the C test binaries in the Makefile's
+`TEST_BINS` variable, followed by `TEST_SMOKE_BIN`. **The Makefile is the
+canonical test-target inventory; this guide intentionally does not copy the
+full list.** Test sources live under `tests/`. Add a test binary to
+`TEST_BINS` and its build rule in the same change; add its purpose and
+coverage boundary to the test source or the relevant subsystem guide.
 
-- test_knowledge_graph
-- test_runtime
-- test_kernel
-- test_memory
-- test_model_provider
-- test_ltm_truncated
-- test_clock_timer
-- test_neuron_synapse
-- test_calibration
-- test_accumulators
-- test_codegen
-- test_reactor
-- test_router
-- test_metacognition
-- test_sensors
-- test_message_path
-- test_checked_alloc
-- test_scheduler
-- test_unavailable_integrations (explicit unsupported results for unimplemented network, server, camera, microphone, and actuator adapters)
-- test_smoke (scripted interactive session)
+The suite covers the knowledge graph, runtime ports, kernel, memory, model
+provider, persistence parsing, timers, neuron/synapse primitives, calibration,
+accumulators, code generation, reactor, router, metacognition, sensors,
+message delivery, checked allocation, drive-state lifecycle, scheduler, unavailable integrations,
+diagnostics, research modules, runtime services, evidence decisions,
+resilience primitives, attention, reasoning, safety, state management,
+cognition persistence, bus/fabric, harness integration, and the interactive
+smoke path. A passing binary proves only its own assertions; most application
+modules are not directly linked into a dedicated behavioral test.
+
+The application build uses a canonical source list (`build_support/sources.txt`); `build_support/sources.mk` is generated from it. The obsolete unreferenced `test_main.c` registry harness is not part of the application build; maintained tests live under `tests/` and are invoked by `make test`.
 
 A passing test establishes only the assertions in that test. Most source files are not directly linked into a dedicated test binary, so a successful full build must not be described as behavioral test coverage for every module. When changing a component without a focused test, add one or provide a reproducible manual/scripted verification and state its limits.
 
@@ -69,22 +66,27 @@ From a Visual Studio Developer Command Prompt:
 build.bat
 ~~~
 
-The current Windows CI job validates the source manifests and builds with MSVC. It does not run the POSIX make test suite under Windows.
+The Windows build runs the source/generated-file validator, then uses MSVC object files in `build/obj/`. Source-only changes recompile the affected translation units; any root `.h` or `.inc` change conservatively rebuilds all application objects; unchanged builds skip compilation and linking. Removed sources are pruned from the object set. The planner is regression-tested on POSIX CI, while the Windows job exercises the actual compiler and linker. Windows CI does not run the POSIX `make test` suite.
 
 ## Continuous integration
 
-The workflow in .github/workflows/ci.yml currently defines four jobs:
+The workflow in `.github/workflows/ci.yml` currently defines seven jobs. Its Ubuntu build job also validates all repository-local Markdown link targets and runs POSIX builds with warnings treated as errors (`-Werror`):
 
-1. **build-and-test (Ubuntu):** JSON syntax-checks the module-manifest and experiment-record schemas, runs make, exercises interactive teaching, reasoning, statistics, provider reporting, save/restart recall, then runs make test and make clean.
-2. **sanitizers (Ubuntu):** runs make test with AddressSanitizer and UndefinedBehaviorSanitizer compiler/linker flags.
-3. **windows-msvc (Windows):** validates the shared source manifests and runs build.bat.
-4. **offline-core (Ubuntu):** performs a clean build and full default test suite inside a network-disabled Linux network namespace. This is the CI evidence for the offline build/test requirement; it does not claim that every experimental module is behaviorally complete.
+1. **build-and-test (Ubuntu):** validates JSON schemas and representative records, tests the MSVC incremental-build planner, builds the application, exercises interactive behavior and persistence, runs `make test`, and cleans generated files.
+2. **sanitizers (Ubuntu):** runs the component suite with AddressSanitizer and UndefinedBehaviorSanitizer.
+3. **windows-msvc (Windows):** runs `build.bat`, including source/generated-file validation and the actual incremental MSVC compile/link path.
+4. **offline-core (Ubuntu):** performs a clean build and full default test suite inside a network-disabled Linux network namespace.
+5. **focused-message-path (Ubuntu):** builds, runs, and sanitizes the working-memory/episodic message-path integration test.
+6. **evaluation-runner (Ubuntu):** tests the deterministic evaluation runner and its schemas.
+7. **focused-bus-fabric (Ubuntu):** builds, runs, and sanitizes the bus/fabric integration test.
+
+These jobs establish only their listed checks; they do not prove that every experimental module is behaviorally complete.
 
 A green workflow means these jobs passed for that revision. It does not prove that all registered modules work, that optional model integrations are configured, or that research-level capabilities have been achieved.
 
 ## Source and generated-file maintenance
 
-When adding, removing, or renaming a root-level .c file, update both build_support/sources.txt and build_support/sources.mk. Follow [AGENTS.md](../AGENTS.md) for module registration and generated registry/index steps. Do not hand-edit generated registry chains, module names, or the module maturity inventory. Regenerate the maturity inventory with `python3 build_support/gen_module_maturity.py` when changing `x_macros.h` or the maturity manifest. Run the same validator used by the build:
+When adding, removing, or renaming a root-level `.c` file, update the canonical `build_support/sources.txt` list and regenerate the derived Makefile include with `python3 build_support/gen_sources_mk.py`. Do not edit `build_support/sources.mk` by hand. Follow [AGENTS.md](../AGENTS.md) for module registration and generated registry/index steps. Do not hand-edit generated registry chains, module names, or the module maturity inventory. Regenerate the maturity inventory with `python3 build_support/gen_module_maturity.py` when changing `x_macros.h` or the maturity manifest. Run the same validator used by the build:
 
 ~~~sh
 python3 build_support/check_source_manifest.py

@@ -8,12 +8,14 @@
  * Sessions (run in order, in one process):
  *   1. Startup sanity: immediate EOF must print the banner, enter
  *      interactive mode, shut down cleanly, and exit 0.
- *   2. teach/know/stats/relations/save/quit: teaching a fact must be
+ *   2. feedback-once: one explicit positive feedback token must increase
+ *      appreciation by exactly one step, not two.
+ *   3. teach/know/stats/relations/save/quit: teaching a fact must be
  *      echoed and must increment the known-fact count (11 built-in
  *      defaults -> 12 after one teach, from a pristine state). Note that
  *      `know` prints only the first five facts, so the taught text itself
  *      is not visible there; the count change is the storage evidence.
- *   3. load/episodic/wm/quit in a fresh process, reading the state that
+ *   4. load/episodic/wm/quit in a fresh process, reading the state that
  *      session 2 saved.
  *
  * State files are removed before sessions 1 and 2 and after session 3 so
@@ -135,6 +137,15 @@ int main(void) {
     failures += run_session("startup-eof", "", startup_expected,
                             sizeof(startup_expected) /
                                 sizeof(startup_expected[0]));
+
+    static const char *const feedback_expected[] = {
+        "[AGI] I am learning.",
+        "Goodbye!",
+    };
+    failures += run_session("feedback-applied-once",
+                            "feedback: good\\nquit\\n", feedback_expected,
+                            sizeof(feedback_expected) /
+                                sizeof(feedback_expected[0]));
 
     /* Session 1 leaves a knowledge.dat behind (defaults persisted at
      * fact_count % 10 == 0); clean again so session 2 starts from the

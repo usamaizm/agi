@@ -1,93 +1,79 @@
-# Agent guide: work with the smallest useful context
+# Agent guide: minimum context, maximum signal
 
-This is the detailed entry point for coding agents. The root `AGENTS.md` is intentionally short; follow links here only when the task needs them. Do not preload the whole documentation set.
+Use this as a routing index, not a reading list. Read only the section and files needed for the task. The root [AGENTS.md](../AGENTS.md) contains the binding policy.
 
-## 1. First five minutes
+## 1. Start small
 
-1. Read this guide and the issue/PR you are working on.
-2. Check the branch, open PRs, and current CI. Chat summaries are not repository state.
-3. Identify the exact source files and their direct headers/callers. Use targeted search; do not read `SYSTEM_MAP.md`, `MODULES.md`, or broad design documents by default.
-4. Write down the behavior being changed, its owner, and the smallest test that can prove it.
-5. Make a focused change on a topic branch. Do not modify unrelated cleanup while fixing a task.
+1. Read the issue/PR and inspect the current branch, default branch, relevant open work, and latest CI.
+2. Identify the exact symbol, file, caller, and test involved. Search first; do not dump whole directories or generated inventories.
+3. Read the implementation, its header, direct callers, and focused test. Expand outward only when a dependency or contract requires it.
+4. State the behavior to change and the smallest test that can prove it.
+5. Make one focused change on a topic branch.
 
-## 2. Reality before design
+Do not automatically read the full README, SYSTEM_MAP, MODULES, ROADMAP, project assessments, research notes, or long design documents. They are indexes or background, not mandatory context. Prefer relevant headings, symbol searches, and narrow file ranges.
 
-AGI is an experimental C11 research prototype, not a completed AGI system. A module's name, registration, or presence in the build is not proof that it works. Distinguish:
-- **implemented**: code path exists;
-- **tested**: a named test exercises the behavior;
-- **supported**: contract, tests, platform/build coverage, and limitations are documented;
-- **proposed**: design or roadmap only.
+## 2. Context budget
 
-When uncertain, inspect the implementation and tests. The implementation and executable tests outrank aspirational documentation.
+- Orientation: this guide plus the task/PR. No architecture tour.
+- Implementation: target source/header, direct callers, and relevant tests.
+- Contract: add one canonical subsystem/policy document only when the changed behavior depends on it.
+- Deep research: load design papers, research synthesis, or historical assessments only when the task is explicitly about that design question.
 
-## 3. Architecture in one screen
+Avoid copying the same architecture, status tables, or caveats into multiple files. Link to one canonical source. Do not carry long summaries forward between tasks; record only decisions and exact paths needed for handoff.
 
-```text
-main/init
-   |
-module registry + lifecycle
-   |
-kernel / reactor ---- router (policy / route decisions)
-   |                         |
-bus (messaging facade) ---- fabric (logical connections)
-   |
-port (bounded in-process message queues)
+## 3. Reality before design
 
-event_bus = typed event log + pub/sub bridge (not the transport queue)
-knowledge_graph = bounded graph API
-memory stores = separate components with explicit persistence paths
-```
+AGI is an experimental C11 research prototype. A module's name, registration, or presence in the build is not proof that it works. Use these distinctions:
 
-Communication roles:
-- `fabric.c/.h`: declares logical source → destination → message-type links.
-- `router.c/.h`: evaluates route rules and signal priority; does not transport.
-- `bus.c/.h`: system messaging facade; delegates delivery, owns no second queue.
-- `kernel.c/.h`: runtime send/dispatch and lifecycle coordination.
-- `port.c/.h`: bounded in-process transport.
-- `event_bus.c/.h`: typed event recording and subscriptions.
+- Implemented: a code path exists.
+- Tested: a named test exercises the behavior.
+- Supported: its contract, tests, platform/build coverage, and limitations are documented.
+- Proposed: design or roadmap only.
 
-For actual current message behavior and migration limits, read [PROTOCOLS.md](PROTOCOLS.md). For the intended nervous-system design, read [NERVOUS_SYSTEM.md](NERVOUS_SYSTEM.md); do not treat design as shipped behavior.
+Implementation and executable tests outrank aspirational documentation. When they disagree, verify the code and tests, then update the canonical document.
 
-## 4. Task-to-file index
+## 4. File routing
 
-| Task | Start here | Read next only if needed |
+| Task | Read first | Expand only if needed |
 |---|---|---|
-| Startup, lifecycle, module registration | `init.c`, `main.c`, `module_registry.c`, `module.c` | `x_macros.h`, `module_registry.h`, [module contract](MODULE_CONTRACT.md) |
-| Messaging / events | `bus.c`, `fabric.c`, `router.c`, `kernel.c`, `port.c` | [protocols](PROTOCOLS.md), matching test |
-| Knowledge graph | `knowledge_graph.c/.h` | `tests/test_knowledge_graph.c`, [evaluation](../EVALUATION.md) |
-| Memory / persistence | relevant `*_memory.c/.h`, `main.c` | [persistence map](PERSISTENCE.md), matching test |
-| Language / model provider | `language.c/.h`, `model_provider.c/.h` | [architecture](../ARCHITECTURE.md) |
-| Build / source registration | `Makefile`, `build_support/` | `build_support/check_source_manifest.py` |
-| New module | module source/header + registry/build files | checklist in root [AGENTS.md](../AGENTS.md) |
-| Research / architecture proposal | [research program](RESEARCH_PROGRAM.md) | [proposal template](PROPOSAL_TEMPLATE.md) |
+| Build, compiler, CI | [BUILD_AND_TESTING.md](BUILD_AND_TESTING.md), Makefile, relevant workflow | build_support script and failing job log |
+| Runtime, lifecycle, message flow | [PROTOCOLS.md](PROTOCOLS.md), target source/header, focused test | [SYSTEM_MAP.md](../SYSTEM_MAP.md), kernel/reactor/port callers |
+| Persistence | [PERSISTENCE.md](PERSISTENCE.md), store implementation, persistence test | serialization helpers and callers |
+| Module registration | [MODULE_CONTRACT.md](MODULE_CONTRACT.md), target module, registry generator | x_macros.h, manifests, generated registry |
+| Module capability/status | [MODULE_MATURITY.md](../MODULE_MATURITY.md), target implementation and tests | [EVALUATION.md](../EVALUATION.md), maturity generator |
+| Error handling | [ERROR_HANDLING.md](ERROR_HANDLING.md), target API and callers | error tests and related contracts |
+| Security / external integrations | [SELF_CONTAINMENT.md](SELF_CONTAINMENT.md), target adapter, tests | threat-specific policy and audit |
+| Cognition research/design | [COGNITION_UPGRADE.md](COGNITION_UPGRADE.md) only for the relevant section | linked research sources only when required |
+| Documentation-only change | target document and its inbound links | index pages only if navigation changes |
 
-## 5. Build and test
+Generated MODULES.md and SYSTEM_MAP.md are navigation aids, not implementation truth. Avoid loading the complete generated module list for a single-module task.
 
-- Build: `make`
-- Full registered tests: `make test`
-- Source-manifest validation: `make check-source-manifest`
-- Windows compile: `build.bat` from a Visual Studio Developer Command Prompt.
+## 5. Repository-specific traps
 
-Use the narrowest relevant test while iterating, then run the broadest feasible checks before opening the PR. Inspect the Makefile for the exact test target and link dependencies. If the task touches code not exercised by a test, add a focused regression test or explicitly state the untested path. Report commands and actual outcomes; never imply an unrun test passed.
+- Module registration is generated and spans source manifests, X-macros, registry declarations, and generated chains. Follow MODULE_CONTRACT.md; do not guess the steps or hand-edit generated chains.
+- The default message handler rejects unhandled messages. A successful send is not proof that a receiver processed the message. See PROTOCOLS.md.
+- Singleton accessors and similarly named singular/plural modules may refer to different state or roles. Search callers before assuming ownership.
+- A registered or compiled module may still be experimental, optional, or a placeholder. Check the maturity inventory and behavior tests.
+- Persistence differs by execution mode and store. Verify PERSISTENCE.md before changing save/load behavior.
 
-New root-level `.c` files must be included in both `build_support/sources.txt` and `build_support/sources.mk`. Module registration may also require generated registry artifacts; use the generator scripts rather than editing generated files manually. Run the manifest check after changing build/registry metadata.
+These are pointers, not a substitute for inspecting the current branch. Remove or revise a trap when the underlying implementation changes.
 
-## 6. Context discipline
+## 6. Verification and handoff
 
-- Do not read every root Markdown file. Most are independent vision, research, governance, or roadmap documents.
-- Do not copy large file contents into handoff notes. Record paths, symbols, decisions, and test commands.
-- Prefer symbol search and narrow line ranges over whole-file reads.
-- Treat generated `MODULES.md` and `SYSTEM_MAP.md` as navigation aids, not authoritative implementation descriptions.
-- Avoid repeating architecture in multiple docs. Update the canonical document for the affected contract and link to it elsewhere.
-- Keep PRs narrow. Separate refactors, migrations, and behavior changes so reviewers can reason about each independently.
+Run the narrowest relevant test first. Then run repository checks appropriate to the change:
 
-## 7. Handoff format
+- POSIX build and full suite: make && make test
+- Windows build: build.bat
+- Generated-file/source-manifest checks: included in the Makefile targets.
 
-Every agent handoff / PR description should state:
-1. **Goal** — one sentence.
-2. **Changed paths** — files and why.
-3. **Behavior** — what changed and what did not.
-4. **Verification** — exact commands and pass/fail/unavailable results.
-5. **Risks / follow-up** — known gaps, dependent PRs, and next owner/action.
+If a command cannot run, state why and provide the exact command for a maintainer to run. Do not treat an open/mergeable PR as merged or released.
 
-Do not treat a PR being open or mergeable as equivalent to being merged or released.
+Every PR or agent handoff should state:
+
+1. Goal — one sentence.
+2. Changed paths — each file and reason.
+3. Behavior — what changed and what did not.
+4. Verification — exact commands and pass/fail/unavailable outcomes.
+5. Risks / follow-up — known gaps and next action.
+
+Keep the handoff concise. Link to canonical docs instead of pasting their contents.

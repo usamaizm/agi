@@ -1,28 +1,13 @@
 # Cognition upgrade design — a thinking system for agi
 
-> **Implementation update (2026-12-07):** The C0.2 observation lifecycle and
-> C0.3 shared-instance changes are now implemented: `-i`, `-a`, and
-> `think.c` use the canonical cognition singleton, and a cycle consumes a
-> pending observation rather than re-perceiving stale text. Cognition
-> snapshots are included in the application state manager. This change also
-> fixes the C0.1 episodic-recall contract so similarity recall returns stable
-> episode IDs rather than array positions. The detailed baseline in §1 is a
-> historical diagnosis from 2026-12-05, not a description of the current tree.
-> The broader target architecture and its remaining work are still proposals.
-
-> **Status (2026-12-06): partially implemented in the cognitive-core-foundations branch.**
-> Grounded in the pre-rename tree (read `kernel.c` for
-> `microkernel.c`). The substrate it composes with now exists
-> (reactor loop, first message paths — see `docs/PROTOCOLS.md`), and
-> its supporting modules are real and tested (`calibration`,
-> `metacognition`, `accumulators`, `neuron`/`synapse`), but no
-> cognition code has been rebuilt yet; draft PR #33 (observation
-> lifecycle) is the pending first step. Open questions §5 are
-> worked through in `docs/CONCEPTS.md`; sequencing is Lane B in
-> `docs/PROJECT_ASSESSMENT.md`.
+> **Implementation snapshot (2026-12-08):** the observation lifecycle and shared
+> `Cognition` singleton described below are implemented in the current source.
+> The broader architecture remains a research design, not an implemented
+> system. This document separates current behavior (§1) from target design and
+> remaining work (§§2–4). Check the source and focused tests when updating it.
 
 
-**Status:** architectural blueprint, drafted 2026-12-05 at the maintainer's direction. A first implementation slice now makes attention selection deterministic, ranks memory retrieval, and requires explicit recorded inferences before reasoning promotes conclusions. The broader architecture below remains a target design, not an implemented system. Base: `origin/main` @ `f335dcf`. Every current-code claim cites the file it was verified in; every research claim cites a source URL.
+**Status:** architectural blueprint, drafted 2026-12-05 and updated with implementation evidence through 2026-12-08. The current-code section is a snapshot, not a guarantee that every described mechanism is supported. A first implementation slice makes attention selection deterministic, ranks memory retrieval, and requires explicit recorded inferences before reasoning promotes conclusions. The broader architecture remains a target design. Every current-code claim should be checked against source and tests; every research claim should cite a source.
 
 **Vision constraints (maintainer, 2026-12-05):** a cellular, evolving, self-improving system; values: based on truth, neutral, empathetic, sympathetic, responsive, active — "a good being." The repo's own boundary rule applies throughout (`AGENTS.md`): do not call behavior learning, autonomy, or self-improvement without measurable evidence. This design therefore ships its measurement harness *with* the mechanisms, not after them.
 
@@ -32,22 +17,40 @@
 
 ## 1. Current cognition: what actually happens today
 
-### 1.1 Three brains, one name
+### 1.1 One Cognition state and one parallel legacy model
 
-There are **three separate `Cognition` instances**, plus a fourth cognition-like struct:
+There is **one `Cognition` allocation**: `static Cognition cognition_state` in
+`cognition.c`, exposed through `cognition_module_state()`.
 
-1. **The singleton** — `static Cognition cognition_state` (`cognition.c:19`), exposed via `cognition_module_state()`. Used by the default microkernel loop (`cognition_run` → `cognition_cycle`, `cognition.c:346-348`) and by interactive `-i` mode (`main.c:385-386`). This is the one `stats` displays.
-2. **The `-a` mode brain** — stack-local `Cognition cog` (`agi.c:54`), a second independent REPL with its own command set and signal handlers that ignores the microkernel it just initialized (system analysis §1.1).
-3. **The `think.c` brain** — a third instance at `think.c:14` (system analysis §1.1; module review line 369).
-4. **`AGICore`** (`core.h`, `static AGICore core` in `main.c:37`) — beliefs/drives/goals, a parallel mini-cognition used by the `beliefs`/`drives` commands, sharing nothing with the other three.
+- Interactive `-i` mode (`main.c`) obtains this singleton.
+- The separate `-a` entry path (`agi.c`) obtains the same singleton; it is a
+  distinct user-interface path, not a second cognition state.
+- `think.c` stores a pointer returned by `cognition_module_state()` during
+  `think_init`; it does not allocate another `Cognition` object.
+- `cognition_run` also receives the module-owned state through the registry.
 
-All three `Cognition` instances write into the same satellite singletons (working memory, episodic memory, memory, counterfactual, attention, theory of mind), so they corrupt each other's context while keeping separate concept/relation stores. **Cognition itself is never persisted** — `save` covers 5 of 11 stores (`main.c` save handler; system analysis §1.3).
+`AGICore` (`core.h`, static state in `main.c`) remains a separate legacy
+belief/drive/goal model used by its own commands. It is not a second
+`Cognition` instance, but it is still a parallel representation that should
+be reconciled or retired in a separately tested change.
 
-### 1.2 The cycle: perception of a stale string, forever
+**Cognition persistence remains incomplete:** the application save path does
+not yet persist the full `Cognition` state. Consult `docs/PERSISTENCE.md` for
+the current store-by-store behavior.
 
-`cognition_cycle` (`cognition.c:348ff`) runs a fixed 9-stage pipeline every call: perceive → learn → update working memory → record episodic → drive curiosity → (every 2nd cycle) reason + counterfactuals → goal → plan → act, with per-stage `clock()` profiling. Verified gaps:
+### 1.2 Observation lifecycle and cognition cycle
 
-- **Stale re-perception.** `cognition_cycle` perceives `c->last_observation` — the same string, every cycle, forever (`cognition.c:356`). In interactive mode every chat line is **perceived twice**: `main.c:385-386` calls `cognition_perceive`, then `cognition_cycle` perceives it again internally.
+`cognition_perceive()` stores the latest observation, increments the perception
+counter, sets `observation_pending`, and updates the perception-side modules
+(`cognition.c`). `cognition_cycle()` consumes that pending flag, then runs the
+learning, working-memory, episodic, curiosity, reasoning, goal, planning, and
+action stages. It does **not** call `cognition_perceive()` again. The module
+run callback starts a cycle only when an observation is pending.
+
+The `-i`, `-a`, and `think.c` entry paths each explicitly perceive an input and
+then run a cycle against the shared singleton. This removes the old
+same-observation double-perception defect; it does not mean that the broader
+cognitive pipeline is complete. Remaining gaps include:
 - **Perception is two sscanf patterns.** `cognition_perceive` (`cognition.c:187ff`) recognizes exactly "X causes Y" and "X is Y" (single tokens each). Everything else is tokenized for attention novelty and otherwise ignored. Concepts cap at 128, relations at 96 (`cognition.h:13-14`), with silent drops when full.
 - **Learning is unconditional +0.05.** `cognition_learn` strengthens any relation observed >2 times and any hypothesis with more support than contradiction — but nothing ever increments `contradicting`, and hypotheses are never tested (the `tested` field is set 0 and never read). Confidence only ever rises. **There is no mechanism by which the system can be wrong.**
 - **Reasoning is transitive closure over "causal" strings** (`cognition_reason`), capped at 3 inferences, plus a random "If H then \<last observation\>" hypothesis generator and a 15%-chance episodic replay that adds recalled text as a concept. `prediction_accuracy` (`cognition_act`) is scored by checking whether the *current* observation string contains the predicted effect word — a self-referential score, not a prediction test.
@@ -242,13 +245,9 @@ Sequencing constraints: the nervous-system migration runs **handlers/senders →
 - Exit: `recall <query>` returns the episodes whose text matches, verified by a new `tests/test_episodic_recall.c` (record 3 episodes, recall by substring, assert IDs/text).
 - Tests: new unit test wired into `make test`; smoke test unchanged and green.
 
-**PR C0.2 — Kill double-perception.** `main.c:385-386` perceives, then `cognition_cycle` perceives again. Remove the internal re-perception: `cognition_cycle` takes the percept as input (or perceives only when given fresh input).
-- Exit: one `teach:`-style line increments relation `observed` by exactly 1 per line (assert in test).
-- Tests: extend smoke test with a relation-count assertion; `make test` green, 0 warnings.
+**Completed: PR C0.2 — remove double-perception.** `cognition_cycle()` now consumes the pending-observation flag instead of perceiving the stored string again. Keep a regression test proving one input contributes one perception/observation.
 
-**PR C0.3 — One Cognition.** Retire instance #3 (`think.c:14`) and make `-a` mode (`agi.c:54`) use `cognition_module_state()` instead of a stack-local. `AGICore` stays for now (folded in Phase 3).
-- Exit: exactly one `Cognition` allocation in the tree (grep-verifiable); `-i` and `-a` observe the same concept counts in a scripted run.
-- Tests: smoke test green in both modes (add `-a` scripted session); 0 warnings.
+**Completed: PR C0.3 — one Cognition state.** `agi.c` and `think.c` now obtain the state through `cognition_module_state()`; the only `Cognition` allocation is the module-owned singleton in `cognition.c`. `AGICore` remains a separate legacy model and is not included in this unification.
 
 ### Phase 1 — kg substrate (with the kg-wiring issue)
 

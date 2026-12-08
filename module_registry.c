@@ -232,8 +232,6 @@
 #include "scanning.h"
 
 
-#include "event.h"
-#include "event_log.h"
 #include "event_bus.h"
 #include "evaluator.h"
 #include "scheduler.h"
@@ -252,8 +250,6 @@
 #include "pipe.h"
 #include "pipeline.h"
 #include "pipelines.h"
-#include "message.h"
-#include "messages.h"
 #include "messaging.h"
 #include "messenger.h"
 
@@ -383,7 +379,6 @@ extern Module* x_macros_module(void);
 
 #include "api.h"
 #include "config.h"
-#include "events.h"
 #include "tests.h"
 #include "registry.h"
 #include "capabilities.h"
