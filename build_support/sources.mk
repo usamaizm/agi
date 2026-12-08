@@ -78,8 +78,6 @@ AGI_SOURCES := \
     encrypt.c \
     enum.c \
     episodic_memory.c \
-    error.c \
-    errors.c \
     ethics.c \
     evaluator.c \
     event_bus.c \
@@ -139,7 +137,6 @@ AGI_SOURCES := \
     knowledge.c \
     knowledge_graph.c \
     language.c \
-    learn.c \
     learning.c \
     learning_bridge.c \
     learning_evaluator.c \
@@ -164,8 +161,6 @@ AGI_SOURCES := \
     meta.c \
     metacognition.c \
     metaprogramming.c \
-    metric.c \
-    metrics.c \
     model_provider.c \
     module.c \
     module_manifest.c \
@@ -277,9 +272,7 @@ AGI_SOURCES := \
     symbol.c \
     symbols.c \
     synapse.c \
-    task.c \
     task_executor.c \
-    tasks.c \
     tcp.c \
     telemetry.c \
     tensor.c \
