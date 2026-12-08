@@ -42,16 +42,16 @@ int token_usage(TokenState* ts) {
     return ts ? ts->usage_count : 0;
 }
 
-static TokenState state = {0};
+static TokenState token_state = {0};
 
 TokenState* token_module_state(void) {
-    return &state;
+    return &token_state;
 }
 
 Module* token_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "token", &state,
+        module_create(&m, "token", &token_state,
                       token_init, token_run, token_cleanup);
     }
     return &m;
