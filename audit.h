@@ -2,6 +2,7 @@
 #define AUDIT_H
 
 #include "module.h"
+#include <time.h>
 
 #define AUDIT_MAX_RECORDS 128
 #define AUDIT_TEXT_MAX 128
@@ -11,7 +12,7 @@ typedef struct {
     char source[32];
     char action[AUDIT_TEXT_MAX];
     char result[AUDIT_TEXT_MAX];
-    long timestamp;
+    time_t timestamp;
 } AuditRecord;
 
 typedef struct {
