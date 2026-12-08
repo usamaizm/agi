@@ -1,8 +1,3 @@
-/*
- * Values module: a small pair-of-integers storage example with named views.
- * The views share storage; this module does not provide synchronization.
- */
-
 #include "values.h"
 #include <stdio.h>
 
@@ -17,12 +12,10 @@ void values_init(void* state) {
 void values_run(void* state) {
     ValuesState* as = (ValuesState*)state;
     if (!as) return;
-
     values_set_ab(as, 10, 20);
     printf("[values] a,b: a=%d b=%d (raw[0]=%d raw[1]=%d)\n",
            as->value.ab.a, as->value.ab.b,
            as->value.raw[0], as->value.raw[1]);
-
     values_set_xy(as, 99, 88);
     printf("[values] x,y: x=%d y=%d (same memory as a,b)\n",
            as->value.xy.x, as->value.xy.y);
@@ -30,9 +23,7 @@ void values_run(void* state) {
            as->value.ab.a, as->value.ab.b);
 }
 
-void values_cleanup(void* state) {
-    (void)state;
-}
+void values_cleanup(void* state) { (void)state; }
 
 int values_set_ab(ValuesState* as, int a, int b) {
     if (!as) return -1;
@@ -56,16 +47,11 @@ int values_get_raw(ValuesState* as, int index) {
 }
 
 static ValuesState state = {0};
-
-ValuesState* values_module_state(void) {
-    return &state;
-}
+ValuesState* values_module_state(void) { return &state; }
 
 Module* values_module(void) {
     static Module m = {0};
-    if (!m.name[0]) {
-        module_create(&m, "values", &state,
-                      values_init, values_run, values_cleanup);
-    }
+    if (!m.name[0])
+        module_create(&m, "values", &state, values_init, values_run, values_cleanup);
     return &m;
 }
