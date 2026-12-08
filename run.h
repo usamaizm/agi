@@ -27,6 +27,7 @@ void run_run(void* state);
 void run_cleanup(void* state);
 
 int run_schedule(RunState* r, const char* task_name, int module_id, int priority);
+/* Returns -1 until a real task executor is configured. */
 int run_execute(RunState* r, int task_id);
 int run_cancel(RunState* r, int task_id);
 
