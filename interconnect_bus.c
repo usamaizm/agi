@@ -16,6 +16,18 @@ static agi_status local_bus_send(void *context, const char *source,
     return AGI_OK;
 }
 
+agi_status interconnect_register_ucie_software_provider(void) {
+    InterconnectCapabilities caps = {
+        INTERCONNECT_CAP_MESSAGES | INTERCONNECT_CAP_ORDERED |
+        INTERCONNECT_CAP_SOFTWARE,
+        1u, 0u, MAX_MESSAGE_SIZE, 0u
+    };
+    agi_status status = interconnect_register_provider(
+        "agi-ucie-software-fabric", INTERCONNECT_TRANSPORT_UCIE, -50,
+        caps, local_bus_send, NULL);
+    return status == AGI_ERR_STATE ? AGI_OK : status;
+}
+
 agi_status interconnect_register_local_bus_provider(void) {
     InterconnectCapabilities caps = {
         INTERCONNECT_CAP_MESSAGES | INTERCONNECT_CAP_ORDERED |
