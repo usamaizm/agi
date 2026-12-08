@@ -20,6 +20,9 @@ int main(void) {
     fabric_init(fabric_state());
     bus_stats_reset();
     interconnect_reset();
+    /* Match application startup: provider registration happens before sends. */
+    assert(interconnect_register_ucie_software_provider() == AGI_OK);
+    assert(interconnect_register_local_bus_provider() == AGI_OK);
 
     FabricState* fabric = fabric_state();
     assert(fabric_connect(fabric, "fabric_sender", "fabric_receiver",
