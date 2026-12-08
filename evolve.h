@@ -2,6 +2,7 @@
 #define EVOLVE_H
 
 #include "module.h"
+#include <time.h>
 #include <stdbool.h>
 
 #define MAX_GENERATIONS 64
@@ -13,7 +14,7 @@ typedef struct {
     float fitness;
     float genes[GENE_COUNT];
     int age;
-    long birth_time;
+    time_t birth_time;
     float curiosity;
     float learning_rate;
     float memory_decay;
@@ -33,7 +34,7 @@ typedef struct {
     int stagnant_generations;
     bool self_evolve_enabled;
     int evolve_interval;
-    long last_evolution;
+    time_t last_evolution;
 } EvolveState;
 
 void evolve_init(void* state);
