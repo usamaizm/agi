@@ -89,6 +89,14 @@ and `ts_ns` now exists to measure send→deliver latency if that
 changes. **Decided by evidence; revisit trigger: measured
 latency or load, not speculation.**
 
+**Implementation status (2026-12-08):** this discussion records the earlier
+architecture problem, not current runtime behavior. The interactive `-i`,
+`-a`, and `think.c` paths now share the module-owned `Cognition` singleton,
+and the cognition cycle no longer re-perceives a stored observation. The
+separate `AGICore` beliefs/drives model remains. See
+[COGNITION_UPGRADE.md](COGNITION_UPGRADE.md) §1 for the current implementation
+snapshot. The original rationale below is retained as decision history.
+
 **NS-8 — Interactive unification; three Cognition instances.**
 The reactor loop flip already landed (Stage 5); three
 Cognition instances (singleton, `agi.c` stack-local, `think.c`)
