@@ -55,6 +55,22 @@ Portability does not promise that all hardware features exist on every machine. 
 
 The existing `bus.c` / `fabric.c` / `port.c` path remains intact and remains the current production local-message implementation. Startup explicitly registers `agi-in-process-bus` as a low-priority software provider through `interconnect_bus.c`; it is available to `interconnect_send_auto` when the caller permits software fallback. Existing module messaging is not silently rerouted and remains unchanged. This bridge adapts to `bus_send_typed` without changing modules.
 
+## UCIe software lifecycle simulator
+
+The test-only `tests/ucie_simulator.c` models the provider lifecycle without claiming
+physical UCIe behavior. Its explicit states are RESET, INITIALIZED, TRAINING,
+ACTIVE, and FAILED. Registration is rejected until the simulated link is ACTIVE;
+send attempts fail while the simulated link is FAILED; recovery returns the
+simulator to INITIALIZED and requires training again. The test verifies provider
+selection, payload accounting, correlation IDs, failed-link behavior, and
+lifecycle transitions under the same provider registry used by the runtime.
+
+This simulator is a deterministic contract test, not a PHY model: it does not
+implement electrical training, sideband management, adapter/retimer behavior,
+protocol-layer negotiation, flit encoding, CRC/replay, lane repair, power
+management, or interoperability. It must never be registered as a production
+hardware provider.
+
 ## Standards and compliance boundary
 
 A provider label is not evidence of standards compliance. Real providers must be implemented against actual controller/PHY hardware, firmware, OS drivers, and the relevant specification revision. This branch does not implement UCIe PHY training, PCIe enumeration/DMA/IOMMU, CXL coherency or memory pooling, Ethernet MAC/PHY, RDMA/RoCE, or hardware compliance tests. No fake hardware provider is shipped.
