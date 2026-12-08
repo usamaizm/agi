@@ -4,15 +4,6 @@
 #include <stdio.h>
 #include <string.h>
 
-typedef struct { unsigned calls; agi_status result; } Fallback;
-static agi_status fallback_send(void *context, const char *source,
-                                const char *target, const void *payload,
-                                size_t size, uint64_t correlation_id) {
-    Fallback *fallback = (Fallback *)context;
-    (void)source; (void)target; (void)payload; (void)size; (void)correlation_id;
-    ++fallback->calls;
-    return fallback->result;
-}
 static agi_status unavailable_send(void *context, const char *source,
                                    const char *target, const void *payload,
                                    size_t size, uint64_t correlation_id) {
@@ -23,7 +14,6 @@ static agi_status unavailable_send(void *context, const char *source,
 
 int main(void) {
     UcieSimulator sim;
-    Fallback fallback = {0, AGI_OK};
     InterconnectCapabilities caps = {
         INTERCONNECT_CAP_MESSAGES | INTERCONNECT_CAP_ORDERED,
         1u, 1u, 128u, 0u
@@ -58,7 +48,7 @@ int main(void) {
 
     assert(ucie_simulator_fail(&sim) == AGI_OK);
     assert(interconnect_send_auto(&req, "die0", "die1", payload,
-           sizeof(payload), 78, &selected) == AGI_ERR_NOT_FOUND);
+           sizeof(payload), 78, &selected) == AGI_ERR_STATE);
     assert(ucie_simulator_recover(&sim) == AGI_OK);
     assert(ucie_simulator_train(&sim) == AGI_OK);
     assert(ucie_simulator_shutdown(&sim) == AGI_OK);
