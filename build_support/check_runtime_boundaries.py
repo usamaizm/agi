@@ -9,6 +9,10 @@ ARCHIVED = {
     "emotions": {"token": "EMOTIONS", "active": "emotion"},
     "agent": {"token": "AGENT", "active": None},
     "agents": {"token": "AGENTS", "active": None},
+    "dream": {"token": "DREAM", "active": None},
+    "dreams": {"token": "DREAMS", "active": None},
+    "sleep": {"token": "SLEEP", "active": None},
+    "sleeping": {"token": "SLEEPING", "active": None},
 }
 
 
