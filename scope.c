@@ -44,16 +44,16 @@ int scope_get_count(ScopeState* ss) {
     return ss ? ss->cleanup_count : 0;
 }
 
-static ScopeState state = {0};
+static ScopeState scope_state = {0};
 
 ScopeState* scope_module_state(void) {
-    return &state;
+    return &scope_state;
 }
 
 Module* scope_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "scope", &state, scope_init, scope_run, scope_cleanup);
+        module_create(&m, "scope", &scope_state, scope_init, scope_run, scope_cleanup);
     }
     return &m;
 }
