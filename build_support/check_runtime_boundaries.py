@@ -9,16 +9,8 @@ import re
 
 ROOT = Path(__file__).resolve().parent.parent
 ARCHIVED = {
-    "goals": {
-        "token": "GOALS",
-        "type": "GoalsState",
-        "active": "goal",
-    },
-    "emotions": {
-        "token": "EMOTIONS",
-        "type": "EmotionsState",
-        "active": "emotion",
-    },
+    "goals": {"token": "GOALS", "active": "goal"},
+    "emotions": {"token": "EMOTIONS", "active": "emotion"},
 }
 
 
@@ -40,20 +32,20 @@ def check():
                 errors.append(f"{root_path.name} must remain outside the application root")
             if not archived_path.is_file():
                 errors.append(f"missing preserved research source: {archived_path.relative_to(ROOT)}")
-        if re.search(r"MODULE_ENTRY\\(\\s*" + token + r"\\s*,", registry):
+        if re.search(r"MODULE_ENTRY\(\s*" + token + r"\s*,", registry):
             errors.append(f"{name} must not be registered in x_macros.h")
-        if re.search(r"^\\s*#define\\s+PORT_" + token + r"\\b", ports, re.MULTILINE):
+        if re.search(r"^\s*#define\s+PORT_" + token + r"\b", ports, re.MULTILINE):
             errors.append(f"{name} must not have an active module port")
         if re.search(r'"' + re.escape(name) + r'"', chains):
             errors.append(f"{name} must not appear in generated runtime dispatch")
         if f"{name}.c" in manifest:
             errors.append(f"{name}.c must not be compiled into the application")
         active_token = policy["active"].upper()
-        if not re.search(r"MODULE_ENTRY\\(\\s*" + active_token + r"\\s*,", registry):
+        if not re.search(r"MODULE_ENTRY\(\s*" + active_token + r"\s*,", registry):
             errors.append(f"expected active counterpart {policy['active']} is not registered")
 
     retired_identifiers = re.compile(
-        r"\\b(?:goals_[A-Za-z0-9_]*|emotions_[A-Za-z0-9_]*|GoalsState|EmotionsState)\\b"
+        r"\b(?:goals_[A-Za-z0-9_]*|emotions_[A-Za-z0-9_]*|GoalsState|EmotionsState)\b"
     )
     for path in root_sources:
         source = path.read_text(encoding="utf-8", errors="replace")
