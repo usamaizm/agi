@@ -26,7 +26,7 @@ void time_module_cleanup(void* state) {
     }
 }
 
-long time_module_get_time(TimeState* t) {
+time_t time_module_get_time(TimeState* t) {
     return t ? t->current_time : 0;
 }
 
