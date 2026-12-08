@@ -81,7 +81,7 @@ tests/test_message_path: tests/test_message_path.c kernel.c scheduler.c reactor.
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_message_path.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c -o $@ $(LDLIBS)
 
 tests/test_harness: tests/test_harness.c harness.c harness.h bus.c interconnect.c interconnect_bus.c local_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_harness.c harness.c bus.c interconnect.c interconnect_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c -o $@ $(LDLIBS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_harness.c harness.c bus.c interconnect.c interconnect_bus.c local_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c -o $@ $(LDLIBS)
 
 tests/test_checked_alloc: tests/test_checked_alloc.c checked_alloc.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_checked_alloc.c -o $@
