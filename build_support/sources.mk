@@ -72,8 +72,6 @@ AGI_SOURCES := \
     deprecated.c \
     diagnostics.c \
     dispatch.c \
-    dream.c \
-    dreams.c \
     drive.c \
     durable_journal.c \
     ecc.c \
@@ -260,8 +258,6 @@ AGI_SOURCES := \
     server.c \
     shell.c \
     short_term_memory.c \
-    sleep.c \
-    sleeping.c \
     snapshot.c \
     snapshots.c \
     socket.c \
