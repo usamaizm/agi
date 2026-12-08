@@ -2,6 +2,7 @@
 #define ERRORS_H
 
 #include "module.h"
+#include <time.h>
 #include <stdbool.h>
 
 #define MAX_ERROR_LOG 64
@@ -10,7 +11,7 @@
 typedef struct {
     char message[ERR_MSG_SIZE];
     int code;
-    long timestamp;
+    time_t timestamp;
 } ErrorEntry;
 
 typedef struct {
