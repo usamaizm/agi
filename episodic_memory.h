@@ -10,6 +10,7 @@
  */
 
 #include "module.h"
+#include <time.h>
 #include "port.h"
 
 #define EPISODIC_MEMORY_MAX_EPISODES 128
@@ -22,9 +23,9 @@ typedef struct {
     char event[EPISODIC_MEMORY_TEXT_MAX];
     float significance;
     float base_significance;
-    long timestamp;
+    time_t timestamp;
     int recall_count;
-    long last_recalled;
+    time_t last_recalled;
 } EpisodicMemoryEntry;
 
 typedef struct {
@@ -33,7 +34,7 @@ typedef struct {
     int next_id;
     int total_recalls;
     int consolidated_count;
-    long last_consolidation;
+    time_t last_consolidation;
 } EpisodicMemoryState;
 
 void episodic_memory_init(void* state);
