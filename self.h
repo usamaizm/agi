@@ -2,6 +2,7 @@
 #define SELF_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_SELF_BELIEFS 24
 #define MAX_SELF_NARRATIVE 8
@@ -11,13 +12,13 @@
 typedef struct {
     char belief[MAX_SELF_BELIEF_LEN];
     float confidence;
-    long formed;
+    time_t formed;
     int times_reinforced;
 } SelfBelief;
 
 typedef struct {
     char narrative[MAX_NARRATIVE_LEN];
-    long timestamp;
+    time_t timestamp;
     float impact;
 } SelfNarrative;
 
@@ -29,7 +30,7 @@ typedef struct {
     char self_name[32];
     float self_esteem;
     float identity_coherence;
-    long last_reflection;
+    time_t last_reflection;
 } SelfState;
 
 void self_init(void* state);
