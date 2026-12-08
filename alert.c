@@ -19,7 +19,7 @@ void alert_run(void* state) {
         return;
     }
     
-    long idle = time(NULL) - a->last_alert_time;
+    time_t idle = time(NULL) - a->last_alert_time;
     
     if (idle > 10) {
         a->level *= 0.98f;
