@@ -2,12 +2,13 @@
 #define IDENTIFICATION_H
 
 #include "module.h"
+#include <time.h>
 
 typedef struct {
     int id;
     char name[64];
     int type;
-    long created_at;
+    time_t created_at;
     int verified_flag;
     char metadata[128];
 } IdentificationState;
