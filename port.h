@@ -37,9 +37,9 @@ typedef struct {
     int from_port;
     int to_port;
     MessageType type;
-    long timestamp;   /* wall-clock seconds (time(NULL)); legacy */
+    time_t timestamp; /* wall-clock seconds */
     uintptr_t user_data;
-    long ts_ns;       /* monotonic nanoseconds at enqueue; for latency measurement */
+    int64_t ts_ns;    /* monotonic nanoseconds at enqueue; for latency measurement */
 } Message;
 
 typedef struct Port Port;
