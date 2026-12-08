@@ -25,7 +25,7 @@ void cleanup_run(void* state) {
 
     for (int i = 0; i < c->target_count; i++) {
         if (c->targets[i].auto_clean) {
-            long age = time(NULL) - c->targets[i].last_cleaned;
+            time_t age = time(NULL) - c->targets[i].last_cleaned;
             if (age > 600) {
                 cleanup_execute(c, c->last_type);
                 emit_action(ctx, 1, 0.15f, 37);
