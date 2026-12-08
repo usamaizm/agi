@@ -52,7 +52,9 @@ agi_status interconnect_select_provider(const InterconnectRequirements*,Intercon
 /* Tries lower-priority eligible providers only on NOT_FOUND or STATE.
  * IO/INVALID errors are returned; no match returns NOT_FOUND. */
 agi_status interconnect_send_auto(const InterconnectRequirements*,const char*,const char*,const void*,size_t,uint64_t,InterconnectSelection*);
-/* Explicitly register the existing in-process bus as a low-priority software fallback. */
+/* Software implementations over the existing in-process message bus.
+ * The UCIe-labelled provider is a logical fabric adapter, not a UCIe PHY. */
+agi_status interconnect_register_ucie_software_provider(void);
 agi_status interconnect_register_local_bus_provider(void);
 void interconnect_reset(void);
 #endif
