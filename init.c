@@ -17,6 +17,7 @@
 #include "semantic_web.h"
 #include "ecc.h"
 #include "inference.h"
+#include "interconnect.h"
 #include "planning.h"
 #include "meta.h"
 #include "reactor.h"
@@ -43,6 +44,8 @@ static int init_phase_modules(void) {
         fprintf(stderr, "[Init] Kernel initialization failed.\n");
         return -1;
     }
+    /* Register the existing local bus as the lowest-priority software fallback. */
+    AGI_REPORT(interconnect_register_local_bus_provider(), "init: registering local bus fallback");
     if (module_registry_register_all() != 0) {
         fprintf(stderr, "[Init] Module registry initialization incomplete.\n");
         kernel_shutdown();
