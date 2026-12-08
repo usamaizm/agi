@@ -1,5 +1,5 @@
 #include "interconnect.h"
-#include "bus.h"
+#include "local_bus.h"
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
@@ -11,8 +11,8 @@ static size_t seen_size;
 static MessageType seen_type;
 static uintptr_t seen_correlation;
 
-int bus_send_typed_local(const char *source, const char *target, const void *data,
-                   size_t size, MessageType type, uintptr_t user_data) {
+agi_status local_bus_send(const char *source, const char *target, const void *data,
+                          size_t size, MessageType type, uint64_t user_data) {
     assert(source && target && data && size <= sizeof(seen_payload));
     ++calls;
     snprintf(seen_source, sizeof(seen_source), "%s", source);
@@ -21,7 +21,7 @@ int bus_send_typed_local(const char *source, const char *target, const void *dat
     seen_size = size;
     seen_type = type;
     seen_correlation = user_data;
-    return 0;
+    return AGI_OK;
 }
 
 int main(void) {
