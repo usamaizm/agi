@@ -2,6 +2,7 @@
 #define ETHICS_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_ETHICAL_PRINCIPLES 24
 #define MAX_PRINCIPLE_LEN 64
@@ -11,14 +12,14 @@ typedef struct {
     char principle[MAX_PRINCIPLE_LEN];
     float weight;
     int times_upheld;
-    long established;
+    time_t established;
 } EthicalPrinciple;
 
 typedef struct {
     char dilemma[128];
     int resolved;
     float resolution_confidence;
-    long timestamp;
+    time_t timestamp;
 } EthicalDilemma;
 
 typedef struct {
@@ -27,7 +28,7 @@ typedef struct {
     EthicalDilemma dilemmas[MAX_DILEMMAS];
     int dilemma_count;
     float ethical_score;
-    long last_reasoning;
+    time_t last_reasoning;
 } EthicsState;
 
 void ethics_init(void* state);
