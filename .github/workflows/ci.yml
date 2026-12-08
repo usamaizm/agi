@@ -23,6 +23,8 @@ jobs:
         run: python3 build_support/test_build_msvc.py
       - name: Build the runnable AGI prototype
         run: make
+      - name: Verify the second build is already up to date
+        run: make --question agi
       - name: Exercise interactive learning, reasoning, statistics, and persistence
         run: |
           set -o pipefail
