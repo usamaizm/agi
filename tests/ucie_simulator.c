@@ -4,7 +4,8 @@
 
 static agi_status simulated_send(void *context, const char *source,
                                  const char *target, const void *payload,
-                                 size_t payload_size, uint64_t correlation_id) {
+                                 size_t payload_size, MessageType message_type, uint64_t correlation_id) {
+    (void)message_type;
     UcieSimulator *sim = (UcieSimulator *)context;
 
     if (!sim || !source || !source[0] || !target || !target[0] ||
