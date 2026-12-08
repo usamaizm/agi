@@ -75,16 +75,16 @@ void names_list(NamesState* ns, char* out, int max) {
     out[pos] = '\0';
 }
 
-static NamesState state = {0};
+static NamesState names_state = {0};
 
 NamesState* names_module_state(void) {
-    return &state;
+    return &names_state;
 }
 
 Module* names_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "names", &state, names_init, names_run, names_cleanup);
+        module_create(&m, "names", &names_state, names_init, names_run, names_cleanup);
     }
     return &m;
 }

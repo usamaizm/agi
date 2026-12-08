@@ -51,16 +51,16 @@ void id_set_prefix(IdState* is, const char* prefix) {
     is->prefix[sizeof(is->prefix) - 1] = '\0';
 }
 
-static IdState state = {0};
+static IdState id_state = {0};
 
 IdState* id_module_state(void) {
-    return &state;
+    return &id_state;
 }
 
 Module* id_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "id", &state, id_init, id_run, id_cleanup);
+        module_create(&m, "id", &id_state, id_init, id_run, id_cleanup);
     }
     return &m;
 }

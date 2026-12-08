@@ -33,16 +33,16 @@ int x_y_z_magnitude(XYZState* xyzs) {
     return xyzs ? xyzs->magnitude : 0;
 }
 
-static XYZState state = {0};
+static XYZState x_y_z_state = {0};
 
 XYZState* x_y_z_module_state(void) {
-    return &state;
+    return &x_y_z_state;
 }
 
 Module* x_y_z_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "x_y_z", &state, x_y_z_init, x_y_z_run, x_y_z_cleanup);
+        module_create(&m, "x_y_z", &x_y_z_state, x_y_z_init, x_y_z_run, x_y_z_cleanup);
     }
     return &m;
 }

@@ -42,16 +42,16 @@ int vision_detect_motion(VisionState* vision) {
     return VISION_ERR_UNSUPPORTED;
 }
 
-static VisionState state = {0};
+static VisionState vision_state = {0};
 
 VisionState* vision_module_state(void) {
-    return &state;
+    return &vision_state;
 }
 
 Module* vision_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "vision", &state, vision_init, vision_run, vision_cleanup);
+        module_create(&m, "vision", &vision_state, vision_init, vision_run, vision_cleanup);
     }
     return &m;
 }

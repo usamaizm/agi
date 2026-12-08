@@ -64,16 +64,16 @@ void tokens_clear(TokensState* ts) {
     ts->count = 0;
 }
 
-static TokensState state = {0};
+static TokensState tokens_state = {0};
 
 TokensState* tokens_module_state(void) {
-    return &state;
+    return &tokens_state;
 }
 
 Module* tokens_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "tokens", &state,
+        module_create(&m, "tokens", &tokens_state,
                       tokens_init, tokens_run, tokens_cleanup);
     }
     return &m;

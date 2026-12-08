@@ -77,16 +77,16 @@ void consts_list(ConstsState* cs) {
     }
 }
 
-static ConstsState state = {0};
+static ConstsState consts_state = {0};
 
 ConstsState* consts_module_state(void) {
-    return &state;
+    return &consts_state;
 }
 
 Module* consts_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "const", &state, consts_init, consts_run, consts_cleanup);
+        module_create(&m, "const", &consts_state, consts_init, consts_run, consts_cleanup);
     }
     return &m;
 }

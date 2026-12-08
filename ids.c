@@ -56,16 +56,16 @@ int ids_count(IdsState* is) {
     return is ? is->count : 0;
 }
 
-static IdsState state = {0};
+static IdsState ids_state = {0};
 
 IdsState* ids_module_state(void) {
-    return &state;
+    return &ids_state;
 }
 
 Module* ids_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "ids", &state, ids_init, ids_run, ids_cleanup);
+        module_create(&m, "ids", &ids_state, ids_init, ids_run, ids_cleanup);
     }
     return &m;
 }

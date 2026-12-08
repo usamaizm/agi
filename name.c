@@ -54,16 +54,16 @@ int name_hash(NameState* n) {
     return n ? n->hash : 0;
 }
 
-static NameState state = {0};
+static NameState name_state = {0};
 
 NameState* name_module_state(void) {
-    return &state;
+    return &name_state;
 }
 
 Module* name_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "name", &state, name_init, name_run, name_cleanup);
+        module_create(&m, "name", &name_state, name_init, name_run, name_cleanup);
     }
     return &m;
 }

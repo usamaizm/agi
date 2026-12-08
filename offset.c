@@ -53,16 +53,16 @@ int offset_container_of_demo(OffsetState* os) {
     return (recovered == &d) ? 0 : -1;
 }
 
-static OffsetState state = {0};
+static OffsetState offset_state = {0};
 
 OffsetState* offset_module_state(void) {
-    return &state;
+    return &offset_state;
 }
 
 Module* offset_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "offset", &state, offset_init, offset_run, offset_cleanup);
+        module_create(&m, "offset", &offset_state, offset_init, offset_run, offset_cleanup);
     }
     return &m;
 }

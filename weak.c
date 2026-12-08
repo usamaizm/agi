@@ -49,16 +49,16 @@ void weak_cleanup(void* state) {
     (void)state;
 }
 
-static WeakState state = {0};
+static WeakState weak_state = {0};
 
 WeakState* weak_module_state(void) {
-    return &state;
+    return &weak_state;
 }
 
 Module* weak_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "weak", &state, weak_init, weak_run, weak_cleanup);
+        module_create(&m, "weak", &weak_state, weak_init, weak_run, weak_cleanup);
     }
     return &m;
 }

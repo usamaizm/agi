@@ -41,16 +41,16 @@ float branch_accuracy(BranchState* bs) {
     return bs ? bs->prediction_accuracy : 0.0f;
 }
 
-static BranchState state = {0};
+static BranchState branch_state = {0};
 
 BranchState* branch_module_state(void) {
-    return &state;
+    return &branch_state;
 }
 
 Module* branch_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "branch", &state, branch_init, branch_run, branch_cleanup);
+        module_create(&m, "branch", &branch_state, branch_init, branch_run, branch_cleanup);
     }
     return &m;
 }

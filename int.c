@@ -68,16 +68,16 @@ void int_set_range(IntState* is, int min, int max) {
     if (is->value > max) is->value = max;
 }
 
-static IntState state = {0};
+static IntState int_state = {0};
 
 IntState* int_module_state(void) {
-    return &state;
+    return &int_state;
 }
 
 Module* int_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "int", &state, int_init, int_run, int_cleanup);
+        module_create(&m, "int", &int_state, int_init, int_run, int_cleanup);
     }
     return &m;
 }

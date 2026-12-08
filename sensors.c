@@ -209,7 +209,7 @@ int sensor_id_by_name(const char* name) {
     return -1;
 }
 
-agi_status sensor_read(int id, float* value_out, long* timestamp_ms_out, float* precision_out) {
+agi_status sensor_read(int id, float* value_out, int64_t* timestamp_ms_out, float* precision_out) {
     int idx = -1;
     Sensor* s = find_sensor(id, &idx);
     if (!s || idx < 0) {

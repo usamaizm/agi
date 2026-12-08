@@ -1,6 +1,7 @@
 #include "void_pointer.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdint.h>
 
 void void_pointer_init(void* state) {
     VoidPointerState* vps = (VoidPointerState*)state;
@@ -17,8 +18,8 @@ void void_pointer_run(void* state) {
     *p = 0xDEAD;
     vps->writes++;
 
-    short* q = (short*)VOID_PTR_ADD(vps->buffer, 4);
-    *q = (short)0xBEEF;
+    uint16_t* q = (uint16_t*)VOID_PTR_ADD(vps->buffer, 4);
+    *q = UINT16_C(0xBEEF);
     vps->writes++;
 
     char* r = (char*)VOID_PTR_ADD(vps->buffer, 6);

@@ -39,9 +39,9 @@ float synapse_transmit(Synapse* s, float pre_output) {
     return s->weight * pre_output;
 }
 
-void synapse_stdp(Synapse* s, long pre_ms, long post_ms) {
+void synapse_stdp(Synapse* s, int64_t pre_ms, int64_t post_ms) {
     if (!s || !s->stdp_enabled) return;   /* disabled by default (research §1.2) */
-    long dt = post_ms - pre_ms;
+    int64_t dt = post_ms - pre_ms;
     if (dt > 0 && dt <= SYNAPSE_STDP_WINDOW_MS) {
         /* Pre-before-post: strengthen. Multiplicative bound (van
          * Rossum et al. 2000): the step shrinks as w approaches

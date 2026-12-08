@@ -35,8 +35,8 @@ test: check-source-manifest check-self-containment $(TEST_BINS) $(TEST_SMOKE_BIN
 tests/test_knowledge_graph: tests/test_knowledge_graph.c knowledge_graph.c knowledge_graph.h
 	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_knowledge_graph.c knowledge_graph.c -o $@
 
-tests/test_runtime: tests/test_runtime.c port.c port.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_runtime.c port.c -o $@ $(LDLIBS)
+tests/test_runtime: tests/test_runtime.c port.c clock.c module.c context.c port.h clock.h module.h context.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_runtime.c port.c clock.c module.c context.c -o $@ $(LDLIBS)
 
 tests/test_kernel: tests/test_kernel.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c kernel.h scheduler.h reactor.h timer.h clock.h module.h context.h port.h router.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_kernel.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c -o $@ $(LDLIBS)
@@ -128,8 +128,8 @@ tests/test_final_foundations: tests/test_final_foundations.c action_gateway.c du
 tests/test_integer: tests/test_integer.c integer.c integer.h module.c module.h context.c context.h error.c error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_integer.c integer.c module.c context.c error.c -o $@ $(LDLIBS)
 
-tests/test_episodic_recall: tests/test_episodic_recall.c episodic_memory.c episodic_memory.h module.c module.h context.c context.h port.c port.h checked_alloc.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_episodic_recall.c episodic_memory.c module.c context.c port.c -o $@ $(LDLIBS)
+tests/test_episodic_recall: tests/test_episodic_recall.c episodic_memory.c episodic_memory.h module.c module.h context.c context.h port.c port.h clock.c clock.h checked_alloc.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_episodic_recall.c episodic_memory.c module.c context.c port.c clock.c -o $@ $(LDLIBS)
 
 tests/test_bus_fabric: tests/test_bus_fabric.c bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c bus.h fabric.h kernel.h scheduler.h reactor.h timer.h clock.h module.h context.h port.h router.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_bus_fabric.c bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c -o $@ $(LDLIBS)

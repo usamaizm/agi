@@ -44,16 +44,16 @@ float pack_get_savings(PackState* ps) {
     return (float)ps->bytes_saved / (float)ps->pack_count;
 }
 
-static PackState state = {0};
+static PackState pack_state = {0};
 
 PackState* pack_module_state(void) {
-    return &state;
+    return &pack_state;
 }
 
 Module* pack_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "pack", &state, pack_init, pack_run, pack_cleanup);
+        module_create(&m, "pack", &pack_state, pack_init, pack_run, pack_cleanup);
     }
     return &m;
 }

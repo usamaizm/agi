@@ -26,6 +26,7 @@
 
 #include "module.h"
 #include "error.h"
+#include <stdint.h>
 
 #define CALIBRATION_MAX_RECORDS 4096
 #define CALIBRATION_SOURCE_MAX 32
@@ -35,7 +36,7 @@ typedef struct {
     float confidence;      /* [0,1] */
     int outcome;           /* 0 or 1 */
     char source[CALIBRATION_SOURCE_MAX];
-    long recorded_ms;
+    int64_t recorded_ms;
 } CalibrationRecord;
 
 typedef struct {

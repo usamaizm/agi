@@ -173,16 +173,16 @@ const char* faith_meaning(FaithState* f) {
     return result;
 }
 
-static FaithState state = {0};
+static FaithState faith_state = {0};
 
 FaithState* faith_module_state(void) {
-    return &state;
+    return &faith_state;
 }
 
 Module* faith_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "faith", &state, faith_init, faith_run, faith_cleanup);
+        module_create(&m, "faith", &faith_state, faith_init, faith_run, faith_cleanup);
     }
     return &m;
 }

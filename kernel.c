@@ -8,6 +8,7 @@
  */
 
 #include "kernel.h"
+#include "clock.h"
 #include "init.h"
 #include "reactor.h"
 #include "router.h"
@@ -36,26 +37,13 @@ typedef struct {
 
 static RegisteredModule registered_modules[MAX_MODULES];
 static int module_count = 0;
-static long kernel_started_ms = 0;
+static int64_t kernel_started_ms = 0;
 static volatile sig_atomic_t shutdown_requested = 0;
 static KernelStats stats = {0};
 static SchedulerState kernel_scheduler;
 static uint64_t next_work_id = 1;
 
 static void kernel_router_hook(int from_port, int to_port, MessageType type);
-
-static long now_ms(void) {
-#ifdef _WIN32
-    LARGE_INTEGER freq, count;
-    QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&count);
-    return (long)(count.QuadPart * 1000LL / freq.QuadPart);
-#else
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (long)ts.tv_sec * 1000L + (long)ts.tv_nsec / 1000000L;
-#endif
-}
 
 int kernel_init(void) {
     /* One fabric: the kernel polls the same PortManager that
@@ -67,7 +55,7 @@ int kernel_init(void) {
     if (!get_port_manager()->global_wait_handle) return -1;
     port_set_send_hook(get_port_manager(), kernel_router_hook);
     module_count = 0;
-    kernel_started_ms = now_ms();
+    kernel_started_ms = clock_now_ms();
     shutdown_requested = 0;
     memset(&stats, 0, sizeof(stats));
     scheduler_init(&kernel_scheduler);
@@ -236,7 +224,7 @@ static void execute_mailbox_work(RegisteredModule* rm) {
     if (!rm || !rm->active) return;
     int mailbox_woken = 0;
     int succeeded = 1;
-    long started = now_ms();
+    int64_t started = clock_now_ms();
     while (port_available(get_port_manager(), rm->port) > 0) {
         Message msg;
         if (port_receive(get_port_manager(), rm->port, &msg) != 0) continue;
@@ -259,14 +247,14 @@ static void execute_mailbox_work(RegisteredModule* rm) {
         stats.modules_woken++;
     }
     if (mailbox_woken) {
-        double runtime_ms = (double)(now_ms() - started);
+        double runtime_ms = (double)(clock_now_ms() - started);
         scheduler_report_outcome(&kernel_scheduler, rm->name, succeeded, runtime_ms);
     }
 }
 
 int kernel_poll_once(long timeout_ms) {
     stats.total_wakeups++;
-    long start_wait = now_ms();
+    int64_t start_wait = clock_now_ms();
 
     /* Process causal chains in bounded rounds: a handler may enqueue a
      * response or notification for a module already scanned this round.
@@ -285,7 +273,7 @@ int kernel_poll_once(long timeout_ms) {
             safe_strcpy(work.capability, rm->name, sizeof(work.capability));
             work.urgency = message_urgency(first.type);
             work.importance = (first.type == MSG_ERROR || first.type == MSG_SHUTDOWN) ? 1.0 : 0.5;
-            work.enqueued_ms = (uint64_t)now_ms();
+            work.enqueued_ms = (uint64_t)clock_now_ms();
             if (scheduler_submit_work(&kernel_scheduler, &work) == 0) {
                 ++ready_count;
             } else {
@@ -295,7 +283,7 @@ int kernel_poll_once(long timeout_ms) {
         if (ready_count == 0) break;
 
         SchedulerWork selected;
-        while (scheduler_next_work(&kernel_scheduler, (uint64_t)now_ms(), &selected) == 1) {
+        while (scheduler_next_work(&kernel_scheduler, (uint64_t)clock_now_ms(), &selected) == 1) {
             RegisteredModule* rm = registered_by_name(selected.capability);
             if (rm) execute_mailbox_work(rm);
         }
@@ -306,8 +294,8 @@ int kernel_poll_once(long timeout_ms) {
      * timeout never schedules application work. */
     long remaining = timeout_ms < 0 ? 250 : timeout_ms;
     if (timeout_ms > 0) {
-        long elapsed = now_ms() - start_wait;
-        remaining = (elapsed >= timeout_ms) ? 0 : timeout_ms - elapsed;
+        int64_t elapsed = clock_now_ms() - start_wait;
+        remaining = (elapsed >= timeout_ms) ? 0 : (long)((int64_t)timeout_ms - elapsed);
     }
     stats.idle_cycles++;
     return port_wait(get_port_manager(), -1, NULL, remaining);
@@ -363,7 +351,7 @@ const char* kernel_module_name(int index) {
 }
 
 const KernelStats* kernel_get_stats(void) {
-    stats.uptime_ms = now_ms() - kernel_started_ms;
+    stats.uptime_ms = clock_now_ms() - kernel_started_ms;
     return &stats;
 }
 

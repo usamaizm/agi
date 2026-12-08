@@ -4,6 +4,7 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdint.h>
 #include <string.h>
 
 static float fake_value = 0.0f;
@@ -29,7 +30,7 @@ int main(void) {
 
     /* unattached legacy sensor: honest staleness, no fabricated value */
     float v;
-    long ts;
+    int64_t ts;
     float precision;
     assert(sensor_read(1, &v, &ts, &precision) == AGI_ERR_STATE);
     assert(v == 0.0f && ts == 0 && precision == 0.0f);

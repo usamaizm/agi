@@ -11,6 +11,7 @@
  */
 
 #include "module.h"
+#include <stdint.h>
 
 #define NERVOUS_SYSTEM_MAX_CHANNELS 128
 
@@ -31,8 +32,8 @@ typedef struct {
     /* Synapse fields (synapse.h; evolution research §16.4). */
     float weight;          /* routing weight, signed; 1.0 = pass-through */
     int reflex;            /* 1 = bypass integration (safety interlock path) */
-    long last_pre_ms;      /* last presynaptic transmit (clock_now_ms scale) */
-    long last_post_ms;     /* last postsynaptic fire (clock_now_ms scale) */
+    int64_t last_pre_ms;      /* last presynaptic transmit (clock_now_ms scale) */
+    int64_t last_post_ms;     /* last postsynaptic fire (clock_now_ms scale) */
     int stdp_enabled;      /* 0 = weight fixed by design/config (default) */
 } NervousChannel;
 

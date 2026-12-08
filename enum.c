@@ -63,16 +63,16 @@ int enum_count(EnumState* es) {
     return es ? es->count : -1;
 }
 
-static EnumState state = {0};
+static EnumState enum_state = {0};
 
 EnumState* enum_module_state(void) {
-    return &state;
+    return &enum_state;
 }
 
 Module* enum_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "enum", &state, enum_init, enum_run, enum_cleanup);
+        module_create(&m, "enum", &enum_state, enum_init, enum_run, enum_cleanup);
     }
     return &m;
 }

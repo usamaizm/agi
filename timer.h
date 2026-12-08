@@ -22,14 +22,15 @@
 #include "port.h"
 #include "error.h"
 #include <stddef.h>
+#include <stdint.h>
 
 #define TIMER_MAX 128
 
 typedef struct {
     int active;
     int id;
-    long deadline_ms;      /* absolute, on the clock_now_ms() scale */
-    long interval_ms;      /* 0 = one-shot */
+    int64_t deadline_ms;      /* absolute, on the clock_now_ms() scale */
+    int64_t interval_ms;      /* 0 = one-shot */
     int port;
     size_t payload_size;
     char payload[MAX_MESSAGE_SIZE];
@@ -48,9 +49,9 @@ void timer_cleanup(void* state);
 
 /* Returns timer id > 0 on success, 0 on failure (reported). */
 /* Arm a one-shot timer; returns positive id or 0 on invalid input/table exhaustion. */
-int timer_set(long delay_ms, int port, const void* payload, size_t size);
+int timer_set(int64_t delay_ms, int port, const void* payload, size_t size);
 /* Arm a repeating timer with a positive interval; returns id or 0 on failure. */
-int timer_set_periodic(long interval_ms, int port, const void* payload, size_t size);
+int timer_set_periodic(int64_t interval_ms, int port, const void* payload, size_t size);
 /* Cancel an armed timer; AGI_OK or a reported not-found/error status. */
 agi_status timer_cancel(int timer_id);
 /* Milliseconds until the next deadline (>= 0), or -1 when no timers

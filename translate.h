@@ -2,6 +2,7 @@
 #define TRANSLATE_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_LANGUAGES 16
 #define MAX_TRANSLATIONS 256
@@ -19,7 +20,7 @@ typedef struct {
     char original[MAX_PHRASE_LENGTH];
     char translated[MAX_PHRASE_LENGTH];
     float confidence;
-    long timestamp;
+    time_t timestamp;
 } Translation;
 
 typedef struct {

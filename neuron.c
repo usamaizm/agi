@@ -24,7 +24,7 @@ void neuron_cleanup(void* state_ptr) {
     (void)state_ptr;
 }
 
-void neuron_reset(LifNeuron* n, float threshold, float decay_per_ms, long refractory_ms, long now_ms) {
+void neuron_reset(LifNeuron* n, float threshold, float decay_per_ms, int64_t refractory_ms, int64_t now_ms) {
     if (!n) return;
     memset(n, 0, sizeof(*n));
     n->threshold = threshold;
@@ -43,9 +43,9 @@ float neuron_hill(float x, float K) {
     return x < 0.0f ? -r : r;
 }
 
-void neuron_decay(LifNeuron* n, long now_ms) {
+void neuron_decay(LifNeuron* n, int64_t now_ms) {
     if (!n) return;
-    long dt = now_ms - n->last_update_ms;
+    int64_t dt = now_ms - n->last_update_ms;
     if (dt <= 0) return;
     if (n->decay_per_ms > 0.0f && n->potential != 0.0f) {
         n->potential *= expf(-n->decay_per_ms * (float)dt);
@@ -54,7 +54,7 @@ void neuron_decay(LifNeuron* n, long now_ms) {
     n->last_update_ms = now_ms;
 }
 
-bool neuron_integrate(LifNeuron* n, float input, long now_ms) {
+bool neuron_integrate(LifNeuron* n, float input, int64_t now_ms) {
     if (!n) return false;
     neuron_decay(n, now_ms);
     n->potential += neuron_hill(input, n->threshold);
@@ -69,7 +69,7 @@ bool neuron_integrate(LifNeuron* n, float input, long now_ms) {
     return false;
 }
 
-void neuron_defaults(LifNeuron* n, long now_ms) {
+void neuron_defaults(LifNeuron* n, int64_t now_ms) {
     neuron_reset(n, state.default_threshold, state.default_decay_per_ms,
                  state.default_refractory_ms, now_ms);
 }

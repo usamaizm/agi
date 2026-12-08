@@ -111,16 +111,16 @@ const char* drive_get_name(AppType type) {
     }
 }
 
-static DriveState state = {0};
+static DriveState drive_state = {0};
 
 DriveState* drive_module_state(void) {
-    return &state;
+    return &drive_state;
 }
 
 Module* drive_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "drive", &state, drive_init, drive_run, drive_cleanup);
+        module_create(&m, "drive", &drive_state, drive_init, drive_run, drive_cleanup);
     }
     return &m;
 }

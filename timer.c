@@ -1,5 +1,6 @@
 #include "timer.h"
 #include "clock.h"
+#include <limits.h>
 #include <string.h>
 
 static TimerState state = {0};
@@ -19,7 +20,13 @@ void timer_cleanup(void* state_ptr) {
     (void)state_ptr;
 }
 
-static int timer_alloc(long delay_or_interval_ms, int periodic, int port,
+static int64_t add_saturating(int64_t left, int64_t right) {
+    if (right > 0 && left > INT64_MAX - right) return INT64_MAX;
+    if (right < 0 && left < INT64_MIN - right) return INT64_MIN;
+    return left + right;
+}
+
+static int timer_alloc(int64_t delay_or_interval_ms, int periodic, int port,
                        const void* payload, size_t size) {
     if (port < 0 || size > MAX_MESSAGE_SIZE || (size > 0 && !payload)) {
         AGI_REPORT(AGI_ERR_INVALID, "timer_set: bad port or payload");
@@ -43,7 +50,7 @@ static int timer_alloc(long delay_or_interval_ms, int periodic, int port,
             state.next_id = 1;
             t->id = 1;
         }
-        t->deadline_ms = clock_now_ms() + delay_or_interval_ms;
+        t->deadline_ms = add_saturating(clock_now_ms(), delay_or_interval_ms);
         t->interval_ms = periodic ? delay_or_interval_ms : 0;
         t->port = port;
         t->payload_size = size;
@@ -54,11 +61,11 @@ static int timer_alloc(long delay_or_interval_ms, int periodic, int port,
     return 0;
 }
 
-int timer_set(long delay_ms, int port, const void* payload, size_t size) {
+int timer_set(int64_t delay_ms, int port, const void* payload, size_t size) {
     return timer_alloc(delay_ms, 0, port, payload, size);
 }
 
-int timer_set_periodic(long interval_ms, int port, const void* payload, size_t size) {
+int timer_set_periodic(int64_t interval_ms, int port, const void* payload, size_t size) {
     return timer_alloc(interval_ms, 1, port, payload, size);
 }
 
@@ -81,19 +88,19 @@ int timer_active_count(void) {
 }
 
 long timer_next_deadline_ms(void) {
-    long now = clock_now_ms();
-    long best = -1;
+    int64_t now = clock_now_ms();
+    int64_t best = -1;
     for (int i = 0; i < TIMER_MAX; i++) {
         if (!state.timers[i].active) continue;
-        long remaining = state.timers[i].deadline_ms - now;
+        int64_t remaining = state.timers[i].deadline_ms - now;
         if (remaining < 0) remaining = 0;
         if (best < 0 || remaining < best) best = remaining;
     }
-    return best;
+    return best > LONG_MAX ? LONG_MAX : (long)best;
 }
 
 void timer_fire_due(void) {
-    long now = clock_now_ms();
+    int64_t now = clock_now_ms();
     PortManager* pm = get_port_manager();
     int from_port = port_find(pm, "timer");   /* -1 (system) when unregistered */
     for (int i = 0; i < TIMER_MAX; i++) {
@@ -106,10 +113,16 @@ void timer_fire_due(void) {
         }
         if (t->interval_ms > 0) {
             /* Schedule from the previous deadline; skip missed beats. */
-            t->deadline_ms += t->interval_ms;
-            while (t->deadline_ms <= now) {
-                t->deadline_ms += t->interval_ms;
+            int64_t next_deadline = add_saturating(t->deadline_ms,
+                                                   t->interval_ms);
+            while (next_deadline <= now && next_deadline != INT64_MAX) {
+                next_deadline = add_saturating(next_deadline, t->interval_ms);
                 state.skipped_beats++;
+            }
+            if (next_deadline == INT64_MAX) {
+                t->active = 0;
+            } else {
+                t->deadline_ms = next_deadline;
             }
         } else {
             t->active = 0;

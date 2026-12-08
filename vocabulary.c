@@ -94,7 +94,7 @@ void vocabulary_add_word(VocabularyState* v, const char* word, WordType type) {
     char word_lower[VOCAB_WORD_LEN] = {0};
     int j = 0;
     for (int i = 0; word[i] && j < VOCAB_WORD_LEN - 1; i++) {
-        word_lower[j++] = tolower(word[i]);
+        word_lower[j++] = (char)tolower((unsigned char)word[i]);
     }
 
     for (int i = 0; i < v->word_count; i++) {
@@ -117,7 +117,7 @@ void vocabulary_add_definition(VocabularyState* v, const char* word, const char*
     char word_lower[VOCAB_WORD_LEN] = {0};
     int j = 0;
     for (int i = 0; word[i] && j < VOCAB_WORD_LEN - 1; i++) {
-        word_lower[j++] = tolower(word[i]);
+        word_lower[j++] = (char)tolower((unsigned char)word[i]);
     }
 
     for (int i = 0; i < v->word_count; i++) {
@@ -138,7 +138,7 @@ void vocabulary_add_example(VocabularyState* v, const char* word, const char* ex
     char word_lower[VOCAB_WORD_LEN] = {0};
     int j = 0;
     for (int i = 0; word[i] && j < VOCAB_WORD_LEN - 1; i++) {
-        word_lower[j++] = tolower(word[i]);
+        word_lower[j++] = (char)tolower((unsigned char)word[i]);
     }
 
     for (int i = 0; i < v->word_count; i++) {
@@ -160,7 +160,7 @@ void vocabulary_use_word(VocabularyState* v, const char* word) {
     char word_lower[VOCAB_WORD_LEN] = {0};
     int j = 0;
     for (int i = 0; word[i] && j < VOCAB_WORD_LEN - 1; i++) {
-        word_lower[j++] = tolower(word[i]);
+        word_lower[j++] = (char)tolower((unsigned char)word[i]);
     }
 
     for (int i = 0; i < v->word_count; i++) {
@@ -183,7 +183,7 @@ const char* vocabulary_lookup(VocabularyState* v, const char* word) {
     char word_lower[VOCAB_WORD_LEN] = {0};
     int j = 0;
     for (int i = 0; word[i] && j < VOCAB_WORD_LEN - 1; i++) {
-        word_lower[j++] = tolower(word[i]);
+        word_lower[j++] = (char)tolower((unsigned char)word[i]);
     }
 
     for (int i = 0; i < v->word_count; i++) {
@@ -200,7 +200,7 @@ const char* vocabulary_get_definition(VocabularyState* v, const char* word) {
     char word_lower[VOCAB_WORD_LEN] = {0};
     int j = 0;
     for (int i = 0; word[i] && j < VOCAB_WORD_LEN - 1; i++) {
-        word_lower[j++] = tolower(word[i]);
+        word_lower[j++] = (char)tolower((unsigned char)word[i]);
     }
 
     for (int i = 0; i < v->word_count; i++) {
@@ -218,7 +218,7 @@ static VocabWord* find_word(VocabularyState* v, const char* word) {
     char word_lower[VOCAB_WORD_LEN] = {0};
     int j = 0;
     for (int i = 0; word[i] && j < VOCAB_WORD_LEN - 1; i++) {
-        word_lower[j++] = tolower(word[i]);
+        word_lower[j++] = (char)tolower((unsigned char)word[i]);
     }
 
     for (int i = 0; i < v->word_count; i++) {

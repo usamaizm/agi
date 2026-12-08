@@ -26,6 +26,7 @@
  */
 
 #include "module.h"
+#include <stdint.h>
 #include <stdbool.h>
 
 #define NEURON_HILL_N 3.0f
@@ -34,9 +35,9 @@ typedef struct {
     float potential;
     float threshold;
     float decay_per_ms;    /* exponential leak: potential *= exp(-decay * dt) */
-    long refractory_ms;
-    long last_fired_ms;    /* -1 = never fired */
-    long last_update_ms;   /* last decay/integrate timestamp (clock scale) */
+    int64_t refractory_ms;
+    int64_t last_fired_ms;    /* -1 = never fired */
+    int64_t last_update_ms;   /* last decay/integrate timestamp (clock scale) */
     long firings;
     long absorbed;         /* inputs integrated without firing */
 } LifNeuron;
@@ -44,7 +45,7 @@ typedef struct {
 typedef struct {
     float default_threshold;
     float default_decay_per_ms;
-    long default_refractory_ms;
+    int64_t default_refractory_ms;
     long run_count;
 } NeuronState;
 
@@ -52,11 +53,11 @@ void neuron_init(void* state);
 void neuron_run(void* state);
 void neuron_cleanup(void* state);
 
-void neuron_reset(LifNeuron* n, float threshold, float decay_per_ms, long refractory_ms, long now_ms);
+void neuron_reset(LifNeuron* n, float threshold, float decay_per_ms, int64_t refractory_ms, int64_t now_ms);
 float neuron_hill(float x, float K);
-void neuron_decay(LifNeuron* n, long now_ms);
-bool neuron_integrate(LifNeuron* n, float input, long now_ms);   /* true iff fired */
-void neuron_defaults(LifNeuron* n, long now_ms);                 /* reset with module defaults */
+void neuron_decay(LifNeuron* n, int64_t now_ms);
+bool neuron_integrate(LifNeuron* n, float input, int64_t now_ms);   /* true iff fired */
+void neuron_defaults(LifNeuron* n, int64_t now_ms);                 /* reset with module defaults */
 
 NeuronState* neuron_module_state(void);
 Module* neuron_module(void);

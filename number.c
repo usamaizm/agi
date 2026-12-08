@@ -55,16 +55,16 @@ int number_get_type(NumberState* ns) {
     return ns ? ns->type : 0;
 }
 
-static NumberState state = {0};
+static NumberState number_state = {0};
 
 NumberState* number_module_state(void) {
-    return &state;
+    return &number_state;
 }
 
 Module* number_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "number", &state, number_init, number_run, number_cleanup);
+        module_create(&m, "number", &number_state, number_init, number_run, number_cleanup);
     }
     return &m;
 }

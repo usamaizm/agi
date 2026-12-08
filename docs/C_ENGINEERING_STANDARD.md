@@ -84,9 +84,10 @@ to supported status.
 - Use `time_t` for wall-clock timestamps returned by `time()`; do not store
   them in `long`, whose width is platform-dependent. Use `int64_t` or `uint64_t`
   when an API requires a fixed-width integer across platforms; `long` is not a
-  portable 64-bit type. Use a monotonic clock for deadlines and elapsed
-  durations. State units in names or comments and check overflow when converting
-  units.
+  portable 64-bit type. Use the shared monotonic clock API (`clock_now_ms`,
+  `clock_now_us`, `clock_now_ns`) for deadlines and elapsed durations; these
+  values are `int64_t`, never `long`. State units in names or comments and
+  check overflow when converting units.
 
 ## 6. Tests and verification
 

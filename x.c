@@ -27,16 +27,16 @@ int x_get(XState* xs) {
     return xs ? xs->value : 0;
 }
 
-static XState state = {0};
+static XState x_state = {0};
 
 XState* x_module_state(void) {
-    return &state;
+    return &x_state;
 }
 
 Module* x_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "x", &state, x_init, x_run, x_cleanup);
+        module_create(&m, "x", &x_state, x_init, x_run, x_cleanup);
     }
     return &m;
 }

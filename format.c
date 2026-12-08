@@ -57,16 +57,16 @@ void format_cleanup(void* state) {
     (void)state;
 }
 
-static FormatState state = {0};
+static FormatState format_state = {0};
 
 FormatState* format_module_state(void) {
-    return &state;
+    return &format_state;
 }
 
 Module* format_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "format", &state, format_init, format_run, format_cleanup);
+        module_create(&m, "format", &format_state, format_init, format_run, format_cleanup);
     }
     return &m;
 }
