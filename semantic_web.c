@@ -1,5 +1,6 @@
 #include "semantic_web.h"
 #include "memory_safety.h"
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -50,7 +51,7 @@ agi_status semantic_web_init(void) {
 
         tok = strtok(NULL, "|");
         if (!tok) continue;
-        nodes[idx].last_seen = atol(tok);
+        nodes[idx].last_seen = (time_t)strtoimax(tok, NULL, 10);
 
         tok = strtok(NULL, "|");
         if (!tok) continue;
@@ -89,9 +90,9 @@ agi_status semantic_web_save(void) {
              fprintf(f, "# Format: word|definition|example|familiarity|last_seen|edge_count|(target|type|strength|observed)*\n\n") >= 0;
 
     for (int i = 0; ok && i < node_count; i++) {
-        ok = fprintf(f, "%s|%s|%s|%.3f|%ld|%d",
+        ok = fprintf(f, "%s|%s|%s|%.3f|%" PRIdMAX "|%d",
                 nodes[i].word, nodes[i].definition, nodes[i].example,
-                (double)nodes[i].familiarity, nodes[i].last_seen, nodes[i].edge_count) >= 0;
+                (double)nodes[i].familiarity, (intmax_t)nodes[i].last_seen, nodes[i].edge_count) >= 0;
         for (int e = 0; ok && e < nodes[i].edge_count; e++) {
             ok = fprintf(f, "|%d|%d|%.3f|%d",
                     nodes[i].edges[e].target,
@@ -557,7 +558,7 @@ const web_node* semantic_web_node(int idx) {
 
 void semantic_web_evolve(void) {
     for (int i = 0; i < node_count; i++) {
-        long now = time(NULL);
+        time_t now = time(NULL);
         if (now - nodes[i].last_seen > 86400 * 30) {
             nodes[i].familiarity *= 0.95f;
             if (nodes[i].familiarity < 0.05f) nodes[i].familiarity = 0.05f;
