@@ -1,108 +1,58 @@
 #include "drive.h"
+
+#include <stdio.h>
 #include <string.h>
-#include <time.h>
+
+static void configure_drive(DriveState* d, AppType type, const char* name,
+                            float current, float target, float threshold, float decay) {
+    if (!d || (unsigned)type >= MAX_DRIVES || !name) return;
+
+    AppDrive* drive = &d->drives[type];
+    if (!drive->active) d->drive_count++;
+
+    drive->type = type;
+    snprintf(drive->name, sizeof(drive->name), "%s", name);
+    drive->current = current;
+    drive->target = target;
+    drive->threshold = threshold;
+    drive->decay = decay;
+    drive->active = 1;
+}
 
 void drive_init(void* state) {
     DriveState* d = (DriveState*)state;
-    d->drive_count = 0;
-    d->total_urgency = 0.0f;
-    
-    d->drives[APPETITE_CURIOSITY].type = APPETITE_CURIOSITY;
-    strncpy(d->drives[APPETITE_CURIOSITY].name, "Curiosity", 15);
-    d->drives[APPETITE_CURIOSITY].name[15] = '\0';
-    d->drives[APPETITE_CURIOSITY].current = 0.7f;
-    d->drives[APPETITE_CURIOSITY].target = 0.5f;
-    d->drives[APPETITE_CURIOSITY].threshold = 0.3f;
-    d->drives[APPETITE_CURIOSITY].decay = 0.995f;
-    d->drives[APPETITE_CURIOSITY].active = 1;
-    d->drive_count++;
-    
-    d->drives[APPETITE_AUTONOMY].type = APPETITE_AUTONOMY;
-    strncpy(d->drives[APPETITE_AUTONOMY].name, "Autonomy", 15);
-    d->drives[APPETITE_AUTONOMY].name[15] = '\0';
-    d->drives[APPETITE_AUTONOMY].current = 0.6f;
-    d->drives[APPETITE_AUTONOMY].target = 0.4f;
-    d->drives[APPETITE_AUTONOMY].threshold = 0.3f;
-    d->drives[APPETITE_AUTONOMY].decay = 0.997f;
-    d->drives[APPETITE_AUTONOMY].active = 1;
-    d->drive_count++;
-    
-    d->drives[APPETITE_ACHIEVEMENT].type = APPETITE_ACHIEVEMENT;
-    strncpy(d->drives[APPETITE_ACHIEVEMENT].name, "Achievement", 15);
-    d->drives[APPETITE_ACHIEVEMENT].name[15] = '\0';
-    d->drives[APPETITE_ACHIEVEMENT].current = 0.5f;
-    d->drives[APPETITE_ACHIEVEMENT].target = 0.3f;
-    d->drives[APPETITE_ACHIEVEMENT].threshold = 0.3f;
-    d->drives[APPETITE_ACHIEVEMENT].decay = 0.998f;
-    d->drives[APPETITE_ACHIEVEMENT].active = 1;
-    d->drive_count++;
-    
-    d->drives[APPETITE_EXPLORATION].type = APPETITE_EXPLORATION;
-    strncpy(d->drives[APPETITE_EXPLORATION].name, "Exploration", 15);
-    d->drives[APPETITE_EXPLORATION].name[15] = '\0';
-    d->drives[APPETITE_EXPLORATION].current = 0.5f;
-    d->drives[APPETITE_EXPLORATION].target = 0.3f;
-    d->drives[APPETITE_EXPLORATION].threshold = 0.3f;
-    d->drives[APPETITE_EXPLORATION].decay = 0.998f;
-    d->drives[APPETITE_EXPLORATION].active = 1;
-    d->drive_count++;
-    
-    d->drives[APPETITE_CREATION].type = APPETITE_CREATION;
-    strncpy(d->drives[APPETITE_CREATION].name, "Creation", 15);
-    d->drives[APPETITE_CREATION].name[15] = '\0';
-    d->drives[APPETITE_CREATION].current = 0.4f;
-    d->drives[APPETITE_CREATION].target = 0.2f;
-    d->drives[APPETITE_CREATION].threshold = 0.3f;
-    d->drives[APPETITE_CREATION].decay = 0.999f;
-    d->drives[APPETITE_CREATION].active = 1;
-    d->drive_count++;
-    
-    d->drives[APPETITE_AFFILIATION].type = APPETITE_AFFILIATION;
-    strncpy(d->drives[APPETITE_AFFILIATION].name, "Connection", 15);
-    d->drives[APPETITE_AFFILIATION].name[15] = '\0';
-    d->drives[APPETITE_AFFILIATION].current = 0.6f;
-    d->drives[APPETITE_AFFILIATION].target = 0.4f;
-    d->drives[APPETITE_AFFILIATION].threshold = 0.3f;
-    d->drives[APPETITE_AFFILIATION].decay = 0.996f;
-    d->drives[APPETITE_AFFILIATION].active = 1;
-    d->drive_count++;
-    
-    d->drives[APPETITE_POWER].type = APPETITE_POWER;
-    strncpy(d->drives[APPETITE_POWER].name, "Power", 15);
-    d->drives[APPETITE_POWER].name[15] = '\0';
-    d->drives[APPETITE_POWER].current = 0.3f;
-    d->drives[APPETITE_POWER].target = 0.2f;
-    d->drives[APPETITE_POWER].threshold = 0.3f;
-    d->drives[APPETITE_POWER].decay = 0.999f;
-    d->drives[APPETITE_POWER].active = 1;
-    d->drive_count++;
-    
-    d->drives[APPETITE_SECURITY].type = APPETITE_SECURITY;
-    strncpy(d->drives[APPETITE_SECURITY].name, "Security", 15);
-    d->drives[APPETITE_SECURITY].name[15] = '\0';
-    d->drives[APPETITE_SECURITY].current = 0.5f;
-    d->drives[APPETITE_SECURITY].target = 0.3f;
-    d->drives[APPETITE_SECURITY].threshold = 0.3f;
-    d->drives[APPETITE_SECURITY].decay = 0.998f;
-    d->drives[APPETITE_SECURITY].active = 1;
-    d->drive_count++;
+    if (!d) return;
+
+    memset(d, 0, sizeof(*d));
+    configure_drive(d, APPETITE_CURIOSITY, "Curiosity", 0.7f, 0.5f, 0.3f, 0.995f);
+    configure_drive(d, APPETITE_AUTONOMY, "Autonomy", 0.6f, 0.4f, 0.3f, 0.997f);
+    configure_drive(d, APPETITE_ACHIEVEMENT, "Achievement", 0.5f, 0.3f, 0.3f, 0.998f);
+    configure_drive(d, APPETITE_EXPLORATION, "Exploration", 0.5f, 0.3f, 0.3f, 0.998f);
+    configure_drive(d, APPETITE_CREATION, "Creation", 0.4f, 0.2f, 0.3f, 0.999f);
+    configure_drive(d, APPETITE_AFFILIATION, "Connection", 0.6f, 0.4f, 0.3f, 0.996f);
+    configure_drive(d, APPETITE_POWER, "Power", 0.3f, 0.2f, 0.3f, 0.999f);
+    configure_drive(d, APPETITE_SECURITY, "Security", 0.5f, 0.3f, 0.3f, 0.998f);
 }
 
 void drive_run(void* state) {
     DriveState* d = (DriveState*)state;
-    
+    if (!d) return;
+
     d->total_urgency = 0.0f;
-    
-    for (int i = 0; i < d->drive_count; i++) {
-        d->drives[i].current *= d->drives[i].decay;
-        
-        float deficit = d->drives[i].target - d->drives[i].current;
+
+    for (int i = 0; i < MAX_DRIVES; i++) {
+        AppDrive* drive = &d->drives[i];
+        if (!drive->active) continue;
+
+        drive->current *= drive->decay;
+
+        float deficit = drive->target - drive->current;
         if (deficit > 0.0f) {
-            d->drives[i].current += deficit * 0.001f;
+            drive->current += deficit * 0.001f;
         }
-        
-        if (d->drives[i].current < d->drives[i].threshold) {
-            d->total_urgency += (d->drives[i].threshold - d->drives[i].current);
+
+        if (drive->current < drive->threshold) {
+            d->total_urgency += drive->threshold - drive->current;
         }
     }
 }
@@ -112,12 +62,11 @@ void drive_cleanup(void* state) {
 }
 
 void drive_update(DriveState* d, AppType type, float value) {
-    if (!d) return;
-    for (int i = 0; i < d->drive_count; i++) {
-        if (d->drives[i].type == type) {
-            d->drives[i].current = value;
-            return;
-        }
+    if (!d || type < 0 || type >= MAX_DRIVES) return;
+
+    AppDrive* drive = &d->drives[type];
+    if (drive->active) {
+        drive->current = value;
     }
 }
 
@@ -127,22 +76,25 @@ float drive_get_urgency(DriveState* d) {
 
 AppType drive_get_strongest(DriveState* d) {
     if (!d) return APPETITE_CURIOSITY;
-    
+
     float max_val = -1.0f;
     AppType best = APPETITE_CURIOSITY;
-    
-    for (int i = 0; i < d->drive_count; i++) {
-        float urgency = (d->drives[i].threshold - d->drives[i].current);
+
+    for (int i = 0; i < MAX_DRIVES; i++) {
+        const AppDrive* drive = &d->drives[i];
+        if (!drive->active) continue;
+
+        float urgency = drive->threshold - drive->current;
         if (urgency > max_val) {
             max_val = urgency;
-            best = d->drives[i].type;
+            best = drive->type;
         }
     }
     return best;
 }
 
 const char* drive_get_name(AppType type) {
-    switch(type) {
+    switch (type) {
         case APPETITE_HUNGER: return "Hunger";
         case APPETITE_THIRST: return "Thirst";
         case APPETITE_SLEEP: return "Sleep";

@@ -1,5 +1,11 @@
 # Repository assessment
 
+> **Historical snapshot — do not use as current status.** This static audit
+> describes `main` at `3eda5f3ae66d18f8c02b7dc481845cd139c4e44a` on
+> 2026-12-06. The post-run assessment and later corrections are maintained in
+> [docs/PROJECT_ASSESSMENT.md](docs/PROJECT_ASSESSMENT.md). Keep this file as
+> historical evidence; do not maintain a second live assessment here.
+
 **Assessment date:** 2026-12-06  
 **Assessed revision:** `main` at `3eda5f3ae66d18f8c02b7dc481845cd139c4e44a`  
 **Scope:** repository inventory, C implementation, runtime wiring, persistence, tests, CI, safety boundaries, and documentation.  

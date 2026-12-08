@@ -7,19 +7,23 @@ reactor loop, plumbing, protocols, PHY evaluation, flesh-out,
 concepts — each build-verified at 0 warnings with `make test`
 green at commit time).
 
-**Relationship to ASSESSMENT.md.** A separate effort (branch
-`docs/full-repository-assessment`, not merged at this writing)
-produced `ASSESSMENT.md`, a static audit of main at `3eda5f3`.
-This document builds on it rather than competing with it: its
-evidence vocabulary and P0/P1 findings are adopted, and §3
-records which of its findings this run already moved. If
-ASSESSMENT.md lands on main first, the two should be merged
-into one maintained assessment (its own maintenance rule asks
-for exactly that); until then, this is the post-run snapshot
-and ASSESSMENT.md is the pre-run one. Neither claims the
-system is AGI, learning, autonomous, or self-improving —
-AGENTS.md forbids those words without measurable evidence, and
-none is claimed here.
+> **Historical snapshot:** this assessment records the repository as it stood
+> on 2026-12-06; it is not a live status page. In particular, subsequent code
+> changes unified the interactive, `-a`, and `think.c` paths on the single
+> module-owned `Cognition` instance and removed the old double-perception
+> behavior. See [Cognition upgrade](COGNITION_UPGRADE.md) §1 for the current
+> implementation snapshot. The dated findings below are retained as historical
+> evidence and must not be repeated as current facts without re-verification.
+
+
+**Relationship to [ASSESSMENT.md](../ASSESSMENT.md).** The root file is the
+historical static audit of `main` at `3eda5f3` (2026-12-06). This document
+records the post-run assessment and is the canonical location for subsequent
+project-wide status updates. Keep the root file as a frozen historical
+snapshot; do not maintain two live assessment documents. This assessment is
+also revision-scoped: its dated findings must be re-verified before being
+repeated as current facts.
+
 
 ## 1. Headline verdict
 

@@ -185,8 +185,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "tracking") == 0) return tracking_module_state();
     if (strcmp(name, "scan") == 0) return scan_module_state();
     if (strcmp(name, "scanning") == 0) return scanning_module_state();
-    if (strcmp(name, "event") == 0) return event_module_state();
-    if (strcmp(name, "event_log") == 0) return event_log_module_state();
     if (strcmp(name, "event_bus") == 0) return event_bus_module_state();
     if (strcmp(name, "evaluator") == 0) return evaluator_module_state();
     if (strcmp(name, "scheduler") == 0) return scheduler_module_state();
@@ -203,8 +201,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "pipes") == 0) return pipes_module_state();
     if (strcmp(name, "pipeline") == 0) return pipeline_module_state();
     if (strcmp(name, "pipelines") == 0) return pipelines_module_state();
-    if (strcmp(name, "message") == 0) return message_module_state();
-    if (strcmp(name, "messages") == 0) return messages_module_state();
     if (strcmp(name, "messaging") == 0) return messaging_module_state();
     if (strcmp(name, "messenger") == 0) return messenger_module_state();
     if (strcmp(name, "networks") == 0) return networks_module_state();
@@ -277,7 +273,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "weak") == 0) return weak_module_state();
     if (strcmp(name, "api") == 0) return api_module_state();
     if (strcmp(name, "config") == 0) return config_module_state();
-    if (strcmp(name, "events") == 0) return events_module_state();
     if (strcmp(name, "tests") == 0) return tests_module_state();
     if (strcmp(name, "registry") == 0) return registry_module_state();
     if (strcmp(name, "capabilities") == 0) return capabilities_module_state();
@@ -476,8 +471,6 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "tracking") == 0) { Module* m = tracking_module(); module_init(m); return 0; }
     if (strcmp(name, "scan") == 0) { Module* m = scan_module(); module_init(m); return 0; }
     if (strcmp(name, "scanning") == 0) { Module* m = scanning_module(); module_init(m); return 0; }
-    if (strcmp(name, "event") == 0) { Module* m = event_module(); module_init(m); return 0; }
-    if (strcmp(name, "event_log") == 0) { Module* m = event_log_module(); module_init(m); return 0; }
     if (strcmp(name, "event_bus") == 0) { Module* m = event_bus_module(); module_init(m); return 0; }
     if (strcmp(name, "evaluator") == 0) { Module* m = evaluator_module(); module_init(m); return 0; }
     if (strcmp(name, "scheduler") == 0) { Module* m = scheduler_module(); module_init(m); return 0; }
@@ -494,8 +487,6 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "pipes") == 0) { Module* m = pipes_connection_module(); module_init(m); return 0; }
     if (strcmp(name, "pipeline") == 0) { Module* m = pipeline_module(); module_init(m); return 0; }
     if (strcmp(name, "pipelines") == 0) { Module* m = pipelines_module(); module_init(m); return 0; }
-    if (strcmp(name, "message") == 0) { Module* m = message_module(); module_init(m); return 0; }
-    if (strcmp(name, "messages") == 0) { Module* m = messages_module(); module_init(m); return 0; }
     if (strcmp(name, "messaging") == 0) { Module* m = messaging_module(); module_init(m); return 0; }
     if (strcmp(name, "messenger") == 0) { Module* m = messenger_module(); module_init(m); return 0; }
     if (strcmp(name, "networks") == 0) { Module* m = networks_module(); module_init(m); return 0; }
@@ -568,7 +559,6 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "weak") == 0) { Module* m = weak_module(); module_init(m); return 0; }
     if (strcmp(name, "api") == 0) { Module* m = api_module(); module_init(m); return 0; }
     if (strcmp(name, "config") == 0) { Module* m = config_module(); module_init(m); return 0; }
-    if (strcmp(name, "events") == 0) { Module* m = events_module(); module_init(m); return 0; }
     if (strcmp(name, "tests") == 0) { Module* m = tests_module(); module_init(m); return 0; }
     if (strcmp(name, "registry") == 0) { Module* m = registry_module(); module_init(m); return 0; }
     if (strcmp(name, "capabilities") == 0) { Module* m = capabilities_module(); module_init(m); return 0; }
@@ -767,8 +757,6 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "tracking") == 0) { Module* m = tracking_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "scan") == 0) { Module* m = scan_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "scanning") == 0) { Module* m = scanning_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "event") == 0) { Module* m = event_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "event_log") == 0) { Module* m = event_log_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "event_bus") == 0) { Module* m = event_bus_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "evaluator") == 0) { Module* m = evaluator_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "scheduler") == 0) { Module* m = scheduler_module(); module_cleanup(m); return 0; }
@@ -785,8 +773,6 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "pipes") == 0) { Module* m = pipes_connection_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "pipeline") == 0) { Module* m = pipeline_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "pipelines") == 0) { Module* m = pipelines_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "message") == 0) { Module* m = message_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "messages") == 0) { Module* m = messages_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "messaging") == 0) { Module* m = messaging_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "messenger") == 0) { Module* m = messenger_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "networks") == 0) { Module* m = networks_module(); module_cleanup(m); return 0; }
@@ -859,7 +845,6 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "weak") == 0) { Module* m = weak_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "api") == 0) { Module* m = api_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "config") == 0) { Module* m = config_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "events") == 0) { Module* m = events_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "tests") == 0) { Module* m = tests_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "registry") == 0) { Module* m = registry_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "capabilities") == 0) { Module* m = capabilities_module(); module_cleanup(m); return 0; }

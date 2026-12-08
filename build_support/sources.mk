@@ -1,3 +1,5 @@
+# Generated from build_support/sources.txt by build_support/gen_sources_mk.py.
+# Do not edit by hand; run: python3 build_support/gen_sources_mk.py
 AGI_SOURCES := \
     accumulators.c \
     adapt.c \
@@ -83,10 +85,7 @@ AGI_SOURCES := \
     errors.c \
     ethics.c \
     evaluator.c \
-    event.c \
     event_bus.c \
-    event_log.c \
-    events.c \
     evolve.c \
     experiments.c \
     fabric.c \
@@ -163,8 +162,6 @@ AGI_SOURCES := \
     make.c \
     memory.c \
     memset.c \
-    message.c \
-    messages.c \
     messaging.c \
     messenger.c \
     meta.c \
@@ -293,7 +290,6 @@ AGI_SOURCES := \
     tensor.c \
     terminal.c \
     test.c \
-    test_main.c \
     tests.c \
     theory_of_mind.c \
     think.c \

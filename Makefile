@@ -1,56 +1,36 @@
 CC ?= cc
-CFLAGS ?= -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -O2
+CFLAGS ?= -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -Werror -O2
 CPPFLAGS ?= -I.
 LDLIBS ?= -lm -pthread
 
 TARGET := agi
 include build_support/sources.mk
 SOURCES := $(AGI_SOURCES)
-HEADERS := $(wildcard *.h)
-TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_bus_fabric tests/test_attention tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_harness
+OBJECT_DIR := build/obj
+OBJECTS := $(patsubst %.c,$(OBJECT_DIR)/%.o,$(SOURCES))
+DEPFILES := $(OBJECTS:.o=.d)
+TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_drive tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_bus_fabric tests/test_attention tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_harness
 TEST_SMOKE_BIN := tests/test_smoke
 
 .PHONY: all test clean check-source-manifest check-self-containment
-all: check-source-manifest check-self-containment $(TARGET)
+all: $(TARGET)
 
-$(TARGET): check-source-manifest $(SOURCES) $(HEADERS) build_support/sources.mk
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(SOURCES) -o $@ $(LDLIBS)
+# Compile each translation unit once and retain compiler-generated header
+# dependencies. Unchanged modules are not recompiled on subsequent builds.
+$(TARGET): $(OBJECTS) build_support/sources.mk build_support/sources.txt | check-source-manifest check-self-containment
+	$(CC) $(LDFLAGS) $(CFLAGS) $(OBJECTS) -o $@ $(LDLIBS)
+
+$(OBJECT_DIR)/%.o: %.c
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+
+-include $(DEPFILES)
 
 test: check-source-manifest check-self-containment $(TEST_BINS) $(TEST_SMOKE_BIN)
-	./tests/test_knowledge_graph
-	./tests/test_runtime
-	./tests/test_kernel
-	./tests/test_memory
-	./tests/test_model_provider
-	./tests/test_ltm_truncated
-	./tests/test_clock_timer
-	./tests/test_neuron_synapse
-	./tests/test_calibration
-	./tests/test_accumulators
-	./tests/test_codegen
-	./tests/test_reactor
-	./tests/test_router
-	./tests/test_metacognition
-	./tests/test_sensors
-	./tests/test_message_path
-	./tests/test_harness
-	./tests/test_checked_alloc
-	./tests/test_scheduler
-	./tests/test_unavailable_integrations
-	./tests/test_truthful_diagnostics
-	./tests/test_diagnostics
-	./tests/test_research_modules
-	./tests/test_runtime_services
-	./tests/test_evidence_decision
-	./tests/test_resilience_primitives
-	./tests/test_final_foundations
-	./tests/test_bus_fabric
-	./tests/test_attention
-	./tests/test_reasoning
-	./tests/test_safety
-	./tests/test_state_manager
-	./tests/test_cognition_persistence
-	./$(TEST_SMOKE_BIN)
+	@set -e; for test_bin in $(TEST_BINS) $(TEST_SMOKE_BIN); do \
+		echo "==> $$test_bin"; \
+		./$$test_bin; \
+	done
 
 tests/test_knowledge_graph: tests/test_knowledge_graph.c knowledge_graph.c knowledge_graph.h
 	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_knowledge_graph.c knowledge_graph.c -o $@
@@ -105,6 +85,9 @@ tests/test_harness: tests/test_harness.c harness.c harness.h bus.c fabric.c kern
 
 tests/test_checked_alloc: tests/test_checked_alloc.c checked_alloc.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_checked_alloc.c -o $@
+
+tests/test_drive: tests/test_drive.c drive.c drive.h module.c module.h context.c context.h error.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_drive.c drive.c module.c context.c -o $@ $(LDLIBS)
 
 tests/test_scheduler: tests/test_scheduler.c scheduler.c scheduler.h module.c context.c module.h context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_scheduler.c scheduler.c module.c context.c -o $@ $(LDLIBS)
@@ -161,5 +144,5 @@ check-self-containment:
 	python3 build_support/check_self_containment.py
 
 clean:
-	rm -f $(TARGET) $(TEST_BINS) $(TEST_SMOKE_BIN) state.kb ltm.dat agi_log.txt knowledge.dat semantic_web.dat memory.dat wm.dat episodes.dat counterfactuals.dat knowledge_graph.dat
+	rm -f $(TARGET) agi.exe $(TEST_BINS) $(TEST_SMOKE_BIN) state.kb ltm.dat agi_log.txt knowledge.dat semantic_web.dat memory.dat wm.dat episodes.dat counterfactuals.dat knowledge_graph.dat
 	rm -rf build
