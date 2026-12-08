@@ -25,7 +25,7 @@ void consolidation_run(void* state) {
     AIState* ai = ai_module_state();
     ReasoningState* r = reasoning_module_state();
 
-    long now = time(NULL);
+    time_t now = time(NULL);
     c->events_since_last++;
 
     
