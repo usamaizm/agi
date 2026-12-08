@@ -86,6 +86,8 @@ def check():
         source = path.read_text(encoding="utf-8", errors="replace")
         if symbol_pattern.search(source):
             errors.append(f"{path.name} still depends on an archived module API")
+        if re.search(r'^\\s*#include\\s+"core\\.h"', source, re.MULTILINE):
+            errors.append(f"{path.name} still includes the archived core.h header")
     return errors
 
 
