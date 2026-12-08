@@ -13,11 +13,11 @@ TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tes
 TEST_SMOKE_BIN := tests/test_smoke
 
 .PHONY: all test clean check-source-manifest check-self-containment
-all: $(TARGET)
+all: check-source-manifest check-self-containment $(TARGET)
 
 # Compile each translation unit once and retain compiler-generated header
 # dependencies. Unchanged modules are not recompiled on subsequent builds.
-$(TARGET): $(OBJECTS) build_support/sources.mk build_support/sources.txt | check-source-manifest check-self-containment
+$(TARGET): $(OBJECTS) build_support/sources.mk build_support/sources.txt
 	$(CC) $(LDFLAGS) $(CFLAGS) $(OBJECTS) -o $@ $(LDLIBS)
 
 $(OBJECT_DIR)/%.o: %.c Makefile
