@@ -5,7 +5,7 @@ Generated from `x_macros.h` and `module_registry.h` by
 `python3 build_support/gen_modules_md.py`. The build checks this file
 for freshness through `build_support/check_source_manifest.py`.
 
-Registered modules: **279**.
+Registered modules: **277**.
 
 This is an inventory of names registered with the module registry; it
 does not imply that every module has an independent implementation,
@@ -16,8 +16,6 @@ documentation and test targets for implementation and coverage details.
 |---|
 | `accumulators` |
 | `adapt` |
-| `agent` |
-| `agents` |
 | `ai` |
 | `alert` |
 | `alertness` |
