@@ -55,12 +55,22 @@ agi_status ucie_simulator_train(UcieSimulator *sim) {
 agi_status ucie_simulator_register(UcieSimulator *sim,
                                    const char *provider_name,
                                    int priority) {
+    agi_status status;
+    size_t name_length;
     if (!sim || !provider_name || !provider_name[0]) return AGI_ERR_INVALID;
     if (sim->state != UCIE_SIM_ACTIVE) return AGI_ERR_STATE;
-    return interconnect_register_provider(provider_name,
-                                          INTERCONNECT_TRANSPORT_UCIE,
-                                          priority, sim->capabilities,
-                                          simulated_send, sim);
+    if (sim->provider_registered) return AGI_ERR_STATE;
+    name_length = strlen(provider_name);
+    if (name_length >= sizeof(sim->provider_name)) return AGI_ERR_INVALID;
+    status = interconnect_register_provider(provider_name,
+                                             INTERCONNECT_TRANSPORT_UCIE,
+                                             priority, sim->capabilities,
+                                             simulated_send, sim);
+    if (status == AGI_OK) {
+        memcpy(sim->provider_name, provider_name, name_length + 1);
+        sim->provider_registered = 1;
+    }
+    return status;
 }
 
 agi_status ucie_simulator_fail(UcieSimulator *sim) {
@@ -79,7 +89,14 @@ agi_status ucie_simulator_recover(UcieSimulator *sim) {
 
 agi_status ucie_simulator_shutdown(UcieSimulator *sim) {
     if (!sim) return AGI_ERR_INVALID;
+    agi_status status = AGI_OK;
     if (sim->state == UCIE_SIM_RESET) return AGI_ERR_STATE;
+    if (sim->provider_registered) {
+        status = interconnect_unregister_provider(sim->provider_name);
+        if (status != AGI_OK) return status;
+        sim->provider_registered = 0;
+        sim->provider_name[0] = '\0';
+    }
     sim->state = UCIE_SIM_RESET;
     return AGI_OK;
 }
