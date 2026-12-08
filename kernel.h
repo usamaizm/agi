@@ -26,7 +26,7 @@ typedef struct {
     long modules_woken;
     long idle_cycles;
     long total_execution_us;
-    long uptime_ms;
+    int64_t uptime_ms;
     long router_allowed;
     long router_undeclared;
     long router_denied;
