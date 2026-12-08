@@ -303,8 +303,6 @@
 
 #include "error.h"
 #include "errors.h"
-#include "agent.h"
-#include "agents.h"
 #include "log.h"
 #include "logs.h"
 
