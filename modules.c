@@ -17,8 +17,6 @@
 #include "heart.h"
 #include "soul.h"
 #include "goal.h"
-#include "goals.h"
-
 #include "io.h"
 #include "vision.h"
 #include "hearing.h"
