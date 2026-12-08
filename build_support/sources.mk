@@ -57,7 +57,6 @@ AGI_SOURCES := \
     context.c \
     contract.c \
     contracts.c \
-    core.c \
     counter.c \
     counter_factual.c \
     create.c \
