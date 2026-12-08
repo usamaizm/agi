@@ -18,7 +18,7 @@ artificial general intelligence. Keep this page welcoming, accurate, and easy to
   <img src="https://img.shields.io/badge/Stage-Research%20Prototype-orange" alt="Research prototype">
 </p>
 
-[Explore the vision](VISION.md) · [Read the architecture](ARCHITECTURE.md) · [Get started](#quick-start) · [Contribute](CONTRIBUTING.md)
+[Explore the vision](VISION.md) · [Read the architecture](ARCHITECTURE.md) · [Get started](#quick-start) · [Contribute](CONTRIBUTING.md) · [Engineering standards](docs/C_ENGINEERING_STANDARD.md)
 
 </div>
 
@@ -127,9 +127,13 @@ Run the autonomous demonstration mode:
 
     ./agi -a
 
-Clean generated build files:
+Clean generated build artifacts without deleting saved application state:
 
     make clean
+
+To explicitly delete persisted application state (after backing it up):
+
+    make clean-state
 
 ### Build on Windows
 

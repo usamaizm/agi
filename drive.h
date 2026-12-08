@@ -30,6 +30,7 @@ typedef struct {
     int active;
 } AppDrive;
 
+/* Slots are indexed by AppType; drive_count counts active slots, not a prefix. */
 typedef struct {
     AppDrive drives[MAX_DRIVES];
     int drive_count;
@@ -40,6 +41,7 @@ void drive_init(void* state);
 void drive_run(void* state);
 void drive_cleanup(void* state);
 
+/* Update an active drive slot; inactive or out-of-range types are ignored. */
 void drive_update(DriveState* d, AppType type, float value);
 float drive_get_urgency(DriveState* d);
 AppType drive_get_strongest(DriveState* d);

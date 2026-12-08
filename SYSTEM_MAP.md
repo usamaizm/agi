@@ -84,7 +84,7 @@ persistence document rather than duplicating it here.
 | Change routing policy | router.c / router.h, startup seeding, and tests/test_router.c |
 | Change timer/deadline behavior | timer.c / timer.h, reactor.c, and tests/test_clock_timer.c / tests/test_reactor.c |
 | Change a persistent format | the owning store implementation and docs/PERSISTENCE.md; add compatibility and corruption tests |
-| Add or rename a root C source | build_support/sources.txt and build_support/sources.mk, then run the manifest validator |
+| Add or rename a root C source | Update `build_support/sources.txt`, regenerate `build_support/sources.mk`, then run the manifest validator |
 | Register a module | Follow the generated-registration procedure in AGENTS.md; do not hand-edit generated chains |
 | Change build or CI behavior | Makefile, build.bat, .github/workflows/ci.yml, and docs/BUILD_AND_TESTING.md |
 

@@ -17,8 +17,14 @@ jobs:
         run: python -m pip install --disable-pip-version-check "jsonschema==4.23.0"
       - name: Validate JSON schemas and representative records
         run: python build_support/validate_schemas.py
+      - name: Check repository-local Markdown links
+        run: python build_support/check_markdown_links.py
+      - name: Test incremental MSVC build planning
+        run: python3 build_support/test_build_msvc.py
       - name: Build the runnable AGI prototype
         run: make
+      - name: Verify the second build is already up to date
+        run: make --question agi
       - name: Exercise interactive learning, reasoning, statistics, and persistence
         run: |
           set -o pipefail
@@ -65,14 +71,12 @@ jobs:
       - uses: actions/checkout@v4
       - name: Run tests with AddressSanitizer and UndefinedBehaviorSanitizer
         run: |
-          make test CFLAGS="-std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" LDLIBS="-lm -pthread -fsanitize=address,undefined"
+          make test CFLAGS="-std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -Werror -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" LDLIBS="-lm -pthread -fsanitize=address,undefined"
 
   windows-msvc:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Validate shared source manifests
-        run: python build_support/check_source_manifest.py
       - name: Build with MSVC
         shell: cmd
         run: build.bat
@@ -83,7 +87,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build focused end-to-end message-path test
         run: |
-          cc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -O1 -g -I. \
+          cc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -Werror -O1 -g -I. \
             tests/test_message_path.c kernel.c reactor.c scheduler.c logging.c timer.c clock.c \
             module.c context.c port.c sensors.c sense.c working_memory.c \
             router.c event_bus.c episodic_memory.c accumulators.c \
@@ -92,7 +96,7 @@ jobs:
         run: /tmp/test_message_path
       - name: Run focused message-path test with address and undefined-behavior sanitizers
         run: |
-          cc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -O1 -g \
+          cc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -Werror -O1 -g \
             -fsanitize=address,undefined -fno-omit-frame-pointer -I. \
             tests/test_message_path.c kernel.c reactor.c scheduler.c logging.c timer.c clock.c \
             module.c context.c port.c sensors.c sense.c working_memory.c \
@@ -118,7 +122,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build focused bus and fabric test
         run: |
-          cc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -O1 -g -I. \
+          cc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -Werror -O1 -g -I. \
             tests/test_bus_fabric.c bus.c fabric.c kernel.c scheduler.c reactor.c logging.c \
             timer.c clock.c module.c context.c port.c router.c \
             -o /tmp/test_bus_fabric -lm -pthread
@@ -126,7 +130,7 @@ jobs:
         run: /tmp/test_bus_fabric
       - name: Run focused bus and fabric test with sanitizers
         run: |
-          cc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -O1 -g \
+          cc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -Werror -O1 -g \
             -fsanitize=address,undefined -fno-omit-frame-pointer -I. \
             tests/test_bus_fabric.c bus.c fabric.c kernel.c scheduler.c reactor.c logging.c \
             timer.c clock.c module.c context.c port.c router.c \

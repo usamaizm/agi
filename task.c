@@ -1,7 +1,5 @@
 #include "task.h"
-#include "context.h"
 #include <string.h>
-#include <stdlib.h>
 
 static TaskState state = {0};
 
@@ -12,13 +10,8 @@ void task_init(void* state_ptr) {
 }
 
 void task_run(void* state_ptr) {
-    TaskState* ts = (TaskState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!ts || !ctx) return;
-    if (ts->initialized && ts->current.status == TASK_PENDING && rand() % 100 < 20) {
-        ts->current.status = TASK_RUNNING;
-        emit_action(ctx, ACTION_REWARD, 0.1f, 0);
-    }
+    /* Status transitions require an explicit result from a real executor. */
+    (void)state_ptr;
 }
 
 void task_cleanup(void* state_ptr) {

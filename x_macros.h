@@ -237,10 +237,6 @@ MODULE_ENTRY(TRACKING,           tracking_run)
 
 MODULE_ENTRY(SCAN,               scan_run)
 MODULE_ENTRY(SCANNING,           scanning_run)
-
-
-MODULE_ENTRY(EVENT,              event_run)
-MODULE_ENTRY(EVENT_LOG,          event_log_run)
 MODULE_ENTRY(EVENT_BUS,          event_bus_run)
 MODULE_ENTRY(EVALUATOR,          evaluator_run)
 MODULE_ENTRY(SCHEDULER,          scheduler_run)
@@ -259,8 +255,6 @@ MODULE_ENTRY(PIPE,               pipes_connection_run)
 MODULE_ENTRY(PIPES,              pipes_run)
 MODULE_ENTRY(PIPELINE,           pipeline_run)
 MODULE_ENTRY(PIPELINES,          pipelines_run)
-MODULE_ENTRY(MESSAGE,            message_run)
-MODULE_ENTRY(MESSAGES,           messages_run)
 MODULE_ENTRY(MESSAGING,          messaging_run)
 MODULE_ENTRY(MESSENGER,          messenger_run)
 
@@ -383,7 +377,6 @@ MODULE_ENTRY(WEAK,               weak_run)
 
 MODULE_ENTRY(API,                api_run)
 MODULE_ENTRY(CONFIG,             config_run)
-MODULE_ENTRY(EVENTS, events_run)
 MODULE_ENTRY(TESTS, tests_run)
 MODULE_ENTRY(REGISTRY, registry_run)
 MODULE_ENTRY(CAPABILITIES, capabilities_run)

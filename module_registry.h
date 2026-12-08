@@ -237,8 +237,6 @@
 #define PORT_SCANNING "scanning"
 
 
-#define PORT_EVENT "event"
-#define PORT_EVENT_LOG "event_log"
 #define PORT_EVENT_BUS "event_bus"
 #define PORT_EVALUATOR "evaluator"
 #define PORT_SCHEDULER "scheduler"
@@ -257,8 +255,6 @@
 #define PORT_PIPES "pipes"
 #define PORT_PIPELINE "pipeline"
 #define PORT_PIPELINES "pipelines"
-#define PORT_MESSAGE "message"
-#define PORT_MESSAGES "messages"
 #define PORT_MESSAGING "messaging"
 #define PORT_MESSENGER "messenger"
 
@@ -381,7 +377,6 @@
 
 #define PORT_API "api"
 #define PORT_CONFIG "config"
-#define PORT_EVENTS "events"
 #define PORT_TESTS "tests"
 #define PORT_REGISTRY "registry"
 #define PORT_CAPABILITIES "capabilities"

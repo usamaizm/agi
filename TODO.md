@@ -66,4 +66,3 @@ Issue links: https://github.com/usamaizm/agi/issues/<number>
 - [ ] Measurement sign-off authority (CU-11)
 - [ ] `-a` mode fate (CU-12)
 - [ ] Placeholder module dispositions (`x*`, `learning_bridge`)
-- [ ] `cognitive_tests.c`/`test_main.c`: wire into tests or remove from binary

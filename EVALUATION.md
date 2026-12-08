@@ -4,7 +4,7 @@
 
 This document records an evidence-conscious assessment of the repository. It distinguishes source presence and design intent from demonstrated behavior.
 
-The current repository documents a supported prototype centered on a knowledge-graph persistence/reasoning core and an interactive kernel entry point. The CI workflow currently runs schema validation, the Make build, an interactive exercise of the prototype (teach/relations/stats/microstats/model/save with restart recall), the component test suites (17 binaries: knowledge graph, runtime ports, kernel, reactor, router, memory, model provider, timers, neuron/synapse, calibration, accumulators, code generation, metacognition, sensors, message path, checked allocation, LTM truncation), a sanitizers job (ASan+UBSan), and an MSVC build job. The whole-project assessment (docs/PROJECT_ASSESSMENT.md) is the current verdict + roadmap; this file is the verified-baseline record. A successful CI run establishes only that those configured checks passed for that revision; it does not validate every source file or every registered module.
+The current repository is a C11 research prototype with a tested knowledge-graph component, runtime/port primitives, and a separate interactive entry path. The current Makefile defines 34 C test binaries plus one scripted smoke test; the Makefile is the canonical test-target inventory. CI defines seven jobs: schema and local-Markdown-link validation, warning-free POSIX build/smoke/full component tests, ASan+UBSan, offline build/test, Windows/MSVC build, focused message-path integration, deterministic evaluation-runner tests, and focused bus/fabric integration. The whole-project assessment (`docs/PROJECT_ASSESSMENT.md`) records the dated project audit; this file is the verified-baseline record. A successful CI run establishes only that those configured checks passed for that revision; it does not validate every source file or every registered module.
 
 ## Demonstrated baseline
 
@@ -12,7 +12,7 @@ The current repository documents a supported prototype centered on a knowledge-g
 - A knowledge-graph test target exists and is run in CI.
 - Knowledge-graph persistence and bounded reasoning are the best-documented tested core.
 - The tested `kg_*` knowledge-graph core is wired as the `knowledge_graph` module (PR #30) and callable from `code_generation` KG ops, but no production path in `main` queries it yet and `kg_save`/`kg_load` remain unwired (draft PR #34); the interactive path still runs on separate, less-tested stores, so the knowledge-graph tests do not cover interactive behavior.
-- Since 2026-12-06 the port fabric carries first production traffic (sensors → working_memory, event-bus bridge, router policy on every send, reactor loop as default) — proven by `tests/test_message_path.c`. 284 of 286 modules still use the failure-returning default handler and have no real message handler; see docs/PROTOCOLS.md for the honest boundary.
+- Since 2026-12-06 the port fabric carries its first integrated runtime traffic (sensors → working_memory, event-bus bridge, router policy on every send, reactor loop as default) — proven by `tests/test_message_path.c`. The registry currently declares 281 module names. All 281 entries are registered with the failure-returning default message handler; registration does not establish message handling. The generated maturity inventory classifies 18 narrow components as supported, 18 as placeholders, one as an optional integration, and the remaining 244 as experimental by default. See docs/PROTOCOLS.md and MODULE_MATURITY.md for the exact boundaries.
 - The repository contains a broader set of kernel and cognitive-module experiments.
 
 ## Tested compiler and platform matrix
@@ -21,9 +21,9 @@ The following is what CI actually exercises:
 
 | Platform | Compiler | What CI runs |
 |---|---|---|
-| Ubuntu (GitHub `ubuntu-latest`) | GCC (system default, C11 via Makefile) | schema validation, `make`, interactive exercise, `make test`, `make clean` |
+| Ubuntu (GitHub `ubuntu-latest`) | GCC (system default, C11 via Makefile) | schema validation, MSVC planner tests, `make`, interactive exercise, `make test`, `make clean` |
 | Ubuntu (GitHub `ubuntu-latest`) | GCC with `-fsanitize=address,undefined` | `make test` under ASan+UBSan |
-| Windows (GitHub `windows-latest`) | MSVC (Visual Studio Build Tools, `build.bat`) | source-manifest validation + build only (no test execution) |
+| Windows (GitHub `windows-latest`) | MSVC (Visual Studio Build Tools, `build.bat`) | source/generated-file validation and incremental application build only (no Windows test-suite execution) |
 
 Python 3 is required for schema and source-manifest validation. macOS and Clang are not exercised by CI; the README's "GCC or Clang on POSIX" is a build-requirement statement, not a tested claim. Exact compiler versions are not pinned in CI.
 
@@ -47,10 +47,10 @@ Static source inspection has identified areas that need targeted investigation a
 1. Runtime waiting and shutdown semantics, including indefinite waits and global wakeups — addressed on this base (see ARCHITECTURE.md "Runtime reliability baseline" and "Application startup contract"); regression coverage still expanding.
 2. Port lifecycle, synchronization, condition-variable correctness, and resource cleanup — addressed on this base; regression coverage still expanding.
 3. Module registration capacity versus the number of declared registrations, including visibility of registration failures — addressed on this base; regression coverage still expanding.
-4. The broad Makefile source wildcard was replaced by a CI-validated source manifest (ROADMAP Stage 1); separating supported build inputs from experimental files remains open.
-5. Coverage gaps between the module registry and the configured test target (17 test binaries link ~20 of 318 files).
+4. The application source inventory now has one canonical `build_support/sources.txt`; `sources.mk` is generated and checked for freshness. Separating supported build inputs from experimental files remains open.
+5. Coverage gaps between the module registry and the configured test target remain: 34 C test binaries plus the smoke test exercise focused slices, while most application modules lack dedicated behavioral coverage.
 6. Command-loop consistency and checking persistence operation results — save-on-exit and per-store result reporting landed 2026-12-06; cognition persistence and kg wiring remain open (docs/PERSISTENCE.md).
-7. Windows build reproducibility and error handling.
+7. Windows build reproducibility and error handling: incremental MSVC planning is tested on POSIX CI and the actual compiler/linker path runs on Windows CI. The Windows job currently succeeds but emitted 279 MSVC warnings on revision `ad23c571c819de16e874248bd6d564c173db0bb5` (264 `C4244` time_t-to-long conversions, 11 `C4267` size_t-to-int conversions, two `C4305`, one `C4477`, and one `C4146`). The POSIX build is now warning-as-error; the Windows warning baseline remains an explicit cleanup task. Toolchain pinning and Windows behavioral tests also remain open.
 
 These are audit findings to validate and address, not a claim that all have been reproduced by runtime tests in this environment.
 
@@ -69,4 +69,4 @@ A module should graduate from experimental to supported only after contract test
 
 ## Next priorities
 
-See [ROADMAP.md](ROADMAP.md) and the sequenced lanes in [docs/PROJECT_ASSESSMENT.md](docs/PROJECT_ASSESSMENT.md) (neutralize fabricated diagnostics first; then draft-PR resolution, one-brain cognition upgrade, self-improvement loop closure via a bench harness). The design for safe experimentation and promotion is in [SELF_IMPROVEMENT.md](SELF_IMPROVEMENT.md).
+See [ROADMAP.md](ROADMAP.md) and the sequenced lanes in [docs/PROJECT_ASSESSMENT.md](docs/PROJECT_ASSESSMENT.md) (neutralize fabricated diagnostics; then resolve remaining integration debt, reconcile the legacy AGICore model and other duplicate state, and close the self-improvement loop via a bench harness). The design for safe experimentation and promotion is in [SELF_IMPROVEMENT.md](SELF_IMPROVEMENT.md).

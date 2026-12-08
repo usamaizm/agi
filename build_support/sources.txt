@@ -82,10 +82,7 @@ error.c
 errors.c
 ethics.c
 evaluator.c
-event.c
 event_bus.c
-event_log.c
-events.c
 evolve.c
 experiments.c
 fabric.c
@@ -162,8 +159,6 @@ main.c
 make.c
 memory.c
 memset.c
-message.c
-messages.c
 messaging.c
 messenger.c
 meta.c
@@ -292,7 +287,6 @@ telemetry.c
 tensor.c
 terminal.c
 test.c
-test_main.c
 tests.c
 theory_of_mind.c
 think.c

@@ -1,43 +1,30 @@
 # Agent instructions
 
-AGI is an experimental C11 research prototype. Source presence, compilation, or module registration is not proof of working capability. Verify behavior in code and tests; describe proposals, experiments, tested behavior, and supported contracts accurately.
+This file is the repository's always-loaded policy. Keep it short. Do not preload the documentation set. Start with the [agent guide](docs/AGENT_GUIDE.md), then open only files needed for the current task.
 
-## Start with the task, not the whole repository
+## Project boundary
 
-1. Read the issue/PR and identify the exact behavior and acceptance criteria.
-2. Inspect the target source/header, direct callers, and the narrowest relevant test.
-3. For code changes, consult [the agent guide](docs/AGENT_GUIDE.md) and follow the [C engineering standard](docs/C_ENGINEERING_STANDARD.md). For API comments and source documentation, follow [the code documentation standard](docs/CODE_DOCUMENTATION_STANDARD.md). Open only the subsystem document it points to when needed.
-4. Do not preload all root Markdown files, generated inventories, or research/design documents.
-5. Work on a focused topic branch. Add a regression test for behavior changes and report exact commands and outcomes.
+AGI is an experimental C11 research prototype, not an AGI system. A module's name, registration, compilation, or design document does not prove capability. Use [MODULE_MATURITY.md](MODULE_MATURITY.md) for current classification and [EVALUATION.md](EVALUATION.md) for evidence. Never promote a claim beyond what implementation and tests demonstrate.
 
-## Canonical references
+## Non-negotiable rules
 
-| Need | Source of truth |
-|---|---|
-| Agent workflow and task-to-file map | [docs/AGENT_GUIDE.md](docs/AGENT_GUIDE.md) |
-| Build, tests, CI | [docs/BUILD_AND_TESTING.md](docs/BUILD_AND_TESTING.md) |
-| Current execution paths | [SYSTEM_MAP.md](SYSTEM_MAP.md) |
-| Actual message behavior | [docs/PROTOCOLS.md](docs/PROTOCOLS.md) |
-| State ownership and persistence | [docs/PERSISTENCE.md](docs/PERSISTENCE.md) |
-| Verified capabilities and limits | [EVALUATION.md](EVALUATION.md) |
-| Module maturity | [MODULE_MATURITY.md](MODULE_MATURITY.md) |
-| Intended design | [ARCHITECTURE.md](ARCHITECTURE.md) and the relevant design proposal |
-| Research questions | [docs/RESEARCH_PROGRAM.md](docs/RESEARCH_PROGRAM.md) |
+1. Check the current default branch, relevant open PRs/issues, and CI. Chat history and old status notes are not repository state.
+2. Keep changes narrow and work on a topic branch. Do not mix unrelated cleanup into a fix.
+3. Inspect implementation, direct callers, headers, and focused tests before changing behavior. Executable code and tests outrank aspirational documentation.
+4. Keep the default build, tests, and documented core workflows self-contained and offline-capable. External services remain optional. Follow [the self-containment policy](docs/SELF_CONTAINMENT.md).
+5. Do not hand-edit generated files. Use the owning generator and freshness checks.
+6. Add or update focused tests for behavior changes. Run the smallest relevant test first, then required repository checks when feasible.
+7. Report exact commands and outcomes. Never claim an unrun test passed; distinguish unavailable, failed, and passed checks.
+8. Distinguish implemented, tested, supported, experimental, optional, placeholder, and proposed behavior.
+9. Keep contributor identity self-declared. If unknown, write 'unknown'; never infer an agent identity.
+10. Do not commit secrets, private prompts, chat transcripts, or personal data. Security-sensitive or irreversible changes require human review.
 
-GitHub issues and pull requests are the work-tracking source of truth; [TODO.md](TODO.md) is only a mirror.
+## Fast commands
 
-## Non-negotiable constraints
+- POSIX: make and make test
+- Windows: build.bat
+- Generated registry/module index: use scripts under build_support; never edit generated outputs manually.
 
-- Keep the default build and tests self-contained: no network, credentials, hosted services, or undeclared dependencies. See [docs/SELF_CONTAINMENT.md](docs/SELF_CONTAINMENT.md).
-- New root-level C sources must be added to the canonical `build_support/sources.txt`; regenerate `build_support/sources.mk` with `python3 build_support/gen_sources_mk.py` rather than editing the derived file.
-- Generate registry chains and `MODULES.md` with the scripts; never hand-edit generated output. See the module-registration procedure in the agent guide.
-- Do not claim a capability based on a module name, registration, or successful compilation.
-- Do not commit secrets or private data. Changes to trusted runtime permissions, safety boundaries, persistence formats, or evaluation criteria require human review and a rollback plan.
+## Task-specific reading
 
-## Checks
-
-- Build: `make`
-- Tests: `make test`
-- Source manifest: `make check-source-manifest`
-
-Use narrower checks while iterating. Run the broadest relevant checks before opening a PR. If a check cannot be run, say so; never claim it passed.
+Use [docs/AGENT_GUIDE.md](docs/AGENT_GUIDE.md) to select the minimum relevant documents. Do not read README, SYSTEM_MAP, MODULES, broad research/design documents, or historical assessments end-to-end unless the task requires them. Update the canonical document for a changed contract; link to it elsewhere instead of duplicating explanations.

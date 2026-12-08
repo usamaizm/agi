@@ -1,10 +1,7 @@
 #include "make.h"
-#include "context.h"
-#include "memory_safety.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
-#include <stdlib.h>
 
 static MakeState make_state;
 static Module make_mod;
@@ -19,24 +16,8 @@ void make_init(void* state) {
 }
 
 void make_run(void* state) {
-    MakeState* m = (MakeState*)state;
-    SystemContext* ctx = agi_context();
-    if (!m || !ctx) return;
-
-    long now = time(NULL);
-
-    for (int i = 0; i < m->target_count; i++) {
-        if (!m->targets[i].is_built) {
-            if (rand() % 100 < 15) {
-                make_build(m, m->targets[i].name);
-                emit_action(ctx, 1, 0.2f, 34);
-            }
-        }
-    }
-
-    if (now - m->last_build_time > 60) {
-        m->last_build_time = now;
-    }
+    /* Targets are metadata only until a real recipe executor is connected. */
+    (void)state;
 }
 
 void make_cleanup(void* state) {
@@ -56,15 +37,9 @@ int make_add_target(MakeState* m, const char* name, const char* recipe, const ch
 }
 
 int make_build(MakeState* m, const char* target) {
-    for (int i = 0; i < m->target_count; i++) {
-        if (strcmp(m->targets[i].name, target) == 0) {
-            m->targets[i].is_built = 1;
-            m->targets[i].last_build = time(NULL);
-            m->last_build_time = time(NULL);
-            printf("[Make] Built: %s\n", target);
-            return 0;
-        }
-    }
+    if (!m || !target) return -1;
+
+    /* Do not report a target built without executing and checking its recipe. */
     return -1;
 }
 
