@@ -46,6 +46,7 @@ int episodic_memory_record(EpisodicMemoryState* em, const char* source, const ch
 const EpisodicMemoryEntry* episodic_memory_latest(EpisodicMemoryState* em);
 int episodic_memory_count(EpisodicMemoryState* em);
 
+/* Recall APIs return stable public episode IDs, never array positions. */
 int episodic_memory_recall_by_similarity(EpisodicMemoryState* em, const char* query, int* out_ids, int max_results);
 int episodic_memory_recall_temporal_cluster(EpisodicMemoryState* em, long time_window, int* out_ids, int max_results);
 void episodic_memory_consolidate(EpisodicMemoryState* em);
