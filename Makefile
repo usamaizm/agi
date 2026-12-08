@@ -89,8 +89,8 @@ tests/test_checked_alloc: tests/test_checked_alloc.c checked_alloc.h error.h
 tests/test_drive: tests/test_drive.c drive.c drive.h module.c module.h context.c context.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_drive.c drive.c module.c context.c -o $@ $(LDLIBS)
 
-tests/test_simulation_guards: tests/test_simulation_guards.c run.c task.c make.c module.c run.h task.h make.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_simulation_guards.c run.c task.c make.c module.c -o $@ $(LDLIBS)
+tests/test_simulation_guards: tests/test_simulation_guards.c run.c task.c make.c module.c context.c run.h task.h make.h context.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_simulation_guards.c run.c task.c make.c module.c context.c -o $@ $(LDLIBS)
 
 tests/test_interconnect: tests/test_interconnect.c interconnect.c interconnect.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_interconnect.c interconnect.c -o $@ $(LDLIBS)
