@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include <time.h>
 #include "module.h"
 
 #define MAX_PROGRAMS 16
@@ -25,7 +26,7 @@ typedef struct {
     int code_lines;
     bool compiled;
     bool running;
-    long created_at;
+    time_t created_at;
     int execution_count;
 } Program;
 
@@ -57,7 +58,7 @@ typedef struct {
 
     int total_execution_errors;
     int successful_executions;
-    long last_execution_time;
+    time_t last_execution_time;
 } ProgrammingState;
 
 void programming_init(void* state);
