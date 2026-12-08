@@ -46,7 +46,7 @@ void synapse_cleanup(void* state);
 
 NervousChannel* synapse_find(NervousSystemState* ns, const char* source, const char* target);
 float synapse_transmit(Synapse* s, float pre_output);   /* weight * pre_output; stamps last_pre_ms */
-void synapse_stdp(Synapse* s, long pre_ms, long post_ms);
+void synapse_stdp(Synapse* s, int64_t pre_ms, int64_t post_ms);
 void synapse_set_weight(Synapse* s, float weight);      /* clamped to [SYNAPSE_W_MIN, SYNAPSE_W_MAX] */
 void synapse_set_stdp_enabled(Synapse* s, int enabled);
 int synapse_is_reflex(const Synapse* s);
