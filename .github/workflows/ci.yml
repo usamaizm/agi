@@ -80,6 +80,17 @@ jobs:
       - name: Build with MSVC
         shell: cmd
         run: build.bat
+      - name: Run OS-backed shared-memory contract test with MSVC
+        shell: cmd
+        run: |
+          set "VSWHERE=%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe"
+          for /f "tokens=*" %%I in ('"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath') do set "VSROOT=%%I"
+          if not defined VSROOT exit /b 1
+          call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat"
+          if errorlevel 1 exit /b 1
+          cl /nologo /std:c11 /experimental:c11atomics /O2 /D_CRT_SECURE_NO_WARNINGS /W3 /I. tests\test_shared_memory_os.c shared_memory_os.c /Fe:shared_memory_os_test.exe
+          if errorlevel 1 exit /b 1
+          shared_memory_os_test.exe
 
   focused-message-path:
     runs-on: ubuntu-latest
