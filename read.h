@@ -2,6 +2,8 @@
 #define READ_H
 
 #include "module.h"
+#include <stddef.h>
+#include <stddef.h>
 #include <time.h>
 
 #define MAX_READ_BUFFER 1024
@@ -13,7 +15,7 @@ typedef struct {
     char buffer[MAX_READ_BUFFER];
     int bytes_read;
     long read_count;
-    long total_bytes_read;
+    size_t total_bytes_read;
     time_t last_read;
     char history[MAX_READ_HISTORY][MAX_FILE_PATH];
     int history_count;
