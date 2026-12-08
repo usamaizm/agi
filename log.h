@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include <stdbool.h>
+#include <time.h>
 
 #define LOG_ENTRY_MAX 256
 
@@ -16,7 +17,7 @@ typedef enum {
 typedef struct {
     char entry[LOG_ENTRY_MAX];
     LogLevel level;
-    long timestamp;
+    time_t timestamp;
     bool active;
 } LogState;
 
