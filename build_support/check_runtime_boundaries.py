@@ -13,6 +13,7 @@ ARCHIVED = {
     "dreams": {"token": "DREAMS", "active": None},
     "sleep": {"token": "SLEEP", "active": None},
     "sleeping": {"token": "SLEEPING", "active": None},
+    "core": {"token": "CORE", "active": None},
 }
 RETIRED_SYMBOLS = {
     "goals_module_state", "goals_module", "goals_init", "goals_run",
@@ -40,6 +41,9 @@ RETIRED_SYMBOLS = {
     "sleeping_module_state", "sleeping_module", "sleeping_init",
     "sleeping_run", "sleeping_cleanup", "sleeping_process_stage",
     "sleeping_get_stage", "sleeping_get_rem_count", "SleepingState",
+    "AGICore", "core_init", "core_think", "core_observe", "core_believe",
+    "core_infer", "core_plan", "core_motivate", "agi_belief_strength",
+    "agi_core_think_impl",
 }
 
 
