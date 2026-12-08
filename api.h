@@ -2,6 +2,7 @@
 #define API_H
 
 #include "module.h"
+#include <time.h>
 
 #define API_MAX_ENDPOINTS 32
 #define API_MAX_PARAMS 16
@@ -33,7 +34,7 @@ typedef struct {
     int endpoint_count;
     char registered_endpoints[API_MAX_ENDPOINTS][64];
     int request_count;
-    long last_request;
+    time_t last_request;
 } APIState;
 
 void api_init(void* state);
