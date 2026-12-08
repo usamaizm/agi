@@ -132,10 +132,6 @@ MODULE_ENTRY(STREAM,             stream_run)
 MODULE_ENTRY(TIME,               time_module_run)
 MODULE_ENTRY(HISTORY,            history_run)
 MODULE_ENTRY(DATE,               date_run)
-MODULE_ENTRY(SLEEP,              sleep_run)
-MODULE_ENTRY(SLEEPING,           sleeping_run)
-MODULE_ENTRY(DREAM,              dream_run)
-MODULE_ENTRY(DREAMS,             dreams_run)
 
 
 MODULE_ENTRY(READ,               read_run)
