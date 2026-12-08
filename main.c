@@ -6,6 +6,7 @@
  * state_manager.c coordinates startup load, explicit reload/save,
  * and shutdown persistence across the bound application stores.
  */
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
@@ -13,6 +14,7 @@
 #include <time.h>
 #include <string.h>
 #include <ctype.h>
+#include "agi.h"
 #include "kernel.h"
 #include "reactor.h"
 #include "memory_safety.h"
@@ -290,7 +292,7 @@ static void run_interactive(void) {
                 const KernelStats* s = kernel_get_stats();
                 if (s) {
                     printf("[AGI] Kernel Stats:\n");
-                    printf("       Uptime: %ld ms\n", s->uptime_ms);
+                    printf("       Uptime: %" PRId64 " ms\n", s->uptime_ms);
                     printf("       Messages: %ld\n", s->total_messages);
                     printf("       Wakeups: %ld\n", s->total_wakeups);
                     printf("       Idle cycles: %ld\n", s->idle_cycles);
@@ -480,7 +482,6 @@ int main(int argc, char* argv[]) {
     int agi_mode = (argc > 1 && strcmp(argv[1], "-a") == 0);
 
     if (agi_mode) {
-        extern int agi_entry_point(int, char**);
         int result = agi_entry_point(argc - 1, argv + 1);
         StatePersistenceReport shutdown_report;
         if (state_manager_save(&app_state, &shutdown_report) != 0) {
