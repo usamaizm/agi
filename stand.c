@@ -45,16 +45,16 @@ void stand_shift_weight(StandState* s) {
     if (s->stability > 1.0f) s->stability = 1.0f;
 }
 
-static StandState state = {0};
+static StandState stand_state = {0};
 
 StandState* stand_module_state(void) {
-    return &state;
+    return &stand_state;
 }
 
 Module* stand_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "stand", &state, stand_init, stand_run, stand_cleanup);
+        module_create(&m, "stand", &stand_state, stand_init, stand_run, stand_cleanup);
     }
     return &m;
 }
