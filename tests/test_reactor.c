@@ -7,6 +7,7 @@
 #include <pthread.h>
 #include <stdio.h>
 #include <string.h>
+#include <stdint.h>
 
 static int handled = 0;
 static int restart_calls = 0;
@@ -33,8 +34,8 @@ static void* loop_thread(void* arg) {
     return NULL;
 }
 
-static void busy_wait_ms(long ms) {
-    long start = clock_now_ms();
+static void busy_wait_ms(int64_t ms) {
+    int64_t start = clock_now_ms();
     while (clock_now_ms() - start < ms) { }
 }
 
@@ -76,10 +77,10 @@ int main(void) {
     int timer_port = kernel_register_module("reactor_test_mod", &mod2);
     assert(timer_port >= 0);
     assert(timer_set(50, timer_port, "deadline", sizeof("deadline")) > 0);
-    long t0 = clock_now_ms();
+    int64_t t0 = clock_now_ms();
     reactor_loop_n(1);
     assert(kernel_poll_once(0) == 0); /* deliver the timer event queued at the deadline */
-    long elapsed = clock_now_ms() - t0;
+    int64_t elapsed = clock_now_ms() - t0;
     assert(handled == 2);
     assert(elapsed >= 30);
     assert(elapsed < 5000);
