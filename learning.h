@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include "module.h"
+#include <time.h>
 
 #define MAX_EXPERIENCES 64
 #define MAX_PATTERNS 32
@@ -13,7 +14,7 @@ typedef struct {
     float input[8];
     float output[4];
     float reward;
-    long timestamp;
+    time_t timestamp;
     int usage_count;
 } Experience;
 
@@ -29,7 +30,7 @@ typedef struct {
     char name[24];
     float proficiency;
     int usage_count;
-    long last_practiced;
+    time_t last_practiced;
     bool learned;
 } Skill;
 
