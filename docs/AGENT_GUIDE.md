@@ -10,6 +10,10 @@ Load this file for repository-wide code-workflow details. Do not read the whole 
 4. State the intended behavior change and the smallest test that can prove it.
 5. Make one focused change on a topic branch. Keep unrelated cleanup separate.
 
+## Coding and documentation standards
+
+For C implementation changes, follow the [C engineering standard](CODING_STANDARD.md). For public API comments and file-level documentation, follow the [code documentation standard](CODE_DOCUMENTATION_STANDARD.md). Apply these standards to new and materially changed code; do not launch unrelated repository-wide reformatting as part of a focused fix.
+
 ## Evidence vocabulary
 
 - **Present:** a file or module declaration exists.
