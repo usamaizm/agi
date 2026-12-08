@@ -2,6 +2,7 @@
 #define RESTRICT_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_RESTRICTIONS 16
 #define RULE_MAX 64
@@ -15,7 +16,7 @@ typedef struct {
     RestrictionEntry restrictions[MAX_RESTRICTIONS];
     int active_restrictions;
     float enforcement_level;
-    long last_enforced;
+    time_t last_enforced;
 } RestrictState;
 
 void restrict_init(void* state);
