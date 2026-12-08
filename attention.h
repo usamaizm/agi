@@ -2,6 +2,7 @@
 #define ATTENTION_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_ATTENTION_ITEMS 16
 #define MAX_FOCUS_LEVELS 4
@@ -19,7 +20,7 @@ typedef struct {
     float novelty;
     float relevance;
     float urgency;
-    long last_focused;
+    time_t last_focused;
     int focus_count;
     AttentionMode mode;
 } AttentionItem;
@@ -32,7 +33,7 @@ typedef struct {
     float current_attention_span;
     float attention_decay;
     float inhibition_factor;
-    long last_shift;
+    time_t last_shift;
     int total_shifts;
 } AttentionState;
 
