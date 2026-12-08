@@ -71,3 +71,10 @@ A provider label is not evidence of standards compliance. The current UCIe softw
 ## Local bus and shared memory
 
 `local_bus.c` / `local_bus.h` provide the explicit in-process endpoint API used by the UCIe software adapter. The adapter preserves message type and correlation ID while delivering through AGI's existing bounded port queues. `shared_memory.c` / `shared_memory.h` provide named, bounded memory regions shared by modules in the same process, with generation-checked handles, reference counting, unlink semantics, and bounds-checked copy operations. Direct mapped-pointer access is available for throughput; callers must synchronize concurrent direct access themselves. This implementation is process-local and is not an OS shared-memory mapping or a cross-process transport.
+
+
+## OS-backed shared memory
+
+`shared_memory_os.c` / `shared_memory_os.h` add a separate OS-backed mapping API for cross-process data exchange. POSIX platforms use named shared-memory objects and shared mappings; Windows uses named file-mapping objects. The API exposes a process-local mapping handle, a bounded data pointer, explicit close, and name unlink where the OS supports POSIX unlink semantics. Names are restricted to portable ASCII characters. The original `shared_memory` API remains the lightweight same-process registry.
+
+The cross-process test creates a region in one process and verifies that a separately opened mapping in a child process can write data observed by the parent. On Windows, the test uses a second mapping handle in the same process because the Windows build currently runs the shared-memory test without a separate-process harness. Windows removes named mappings when the final handle closes and does not provide POSIX-style immediate unlink; `shared_memory_os_unlink` therefore reports `AGI_ERR_STATE` on Windows rather than pretending to unlink.
