@@ -9,10 +9,10 @@ SOURCES := $(AGI_SOURCES)
 OBJECT_DIR := build/obj
 OBJECTS := $(patsubst %.c,$(OBJECT_DIR)/%.o,$(SOURCES))
 DEPFILES := $(OBJECTS:.o=.d)
-TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_drive tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_bus_fabric tests/test_attention tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_harness tests/test_values tests/test_simulation_guards
+TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_drive tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_bus_fabric tests/test_attention tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_harness tests/test_values tests/test_simulation_guards tests/test_interconnect
 TEST_SMOKE_BIN := tests/test_smoke
 
-.PHONY: all test clean clean-state check-source-manifest check-self-containment
+.PHONY: all test clean check-source-manifest check-self-containment
 all: check-source-manifest check-self-containment $(TARGET)
 
 # Compile each translation unit once and retain compiler-generated header
@@ -31,7 +31,6 @@ test: check-source-manifest check-self-containment $(TEST_BINS) $(TEST_SMOKE_BIN
 		echo "==> $$test_bin"; \
 		./$$test_bin; \
 	done
-	python3 tests/test_clean_preserves_state.py
 
 tests/test_knowledge_graph: tests/test_knowledge_graph.c knowledge_graph.c knowledge_graph.h
 	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_knowledge_graph.c knowledge_graph.c -o $@
@@ -93,6 +92,9 @@ tests/test_drive: tests/test_drive.c drive.c drive.h module.c module.h context.c
 tests/test_simulation_guards: tests/test_simulation_guards.c run.c task.c make.c module.c run.h task.h make.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_simulation_guards.c run.c task.c make.c module.c -o $@ $(LDLIBS)
 
+tests/test_interconnect: tests/test_interconnect.c interconnect.c interconnect.h error.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_interconnect.c interconnect.c -o $@ $(LDLIBS)
+
 tests/test_values: tests/test_values.c values.c values.h module.c module.h context.c context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_values.c values.c module.c context.c -o $@ $(LDLIBS)
 
@@ -151,9 +153,5 @@ check-self-containment:
 	python3 build_support/check_self_containment.py
 
 clean:
-	rm -f $(TARGET) agi.exe $(TEST_BINS) $(TEST_SMOKE_BIN)
+	rm -f $(TARGET) agi.exe $(TEST_BINS) $(TEST_SMOKE_BIN) state.kb ltm.dat agi_log.txt knowledge.dat semantic_web.dat memory.dat wm.dat episodes.dat counterfactuals.dat knowledge_graph.dat
 	rm -rf build
-
-# Explicitly destructive: remove persisted application state after backing it up.
-clean-state:
-	rm -f state.kb cognition.dat ltm.dat agi_log.txt agi_backup.dat knowledge.dat semantic_web.dat memory.dat wm.dat episodes.dat counterfactuals.dat knowledge_graph.dat

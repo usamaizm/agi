@@ -125,6 +125,8 @@ AGI_SOURCES := \
     include.c \
     includes.c \
     inference.c \
+    interconnect.c \
+    interconnect_bus.c \
     init.c \
     int.c \
     integer.c \

@@ -26,6 +26,8 @@ The repository has one public entry point ([README](../README.md)) and focused r
 
 ## Architecture and design
 
+| Hardware fabric and provider architecture | [Hardware fabric](HARDWARE_FABRIC.md) |
+
 - [Architecture and engineering principles](../ARCHITECTURE.md) — intended layering and invariants.
 - [Nervous-system design](NERVOUS_SYSTEM.md) — proposed signaling architecture; pair with [Protocols](PROTOCOLS.md) for implemented behavior.
 - [Cognition upgrade](COGNITION_UPGRADE.md) — design proposal, not a claim that all described capabilities exist.

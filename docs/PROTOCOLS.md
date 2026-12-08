@@ -8,7 +8,7 @@ the ground truth for what actually runs.
 
 ## 1. Transport
 
-One transport ships: in-process port queues (`port.c`). Every
+One production transport ships: in-process port queues (`port.c`). Every
 module owns one port (bounded queue, `MAX_MESSAGES` deep); a send
 copies the payload into the queue and wakes the reactor
 (`port_notify`). The reactor drains every port on each cycle and
@@ -20,6 +20,8 @@ Message envelope (`Message`, `port.h`): `from_port`, `to_port`,
 `ts_ns` (monotonic nanoseconds, for latency measurement),
 `user_data` (correlation word, see §3). A send to a full queue is
 refused and counted (`port_dropped`).
+
+An optional capability-driven provider registry now exists in `interconnect.c/.h`, alongside the original path adapter API. Providers advertise transport class, capabilities, protocol revision, payload limits, and priority. Callers can explicitly permit legacy/software paths; `interconnect_send_auto` falls back to lower-priority providers only on unavailable/not-ready results. No physical hardware provider is shipped. Startup registers the existing in-process bus as a low-priority software fallback; normal module traffic still uses the existing bus/fabric path unchanged. See [Hardware fabric](HARDWARE_FABRIC.md) for architecture, compatibility policy, and implementation limits.
 
 ### Event-driven activation
 
