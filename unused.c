@@ -46,16 +46,16 @@ void unused_cleanup(void* state) {
     (void)state;
 }
 
-static UnusedState state = {0};
+static UnusedState unused_state = {0};
 
 UnusedState* unused_module_state(void) {
-    return &state;
+    return &unused_state;
 }
 
 Module* unused_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "unused", &state,
+        module_create(&m, "unused", &unused_state,
                       unused_init, unused_run, unused_cleanup);
     }
     return &m;
