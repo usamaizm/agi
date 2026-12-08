@@ -28,10 +28,10 @@ void awareness_run(void* state) {
     float sum[4] = {0};
     int counts[4] = {0};
     for (int i = 0; i < a->sense_count; i++) {
-        int m = a->senses[i].modality;
-        if (m < 0 || m > 3) continue;
-        sum[m] += a->senses[i].value;
-        counts[m]++;
+        int modality_index = a->senses[i].modality;
+        if (modality_index < 0 || modality_index > 3) continue;
+        sum[modality_index] += a->senses[i].value;
+        counts[modality_index]++;
     }
     for (int i = 0; i < 4; i++) {
         float avg = (counts[i] > 0) ? (sum[i] / counts[i]) : 0.0f;
