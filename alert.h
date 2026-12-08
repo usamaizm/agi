@@ -2,13 +2,14 @@
 #define ALERT_H
 
 #include "module.h"
+#include <time.h>
 
 typedef struct {
     float level;
     float arousal;
     float readiness;
     float vigilance;
-    long last_alert_time;
+    time_t last_alert_time;
     int is_awake;
 } AlertState;
 
