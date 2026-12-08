@@ -80,7 +80,7 @@ tests/test_sensors: tests/test_sensors.c sensors.c sense.c clock.c port.c module
 tests/test_message_path: tests/test_message_path.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c kernel.h scheduler.h reactor.h timer.h clock.h module.h context.h port.h sensors.h sensor.h sense.h working_memory.h error.h router.h checked_alloc.h event_bus.h episodic_memory.h protocols.h accumulators.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_message_path.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c -o $@ $(LDLIBS)
 
-tests/test_harness: tests/test_harness.c harness.c harness.h bus.c interconnect.c interconnect_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c
+tests/test_harness: tests/test_harness.c harness.c harness.h bus.c interconnect.c interconnect_bus.c local_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_harness.c harness.c bus.c interconnect.c interconnect_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c -o $@ $(LDLIBS)
 
 tests/test_checked_alloc: tests/test_checked_alloc.c checked_alloc.h error.h
