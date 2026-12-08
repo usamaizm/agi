@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "http.h"
+#include <time.h>
 
 #define INTERNET_ERR_UNSUPPORTED (-2) /* No Internet transport is implemented. */
 #define MAX_URLS 16
@@ -13,7 +14,7 @@ typedef struct {
     HTTPMethod method;
     char response[256];
     int status_code;
-    long timestamp;
+    time_t timestamp;
 } HTTPRequest;
 
 typedef struct {
