@@ -108,7 +108,7 @@ void read_cleanup(void* state) {
     ReadState* r = (ReadState*)state;
     if (r) {
         printf("[Read] Files read: %ld\n", r->read_count);
-        printf("[Read] Total bytes: %ld\n", r->total_bytes_read);
+        printf("[Read] Total bytes: %zu\n", r->total_bytes_read);
         printf("[Read] Files in history: %d\n", r->history_count);
     }
 }
