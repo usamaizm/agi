@@ -2,6 +2,7 @@
 #define ORGANIZE_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_ORGANIZERS 16
 
@@ -18,7 +19,7 @@ typedef struct {
     char item[64];
     char category[32];
     int priority;
-    long timestamp;
+    time_t timestamp;
 } OrganizeItem;
 
 typedef struct {
