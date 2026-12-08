@@ -2,6 +2,7 @@
 #define LOGIC_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_SYLLOGISMS 24
 #define MAX_PREMISES 8
@@ -19,7 +20,7 @@ typedef enum {
 typedef struct {
     char premise[MAX_PREMISE_LEN];
     float truth_value;
-    long asserted;
+    time_t asserted;
 } Premise;
 
 typedef struct {
@@ -28,7 +29,7 @@ typedef struct {
     char conclusion[MAX_CONCLUSION_LEN];
     float confidence;
     LogicValidity validity;
-    long formed;
+    time_t formed;
 } Syllogism;
 
 typedef struct {
@@ -44,7 +45,7 @@ typedef struct {
     Fallacy fallacies[MAX_FALLACIES];
     int fallacy_count;
     float logical_consistency;
-    long last_reasoning;
+    time_t last_reasoning;
 } LogicState;
 
 void logic_init(void* state);
