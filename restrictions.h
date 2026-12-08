@@ -2,6 +2,7 @@
 #define RESTRICTIONS_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_POLICIES 32
 #define POLICY_STR_MAX 128
@@ -18,7 +19,7 @@ typedef struct {
     PolicyEntry policies[MAX_POLICIES];
     int policy_count;
     float global_enforcement;
-    long last_review;
+    time_t last_review;
 } RestrictionsState;
 
 void restrictions_init(void* state);
