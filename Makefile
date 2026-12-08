@@ -128,8 +128,8 @@ tests/test_final_foundations: tests/test_final_foundations.c action_gateway.c du
 tests/test_integer: tests/test_integer.c integer.c integer.h module.c module.h context.c context.h error.c error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_integer.c integer.c module.c context.c error.c -o $@ $(LDLIBS)
 
-tests/test_episodic_recall: tests/test_episodic_recall.c episodic_memory.c episodic_memory.h module.c module.h context.c context.h port.c port.h checked_alloc.c checked_alloc.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_episodic_recall.c episodic_memory.c module.c context.c port.c checked_alloc.c -o $@ $(LDLIBS)
+tests/test_episodic_recall: tests/test_episodic_recall.c episodic_memory.c episodic_memory.h module.c module.h context.c context.h port.c port.h checked_alloc.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_episodic_recall.c episodic_memory.c module.c context.c port.c -o $@ $(LDLIBS)
 
 tests/test_bus_fabric: tests/test_bus_fabric.c bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c bus.h fabric.h kernel.h scheduler.h reactor.h timer.h clock.h module.h context.h port.h router.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_bus_fabric.c bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c -o $@ $(LDLIBS)
