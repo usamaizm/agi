@@ -2,9 +2,9 @@
 # Do not edit by hand; run: python3 build_support/gen_sources_mk.py
 AGI_SOURCES := \
     accumulators.c \
+    action_gateway.c \
     adapt.c \
-    agent.c \
-    agents.c \
+    adapter_registry.c \
     agi.c \
     ai.c \
     alert.c \
@@ -75,9 +75,9 @@ AGI_SOURCES := \
     dream.c \
     dreams.c \
     drive.c \
+    durable_journal.c \
     ecc.c \
     emotion.c \
-    emotions.c \
     encrypt.c \
     enum.c \
     episodic_memory.c \
@@ -100,7 +100,6 @@ AGI_SOURCES := \
     function.c \
     functions.c \
     goal.c \
-    goals.c \
     gut.c \
     harness.c \
     header_file.c \
@@ -146,6 +145,7 @@ AGI_SOURCES := \
     learn.c \
     learning.c \
     learning_bridge.c \
+    learning_evaluator.c \
     link.c \
     links.c \
     localization.c \
@@ -253,7 +253,6 @@ AGI_SOURCES := \
     semantic.c \
     semantic_memory.c \
     semantic_web.c \
-    state_manager.c \
     semantics.c \
     send.c \
     sense.c \
@@ -275,6 +274,7 @@ AGI_SOURCES := \
     speech.c \
     spine.c \
     stand.c \
+    state_manager.c \
     stream.c \
     struct.c \
     structs.c \
@@ -332,8 +332,4 @@ AGI_SOURCES := \
     x_macros.c \
     x_y.c \
     x_y_z.c \
-    action_gateway.c \
-    adapter_registry.c \
-    durable_journal.c \
-    learning_evaluator.c \
     x_y_z_t.c
