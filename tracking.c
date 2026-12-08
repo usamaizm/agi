@@ -1,5 +1,6 @@
 #include "tracking.h"
 #include <string.h>
+#include <inttypes.h>
 #include <stdio.h>
 #include <time.h>
 
@@ -60,9 +61,9 @@ int tracking_summarize(TrackingState* ts, int session_id, char* out, int max_out
     for (int i = 0; i < ts->session_count; i++) {
         if (ts->sessions[i].session_id == session_id) {
             TrackingSession* s = &ts->sessions[i];
-            long duration = s->ended_at > s->started_at ? s->ended_at - s->started_at : 0;
-            return snprintf(out, max_out, "session %d: '%s' %lds items=%d %s",
-                            s->session_id, s->description, duration, s->item_count,
+            time_t duration = s->ended_at > s->started_at ? s->ended_at - s->started_at : 0;
+            return snprintf(out, max_out, "session %d: '%s' %" PRIdMAX "s items=%d %s",
+                            s->session_id, s->description, (intmax_t)duration, s->item_count,
                             s->is_active ? "ACTIVE" : "DONE");
         }
     }
