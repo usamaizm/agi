@@ -19,6 +19,10 @@ module APIs:
 | `dreams` | None currently integrated | Its state and record/recall/analyze APIs had no external callers; its run callback is a no-op. |
 | `sleep` | None currently integrated | Its state and sleep lifecycle APIs had no external callers. |
 | `sleeping` | None currently integrated | Its state and stage APIs had no external callers. |
+| `dream` | None currently integrated | Its state and lifecycle APIs had no external callers; its run path also uses unseeded random values. |
+| `dreams` | None currently integrated | Its state and record/recall/analyze APIs had no external callers; its run callback is a no-op. |
+| `sleep` | None currently integrated | Its state and sleep lifecycle APIs had no external callers. |
+| `sleeping` | None currently integrated | Its state and stage APIs had no external callers. |
 
 The plural `goals` and `emotions` modules were independently registered,
 initialized, and assigned autonomous callbacks despite lacking external
