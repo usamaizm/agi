@@ -47,7 +47,7 @@ typedef struct {
     char definition[512];
     char example[256];
     float familiarity;
-    long last_seen;
+    time_t last_seen;
 } web_node;
 
 /* AGI_OK when loaded (a missing file is an empty web, not an error). */
