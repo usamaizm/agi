@@ -196,7 +196,7 @@ agi_status interconnect_send(InterconnectPath path,
     }
 
     return backends[index].send(backends[index].context, source, target,
-                                payload, payload_size, correlation_id);
+                                payload, payload_size, MSG_NOTIFY, correlation_id);
 }
 
 int interconnect_backend_registered(InterconnectPath path) {
@@ -287,6 +287,7 @@ agi_status interconnect_send_auto(const InterconnectRequirements *requirements,
                                   const char *target,
                                   const void *payload,
                                   size_t payload_size,
+                                  MessageType message_type,
                                   uint64_t correlation_id,
                                   InterconnectSelection *selection) {
     size_t index;
@@ -302,7 +303,7 @@ agi_status interconnect_send_auto(const InterconnectRequirements *requirements,
     while (index != provider_count && attempts++ < provider_count) {
         status = providers[index].send(providers[index].context,
                                        source, target, payload,
-                                       payload_size, correlation_id);
+                                       payload_size, message_type, correlation_id);
         if (status == AGI_OK) {
             copy_selection(selection, &providers[index]);
             return AGI_OK;
