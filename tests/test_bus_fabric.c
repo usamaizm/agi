@@ -2,6 +2,7 @@
 #include "fabric.h"
 #include "kernel.h"
 #include "router.h"
+#include "interconnect.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -18,6 +19,7 @@ int main(void) {
     router_init(router_module_state());
     fabric_init(fabric_state());
     bus_stats_reset();
+    interconnect_reset();
 
     FabricState* fabric = fabric_state();
     assert(fabric_connect(fabric, "fabric_sender", "fabric_receiver",
@@ -47,6 +49,12 @@ int main(void) {
     assert(bus_stats()->sent == 1);
     assert(bus_stats()->send_failures == 0);
 
+    InterconnectSelection route;
+    InterconnectRequirements local_messages = {
+        INTERCONNECT_CAP_MESSAGES, 0u, 1u, 0, 1
+    };
+    assert(interconnect_select_provider(&local_messages, &route) == AGI_OK);
+    assert(route.transport == INTERCONNECT_TRANSPORT_UCIE);
     assert(bus_send("fabric_sender", "fabric_receiver", payload,
                     sizeof(payload), MSG_NOTIFY) == 0);
     assert(bus_receive("fabric_receiver", &message) == 0);
