@@ -1,5 +1,5 @@
 # Generated from build_support/sources.txt by build_support/gen_sources_mk.py.
-# Do not edit by hand; run: python3 build_support/gen_sources_mk.py.
+# Do not edit by hand; run: python3 build_support/gen_sources_mk.py
 AGI_SOURCES := \
     accumulators.c \
     action_gateway.c \
