@@ -1,14 +1,30 @@
 #ifndef VALUES_H
 #define VALUES_H
 
+/*
+ * ValuesState stores two named views over the same pair of integers.
+ * The union members are named so the public header is warning-clean under
+ * strict MSVC /W4 /WX as well as standard C11 compilers.
+ */
+
 #include "module.h"
 
 typedef struct {
+    int a;
+    int b;
+} ValuesAB;
+
+typedef struct {
+    int x;
+    int y;
+} ValuesXY;
+
+typedef struct {
     union {
-        struct { int a; int b; };
-        struct { int x; int y; };
+        ValuesAB ab;
+        ValuesXY xy;
         int raw[2];
-    };
+    } value;
     int last_access;
 } ValuesState;
 
