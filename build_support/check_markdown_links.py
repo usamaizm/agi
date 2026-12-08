@@ -80,12 +80,7 @@ def resolve_target(source: Path, target: str):
 
     relative = Path(unquote(parsed.path))
     candidate = (ROOT / relative.lstrip("/")) if parsed.path.startswith("/") else (source.parent / relative)
-    try:
-        candidate = candidate.resolve()
-        candidate.relative_to(ROOT)
-    except ValueError:
-        return candidate
-    return candidate
+    return candidate.resolve()
 
 
 def main() -> int:
@@ -104,6 +99,14 @@ def main() -> int:
         for offset, target in local_targets(text):
             resolved = resolve_target(source, target)
             if resolved is None:
+                continue
+            try:
+                resolved.relative_to(ROOT)
+            except ValueError:
+                failures.append(
+                    f"{source.relative_to(ROOT)}: local link {target!r} "
+                    "escapes the repository root"
+                )
                 continue
             link_count += 1
             if not resolved.exists():
