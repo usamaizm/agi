@@ -17,6 +17,8 @@ typedef struct {
     uint64_t packets_sent;
     uint64_t bytes_sent;
     uint64_t last_correlation_id;
+    char provider_name[INTERCONNECT_PROVIDER_NAME_MAX];
+    int provider_registered;
 } UcieSimulator;
 
 /* Deterministic software model only; it does not drive a physical UCIe PHY. */
