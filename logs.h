@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include <stdbool.h>
+#include <time.h>
 
 #define MAX_LOG_ENTRIES 128
 #define LOG_MSG_SIZE 128
@@ -17,7 +18,7 @@ typedef enum {
 typedef struct {
     char message[LOG_MSG_SIZE];
     LogsLevel level;
-    long timestamp;
+    time_t timestamp;
 } LogEntry;
 
 typedef struct {
