@@ -61,7 +61,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "improve") == 0) return improve_module_state();
     if (strcmp(name, "consolidation") == 0) return consolidation_module_state();
     if (strcmp(name, "emotion") == 0) return emotion_module_state();
-    if (strcmp(name, "emotions") == 0) return emotions_module_state();
     if (strcmp(name, "heart") == 0) return heart_module_state();
     if (strcmp(name, "soul") == 0) return soul_module_state();
     if (strcmp(name, "feelings") == 0) return feelings_module_state();
@@ -69,7 +68,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "gut") == 0) return gut_module_state();
     if (strcmp(name, "intuition") == 0) return intuition_module_state();
     if (strcmp(name, "goal") == 0) return goal_module_state();
-    if (strcmp(name, "goals") == 0) return goals_module_state();
     if (strcmp(name, "drive") == 0) return drive_module_state();
     if (strcmp(name, "aspirations") == 0) return aspirations_module_state();
     if (strcmp(name, "io") == 0) return io_module_state();
@@ -347,7 +345,6 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "improve") == 0) { Module* m = improve_module(); module_init(m); return 0; }
     if (strcmp(name, "consolidation") == 0) { Module* m = consolidation_module(); module_init(m); return 0; }
     if (strcmp(name, "emotion") == 0) { Module* m = emotion_module(); module_init(m); return 0; }
-    if (strcmp(name, "emotions") == 0) { Module* m = emotions_module(); module_init(m); return 0; }
     if (strcmp(name, "heart") == 0) { Module* m = heart_module(); module_init(m); return 0; }
     if (strcmp(name, "soul") == 0) { Module* m = soul_module(); module_init(m); return 0; }
     if (strcmp(name, "feelings") == 0) { Module* m = feelings_module(); module_init(m); return 0; }
@@ -355,7 +352,6 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "gut") == 0) { Module* m = gut_module(); module_init(m); return 0; }
     if (strcmp(name, "intuition") == 0) { Module* m = intuition_module(); module_init(m); return 0; }
     if (strcmp(name, "goal") == 0) { Module* m = goal_module(); module_init(m); return 0; }
-    if (strcmp(name, "goals") == 0) { Module* m = goals_module(); module_init(m); return 0; }
     if (strcmp(name, "drive") == 0) { Module* m = drive_module(); module_init(m); return 0; }
     if (strcmp(name, "aspirations") == 0) { Module* m = aspirations_module(); module_init(m); return 0; }
     if (strcmp(name, "io") == 0) { Module* m = io_module(); module_init(m); return 0; }
@@ -633,7 +629,6 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "improve") == 0) { Module* m = improve_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "consolidation") == 0) { Module* m = consolidation_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "emotion") == 0) { Module* m = emotion_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "emotions") == 0) { Module* m = emotions_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "heart") == 0) { Module* m = heart_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "soul") == 0) { Module* m = soul_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "feelings") == 0) { Module* m = feelings_module(); module_cleanup(m); return 0; }
@@ -641,7 +636,6 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "gut") == 0) { Module* m = gut_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "intuition") == 0) { Module* m = intuition_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "goal") == 0) { Module* m = goal_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "goals") == 0) { Module* m = goals_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "drive") == 0) { Module* m = drive_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "aspirations") == 0) { Module* m = aspirations_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "io") == 0) { Module* m = io_module(); module_cleanup(m); return 0; }
