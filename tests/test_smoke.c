@@ -32,7 +32,7 @@
 #include <unistd.h>
 
 static const char *const state_files[] = {
-    "state.kb", "ltm.dat", "agi_log.txt", "knowledge.dat", "memory.dat",
+    "state.kb", "ltm.dat", "agi_log.txt", "knowledge.dat", "cognition.dat", "memory.dat",
     "wm.dat", "episodes.dat", "counterfactuals.dat", "semantic_web.dat",
 };
 
