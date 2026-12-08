@@ -90,8 +90,7 @@ The following work remains deliberately open:
 - The knowledge graph remains a distinct triple store alongside the fact
   store and semantic web; persistence is wired into the application lifecycle,
   but those stores are not yet one unified knowledge substrate.
-- The archived `AGICore` source is not initialized or persisted;
-  state root.
+- The archived `AGICore` source is research history; it is neither initialized nor persisted as application state.
 - There is no multi-process locking or thread-safety guarantee for these
   singleton stores. The current coordinator assumes one application process
   owns the files.
