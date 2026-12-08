@@ -19,7 +19,7 @@
 typedef struct {
     char statement[128];
     float confidence;
-    long timestamp;
+    time_t timestamp;
     int evidence_count;
 } Belief;
 
@@ -40,7 +40,7 @@ typedef struct {
     char description[128];
     int active;
     float priority;
-    long created;
+    time_t created;
 } Goal;
 
 typedef struct {
@@ -53,7 +53,7 @@ typedef struct {
     PlanStep steps[4];
     int step_count;
     float total_value;
-    long created;
+    time_t created;
 } Plan;
 
 typedef struct {
@@ -65,7 +65,7 @@ typedef struct {
 
 typedef struct {
     char observation[128];
-    long timestamp;
+    time_t timestamp;
     float surprise;
 } Observation;
 
@@ -88,11 +88,11 @@ typedef struct {
     int obs_count;
     int obs_head;
     
-    long last_thought;
+    time_t last_thought;
     int thought_count;
     
     float overall_belief_confidence;
-    long startup_time;
+    time_t startup_time;
 } AGICore;
 
 void core_init(AGICore* core);
