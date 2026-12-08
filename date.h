@@ -2,6 +2,7 @@
 #define DATE_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_CALENDARS 4
 
@@ -21,7 +22,7 @@ typedef struct {
     DateTime current;
     DateTime epoch;
     DateTime last_update;
-    long timestamp;
+    time_t timestamp;
     long timezone_offset;
     int dst_active;
     char timezone_name[16];
@@ -36,8 +37,8 @@ int date_days_in_month(int month, int year);
 int date_is_leap_year(int year);
 int date_day_of_week(int year, int month, int day);
 int date_day_of_year(int year, int month, int day);
-long date_to_timestamp(DateTime dt);
-DateTime date_from_timestamp(long ts);
+time_t date_to_timestamp(DateTime dt);
+DateTime date_from_timestamp(time_t ts);
 const char* date_format(DateTime dt, char* buffer, int size);
 int date_compare(DateTime a, DateTime b);
 
