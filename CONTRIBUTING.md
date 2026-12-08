@@ -6,7 +6,7 @@ Contributions are welcome: code, tests, documentation, research proposals, exper
 
 1. Find the relevant [GitHub issue or pull request](https://github.com/usamaizm/agi/issues). Extend existing work rather than creating a duplicate.
 2. If you are new to the project, read the root [README](README.md) for the public overview.
-3. For code changes, read [AGENTS.md](AGENTS.md) and the task-oriented [agent guide](docs/AGENT_GUIDE.md).
+3. For code changes, read [AGENTS.md](AGENTS.md), the task-oriented [agent guide](docs/AGENT_GUIDE.md), and the [C engineering standard](docs/CODING_STANDARD.md).
 4. Open only the canonical subsystem document relevant to your task. The [documentation index](docs/README.md) maps topics to their source of truth; do not read every design or research document by default.
 
 ## Engineering requirements
@@ -15,7 +15,7 @@ Contributions are welcome: code, tests, documentation, research proposals, exper
 - Prefer the smallest change that solves the stated problem. Avoid speculative abstractions, broad cleanups, and unrelated rewrites.
 - Add regression or contract tests for behavior changes.
 - Keep experimental capabilities separate from supported behavior. A file, module name, registration, or successful compile does not establish a working capability.
-- Document changed public contracts, ownership, dependencies, resource limits, and failure behavior.
+- Document changed public contracts, ownership, dependencies, resource limits, and failure behavior. Follow the [code documentation standard](docs/CODE_DOCUMENTATION_STANDARD.md) for public APIs and source comments.
 - Keep the default build and tests self-contained: no network, hosted services, API credentials, proprietary tools, or undeclared dependencies. Follow [the self-containment policy](docs/SELF_CONTAINMENT.md).
 - Do not commit credentials, secrets, private datasets, conversation transcripts, or personal data.
 
