@@ -45,16 +45,16 @@ float clamp_float(float x, float lo, float hi) {
     return x;
 }
 
-static ClampState state = {0};
+static ClampState clamp_state = {0};
 
 ClampState* clamp_module_state(void) {
-    return &state;
+    return &clamp_state;
 }
 
 Module* clamp_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "clamp", &state, clamp_init, clamp_run, clamp_cleanup);
+        module_create(&m, "clamp", &clamp_state, clamp_init, clamp_run, clamp_cleanup);
     }
     return &m;
 }
