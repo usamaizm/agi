@@ -49,7 +49,7 @@ typedef struct {
     Stream streams[MAX_STREAMS];
     int stream_count;
     long total_chunks_processed;
-    long total_bytes_transferred;
+    size_t total_bytes_transferred;
 } StreamState;
 
 void stream_init(void* state);
