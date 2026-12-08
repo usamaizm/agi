@@ -17,6 +17,8 @@ The repository has one public entry point ([README](../README.md)) and focused r
 | Registered module inventory | [Module index](../MODULES.md) |
 | Module maturity classification | [Module maturity inventory](../MODULE_MATURITY.md) |
 | Error/status return conventions | [Error handling](ERROR_HANDLING.md) |
+| C implementation and review practices | [C engineering standard](CODING_STANDARD.md) |
+| API comments and source documentation | [Code documentation standard](CODE_DOCUMENTATION_STANDARD.md) |
 | Module interface and maturity expectations | [Module contract](MODULE_CONTRACT.md) |
 
 ## Architecture and design
