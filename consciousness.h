@@ -2,13 +2,14 @@
 #define CONSCIOUSNESS_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_AWARENESS 8
 
 typedef struct {
     char focus[64];
     float attention;
-    long timestamp;
+    time_t timestamp;
 } Awareness;
 
 typedef struct {
@@ -18,7 +19,7 @@ typedef struct {
     char subject_self[64];
     Awareness current_focus[MAX_AWARENESS];
     int focus_index;
-    long last_conscious_thought;
+    time_t last_conscious_thought;
     int thought_depth;
 } ConsciousnessState;
 
