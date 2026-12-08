@@ -78,3 +78,11 @@ A provider label is not evidence of standards compliance. Real providers must be
 4. Integrate PCIe and CXL through selected OS/controller driver APIs.
 5. Integrate UCIe through actual compatible PHY/controller and package designs.
 6. Add topology discovery, hot-plug lifecycle, conformance, fault-injection, and cross-architecture CI for x86, ARM, and RISC-V.
+
+## OS-backed shared memory
+
+`shared_memory_os.c` / `shared_memory_os.h` add a separate OS-backed mapping API for cross-process data exchange. POSIX platforms use named shared-memory objects and shared mappings; Windows uses named file-mapping objects. The API exposes a process-local mapping handle, a bounded data pointer, explicit close, and name unlink where the OS supports POSIX unlink semantics. Names are restricted to portable ASCII characters. The original `shared_memory` API remains the lightweight same-process registry.
+
+The cross-process test creates a region in one process and verifies that a separately opened mapping in a child process can write data observed by the parent. On Windows, the test uses a second mapping handle in the same process because the Windows build currently runs the shared-memory test without a separate-process harness. Windows removes named mappings when the final handle closes and does not provide POSIX-style immediate unlink; `shared_memory_os_unlink` therefore reports `AGI_ERR_STATE` on Windows rather than pretending to unlink.
+
+The caller must coordinate creation completion before another process opens a region and must provide its own synchronization for concurrent data access.
