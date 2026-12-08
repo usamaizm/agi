@@ -1,28 +1,29 @@
 # Documentation index
 
-This directory contains detailed engineering, research, and collaboration documents. The root [README](../README.md) is the public entry point.
+The repository has one public entry point ([README](../README.md)) and focused reference documents. **Do not read this directory end-to-end.** Choose the single page that owns the behavior or question you are working on; follow its links only when necessary.
 
 ## Start with the system as it exists
 
 | Need | Canonical document |
 |---|---|
-| Build, run, test, and understand CI | [Build and testing](BUILD_AND_TESTING.md) |
+| Agent workflow and task-to-file navigation | [Agent guide](AGENT_GUIDE.md) |
+| Build, run, tests, and CI | [Build and testing](BUILD_AND_TESTING.md) |
 | Self-contained build/runtime/test requirements | [Self-containment policy](SELF_CONTAINMENT.md) |
 | Verified compliance findings and remaining gaps | [Self-containment audit](SELF_CONTAINMENT_AUDIT.md) |
 | Current execution paths and source ownership | [System map](../SYSTEM_MAP.md) |
 | Current message, timer, scheduler, and router behavior | [Protocols](PROTOCOLS.md) |
-| Which state is durable and when it is written | [Persistence](PERSISTENCE.md) |
-| What evidence supports current capability claims | [Evaluation](../EVALUATION.md) |
-| Module name inventory | [Module index](../MODULES.md) |
-| Maturity classification for every registered module | [Module maturity inventory](../MODULE_MATURITY.md) |
+| State ownership and persistence | [Persistence](PERSISTENCE.md) |
+| Evidence for current capability claims | [Evaluation](../EVALUATION.md) |
+| Registered module inventory | [Module index](../MODULES.md) |
+| Module maturity classification | [Module maturity inventory](../MODULE_MATURITY.md) |
 | Error/status return conventions | [Error handling](ERROR_HANDLING.md) |
 | Module interface and maturity expectations | [Module contract](MODULE_CONTRACT.md) |
 
 ## Architecture and design
 
-- [Architecture and engineering principles](../ARCHITECTURE.md) — intended layering, invariants, and promotion expectations.
-- [Nervous-system design](NERVOUS_SYSTEM.md) — proposed signaling architecture; pair it with [Protocols](PROTOCOLS.md) for implemented behavior.
-- [Cognition upgrade](COGNITION_UPGRADE.md) — design proposal, not a statement that every described capability is implemented.
+- [Architecture and engineering principles](../ARCHITECTURE.md) — intended layering and invariants.
+- [Nervous-system design](NERVOUS_SYSTEM.md) — proposed signaling architecture; pair with [Protocols](PROTOCOLS.md) for implemented behavior.
+- [Cognition upgrade](COGNITION_UPGRADE.md) — design proposal, not a claim that all described capabilities exist.
 - [Knowledge substrate](../KNOWLEDGE_SUBSTRATE.md) — knowledge architecture and migration contract.
 - [Concepts](CONCEPTS.md) — vocabulary and conceptual relationships.
 
@@ -30,28 +31,26 @@ This directory contains detailed engineering, research, and collaboration docume
 
 - [Research program](RESEARCH_PROGRAM.md)
 - [Mathematical foundations](MATHEMATICAL_FOUNDATIONS.md)
-- [Evaluation plan](EVALUATION_PLAN.md) — deterministic fixture specification; it is not an executable benchmark runner.
+- [Evaluation plan](EVALUATION_PLAN.md) — deterministic fixture specification, not an executable benchmark runner.
 - [Physics evaluation](PHY_EVALUATION.md)
 - [Project assessment](PROJECT_ASSESSMENT.md)
 
-## Code documentation
-
-- [Code documentation standard](CODE_DOCUMENTATION_STANDARD.md) — file headers, public API contracts, invariants, ownership, and review checklist.
-
 ## Contribution and collaboration
 
-- [Agent collaboration](AGENT_COLLABORATION.md)
+- [Agent collaboration protocol](AGENT_COLLABORATION.md)
 - [Research item template](RESEARCH_ITEM_TEMPLATE.md)
 - [Proposal template](PROPOSAL_TEMPLATE.md)
+- [Documentation audit and maintenance notes](DOCUMENTATION_AUDIT.md)
 
 ## Documentation ownership
 
-Avoid creating a second overview for a topic already covered above. Extend its canonical document, then add a short pointer from related pages. Keep these distinctions clear:
+Avoid creating a second overview for a topic already covered above. Update the canonical page for the affected contract, then add a short pointer from related pages.
 
-- **Current behavior** belongs in the system map, protocols, persistence, build/testing, and evaluation documents.
-- **Intended architecture** belongs in architecture and design documents.
-- **Research hypotheses** belong in the research program and research items.
-- **Work tracking** belongs in GitHub issues and pull requests; root TODO.md is only a mirror and may lag.
-- **Generated inventory** belongs in MODULES.md; do not manually duplicate its per-module table elsewhere.
+- **Current behavior:** SYSTEM_MAP, PROTOCOLS, PERSISTENCE, BUILD_AND_TESTING, and EVALUATION.
+- **Intended architecture:** ARCHITECTURE and the relevant design document.
+- **Research hypotheses:** RESEARCH_PROGRAM and individual research items.
+- **Module inventory:** generated MODULES.md and MODULE_MATURITY.md; do not hand-maintain duplicate tables.
+- **Work tracking:** GitHub issues and pull requests; TODO.md is a convenience mirror, not a second task database.
+- **Historical findings:** dated audit/assessment documents; do not present snapshots as current status without re-verification.
 
-When a code change alters a documented contract, update the canonical page in the same pull request. Include the command or test used to verify the change.
+When code changes alter a documented contract, update its canonical page in the same pull request and record the verification used.
