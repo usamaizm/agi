@@ -98,7 +98,7 @@ tests/test_interconnect: tests/test_interconnect.c interconnect.c interconnect.h
 tests/test_ucie_simulator: tests/test_ucie_simulator.c tests/ucie_simulator.c tests/ucie_simulator.h interconnect.c interconnect.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) -Itests tests/test_ucie_simulator.c tests/ucie_simulator.c interconnect.c -o $@ $(LDLIBS)
 
-tests/test_ucie_software_fabric: tests/test_ucie_software_fabric.c interconnect.c interconnect_bus.c local_bus.h local_bus.c interconnect.h bus.h port.h error.h
+tests/test_ucie_software_fabric: tests/test_ucie_software_fabric.c interconnect.c interconnect_bus.c local_bus.h interconnect.h bus.h port.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_ucie_software_fabric.c interconnect.c interconnect_bus.c -o $@ $(LDLIBS)
 
 
