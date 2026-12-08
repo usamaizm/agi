@@ -2,6 +2,7 @@
 #define TUI_H
 
 #include "module.h"
+#include <time.h>
 
 #define TUI_WIDTH 80
 #define TUI_HEIGHT 24
@@ -12,7 +13,7 @@ typedef struct {
     int cursor_y;
     int bold_mode;
     int inverse_mode;
-    long last_render;
+    time_t last_render;
 } TUIState;
 
 void tui_init(void* state);
