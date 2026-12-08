@@ -23,23 +23,23 @@ void decrypt_set_key(DecryptState* d, const char* key) {
     d->key_length = strlen(d->key);
 }
 
-char decrypt_char(DecryptState* d, char c, int position) {
+char decrypt_char(DecryptState* d, char c, size_t position) {
     if (!d || d->key_length == 0) return c;
     
     int key_char = (unsigned char)d->key[position % d->key_length];
-    int shift = (key_char + position) % 256;
+    int shift = (key_char + (int)(position % 256U)) % 256;
     return (char)(((unsigned char)c - shift + 256) % 256);
 }
 
 int decrypt_data(DecryptState* d, const char* input, char* output, int output_size) {
-    if (!d || !input || !output) return -1;
+    if (!d || !input || !output || output_size <= 0) return -1;
     
-    int input_len = strlen(input);
-    if (input_len > output_size - 1) {
-        input_len = output_size - 1;
+    size_t input_len = strlen(input);
+    if (input_len >= (size_t)output_size) {
+        input_len = (size_t)output_size - 1;
     }
     
-    for (int i = 0; i < input_len; i++) {
+    for (size_t i = 0; i < input_len; i++) {
         output[i] = decrypt_char(d, input[i], i);
     }
     output[input_len] = '\0';
