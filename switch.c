@@ -63,16 +63,16 @@ int switch_transition_count(SwitchState* ss) {
     return ss ? ss->transition_count : -1;
 }
 
-static SwitchState state = {0};
+static SwitchState switch_state = {0};
 
 SwitchState* switch_module_state(void) {
-    return &state;
+    return &switch_state;
 }
 
 Module* switch_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "switch", &state, switch_init, switch_run, switch_cleanup);
+        module_create(&m, "switch", &switch_state, switch_init, switch_run, switch_cleanup);
     }
     return &m;
 }
