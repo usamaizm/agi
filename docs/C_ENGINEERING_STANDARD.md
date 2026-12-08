@@ -81,8 +81,10 @@ to supported status.
   interact.
 - Avoid holding locks while invoking arbitrary callbacks or performing
   potentially blocking I/O unless the contract explicitly requires it.
-- Use monotonic time for deadlines and elapsed durations. State units in names
-  or comments and check overflow when converting units.
+- Use `time_t` for wall-clock timestamps returned by `time()`; do not store
+  them in `long`, whose width is platform-dependent. Use a monotonic clock for
+  deadlines and elapsed durations. State units in names or comments and check
+  overflow when converting units.
 
 ## 6. Tests and verification
 
