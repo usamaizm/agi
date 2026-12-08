@@ -30,10 +30,6 @@
 #include "health_checks.h"
 #include "snapshot.h"
 #include "snapshots.h"
-#include "metric.h"
-#include "metrics.h"
-#include "task.h"
-#include "tasks.h"
 
 
 #include "ai.h"
@@ -63,7 +59,6 @@
 
 
 #include "learning.h"
-#include "learn.h"
 #include "adapt.h"
 #include "evolve.h"
 #include "metaprogramming.h"
@@ -297,8 +292,7 @@
 #include "receive.h"
 
 
-#include "error.h"
-#include "errors.h"
+#include "agi_status.h"
 #include "log.h"
 #include "logs.h"
 
