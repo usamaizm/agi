@@ -23,10 +23,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "health_checks") == 0) return health_checks_module_state();
     if (strcmp(name, "snapshot") == 0) return snapshot_module_state();
     if (strcmp(name, "snapshots") == 0) return snapshots_module_state();
-    if (strcmp(name, "metric") == 0) return metric_module_state();
-    if (strcmp(name, "metrics") == 0) return metrics_module_state();
-    if (strcmp(name, "task") == 0) return task_module_state();
-    if (strcmp(name, "tasks") == 0) return tasks_module_state();
     if (strcmp(name, "ai") == 0) return ai_module_state();
     if (strcmp(name, "brain") == 0) return brain_module_state();
     if (strcmp(name, "neural") == 0) return neural_module_state();
@@ -52,7 +48,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "identity") == 0) return identity_module_state();
     if (strcmp(name, "logic") == 0) return logic_module_state();
     if (strcmp(name, "learning") == 0) return learning_module_state();
-    if (strcmp(name, "learn") == 0) return learn_module_state();
     if (strcmp(name, "adapt") == 0) return adapt_module_state();
     if (strcmp(name, "evolve") == 0) return evolve_module_state();
     if (strcmp(name, "metaprogramming") == 0) return metapgm_module_state();
@@ -230,8 +225,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "send") == 0) return send_module_state();
     if (strcmp(name, "receive") == 0) return receive_module_state();
     if (strcmp(name, "calendar") == 0) return calendar_module_state();
-    if (strcmp(name, "error") == 0) return error_module_state();
-    if (strcmp(name, "errors") == 0) return errors_module_state();
     if (strcmp(name, "log") == 0) return log_module_state();
     if (strcmp(name, "logs") == 0) return logs_module_state();
     if (strcmp(name, "token") == 0) return token_module_state();
@@ -301,10 +294,6 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "health_checks") == 0) { Module* m = health_checks_module(); module_init(m); return 0; }
     if (strcmp(name, "snapshot") == 0) { Module* m = snapshot_module(); module_init(m); return 0; }
     if (strcmp(name, "snapshots") == 0) { Module* m = snapshots_module(); module_init(m); return 0; }
-    if (strcmp(name, "metric") == 0) { Module* m = metric_module(); module_init(m); return 0; }
-    if (strcmp(name, "metrics") == 0) { Module* m = metrics_module(); module_init(m); return 0; }
-    if (strcmp(name, "task") == 0) { Module* m = task_module(); module_init(m); return 0; }
-    if (strcmp(name, "tasks") == 0) { Module* m = tasks_module(); module_init(m); return 0; }
     if (strcmp(name, "ai") == 0) { Module* m = ai_module(); module_init(m); return 0; }
     if (strcmp(name, "brain") == 0) { Module* m = brain_module(); module_init(m); return 0; }
     if (strcmp(name, "neural") == 0) { Module* m = neural_module(); module_init(m); return 0; }
@@ -330,7 +319,6 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "identity") == 0) { Module* m = identity_module(); module_init(m); return 0; }
     if (strcmp(name, "logic") == 0) { Module* m = logic_module(); module_init(m); return 0; }
     if (strcmp(name, "learning") == 0) { Module* m = learning_module(); module_init(m); return 0; }
-    if (strcmp(name, "learn") == 0) { Module* m = learn_module(); module_init(m); return 0; }
     if (strcmp(name, "adapt") == 0) { Module* m = adapt_module(); module_init(m); return 0; }
     if (strcmp(name, "evolve") == 0) { Module* m = evolve_module(); module_init(m); return 0; }
     if (strcmp(name, "metaprogramming") == 0) { Module* m = metapgm_module(); module_init(m); return 0; }
@@ -508,8 +496,6 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "send") == 0) { Module* m = send_module(); module_init(m); return 0; }
     if (strcmp(name, "receive") == 0) { Module* m = receive_module(); module_init(m); return 0; }
     if (strcmp(name, "calendar") == 0) { Module* m = calendar_module(); module_init(m); return 0; }
-    if (strcmp(name, "error") == 0) { Module* m = error_module(); module_init(m); return 0; }
-    if (strcmp(name, "errors") == 0) { Module* m = errors_module(); module_init(m); return 0; }
     if (strcmp(name, "log") == 0) { Module* m = log_module(); module_init(m); return 0; }
     if (strcmp(name, "logs") == 0) { Module* m = logs_module(); module_init(m); return 0; }
     if (strcmp(name, "token") == 0) { Module* m = token_module(); module_init(m); return 0; }
@@ -579,10 +565,6 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "health_checks") == 0) { Module* m = health_checks_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "snapshot") == 0) { Module* m = snapshot_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "snapshots") == 0) { Module* m = snapshots_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "metric") == 0) { Module* m = metric_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "metrics") == 0) { Module* m = metrics_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "task") == 0) { Module* m = task_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "tasks") == 0) { Module* m = tasks_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "ai") == 0) { Module* m = ai_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "brain") == 0) { Module* m = brain_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "neural") == 0) { Module* m = neural_module(); module_cleanup(m); return 0; }
@@ -608,7 +590,6 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "identity") == 0) { Module* m = identity_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "logic") == 0) { Module* m = logic_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "learning") == 0) { Module* m = learning_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "learn") == 0) { Module* m = learn_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "adapt") == 0) { Module* m = adapt_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "evolve") == 0) { Module* m = evolve_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "metaprogramming") == 0) { Module* m = metapgm_module(); module_cleanup(m); return 0; }
@@ -786,8 +767,6 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "send") == 0) { Module* m = send_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "receive") == 0) { Module* m = receive_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "calendar") == 0) { Module* m = calendar_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "error") == 0) { Module* m = error_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "errors") == 0) { Module* m = errors_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "log") == 0) { Module* m = log_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "logs") == 0) { Module* m = logs_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "token") == 0) { Module* m = token_module(); module_cleanup(m); return 0; }
