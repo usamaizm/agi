@@ -134,9 +134,11 @@ Full notes with sources: `research-cog-architectures.md` and `research-memory-af
 
 ### 3.1 Principles
 
-1. **One brain.** A single `Cognition` instance, owned by the cognition module, reached only through its port. The `-a` REPL (`agi.c:54`) and `think.c:14` instances are retired (folded into the unified loop or kept as thin adapters that talk to the singleton); The legacy `AGICore` implementation is archived; future belief and drive
-work must use evidence-backed cognition/knowledge and measured affect, not
-restore the duplicate state. No module reaches into another's state via `*_module_state()` — signals only (per the nervous-system design).
+1. **One brain.** A single `Cognition` instance is owned by the cognition module. The
+`-a` REPL and `think.c` are adapters over that singleton. The legacy
+`AGICore` model is archived; future belief and drive work must use typed,
+evidence-backed knowledge and measured affect. No module reaches into another's
+state via `*_module_state()` — signals only (per the nervous-system design).
 2. **Thinking rides the same pathways.** No separate thinking substrate and no by-fiat cycle: cognition fires when integrated signal crosses threshold. The stale-`last_observation` re-perception (`cognition.c:356`) is replaced by an honest, decaying self-stimulus from the heartbeat.
 3. **Beliefs carry provenance and confidence, or they don't exist.** Every stored claim records where it came from (perceived / taught / inferred-by-rule-X / consolidated-from-episode-Y), when, and with what confidence. Confidence is computed from evidence, never from generator fluency, and is scored against outcomes (calibration ledger).
 4. **The system can be wrong, and knows it.** Hypotheses get tested; predictions are scored against the future, not the present; contradiction decrements confidence; `ABSTAIN` is a first-class output.
