@@ -12,7 +12,7 @@ Load this file for repository-wide code-workflow details. Do not read the whole 
 
 ## Coding and documentation standards
 
-For C implementation changes, follow the [C engineering standard](CODING_STANDARD.md). For public API comments and file-level documentation, follow the [code documentation standard](CODE_DOCUMENTATION_STANDARD.md). Apply these standards to new and materially changed code; do not launch unrelated repository-wide reformatting as part of a focused fix.
+For C implementation changes, follow the [C engineering standard](C_ENGINEERING_STANDARD.md). For public API comments and file-level documentation, follow the [code documentation standard](CODE_DOCUMENTATION_STANDARD.md). Follow the [repository documentation standard](REPOSITORY_DOCUMENTATION_STANDARD.md) for Markdown, build/configuration files, schemas, scripts, and workflows. Apply these standards to new and materially changed code; do not launch unrelated repository-wide reformatting as part of a focused fix.
 
 ## Evidence vocabulary
 
@@ -44,7 +44,7 @@ Do not read `SYSTEM_MAP.md`, `MODULES.md`, or broad design documents by default.
 Adding a module is a coordinated change. Follow the existing module contract and complete every applicable step:
 
 1. Implement `foo.c/.h`, including the state accessor and lifecycle callback expected by the registry.
-2. Add a new root `.c` file to both `build_support/sources.txt` and `build_support/sources.mk`.
+2. Add a new root `.c` file to `build_support/sources.txt`, then run `python3 build_support/gen_sources_mk.py` to regenerate `build_support/sources.mk`.
 3. Add `MODULE_ENTRY(FOO, foo_run)` to `x_macros.h`.
 4. Add its port identifier to `module_registry.h` and include its header in `module_registry.c`.
 5. Regenerate registry chains and the module index:
