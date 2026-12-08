@@ -173,7 +173,7 @@ int init_run(void) {
                                        : 0;
     init_state.initialized = true;
 
-    printf("[Init] Total time: %ldms\n", init_state.total_duration_ms);
+    printf("[Init] Total time: %" PRIu64 "ms\n", init_state.total_duration_ms);
     printf("[Init] Initialization complete.\n");
 
     return 0;
