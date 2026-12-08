@@ -125,10 +125,6 @@
 #include "time_module.h"
 #include "history.h"
 #include "date.h"
-#include "sleep.h"
-#include "sleeping.h"
-#include "dream.h"
-#include "dreams.h"
 
 
 #include "read.h"
@@ -480,4 +476,3 @@ int module_registry_cleanup_all(void) {
     }
     return cleaned;
 }
-
