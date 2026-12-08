@@ -29,9 +29,9 @@ Provider registration is a startup-time operation before reactor/worker threads.
 
 ## UCIe as the software fabric
 
-AGI's current UCIe implementation is a **logical software fabric adapter**. Startup registers `agi-ucie-software-fabric` as an `INTERCONNECT_TRANSPORT_UCIE` provider with the `INTERCONNECT_CAP_SOFTWARE` flag. Its send callback forwards addressed messages to the existing bounded in-process bus (`bus_send_typed`), preserving the source, target, payload, message type, and correlation identifier. The existing in-process provider remains a lower-priority software fallback.
+AGI's current UCIe implementation is a **logical software fabric adapter** and the default route for ordinary module-to-module unicast messages. The public `bus_send` / `bus_send_typed` APIs register and select `agi-ucie-software-fabric` first, then use `agi-in-process-bus` as a lower-priority fallback. The UCIe adapter's private local-queue bridge forwards into the existing bounded in-process bus implementation, preserving source, target, payload, message type, and correlation identifier. Modules therefore use one stable bus API while transport policy selects the UCIe fabric. Explicit remote-node routing is not implied by this local adapter.
 
-This means application modules can address logical chiplet-like endpoints and select a UCIe-labelled fabric through the same capability-based provider API without requiring a UCIe controller. It does **not** mean the software is emitting UCIe flits or implementing the UCIe protocol stack. The current bridge inherits the local bus's payload limit, queue capacity, and delivery semantics. A successful enqueue is not proof that the receiving module processed the message.
+This means application modules can address logical chiplet-like endpoints through the default UCIe-labelled fabric path without requiring a UCIe controller. The provider remains software-only; the underlying queue is the current local implementation. It does **not** mean the software is emitting UCIe flits or implementing the UCIe protocol stack. The current bridge inherits the local bus's payload limit, queue capacity, and delivery semantics. A successful enqueue is not proof that the receiving module processed the message.
 
 ## Backward and legacy compatibility
 
@@ -43,7 +43,7 @@ Legacy compatibility is a first-class route policy, not an emulation claim:
 | Coherent shared memory | CXL | Conventional RAM with explicit copies and software synchronization |
 | Device I/O | Current PCIe | Older PCIe generations, subject to endpoint/root-complex negotiation |
 | Network transfer | Current Ethernet | Older Ethernet rates and TCP/IP over supported NICs |
-| Same-host communication | Shared memory / coherent path | Existing process-local bus and port queues |
+| Same-process module messages | UCIe logical fabric | In-process bus/port queue implementation underneath the adapter |
 | Accelerator execution | Supported modern accelerator | Older supported accelerator, then CPU implementation |
 | Large data persistence | Memory/device path | Existing filesystem/storage interfaces; not a low-latency interconnect |
 
