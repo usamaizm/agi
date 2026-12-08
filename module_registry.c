@@ -74,7 +74,6 @@
 
 
 #include "emotion.h"
-#include "emotions.h"
 #include "heart.h"
 #include "soul.h"
 #include "feelings.h"
@@ -84,7 +83,6 @@
 
 
 #include "goal.h"
-#include "goals.h"
 #include "drive.h"
 #include "aspirations.h"
 
@@ -305,8 +303,6 @@
 
 #include "error.h"
 #include "errors.h"
-#include "agent.h"
-#include "agents.h"
 #include "log.h"
 #include "logs.h"
 

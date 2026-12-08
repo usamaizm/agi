@@ -18,8 +18,6 @@
 #include "heart.h"
 #include "soul.h"
 #include "goal.h"
-#include "goals.h"
-
 #include "io.h"
 #include "vision.h"
 #include "hearing.h"
@@ -83,8 +81,6 @@
 
 #include "error.h"
 #include "errors.h"
-#include "agent.h"
-#include "agents.h"
 #include "log.h"
 #include "logs.h"
 
