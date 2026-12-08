@@ -1,6 +1,6 @@
 # AGI hardware backbone and compatibility architecture
 
-Status: **capability-driven software contracts and tests are implemented in this branch; physical standards backends are not implemented**.
+Status: **software capability contracts and the logical UCIe software-fabric adapter are implemented; physical standards backends are not implemented**.
 
 ## Architectural intent
 
@@ -27,6 +27,12 @@ These are not four serial layers. UCIe can carry supported PCIe or CXL protocols
 
 Provider registration is a startup-time operation before reactor/worker threads. The registry itself is not a concurrent hot-plug manager. A future topology service must serialize discovery, registration, removal, and in-flight teardown.
 
+## UCIe as the software fabric
+
+AGI's current UCIe implementation is a **logical software fabric adapter**. Startup registers `agi-ucie-software-fabric` as an `INTERCONNECT_TRANSPORT_UCIE` provider with the `INTERCONNECT_CAP_SOFTWARE` flag. Its send callback forwards addressed messages to the existing bounded in-process bus (`bus_send_typed`), preserving the source, target, payload, message type, and correlation identifier. The existing in-process provider remains a lower-priority software fallback.
+
+This means application modules can address logical chiplet-like endpoints and select a UCIe-labelled fabric through the same capability-based provider API without requiring a UCIe controller. It does **not** mean the software is emitting UCIe flits or implementing the UCIe protocol stack. The current bridge inherits the local bus's payload limit, queue capacity, and delivery semantics. A successful enqueue is not proof that the receiving module processed the message.
+
 ## Backward and legacy compatibility
 
 Legacy compatibility is a first-class route policy, not an emulation claim:
@@ -51,46 +57,12 @@ The core API contains no CPU architecture enum because AGI modules must not bran
 
 Portability does not promise that all hardware features exist on every machine. It means the same AGI architecture can operate with the capabilities available on each supported platform.
 
-## Existing software path and integration boundary
+## UCIe lifecycle simulator
 
-The existing `bus.c` / `fabric.c` / `port.c` path remains intact and remains the current production local-message implementation. Startup explicitly registers `agi-in-process-bus` as a low-priority software provider through `interconnect_bus.c`; it is available to `interconnect_send_auto` when the caller permits software fallback. Existing module messaging is not silently rerouted and remains unchanged. This bridge adapts to `bus_send_typed` without changing modules.
+The test-only `tests/ucie_simulator.c` models provider lifecycle without claiming physical UCIe behavior. Its states are RESET, INITIALIZED, TRAINING, ACTIVE, and FAILED. Registration is rejected until the simulated link is ACTIVE; sends fail while FAILED; recovery returns to INITIALIZED and requires training again. The simulator test verifies provider selection, payload accounting, correlation IDs, failed-link behavior, and lifecycle transitions.
 
-## UCIe software lifecycle simulator
-
-The test-only `tests/ucie_simulator.c` models the provider lifecycle without claiming
-physical UCIe behavior. Its explicit states are RESET, INITIALIZED, TRAINING,
-ACTIVE, and FAILED. Registration is rejected until the simulated link is ACTIVE;
-send attempts fail while the simulated link is FAILED; recovery returns the
-simulator to INITIALIZED and requires training again. The test verifies provider
-selection, payload accounting, correlation IDs, failed-link behavior, and
-lifecycle transitions under the same provider registry used by the runtime.
-
-This simulator is a deterministic contract test, not a PHY model: it does not
-implement electrical training, sideband management, adapter/retimer behavior,
-protocol-layer negotiation, flit encoding, CRC/replay, lane repair, power
-management, or interoperability. It must never be registered as a production
-hardware provider.
+The simulator is a deterministic contract test, not a PHY model: it does not implement electrical training, sideband management, adapter/retimer behavior, protocol-layer negotiation, flit encoding, CRC/replay, lane repair, power management, or interoperability. It must never be registered as a production hardware provider.
 
 ## Standards and compliance boundary
 
-A provider label is not evidence of standards compliance. Real providers must be implemented against actual controller/PHY hardware, firmware, OS drivers, and the relevant specification revision. This branch does not implement UCIe PHY training, PCIe enumeration/DMA/IOMMU, CXL coherency or memory pooling, Ethernet MAC/PHY, RDMA/RoCE, or hardware compliance tests. No fake hardware provider is shipped.
-
-## Invariants
-
-1. AGI modules depend on stable logical contracts, never vendor registers or CPU-specific code.
-2. Capability discovery and protocol-version negotiation precede route use.
-3. Legacy and software fallbacks remain available when the request permits them.
-4. Missing optional hardware never prevents core startup.
-5. Fallback must preserve required semantics; never substitute non-coherent memory for coherent memory when coherence is required.
-6. No provider claims standards support until real implementation and validation.
-7. Existing modules, bus, event system, fabric, and source layout remain intact.
-8. New providers must test ordering, ownership, backpressure, completion, disconnect/reset, recovery, security, and teardown.
-
-## Implementation roadmap
-
-1. Implement a software/local provider bridge to the existing bus/port path.
-2. Add portable shared-memory and socket providers for cross-process and same-host use, with explicit serialization and crash recovery.
-3. Add Ethernet/IP providers and authenticated node identity; evaluate RDMA only as an optional capability.
-4. Integrate PCIe and CXL through selected OS/controller driver APIs.
-5. Integrate UCIe through actual compatible PHY/controller and package designs.
-6. Add topology discovery, hot-plug lifecycle, conformance, fault-injection, and cross-architecture CI for x86, ARM, and RISC-V.
+A provider label is not evidence of standards compliance. The current UCIe software adapter is a software-only message transport. Physical UCIe compliance, interoperability, latency, bandwidth, coherency, and power claims require a real implementation and appropriate validation. CXL, PCIe, and Ethernet physical/device backends likewise remain separate implementation work.
