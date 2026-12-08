@@ -22,7 +22,7 @@ void scanning_run(void* state) {
     ScanningState* ss = (ScanningState*)state;
 
     if (ss->continuous_mode) {
-        long elapsed = time(NULL) - ss->continuous_start;
+        time_t elapsed = time(NULL) - ss->continuous_start;
         if (elapsed > 0) {
             printf("[scanning] continuous scan: %ds elapsed, %d hits (%.1f/s)\n",
                    (int)elapsed, ss->total_hits,
@@ -73,7 +73,7 @@ int scanning_scan_continuous(ScanningState* ss, int duration_secs) {
 
     ss->continuous_mode = 1;
     ss->continuous_start = time(NULL);
-    long end_time = ss->continuous_start + duration_secs;
+    time_t end_time = ss->continuous_start + duration_secs;
 
     int total = 0;
     while (time(NULL) < end_time) {
