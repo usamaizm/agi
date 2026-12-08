@@ -2,6 +2,7 @@
 #define FEELINGS_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_FEELINGS 24
 
@@ -9,7 +10,7 @@ typedef struct {
     char name[32];
     float intensity;
     char cause[64];
-    long timestamp;
+    time_t timestamp;
 } Feeling;
 
 typedef struct {
@@ -18,7 +19,7 @@ typedef struct {
     float warmth;
     float comfort;
     float tension;
-    long last_feeling_time;
+    time_t last_feeling_time;
 } FeelingsState;
 
 void feelings_init(void* state);
