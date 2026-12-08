@@ -22,5 +22,7 @@ bool action_gateway_execute(ActionGateway*g,const ActionGatewayRequest*r,ActionG
  if(g->trace&&span)trace_span_finish(g->trace,span,rc==0,*g->now_ms);
  if(g->circuit){if(rc==0)circuit_breaker_success(g->circuit);else circuit_breaker_failure(g->circuit,*g->now_ms);}
  if(g->idempotency)idempotency_finish(g->idempotency,r->idempotency_key,rc==0,rc==0?out:"");
- if(rc!=0)return deny(g);g->executed++;return true;
+ if(rc!=0)return deny(g);
+ g->executed++;
+ return true;
 }
