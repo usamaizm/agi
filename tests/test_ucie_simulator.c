@@ -52,6 +52,8 @@ int main(void) {
     assert(ucie_simulator_recover(&sim) == AGI_OK);
     assert(ucie_simulator_train(&sim) == AGI_OK);
     assert(ucie_simulator_shutdown(&sim) == AGI_OK);
+    assert(sim.provider_registered == 0);
+    assert(interconnect_select_provider(&req, &selected) == AGI_ERR_NOT_FOUND);
     assert(ucie_simulator_train(&sim) == AGI_ERR_STATE);
     interconnect_reset();
     puts("test_ucie_simulator: OK");
