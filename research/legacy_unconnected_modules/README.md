@@ -15,6 +15,10 @@ module APIs:
 | `emotions` | `emotion` | `emotion_module_state()` has gut and heart consumers; `emotions_module_state()` and its discrete API had none. |
 | `agent` | None currently integrated | Its state accessor and public mutation/query APIs had no external callers. |
 | `agents` | None currently integrated | Its collection accessor and create/remove/get/tick APIs had no external callers. |
+| `dream` | None currently integrated | Its state and lifecycle APIs had no external callers; its run path also uses unseeded random values. |
+| `dreams` | None currently integrated | Its state and record/recall/analyze APIs had no external callers; its run callback is a no-op. |
+| `sleep` | None currently integrated | Its state and sleep lifecycle APIs had no external callers. |
+| `sleeping` | None currently integrated | Its state and stage APIs had no external callers. |
 
 The plural `goals` and `emotions` modules were independently registered,
 initialized, and assigned autonomous callbacks despite lacking external
