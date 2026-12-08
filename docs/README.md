@@ -15,7 +15,7 @@ This directory contains detailed engineering, research, and collaboration docume
 | What evidence supports current capability claims | [Evaluation](../EVALUATION.md) |
 | Module name inventory | [Module index](../MODULES.md) |
 | Maturity classification for every registered module | [Module maturity inventory](../MODULE_MATURITY.md) |
-| Archived, unconnected goal/emotion prototypes | [Legacy module research](../research/legacy_goal_manager/README.md) |
+| Archived, unconnected goal/emotion prototypes | [Legacy module research](../research/legacy_unconnected_modules/README.md) |
 | Error/status return conventions | [Error handling](ERROR_HANDLING.md) |
 | Module interface and maturity expectations | [Module contract](MODULE_CONTRACT.md) |
 
