@@ -2,6 +2,7 @@
 #define WARNING_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_WARNING_LEN 128
 #define WARNING_LEVEL_LOW 1
@@ -12,14 +13,14 @@
 typedef struct {
     char message[MAX_WARNING_LEN];
     int level;
-    long issued;
+    time_t issued;
 } Warning;
 
 typedef struct {
     Warning current;
     int has_warning;
     int warning_level;
-    long last_warning;
+    time_t last_warning;
     int warnings_issued;
 } WarningState;
 
