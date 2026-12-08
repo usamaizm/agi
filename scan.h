@@ -2,6 +2,7 @@
 #define SCAN_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_SCAN_RESULTS 64
 #define MAX_SCAN_LABEL 48
@@ -10,7 +11,7 @@ typedef struct {
     char label[MAX_SCAN_LABEL];
     int confidence;
     int found;
-    long scan_time;
+    time_t scan_time;
 } ScanResult;
 
 typedef struct {
@@ -20,7 +21,7 @@ typedef struct {
     int successful_scans;
     int failed_scans;
     int scan_interval;
-    long last_scan_time;
+    time_t last_scan_time;
 } ScanState;
 
 void scan_init(void* state);
