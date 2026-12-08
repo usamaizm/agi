@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include "context.h"
 
-static MacrosState state = {0};
+static MacrosState macros_state = {0};
 
 void macros_init(void* state) {
     (void)state;
@@ -77,13 +77,13 @@ void macros_expand_all(MacrosState* ms, const char* input, char* out, int max_ou
 }
 
 MacrosState* macros_module_state(void) {
-    return &state;
+    return &macros_state;
 }
 
 Module* macros_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "macros", &state, macros_init, macros_run, macros_cleanup);
+        module_create(&m, "macros", &macros_state, macros_init, macros_run, macros_cleanup);
     }
     return &m;
 }
