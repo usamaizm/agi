@@ -2,6 +2,7 @@
 #define WORLD_MODEL_H
 
 #include "module.h"
+#include <time.h>
 
 #define WORLD_MODEL_MAX_ENTITIES 128
 #define WORLD_MODEL_MAX_RELATIONS 128
@@ -10,7 +11,7 @@ typedef struct {
     char name[48];
     char type[32];
     float confidence;
-    long last_seen;
+    time_t last_seen;
 } WorldEntity;
 
 typedef struct {
