@@ -293,4 +293,3 @@ are explicitly classified as experimental by the manifest default.
 | `x_y` | experimental | Research or scaffold module without a verified supported-core contract. Treat as experimental; registration is not evidence of implementation. |
 | `x_y_z` | experimental | Research or scaffold module without a verified supported-core contract. Treat as experimental; registration is not evidence of implementation. |
 | `x_y_z_t` | experimental | Research or scaffold module without a verified supported-core contract. Treat as experimental; registration is not evidence of implementation. |
-
