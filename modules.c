@@ -36,7 +36,6 @@
 #include "gut.h"
 
 #include "learning.h"
-#include "learn.h"
 #include "adapt.h"
 #include "evolve.h"
 #include "metaprogramming.h"
@@ -82,8 +81,7 @@
 #include "internet.h"
 #include "agi.h"
 
-#include "error.h"
-#include "errors.h"
+#include "agi_status.h"
 #include "log.h"
 #include "logs.h"
 
