@@ -32,7 +32,7 @@
 #include <unistd.h>
 
 static const char *const state_files[] = {
-    "state.kb", "ltm.dat", "agi_log.txt", "knowledge.dat", "memory.dat",
+    "state.kb", "ltm.dat", "agi_log.txt", "knowledge.dat", "cognition.dat", "memory.dat",
     "wm.dat", "episodes.dat", "counterfactuals.dat", "semantic_web.dat",
 };
 
@@ -147,9 +147,23 @@ int main(void) {
                             sizeof(feedback_expected) /
                                 sizeof(feedback_expected[0]));
 
-    /* Session 1 leaves a knowledge.dat behind (defaults persisted at
-     * fact_count % 10 == 0); clean again so session 2 starts from the
-     * pristine 11-default baseline. */
+    clean_state_files();
+
+    static const char *const cognition_view_expected[] = {
+        "Current hypotheses and observed relations (not verified beliefs)",
+        "No hypotheses or observed relations recorded yet.",
+        "Available motivational indicators (limited; not a complete drive model)",
+        "Curiosity: 50%",
+        "Feedback response: 50%",
+        "Goodbye!",
+    };
+    failures += run_session("cognition-backed-beliefs-and-drives",
+                            "beliefs\\ndrives\\nquit\\n",
+                            cognition_view_expected,
+                            sizeof(cognition_view_expected) /
+                                sizeof(cognition_view_expected[0]));
+
+    /* Start the teaching/persistence session from a pristine baseline. */
     clean_state_files();
 
     static const char *const teach_expected[] = {
