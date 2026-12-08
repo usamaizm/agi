@@ -2,6 +2,7 @@
 #include "knowledge.h"
 #include "ai.h"
 #include "brain.h"
+#include <inttypes.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -27,7 +28,7 @@ void backup_create(BackupState* b) {
     if (!f) return;
     
     fprintf(f, "VERSION: %s\n", b->current_version);
-    fprintf(f, "TIMESTAMP: %ld\n", time(NULL));
+    fprintf(f, "TIMESTAMP: %" PRIdMAX "\n", (intmax_t)time(NULL));
     fprintf(f, "BACKUP_COUNT: %d\n", b->backup_count);
     fprintf(f, "TICK: %d\n", agi_context()->tick);
     
@@ -59,7 +60,7 @@ void backup_run(void* state) {
 
     KnowledgeState* k = knowledge_module_state();
 
-    long now = time(NULL);
+    time_t now = time(NULL);
 
     
     if (now - b->last_backup >= b->backup_interval) {
