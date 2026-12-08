@@ -19,7 +19,7 @@ void metacognition_init(void* state_ptr) {
 void metacognition_run(void* state_ptr) {
     MetacognitionState* s = (MetacognitionState*)state_ptr;
     if (!s) return;
-    long now = clock_now_ms();
+    int64_t now = clock_now_ms();
     for (int i = 0; i < METACOGNITION_MAX_OPEN; i++) {
         OpenPrediction* p = &s->open[i];
         if (!p->active) continue;
