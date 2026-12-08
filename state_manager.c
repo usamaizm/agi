@@ -11,7 +11,10 @@
 #include <errno.h>
 
 static int ltm_init_attempted;
+static int ltm_loaded_from_disk;
 static agi_status ltm_init_status = AGI_OK;
+static int semantic_web_load_checked;
+static int semantic_web_loaded_from_disk;
 
 static int state_file_status(const char *path) {
     errno = 0;
@@ -59,16 +62,52 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
 
     report_reset(report);
     uint32_t failures = 0;
-    if (report) report->loaded_mask |= STATE_STORE_KNOWLEDGE | STATE_STORE_SEMANTIC_WEB;
+
+    /* knowledge_init() loads this store before the coordinator runs.
+     * Do not load it again here: knowledge_load() is not an append-safe API. */
+    int knowledge_status = state_file_status("knowledge.dat");
+    if (knowledge_status == 0) {
+        if (report) report->missing_mask |= STATE_STORE_KNOWLEDGE;
+    } else if (knowledge_status < 0) {
+        failures |= STATE_STORE_KNOWLEDGE;
+        if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
+    } else if (report) {
+        report->loaded_mask |= STATE_STORE_KNOWLEDGE;
+    }
+
+    /* semantic_web is initialized by init.c before the state manager runs.
+     * Its loader currently has no strict parse-status contract, so report
+     * file presence here without claiming schema validation. */
+    int semantic_status = state_file_status("semantic_web.dat");
+    if (!semantic_web_load_checked) {
+        semantic_web_load_checked = 1;
+        semantic_web_loaded_from_disk = semantic_status > 0;
+    }
+    if (semantic_status < 0) {
+        failures |= STATE_STORE_SEMANTIC_WEB;
+        if (report) report->failed_mask |= STATE_STORE_SEMANTIC_WEB;
+    } else if (!semantic_web_loaded_from_disk) {
+        if (report) report->missing_mask |= STATE_STORE_SEMANTIC_WEB;
+    } else if (report) {
+        report->loaded_mask |= STATE_STORE_SEMANTIC_WEB;
+    }
+
+    /* Initialize LTM even on first run so later saves can create ltm.dat.
+     * It has no reload API, so only the file present at initialization counts
+     * as loaded; a file created by a later save is not a reload. */
+    int ltm_file_status = state_file_status("ltm.dat");
     if (!ltm_init_attempted) {
         ltm_init_status = ltm_init();
         ltm_init_attempted = 1;
+        ltm_loaded_from_disk = ltm_file_status > 0 && ltm_init_status == AGI_OK;
     }
-    if (ltm_init_status == AGI_OK) {
-        if (report) report->loaded_mask |= STATE_STORE_LTM;
-    } else {
+    if (ltm_init_status != AGI_OK || ltm_file_status < 0) {
         failures |= STATE_STORE_LTM;
         if (report) report->failed_mask |= STATE_STORE_LTM;
+    } else if (!ltm_loaded_from_disk) {
+        if (report) report->missing_mask |= STATE_STORE_LTM;
+    } else if (report) {
+        report->loaded_mask |= STATE_STORE_LTM;
     }
     int graph_status = knowledge_graph_load_status();
     if (graph_status > 0) {
@@ -123,19 +162,27 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
 int state_manager_reload(AGIState *state, StatePersistenceReport *report) {
     if (!state || !state->knowledge) return -1;
     int result = state_manager_load(state, report);
-    int status = state_file_status("knowledge.dat");
-    if (status > 0) {
+    int knowledge_status = state_file_status("knowledge.dat");
+    if (knowledge_status > 0) {
         if (knowledge_load(state->knowledge) == 0) {
             if (report) {
                 report->loaded_mask |= STATE_STORE_KNOWLEDGE;
                 report->missing_mask &= ~STATE_STORE_KNOWLEDGE;
             }
         } else {
-            if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
+            if (report) {
+                report->loaded_mask &= ~STATE_STORE_KNOWLEDGE;
+                report->missing_mask &= ~STATE_STORE_KNOWLEDGE;
+                report->failed_mask |= STATE_STORE_KNOWLEDGE;
+            }
             result = -1;
         }
-    } else if (status < 0) {
-        if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
+    } else if (knowledge_status < 0) {
+        if (report) {
+            report->loaded_mask &= ~STATE_STORE_KNOWLEDGE;
+            report->missing_mask &= ~STATE_STORE_KNOWLEDGE;
+            report->failed_mask |= STATE_STORE_KNOWLEDGE;
+        }
         result = -1;
     }
     if (knowledge_graph_reload() == 0) {

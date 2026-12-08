@@ -95,3 +95,8 @@ python3 build_support/check_source_manifest.py
 ## Reporting verification
 
 In a pull request, list the exact commands run and their outcomes. Separate build success, focused test success, full test success, sanitizer success, and manual checks. If an environment prevented a check, mark it **not run** and explain why; never infer a pass from another check.
+
+
+## Preserving saved application state
+
+`make clean` removes generated executables, test binaries, and the build directory while preserving saved application state. Use `make clean-state` only when you deliberately intend to delete persisted stores, and back them up first. The `make test` suite runs `tests/test_clean_preserves_state.py` in a temporary sandbox to verify this behavior.
