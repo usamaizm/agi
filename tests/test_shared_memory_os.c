@@ -44,8 +44,11 @@ int main(void) {
 
     memcpy(received, shared_memory_os_data(&owner), sizeof(received));
     assert(memcmp(received, payload, sizeof(payload)) == 0);
+#ifdef _WIN32
+    /* Named Windows mappings disappear when the final handle closes. */
+    assert(shared_memory_os_unlink(name) == AGI_ERR_STATE);
+#else
     assert(shared_memory_os_unlink(name) == AGI_OK);
-#ifndef _WIN32
     assert(shared_memory_os_open(name, &peer) == AGI_ERR_NOT_FOUND);
 #endif
     assert(shared_memory_os_close(&owner) == AGI_OK);
