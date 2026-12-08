@@ -54,16 +54,16 @@ int value_conversions(ValueState* ass) {
     return ass ? ass->conversions : 0;
 }
 
-static ValueState state = {0};
+static ValueState value_state = {0};
 
 ValueState* value_module_state(void) {
-    return &state;
+    return &value_state;
 }
 
 Module* value_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "value", &state,
+        module_create(&m, "value", &value_state,
                       value_init, value_run, value_cleanup);
     }
     return &m;
