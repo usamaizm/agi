@@ -115,7 +115,7 @@ int episodic_memory_recall_by_similarity(EpisodicMemoryState* em, const char* qu
             }
         }
         if (scores[i] > 0.1f) {
-            out_ids[count++] = em->episodes[indices[i]].id;
+            out_ids[count++] = indices[i];
             em->episodes[indices[i]].recall_count++;
             em->episodes[indices[i]].last_recalled = time(NULL);
             em->episodes[indices[i]].significance = fminf(1.0f, em->episodes[indices[i]].significance + RECALL_BOOST);
@@ -131,12 +131,12 @@ int episodic_memory_recall_temporal_cluster(EpisodicMemoryState* em, long time_w
     if (em->episode_count == 0) return 0;
 
     int ref = em->episode_count - 1;
-    long ref_time = em->episodes[ref].timestamp;
+    time_t ref_time = em->episodes[ref].timestamp;
     int count = 0;
 
     for (int i = em->episode_count - 1; i >= 0 && count < max_results; i--) {
-        long diff = labs(em->episodes[i].timestamp - ref_time);
-        if (diff <= time_window) {
+        double diff = difftime(em->episodes[i].timestamp, ref_time);
+        if (diff >= -(double)time_window && diff <= (double)time_window) {
             out_ids[count++] = i;
         }
     }
