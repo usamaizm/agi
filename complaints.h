@@ -2,6 +2,7 @@
 #define COMPLAINTS_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_COMPLAINTS 32
 #define MAX_COMPLAINT_LENGTH 256
@@ -9,7 +10,7 @@
 typedef struct {
     char text[MAX_COMPLAINT_LENGTH];
     int severity; // 1-5 scale
-    long timestamp;
+    time_t timestamp;
     int resolved;
 } Complaint;
 
