@@ -205,10 +205,10 @@ static int test_episodic_recall_by_similarity(void) {
     int count = episodic_memory_recall_by_similarity(&em, "gravity", ids, 8);
     if (count < 1) return 1;
 
-    /* ids[] contains array indices, not episodic IDs */
-    int idx = ids[0];
-    if (idx < 0 || idx >= em.episode_count) return 2;
-    if (strcmp(em.episodes[idx].event, "gravity event test") != 0) return 3;
+    /* Recall returns stable public IDs, not mutable array positions. */
+    const EpisodicMemoryEntry* entry = episodic_memory_get(&em, ids[0]);
+    if (!entry) return 2;
+    if (strcmp(entry->event, "gravity event test") != 0) return 3;
 
     return 0;
 }

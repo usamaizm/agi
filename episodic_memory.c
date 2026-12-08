@@ -115,7 +115,7 @@ int episodic_memory_recall_by_similarity(EpisodicMemoryState* em, const char* qu
             }
         }
         if (scores[i] > 0.1f) {
-            out_ids[count++] = indices[i];
+            out_ids[count++] = em->episodes[indices[i]].id;
             em->episodes[indices[i]].recall_count++;
             em->episodes[indices[i]].last_recalled = time(NULL);
             em->episodes[indices[i]].significance = fminf(1.0f, em->episodes[indices[i]].significance + RECALL_BOOST);
