@@ -236,8 +236,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "calendar") == 0) return calendar_module_state();
     if (strcmp(name, "error") == 0) return error_module_state();
     if (strcmp(name, "errors") == 0) return errors_module_state();
-    if (strcmp(name, "agent") == 0) return agent_module_state();
-    if (strcmp(name, "agents") == 0) return agents_module_state();
     if (strcmp(name, "log") == 0) return log_module_state();
     if (strcmp(name, "logs") == 0) return logs_module_state();
     if (strcmp(name, "token") == 0) return token_module_state();
@@ -520,8 +518,6 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "calendar") == 0) { Module* m = calendar_module(); module_init(m); return 0; }
     if (strcmp(name, "error") == 0) { Module* m = error_module(); module_init(m); return 0; }
     if (strcmp(name, "errors") == 0) { Module* m = errors_module(); module_init(m); return 0; }
-    if (strcmp(name, "agent") == 0) { Module* m = agent_module(); module_init(m); return 0; }
-    if (strcmp(name, "agents") == 0) { Module* m = agents_module(); module_init(m); return 0; }
     if (strcmp(name, "log") == 0) { Module* m = log_module(); module_init(m); return 0; }
     if (strcmp(name, "logs") == 0) { Module* m = logs_module(); module_init(m); return 0; }
     if (strcmp(name, "token") == 0) { Module* m = token_module(); module_init(m); return 0; }
@@ -804,8 +800,6 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "calendar") == 0) { Module* m = calendar_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "error") == 0) { Module* m = error_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "errors") == 0) { Module* m = errors_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "agent") == 0) { Module* m = agent_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "agents") == 0) { Module* m = agents_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "log") == 0) { Module* m = log_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "logs") == 0) { Module* m = logs_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "token") == 0) { Module* m = token_module(); module_cleanup(m); return 0; }
