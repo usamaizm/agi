@@ -53,16 +53,16 @@ void walk_stop(WalkState* w) {
     w->speed = 0.0f;
 }
 
-static WalkState state = {0};
+static WalkState walk_state = {0};
 
 WalkState* walk_module_state(void) {
-    return &state;
+    return &walk_state;
 }
 
 Module* walk_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "walk", &state, walk_init, walk_run, walk_cleanup);
+        module_create(&m, "walk", &walk_state, walk_init, walk_run, walk_cleanup);
     }
     return &m;
 }
