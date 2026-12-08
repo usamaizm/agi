@@ -1,6 +1,8 @@
 #ifndef EVENT_BUS_H
 #define EVENT_BUS_H
 
+#include <time.h>
+
 /*
  * event_bus.h — typed event log with a port-fabric bridge.
  *
@@ -35,7 +37,7 @@ typedef struct {
     EventBusType type;
     char source[32];
     char payload[EVENT_BUS_MAX_PAYLOAD];
-    long timestamp;
+    time_t timestamp;
     int handled;
 } EventBusEvent;
 
