@@ -35,10 +35,6 @@
 #define PORT_HEALTH_CHECKS "health_checks"
 #define PORT_SNAPSHOT "snapshot"
 #define PORT_SNAPSHOTS "snapshots"
-#define PORT_METRIC "metric"
-#define PORT_METRICS "metrics"
-#define PORT_TASK "task"
-#define PORT_TASKS "tasks"
 
 
 #define PORT_AI "ai"
@@ -68,7 +64,6 @@
 
 
 #define PORT_LEARNING "learning"
-#define PORT_LEARN "learn"
 #define PORT_ADAPT "adapt"
 #define PORT_EVOLVE "evolve"
 #define PORT_METAPROGRAMMING "metaprogramming"
@@ -282,8 +277,6 @@
 #define PORT_WARNINGS "warnings"
 
 
-#define PORT_ERROR "error"
-#define PORT_ERRORS "errors"
 #define PORT_LOG "log"
 #define PORT_LOGS "logs"
 
