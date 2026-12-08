@@ -48,11 +48,8 @@ int bus_send_typed(const char* from_module, const char* to_module,
     };
     agi_status status;
 
-    /* Public module messages use the UCIe logical fabric by default. */
-    status = interconnect_register_ucie_software_provider();
-    if (status != AGI_OK) return -1;
-    status = interconnect_register_local_bus_provider();
-    if (status != AGI_OK) return -1;
+    /* Providers are registered once during init_phase_modules(), before
+     * runtime threads start. Sending must remain a read-only hot path. */
     status = interconnect_send_auto(&requirements,
                                     from_module ? from_module : "system",
                                     to_module, data, size, type,
