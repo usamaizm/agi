@@ -6,7 +6,8 @@
 
 static agi_status unavailable_send(void *context, const char *source,
                                    const char *target, const void *payload,
-                                   size_t size, uint64_t correlation_id) {
+                                   size_t size, MessageType message_type, uint64_t correlation_id) {
+    (void)message_type;
     (void)context; (void)source; (void)target; (void)payload;
     (void)size; (void)correlation_id;
     return AGI_ERR_NOT_FOUND;
@@ -40,7 +41,7 @@ int main(void) {
            200, unavailable_caps, unavailable_send, NULL) == AGI_OK);
 
     assert(interconnect_send_auto(&req, "die0", "die1", payload,
-           sizeof(payload), 77, &selected) == AGI_OK);
+           sizeof(payload), MSG_NOTIFY, 77, &selected) == AGI_OK);
     assert(strcmp(selected.provider_name, "ucie-sim") == 0);
     assert(sim.packets_sent == 1);
     assert(sim.bytes_sent == sizeof(payload));
@@ -48,7 +49,7 @@ int main(void) {
 
     assert(ucie_simulator_fail(&sim) == AGI_OK);
     assert(interconnect_send_auto(&req, "die0", "die1", payload,
-           sizeof(payload), 78, &selected) == AGI_ERR_STATE);
+           sizeof(payload), MSG_NOTIFY, 78, &selected) == AGI_ERR_STATE);
     assert(ucie_simulator_recover(&sim) == AGI_OK);
     assert(ucie_simulator_train(&sim) == AGI_OK);
     assert(interconnect_unregister_provider("unavailable") == AGI_OK);
