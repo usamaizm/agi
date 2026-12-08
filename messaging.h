@@ -2,6 +2,7 @@
 #define MESSAGING_H
 
 #include "module.h"
+#include <time.h>
 
 #define MESSAGING_HANDLER_MAX 32
 
@@ -16,7 +17,7 @@ typedef struct {
     HandlerEntry handler_table[MESSAGING_HANDLER_MAX];
     int table_count;
     int dispatch_count;
-    long last_dispatch_time;
+    time_t last_dispatch_time;
 } MessagingState;
 
 void messaging_init(void* state);
