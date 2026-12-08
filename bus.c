@@ -1,5 +1,6 @@
 #include "bus.h"
 #include "kernel.h"
+#include "interconnect.h"
 
 #include <string.h>
 
@@ -21,9 +22,9 @@ int bus_send(const char* from_module, const char* to_module,
     return bus_send_typed(from_module, to_module, data, size, type, 0);
 }
 
-int bus_send_typed(const char* from_module, const char* to_module,
-                   const void* data, size_t size, MessageType type,
-                   uintptr_t user_data) {
+int bus_send_typed_local(const char* from_module, const char* to_module,
+                         const void* data, size_t size, MessageType type,
+                         uintptr_t user_data) {
     int from_port = resolve_sender(from_module);
     if (from_port < -1 || !to_module || to_module[0] == '\0' ||
         (size > 0 && !data) || size > MAX_MESSAGE_SIZE) {
@@ -37,6 +38,26 @@ int bus_send_typed(const char* from_module, const char* to_module,
     }
     stats.sent++;
     return 0;
+}
+
+int bus_send_typed(const char* from_module, const char* to_module,
+                   const void* data, size_t size, MessageType type,
+                   uintptr_t user_data) {
+    const InterconnectRequirements requirements = {
+        INTERCONNECT_CAP_MESSAGES, 0u, 1u, 0, 1
+    };
+    agi_status status;
+
+    /* Public module messages use the UCIe logical fabric by default. */
+    status = interconnect_register_ucie_software_provider();
+    if (status != AGI_OK) return -1;
+    status = interconnect_register_local_bus_provider();
+    if (status != AGI_OK) return -1;
+    status = interconnect_send_auto(&requirements,
+                                    from_module ? from_module : "system",
+                                    to_module, data, size,
+                                    (uint64_t)user_data, NULL);
+    return status == AGI_OK ? 0 : -1;
 }
 
 int bus_broadcast(const char* from_module, const void* data, size_t size) {
