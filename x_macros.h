@@ -308,8 +308,6 @@ MODULE_ENTRY(CALENDAR,           calendar_run)
 
 MODULE_ENTRY(ERROR,              error_run)
 MODULE_ENTRY(ERRORS,             errors_run)
-MODULE_ENTRY(AGENT,              agent_run)
-MODULE_ENTRY(AGENTS,             agents_run)
 MODULE_ENTRY(LOG,                log_run)
 MODULE_ENTRY(LOGS,               logs_run)
 
