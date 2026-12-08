@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Enforce that retired unconnected modules stay outside the runtime registry.
-
-Their source is preserved under research/ for reference. Promotion back into
-the application requires an explicit architecture review and integration tests.
-"""
+"""Enforce that retired unconnected modules stay outside the runtime registry."""
 from pathlib import Path
 import re
 
@@ -43,10 +39,10 @@ def check():
         if f"{name}.c" in manifest:
             errors.append(f"{name}.c must not be compiled into the application")
         active = policy["active"]
-        if active:
-            active_token = active.upper()
-            if not re.search(r"MODULE_ENTRY\(\s*" + active_token + r"\s*,", registry):
-                errors.append(f"expected active counterpart {active} is not registered")
+        if active and not re.search(
+            r"MODULE_ENTRY\(\s*" + active.upper() + r"\s*,", registry
+        ):
+            errors.append(f"expected active counterpart {active} is not registered")
 
     retired_identifiers = re.compile(
         r"\b(?:goals_[A-Za-z0-9_]*|emotions_[A-Za-z0-9_]*|"
@@ -57,7 +53,6 @@ def check():
         source = path.read_text(encoding="utf-8", errors="replace")
         if retired_identifiers.search(source):
             errors.append(f"{path.name} still depends on an archived module API")
-
     return errors
 
 
