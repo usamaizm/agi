@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Enforce that retired duplicate modules stay outside the runtime registry.
+"""Enforce that retired unconnected modules stay outside the runtime registry.
 
-The source is preserved under research/ for reference. Promotion back into the
-application requires an explicit architecture review and new integration tests.
+Their source is preserved under research/ for reference. Promotion back into
+the application requires an explicit architecture review and integration tests.
 """
 from pathlib import Path
 import re
@@ -11,6 +11,8 @@ ROOT = Path(__file__).resolve().parent.parent
 ARCHIVED = {
     "goals": {"token": "GOALS", "active": "goal"},
     "emotions": {"token": "EMOTIONS", "active": "emotion"},
+    "agent": {"token": "AGENT", "active": None},
+    "agents": {"token": "AGENTS", "active": None},
 }
 
 
@@ -21,10 +23,10 @@ def check():
     chains = (ROOT / "module_registry_chains.inc").read_text(encoding="utf-8")
     manifest = (ROOT / "build_support" / "sources.txt").read_text(encoding="utf-8").splitlines()
     root_sources = list(ROOT.glob("*.c")) + list(ROOT.glob("*.h"))
+    archive = ROOT / "research" / "legacy_unconnected_modules"
 
     for name, policy in ARCHIVED.items():
         token = policy["token"]
-        archive = ROOT / "research" / "legacy_goal_manager"
         for suffix in (".c", ".h"):
             root_path = ROOT / f"{name}{suffix}"
             archived_path = archive / f"{name}{suffix}"
@@ -40,12 +42,16 @@ def check():
             errors.append(f"{name} must not appear in generated runtime dispatch")
         if f"{name}.c" in manifest:
             errors.append(f"{name}.c must not be compiled into the application")
-        active_token = policy["active"].upper()
-        if not re.search(r"MODULE_ENTRY\(\s*" + active_token + r"\s*,", registry):
-            errors.append(f"expected active counterpart {policy['active']} is not registered")
+        active = policy["active"]
+        if active:
+            active_token = active.upper()
+            if not re.search(r"MODULE_ENTRY\(\s*" + active_token + r"\s*,", registry):
+                errors.append(f"expected active counterpart {active} is not registered")
 
     retired_identifiers = re.compile(
-        r"\b(?:goals_[A-Za-z0-9_]*|emotions_[A-Za-z0-9_]*|GoalsState|EmotionsState)\b"
+        r"\b(?:goals_[A-Za-z0-9_]*|emotions_[A-Za-z0-9_]*|"
+        r"agent_[A-Za-z0-9_]*|agents_[A-Za-z0-9_]*|"
+        r"GoalsState|EmotionsState|AgentState|AgentsState)\b"
     )
     for path in root_sources:
         source = path.read_text(encoding="utf-8", errors="replace")
