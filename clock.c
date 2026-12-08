@@ -8,21 +8,24 @@
 
 static ClockState state = {0};
 
-static long long now_ns_raw(void) {
+static int64_t now_ns_raw(void) {
 #ifdef _WIN32
     LARGE_INTEGER freq, count;
     QueryPerformanceFrequency(&freq);
     QueryPerformanceCounter(&count);
     if (freq.QuadPart <= 0) return 0;
-    return (long long)(count.QuadPart * 1000000000LL / freq.QuadPart);
+    const int64_t whole_seconds = count.QuadPart / freq.QuadPart;
+    const int64_t remainder = count.QuadPart % freq.QuadPart;
+    return whole_seconds * INT64_C(1000000000) +
+           remainder * INT64_C(1000000000) / freq.QuadPart;
 #elif defined(__unix__) || defined(__APPLE__) || defined(__linux__)
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (long long)ts.tv_sec * 1000000000LL + (long long)ts.tv_nsec;
+    return (int64_t)ts.tv_sec * INT64_C(1000000000) + (int64_t)ts.tv_nsec;
 #else
     struct timespec ts;
     timespec_get(&ts, TIME_UTC);
-    return (long long)ts.tv_sec * 1000000000LL + (long long)ts.tv_nsec;
+    return (int64_t)ts.tv_sec * INT64_C(1000000000) + (int64_t)ts.tv_nsec;
 #endif
 }
 
@@ -34,15 +37,15 @@ void clock_init(void* state_ptr) {
     s->last_now_ms = s->init_ms;
 
     /* Measure the smallest positive delta the backend can report. */
-    long long best = 0;
-    long long prev = now_ns_raw();
+    int64_t best = 0;
+    int64_t prev = now_ns_raw();
     for (int i = 0; i < 1000; i++) {
-        long long now = now_ns_raw();
-        long long delta = now - prev;
+        int64_t now = now_ns_raw();
+        int64_t delta = now - prev;
         if (delta > 0 && (best == 0 || delta < best)) best = delta;
         prev = now;
     }
-    s->resolution_ns = (long)best;
+    s->resolution_ns = best;
 }
 
 void clock_run(void* state_ptr) {
@@ -55,23 +58,23 @@ void clock_cleanup(void* state_ptr) {
     (void)state_ptr;
 }
 
-long clock_now_ns(void) {
+int64_t clock_now_ns(void) {
     state.call_count++;
-    return (long)now_ns_raw();
+    return now_ns_raw();
 }
 
-long clock_now_us(void) {
+int64_t clock_now_us(void) {
     state.call_count++;
-    return (long)(now_ns_raw() / 1000LL);
+    return now_ns_raw() / INT64_C(1000);
 }
 
-long clock_now_ms(void) {
+int64_t clock_now_ms(void) {
     state.call_count++;
-    return (long)(now_ns_raw() / 1000000LL);
+    return now_ns_raw() / INT64_C(1000000);
 }
 
-long clock_elapsed_ms(long since_ms) {
-    long elapsed = clock_now_ms() - since_ms;
+int64_t clock_elapsed_ms(int64_t since_ms) {
+    int64_t elapsed = clock_now_ms() - since_ms;
     return elapsed < 0 ? 0 : elapsed;
 }
 
