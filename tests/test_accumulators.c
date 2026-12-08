@@ -4,11 +4,12 @@
 #include <assert.h>
 #include <math.h>
 #include <stdio.h>
+#include <stdint.h>
 
 static int feq(float a, float b, float eps) { return fabsf(a - b) <= eps; }
 
-static void busy_wait_ms(long ms) {
-    long start = clock_now_ms();
+static void busy_wait_ms(int64_t ms) {
+    int64_t start = clock_now_ms();
     while (clock_now_ms() - start < ms) { }
 }
 
@@ -71,10 +72,10 @@ int main(void) {
     /* PID converges on a synthetic first-order plant */
     assert(accumulator_create("plant", 10.0f, 0.0f, -100.0f, 100.0f) == AGI_OK);
     float plant = 0.0f;
-    long now = clock_now_ms();
+    int64_t now = clock_now_ms();
     for (int i = 0; i < 200; i++) {
         accumulator_add("plant", plant - accumulator_get("plant"));   /* sync measurement */
-        float u = accumulator_pid("plant", 0.5f, 0.1f, 0.0f, now + (long)i * 100);
+        float u = accumulator_pid("plant", 0.5f, 0.1f, 0.0f, now + (int64_t)i * 100);
         plant += u * 0.1f;
         if (plant > 100.0f) plant = 100.0f;
         if (plant < -100.0f) plant = -100.0f;
