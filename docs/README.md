@@ -14,6 +14,7 @@ The repository has one public entry point ([README](../README.md)) and focused r
 | Current message, timer, scheduler, and router behavior | [Protocols](PROTOCOLS.md) |
 | State ownership and persistence | [Persistence](PERSISTENCE.md) |
 | Evidence for current capability claims | [Evaluation](../EVALUATION.md) |
+| Dated project-wide assessment and audit history | [Project assessment](PROJECT_ASSESSMENT.md) |
 | Registered module inventory | [Module index](../MODULES.md) |
 | Module maturity classification | [Module maturity inventory](../MODULE_MATURITY.md) |
 | Error/status return conventions | [Error handling](ERROR_HANDLING.md) |
