@@ -1,4 +1,5 @@
 #include "int.h"
+#include <limits.h>
 #include <string.h>
 #include "context.h"
 
@@ -6,8 +7,8 @@ void int_init(void* state) {
     IntState* is = (IntState*)state;
     *is = (IntState){
         .value = 0,
-        .min = -2147483648,
-        .max = 2147483647,
+        .min = INT_MIN,
+        .max = INT_MAX,
         .overflow_count = 0
     };
     strncpy(is->label, "int", sizeof(is->label) - 1);
