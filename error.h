@@ -2,94 +2,12 @@
 #define ERROR_H
 
 /*
- * error.h — the error module and the shared error-handling convention.
+ * Compatibility shim for the shared status convention.
+ * New code should include agi_status.h directly.
  *
- * The convention (formerly agi_error.h, tranche 1) lives here now: one
- * status type (agi_status), one reporting helper (AGI_REPORT). See
- * docs/ERROR_HANDLING.md for the full convention: when to return
- * agi_status, what callers must do with it, and how the legacy int 0/-1
- * APIs map onto it.
- *
- * The convention helpers are static inline (header-only) by design:
- * every translation unit, including the test binaries that link
- * individual .c files, can use them without any build-system or link
- * changes. (This header also includes module.h for the module below;
- * that header is declarations only, so the property is preserved.)
- *
- * Below the convention is the error module itself: a single-slot
- * current-error state, registered as the "error" module. The bounded
- * history log is the separate errors module (errors.h).
+ * The former error-module state and API are preserved in
+ * research/legacy_unconnected_modules/error.c and error.h.
  */
-
-#include "module.h"
-#include <stdbool.h>
-#include <stdio.h>
-
-/* --- The shared convention ------------------------------------------- */
-
-typedef enum {
-    AGI_OK = 0,        /* success */
-    AGI_ERR_INVALID,   /* bad argument: NULL, empty, or out of range */
-    AGI_ERR_NOMEM,     /* an allocation failed */
-    AGI_ERR_IO,        /* file open/read/write/close failed, or data is truncated/corrupt */
-    AGI_ERR_NOT_FOUND, /* the requested item does not exist */
-    AGI_ERR_FULL,      /* a fixed capacity is exhausted */
-    AGI_ERR_STATE      /* called in the wrong state (e.g. not initialized) */
-} agi_status;
-
-static inline const char* agi_status_str(agi_status status) {
-    switch (status) {
-        case AGI_OK:            return "AGI_OK";
-        case AGI_ERR_INVALID:   return "AGI_ERR_INVALID";
-        case AGI_ERR_NOMEM:     return "AGI_ERR_NOMEM";
-        case AGI_ERR_IO:        return "AGI_ERR_IO";
-        case AGI_ERR_NOT_FOUND: return "AGI_ERR_NOT_FOUND";
-        case AGI_ERR_FULL:      return "AGI_ERR_FULL";
-        case AGI_ERR_STATE:     return "AGI_ERR_STATE";
-    }
-    return "AGI_ERR_UNKNOWN";
-}
-
-/*
- * Report a failure to stderr in one consistent format and return the status,
- * so callers can write `return agi_report_error(st, __FILE__, __LINE__, "...")`
- * or check-and-report in one step. AGI_OK is never printed.
- */
-static inline agi_status agi_report_error(agi_status status, const char* file, int line, const char* context) {
-    if (status != AGI_OK) {
-        fprintf(stderr, "[AGI-ERROR] %s: %s (%s:%d)\n",
-                context ? context : "(no context)",
-                agi_status_str(status),
-                file ? file : "?",
-                line);
-    }
-    return status;
-}
-
-#define AGI_REPORT(status, context) agi_report_error((status), __FILE__, __LINE__, (context))
-
-/* --- The error module -------------------------------------------------- */
-
-#define MAX_ERROR_MSG 256
-
-typedef struct {
-    char message[MAX_ERROR_MSG];
-    agi_status code;
-    long timestamp;
-    bool active;
-} ErrorState;
-
-void error_init(void* state);
-void error_run(void* state);
-void error_cleanup(void* state);
-
-void error_set(ErrorState* e, agi_status code, const char* msg);
-void error_clear(ErrorState* e);
-const char* error_get_message(ErrorState* e);
-agi_status error_get_code(ErrorState* e);
-bool error_has_error(ErrorState* e);
-
-ErrorState* error_module_state(void);
-Module* error_module(void);
+#include "agi_status.h"
 
 #endif
