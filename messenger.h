@@ -2,6 +2,7 @@
 #define MESSENGER_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_MESSAGE_LOG 64
 #define MESSAGE_NAME_MAX 32
@@ -10,7 +11,7 @@ typedef struct {
     char src[MESSAGE_NAME_MAX];
     char dst[MESSAGE_NAME_MAX];
     int type;
-    long timestamp;
+    time_t timestamp;
     int delivered;
 } MessageEntry;
 
