@@ -90,7 +90,7 @@ DateTime date_now(void) {
     return dt;
 }
 
-long date_to_timestamp(DateTime dt) {
+time_t date_to_timestamp(DateTime dt) {
     struct tm tm_info;
     tm_info.tm_year = dt.year - 1900;
     tm_info.tm_mon = dt.month - 1;
@@ -100,12 +100,12 @@ long date_to_timestamp(DateTime dt) {
     tm_info.tm_sec = dt.second;
     tm_info.tm_isdst = -1;
 
-    return (long)mktime(&tm_info);
+    return mktime(&tm_info);
 }
 
-DateTime date_from_timestamp(long ts) {
+DateTime date_from_timestamp(time_t ts) {
     DateTime dt;
-    time_t t = (time_t)ts;
+    time_t t = ts;
     struct tm* tm_info = localtime(&t);
 
     dt.year = tm_info->tm_year + 1900;
