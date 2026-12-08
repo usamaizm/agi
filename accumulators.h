@@ -28,6 +28,7 @@
 
 #include "module.h"
 #include "error.h"
+#include <stdint.h>
 
 #define ACCUMULATOR_MAX 64
 #define ACCUMULATOR_NAME_MAX 32
@@ -41,14 +42,14 @@ typedef struct {
     float min;
     float max;
     float max_add;         /* per-call flood guard; 0 = unlimited */
-    long last_update_ms;
-    long last_fed_ms;
+    int64_t last_update_ms;
+    int64_t last_fed_ms;
     /* PID state */
     float integral;
     float prev_error;
-    long prev_pid_ms;
+    int64_t prev_pid_ms;
     /* watchdog */
-    long watchdog_timeout_ms;   /* 0 = disabled */
+    int64_t watchdog_timeout_ms;   /* 0 = disabled */
     int watchdog_port;
     int watchdog_fired;         /* latched until fed again */
     /* threshold */
@@ -73,8 +74,8 @@ agi_status accumulator_set_max_add(const char* name, float max_add);
 void accumulator_add(const char* name, float delta);
 float accumulator_get(const char* name);
 float accumulator_error(const char* name);
-float accumulator_pid(const char* name, float kp, float ki, float kd, long now_ms);
-agi_status accumulator_watchdog(const char* name, long timeout_ms, int port);
+float accumulator_pid(const char* name, float kp, float ki, float kd, int64_t now_ms);
+agi_status accumulator_watchdog(const char* name, int64_t timeout_ms, int port);
 agi_status accumulator_on_threshold(const char* name, float threshold, int port);
 Accumulator* accumulator_find(const char* name);
 
