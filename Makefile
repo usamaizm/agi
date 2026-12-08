@@ -9,7 +9,7 @@ SOURCES := $(AGI_SOURCES)
 OBJECT_DIR := build/obj
 OBJECTS := $(patsubst %.c,$(OBJECT_DIR)/%.o,$(SOURCES))
 DEPFILES := $(OBJECTS:.o=.d)
-TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_drive tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_bus_fabric tests/test_attention tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_harness tests/test_values tests/test_simulation_guards tests/test_interconnect
+TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_drive tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_integer tests/test_bus_fabric tests/test_attention tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_harness tests/test_values tests/test_simulation_guards tests/test_interconnect
 TEST_SMOKE_BIN := tests/test_smoke
 
 .PHONY: all test clean check-source-manifest check-self-containment
@@ -124,6 +124,9 @@ tests/test_resilience_primitives: tests/test_resilience_primitives.c circuit_bre
 
 tests/test_final_foundations: tests/test_final_foundations.c action_gateway.c durable_journal.c adapter_registry.c learning_evaluator.c action_gateway.h durable_journal.h adapter_registry.h learning_evaluator.h approval_manager.c permission_manager.c sandbox.c circuit_breaker.c rate_limiter.c idempotency_store.c trace_context.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_final_foundations.c action_gateway.c durable_journal.c adapter_registry.c learning_evaluator.c approval_manager.c permission_manager.c sandbox.c circuit_breaker.c rate_limiter.c idempotency_store.c trace_context.c -o $@ $(LDLIBS)
+
+tests/test_integer: tests/test_integer.c integer.c integer.h module.c module.h context.c context.h error.c error.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_integer.c integer.c module.c context.c error.c -o $@ $(LDLIBS)
 
 tests/test_bus_fabric: tests/test_bus_fabric.c bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c bus.h fabric.h kernel.h scheduler.h reactor.h timer.h clock.h module.h context.h port.h router.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_bus_fabric.c bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c -o $@ $(LDLIBS)

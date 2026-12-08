@@ -2,11 +2,12 @@
 #define BACKUP_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_BACKUP_VERSIONS 8
 
 typedef struct {
-    long last_backup;
+    time_t last_backup;
     int backup_interval;
     int backup_count;
     char current_version[32];

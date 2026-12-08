@@ -82,9 +82,11 @@ to supported status.
 - Avoid holding locks while invoking arbitrary callbacks or performing
   potentially blocking I/O unless the contract explicitly requires it.
 - Use `time_t` for wall-clock timestamps returned by `time()`; do not store
-  them in `long`, whose width is platform-dependent. Use a monotonic clock for
-  deadlines and elapsed durations. State units in names or comments and check
-  overflow when converting units.
+  them in `long`, whose width is platform-dependent. Use `int64_t` or `uint64_t`
+  when an API requires a fixed-width integer across platforms; `long` is not a
+  portable 64-bit type. Use a monotonic clock for deadlines and elapsed
+  durations. State units in names or comments and check overflow when converting
+  units.
 
 ## 6. Tests and verification
 

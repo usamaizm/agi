@@ -22,29 +22,29 @@ void encrypt_set_key(EncryptState* e, const char* key) {
     e->key_length = strlen(e->key);
     
     float key_entropy = 0.0f;
-    for (int i = 0; i < e->key_length; i++) {
+    for (size_t i = 0; i < e->key_length; i++) {
         key_entropy += (unsigned char)e->key[i];
     }
     e->entropy = (key_entropy / (e->key_length * 256.0f));
 }
 
-char encrypt_char(EncryptState* e, char c, int position) {
+char encrypt_char(EncryptState* e, char c, size_t position) {
     if (!e || e->key_length == 0) return c;
     
     int key_char = (unsigned char)e->key[position % e->key_length];
-    int shift = (key_char + position) % 256;
+    int shift = (key_char + (int)(position % 256U)) % 256;
     return (char)(((unsigned char)c + shift) % 256);
 }
 
 void encrypt_data(EncryptState* e, const char* input, char* output, int output_size) {
-    if (!e || !input || !output) return;
+    if (!e || !input || !output || output_size <= 0) return;
     
-    int input_len = strlen(input);
-    if (input_len > output_size - 1) {
-        input_len = output_size - 1;
+    size_t input_len = strlen(input);
+    if (input_len >= (size_t)output_size) {
+        input_len = (size_t)output_size - 1;
     }
     
-    for (int i = 0; i < input_len; i++) {
+    for (size_t i = 0; i < input_len; i++) {
         output[i] = encrypt_char(e, input[i], i);
     }
     output[input_len] = '\0';

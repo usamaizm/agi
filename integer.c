@@ -1,84 +1,117 @@
 #include "integer.h"
+
 #include "context.h"
 
-void integer_init(void* state) {
-    IntegerState* is = (IntegerState*)state;
-    *is = (IntegerState){
-        .value = 0L,
-        .min = -9223372036854775807L - 1L,
-        .max = 9223372036854775807L,
+#include <stdint.h>
+
+void integer_init(void *state) {
+    IntegerState *integer = state;
+    if (!integer) {
+        return;
+    }
+
+    *integer = (IntegerState){
+        .value = 0,
+        .min = INT64_MIN,
+        .max = INT64_MAX,
         .precision = 0,
         .overflow_count = 0,
-        .flags = 0
+        .flags = 0,
     };
 }
 
-void integer_run(void* state) {
-    IntegerState* is = (IntegerState*)state;
-    if (!is) return;
-    if (is->overflow_count > 0) {
+void integer_run(void *state) {
+    IntegerState *integer = state;
+    if (integer && integer->overflow_count > 0) {
         context_add_penalty(0.1f, 0);
     }
 }
 
-void integer_cleanup(void* state) {
+void integer_cleanup(void *state) {
     (void)state;
 }
 
-void integer_set(IntegerState* is, long val) {
-    if (!is) return;
-    if (val < is->min) {
-        is->overflow_count++;
-        val = is->min;
-    } else if (val > is->max) {
-        is->overflow_count++;
-        val = is->max;
+void integer_set(IntegerState *integer, int64_t value) {
+    if (!integer) {
+        return;
     }
-    is->value = val;
+    if (value < integer->min) {
+        integer->overflow_count++;
+        value = integer->min;
+    } else if (value > integer->max) {
+        integer->overflow_count++;
+        value = integer->max;
+    }
+    integer->value = value;
 }
 
-long integer_get(IntegerState* is) {
-    return is ? is->value : 0L;
+int64_t integer_get(IntegerState *integer) {
+    return integer ? integer->value : 0;
 }
 
-void integer_add(IntegerState* is, long delta) {
-    if (!is) return;
-    if (delta > 0 && is->value > is->max - delta) {
-        is->overflow_count++;
-        is->value = is->max;
-    } else if (delta < 0 && is->value < is->min - delta) {
-        is->overflow_count++;
-        is->value = is->min;
+void integer_add(IntegerState *integer, int64_t delta) {
+    if (!integer) {
+        return;
+    }
+
+    if (delta > 0 && integer->value > integer->max - delta) {
+        integer->overflow_count++;
+        integer->value = integer->max;
+    } else if (delta < 0 && integer->value < integer->min - delta) {
+        integer->overflow_count++;
+        integer->value = integer->min;
     } else {
-        is->value += delta;
+        integer->value += delta;
     }
 }
 
-void integer_multiply(IntegerState* is, long factor) {
-    if (!is) return;
-    if (factor == 0) {
-        is->value = 0;
-    } else if (is->value > is->max / factor) {
-        is->overflow_count++;
-        is->value = is->max;
-    } else if (is->value < is->min / factor) {
-        is->overflow_count++;
-        is->value = is->min;
-    } else {
-        is->value *= factor;
+void integer_multiply(IntegerState *integer, int64_t factor) {
+    if (!integer) {
+        return;
     }
+    if (factor == 0 || integer->value == 0) {
+        integer->value = 0;
+        return;
+    }
+
+    const int64_t value = integer->value;
+    const int64_t minimum = integer->min;
+    const int64_t maximum = integer->max;
+    int overflow = 0;
+
+    if ((value == -1 && factor == minimum) ||
+        (factor == -1 && value == minimum)) {
+        overflow = 1;
+    } else if (value > 0) {
+        overflow = factor > 0
+                       ? value > maximum / factor
+                       : factor < minimum / value;
+    } else {
+        overflow = factor > 0
+                       ? value < minimum / factor
+                       : value < maximum / factor;
+    }
+
+    if (overflow) {
+        integer->overflow_count++;
+        integer->value = ((value < 0) == (factor < 0)) ? maximum : minimum;
+        return;
+    }
+
+    integer->value = value * factor;
 }
 
 static IntegerState state = {0};
 
-IntegerState* integer_module_state(void) {
+IntegerState *integer_module_state(void) {
     return &state;
 }
 
-Module* integer_module(void) {
-    static Module m = {0};
-    if (!m.name[0]) {
-        module_create(&m, "integer", &state, integer_init, integer_run, integer_cleanup);
+Module *integer_module(void) {
+    static Module module = {0};
+    if (!module.name[0]) {
+        module_create(&module, "integer", &state, integer_init, integer_run,
+                      integer_cleanup);
     }
-    return &m;
+    return &module;
 }
