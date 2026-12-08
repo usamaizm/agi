@@ -144,16 +144,16 @@ float goal_progress(GoalState* g, float current) {
     return p;
 }
 
-static GoalState state = {0};
+static GoalState goal_state = {0};
 
 GoalState* goal_module_state(void) {
-    return &state;
+    return &goal_state;
 }
 
 Module* goal_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "goal", &state, goal_init, goal_run, goal_cleanup);
+        module_create(&m, "goal", &goal_state, goal_init, goal_run, goal_cleanup);
     }
     return &m;
 }
