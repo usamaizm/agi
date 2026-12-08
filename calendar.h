@@ -2,6 +2,7 @@
 #define CALENDAR_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_EVENTS 32
 #define EVENT_TEXT_MAX 64
@@ -26,7 +27,7 @@ typedef struct {
     int event_count;
     CalendarDate current_date;
     float time_scale;
-    long last_update;
+    time_t last_update;
 } CalendarState;
 
 void calendar_init(void* state);
