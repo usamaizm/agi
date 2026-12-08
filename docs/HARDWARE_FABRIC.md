@@ -66,3 +66,8 @@ The simulator is a deterministic contract test, not a PHY model: it does not imp
 ## Standards and compliance boundary
 
 A provider label is not evidence of standards compliance. The current UCIe software adapter is a software-only message transport. Physical UCIe compliance, interoperability, latency, bandwidth, coherency, and power claims require a real implementation and appropriate validation. CXL, PCIe, and Ethernet physical/device backends likewise remain separate implementation work.
+
+
+## Local bus and shared memory
+
+`local_bus.c` / `local_bus.h` provide the explicit in-process endpoint API used by the UCIe software adapter. The adapter preserves message type and correlation ID while delivering through AGI's existing bounded port queues. `shared_memory.c` / `shared_memory.h` provide named, bounded memory regions shared by modules in the same process, with generation-checked handles, reference counting, unlink semantics, and bounds-checked copy operations. Direct mapped-pointer access is available for throughput; callers must synchronize concurrent direct access themselves. This implementation is process-local and is not an OS shared-memory mapping or a cross-process transport.
