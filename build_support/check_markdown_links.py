@@ -1,0 +1,137 @@
+#!/usr/bin/env python3
+"""Check that repository Markdown links resolve to tracked local paths.
+
+External URLs and fragment-only links are intentionally skipped. This check
+validates local targets, not heading-anchor spelling or external link uptime.
+"""
+from pathlib import Path
+import re
+import sys
+from urllib.parse import unquote, urlsplit
+
+ROOT = Path(__file__).resolve().parent.parent
+SKIP_DIRS = {".git", ".venv", "node_modules", "__pycache__"}
+INLINE_LINK = re.compile(
+    r"\]\(\s*(<[^>]+>|[^)\s]+)(?:\s+[\"'][^\"']*[\"'])?\s*\)"
+)
+REFERENCE_LINK = re.compile(
+    r"^\s*\[[^\]]+\]:\s*(<[^>]+>|[^\s]+)", re.MULTILINE
+)
+HTML_HREF = re.compile(r"""\bhref\s*=\s*[\"']([^\"']+)[\"']""", re.IGNORECASE)
+FENCE_START = re.compile(r"^\s*(\x60{3,}|~{3,})")
+
+
+def without_code(text: str) -> str:
+    """Blank fenced and inline code while preserving offsets and line numbers."""
+    lines = text.splitlines(keepends=True)
+    output = []
+    fence_char = None
+    fence_size = 0
+
+    for line in lines:
+        match = FENCE_START.match(line)
+        if fence_char is None and match:
+            fence_char = match.group(1)[0]
+            fence_size = len(match.group(1))
+            output.append("".join("\n" if ch == "\n" else " " for ch in line))
+            continue
+        if fence_char is not None:
+            marker = re.match(
+                r"^\s*(" + re.escape(fence_char) + r"{" + str(fence_size) + r",})",
+                line,
+            )
+            output.append("".join("\n" if ch == "\n" else " " for ch in line))
+            if marker:
+                fence_char = None
+                fence_size = 0
+            continue
+        output.append(line)
+
+    text = "".join(output)
+    return re.sub(
+        r"(?<!\\)(\x60+)[^\x60\n]*?\1",
+        lambda match: "".join("\n" if ch == "\n" else " " for ch in match.group(0)),
+        text,
+    )
+
+
+def markdown_files():
+    for path in sorted(ROOT.rglob("*.md")):
+        if not any(part in SKIP_DIRS for part in path.parts):
+            yield path
+
+
+def local_targets(text: str):
+    cleaned = without_code(text)
+    for pattern in (INLINE_LINK, REFERENCE_LINK, HTML_HREF):
+        for match in pattern.finditer(cleaned):
+            target = match.group(1).strip()
+            if target.startswith("<") and target.endswith(">"):
+                target = target[1:-1]
+            yield match.start(1), target
+
+
+def resolve_target(source: Path, target: str):
+    parsed = urlsplit(target)
+    if parsed.scheme or target.startswith("//") or target.startswith("#"):
+        return None
+    if not parsed.path:
+        return None
+
+    relative = Path(unquote(parsed.path))
+    candidate = (ROOT / relative.lstrip("/")) if parsed.path.startswith("/") else (source.parent / relative)
+    try:
+        candidate = candidate.resolve()
+        candidate.relative_to(ROOT)
+    except ValueError:
+        return candidate
+    return candidate
+
+
+def main() -> int:
+    failures = []
+    file_count = 0
+    link_count = 0
+
+    for source in markdown_files():
+        file_count += 1
+        try:
+            text = source.read_text(encoding="utf-8")
+        except UnicodeDecodeError as error:
+            failures.append(f"{source.relative_to(ROOT)}: not valid UTF-8 ({error})")
+            continue
+
+        for offset, target in local_targets(text):
+            resolved = resolve_target(source, target)
+            if resolved is None:
+                continue
+            link_count += 1
+            if not resolved.exists():
+                line = text.count("\n", 0, offset) + 1
+                try:
+                    display = resolved.relative_to(ROOT)
+                except ValueError:
+                    display = resolved
+                failures.append(
+                    f"{source.relative_to(ROOT)}:{line}: broken local link "
+                    f"{target!r} (resolved to {display})"
+                )
+
+    if failures:
+        print("\n".join(failures), file=sys.stderr)
+        print(
+            f"Markdown link check failed: {len(failures)} problem(s) "
+            f"across {file_count} files.",
+            file=sys.stderr,
+        )
+        return 1
+
+    print(
+        f"Markdown link check passed: {link_count} local targets "
+        f"checked across {file_count} files."
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
