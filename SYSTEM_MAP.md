@@ -47,6 +47,7 @@ The runtime plumbing is centered on:
 - reactor.c / reactor.h — event-driven wait and dispatch loop.
 - scheduler.c / scheduler.h — bounded work queue and adaptive arbitration.
 - port.c / port.h — in-process message queues and wakeup coordination.
+- interconnect.c / interconnect.h — processor-independent provider registry with runtime capability/version selection and legacy/software fallback policy; no physical standards backend ships yet.
 - router.c / router.h — source/target/signal routing policy and counters.
 - timer.c / timer.h and clock.c / clock.h — monotonic time and deadline work.
 - module_registry.c / module_registry.h and x_macros.h — module inventory,
