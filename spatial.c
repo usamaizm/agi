@@ -17,7 +17,7 @@ void spatial_run(void* state) {
     if (!s || !ctx) return;
 
     for (int i = 0; i < s->count; i++) {
-        long age = time(NULL) - s->landmarks[i].timestamp;
+        time_t age = time(NULL) - s->landmarks[i].timestamp;
         if (age > 3600) {
             s->landmarks[i].confidence *= 0.99f;
         }
