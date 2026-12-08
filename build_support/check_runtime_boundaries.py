@@ -51,7 +51,10 @@ def check():
     retired_identifiers = re.compile(
         r"\b(?:goals_[A-Za-z0-9_]*|emotions_[A-Za-z0-9_]*|"
         r"agent_[A-Za-z0-9_]*|agents_[A-Za-z0-9_]*|"
-        r"GoalsState|EmotionsState|AgentState|AgentsState)\b"
+        r"dream_[A-Za-z0-9_]*|dreams_[A-Za-z0-9_]*|"
+        r"sleep_[A-Za-z0-9_]*|sleeping_[A-Za-z0-9_]*|"
+        r"GoalsState|EmotionsState|AgentState|AgentsState|"
+        r"DreamState|DreamsState|SleepState|SleepingState)\b"
     )
     for path in root_sources:
         source = path.read_text(encoding="utf-8", errors="replace")
