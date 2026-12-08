@@ -1,9 +1,7 @@
 #include "log.h"
-#include "context.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
-#include <stdlib.h>
 
 static LogState log_state = {0};
 
@@ -16,12 +14,8 @@ void log_init(void* state) {
 }
 
 void log_run(void* state) {
-    LogState* ls = (LogState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ls || !ctx) return;
-    if (ls->entry[0] != '\0' && rand() % 100 < 5) {
-        emit_action(ctx, ACTION_REWARD, 0.01f, 0);
-    }
+    /* Logging is observational; storing a log entry is not a reward event. */
+    (void)state;
 }
 
 void log_cleanup(void* state) {
