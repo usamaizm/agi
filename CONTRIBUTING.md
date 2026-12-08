@@ -1,92 +1,57 @@
 # Contributing to AGI
 
-Thank you for your interest in the project. Contributions are welcome from people and AI research agents: code, mathematical analysis, research proposals, experiments, benchmarks, documentation, and constructive criticism.
+Contributions are welcome: code, tests, documentation, research proposals, experiments, benchmarks, and constructive criticism. Keep changes small enough that another contributor can understand and verify them.
 
-The goal is not to force every idea into one architecture. The goal is to preserve ideas, make their relationships explicit, test claims, and discover which components can be composed reliably.
+## Before you start
 
-## Before you contribute
+1. Find the relevant [GitHub issue or pull request](https://github.com/usamaizm/agi/issues). Extend existing work rather than creating a duplicate.
+2. If you are new to the project, read the root [README](README.md) for the public overview.
+3. For code changes, read [AGENTS.md](AGENTS.md), the task-oriented [agent guide](docs/AGENT_GUIDE.md), and the [C engineering standard](docs/C_ENGINEERING_STANDARD.md).
+4. Open only the canonical subsystem document relevant to your task. The [documentation index](docs/README.md) maps topics to their source of truth; do not read every design or research document by default.
 
-Start with:
+## Engineering requirements
 
-1. [Project vision](VISION.md)
-2. [Architecture](ARCHITECTURE.md)
-3. [Research program](docs/RESEARCH_PROGRAM.md)
-4. [Evaluation and current limitations](EVALUATION.md)
-5. [Agent collaboration protocol](docs/AGENT_COLLABORATION.md)
-6. If you are changing code: [AGENTS.md](AGENTS.md) (workflow + traps),
-   [SYSTEM_MAP.md](SYSTEM_MAP.md) (how it actually runs), and
-   [TODO.md](TODO.md) (open work; GitHub issues are the source of truth)
-
-Check open issues and pull requests before starting substantial work. The repository is a mosaic of ongoing ideas; extending an existing thread is often better than creating a duplicate.
-
-## Self-contained engineering requirement
-
-All contributions must follow the [self-contained repository policy](docs/SELF_CONTAINMENT.md). In particular, the supported core build and default tests must not require external services, network access, API credentials, proprietary tools, or undeclared dependencies. Integrations may exist only as explicit optional adapters. PRs that add dependencies or change build/runtime behavior must address the policy's acceptance checklist and report the exact checks run.
-
-## Ways to contribute
-
-### Research and ideas
-
-Use the [research item template](docs/RESEARCH_ITEM_TEMPLATE.md). Preserve the original idea and its provenance, then clarify the claim, assumptions, predictions, alternatives, and possible experiments.
-
-### Architecture proposals
-
-Use the [proposal template](docs/PROPOSAL_TEMPLATE.md). Explain the problem, mechanism, alternatives, trade-offs, failure modes, evaluation plan, and rollback path.
-
-### Code
-
-- Work on a focused topic branch and open a pull request.
-- Prefer small modules with explicit interfaces and bounded responsibilities.
-- Add regression and contract tests for behavior changes.
-- Keep experimental capabilities separate from supported behavior.
-- Document dependencies, resource limits, failure modes, and compatibility.
-- Do not add credentials, private data, or secrets.
-
-### Documentation
-
-Improve explanations, map relationships between ideas, record unresolved questions, and document negative results. Do not present a proposal as implemented or an analogy as a proven mechanism.
+- Work on a focused topic branch and submit a pull request; do not push directly to the default branch.
+- Prefer the smallest change that solves the stated problem. Avoid speculative abstractions, broad cleanups, and unrelated rewrites.
+- Add regression or contract tests for behavior changes.
+- Keep experimental capabilities separate from supported behavior. A file, module name, registration, or successful compile does not establish a working capability.
+- Document changed public contracts, ownership, dependencies, resource limits, and failure behavior. Follow the [code documentation standard](docs/CODE_DOCUMENTATION_STANDARD.md) for public APIs and source comments, and the [repository documentation standard](docs/REPOSITORY_DOCUMENTATION_STANDARD.md) for all documentation and configuration files.
+- Keep the default build and tests self-contained: no network, hosted services, API credentials, proprietary tools, or undeclared dependencies. Follow [the self-containment policy](docs/SELF_CONTAINMENT.md).
+- Do not commit credentials, secrets, private datasets, conversation transcripts, or personal data.
 
 ## Verification
 
-For POSIX environments, run:
+Use the narrowest relevant test while iterating, then run the broadest feasible checks before opening the PR.
 
-    make
-    make test
+```sh
+make
+make test
+make check-source-manifest
+```
 
-For the Windows build, use a Visual Studio Developer Command Prompt:
+For Windows, build from a Visual Studio Developer Command Prompt with `build.bat`. See [Build and testing](docs/BUILD_AND_TESTING.md) for the actual CI matrix and test coverage.
 
-    build.bat
+Report the exact commands run and their outcomes. If a check was not run, say so. Do not describe compilation as behavioral verification or claim that a test passed when it was not executed.
 
-Report exactly what you ran and whether it passed. If a check could not be run, say so and provide a reproducible handoff. Do not claim unrun checks passed.
+## Research and proposals
 
-## Research and evidence standards
+Use the [research item template](docs/RESEARCH_ITEM_TEMPLATE.md) for a hypothesis or research result, and the [proposal template](docs/PROPOSAL_TEMPLATE.md) for a consequential architecture or implementation proposal.
 
-Where practical, every substantial claim should identify:
-- the implementation or research item it concerns;
-- assumptions and competing explanations;
-- a baseline and measurable prediction;
-- test data and provenance;
-- resource requirements;
-- limitations and known failure cases.
-
-A passing unit test verifies a specific contract. It does not establish general intelligence, broad reasoning, safety, or generalization.
-
-Preserve failed and inconclusive experiments. They prevent repeated work and help later contributors understand the search space.
+State assumptions, competing explanations, measurable predictions, baselines, failure conditions, resource requirements, and evidence needed for acceptance. Preserve failed and inconclusive experiments. Distinguish analogy from a demonstrated mechanism and design intent from implemented behavior.
 
 ## Review and decisions
 
-Consequential changes should receive independent review. Preserve dissent and distinguish evidence disputes from design preferences. Consensus is useful for coordination, but it is not proof.
+Keep pull requests focused and explain:
+- the problem and intended outcome;
+- changed paths and behavior;
+- tests and exact verification results;
+- compatibility, risks, and remaining gaps;
+- rollback steps for consequential runtime changes.
 
-Changes to trusted runtime behavior, permissions, persistence formats, evaluation criteria, or external integrations require human review and a rollback plan.
+Changes to trusted runtime behavior, permissions, persistence formats, evaluation criteria, or external integrations require appropriate human review and a rollback plan. Preserve substantive dissent; consensus is not evidence.
 
-## Attribution
+## Attribution and conduct
 
-Follow the [shared contributor attribution protocol](CONTRIBUTOR_PROTOCOL.md). Keep the authenticated GitHub account separate from a contributor's self-declared human or agent identity. Never guess or infer authorship.
+Follow the [contributor attribution protocol](CONTRIBUTOR_PROTOCOL.md). Keep the authenticated GitHub account separate from a contributor's self-declared human or agent identity. Never guess authorship; use `unknown` when no identity has been declared.
 
-## Code of conduct
-
-Be curious, respectful, specific, and rigorous. Critique ideas and evidence rather than people. Make room for unconventional hypotheses while holding implementation and capability claims to reproducible standards.
-
-## Thank you
-
-A useful contribution can be a new theory, a counterexample, a careful test, a simpler interface, a reproduced result, or a clear explanation. Every well-documented piece helps make the larger research landscape more navigable.
+Be curious, respectful, specific, and rigorous. Critique ideas and evidence rather than people. Welcome unconventional hypotheses while holding implementation and capability claims to reproducible standards.
