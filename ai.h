@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "agi.h"
+#include <time.h>
 
 #define MAX_INPUTS 8
 #define MAX_OUTPUTS 8
@@ -33,13 +34,13 @@ typedef struct {
     char concept[64];
     float strength;
     int usage_count;
-    long last_used;
+    time_t last_used;
 } AIConcept;
 
 typedef struct {
     char improvement[128];
     float impact;
-    long timestamp;
+    time_t timestamp;
 } Improvement;
 
 typedef struct {
@@ -56,7 +57,7 @@ typedef struct {
     Improvement improvements[MAX_IMPROVEMENTS];
     float curiosity;
     float confidence;
-    long last_self_check;
+    time_t last_self_check;
 } AIState;
 
 void ai_init(void* state);

@@ -2,6 +2,7 @@
 #define CREATE_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_CREATIONS 16
 
@@ -17,7 +18,7 @@ typedef struct {
     char name[64];
     CreateType type;
     char content[256];
-    long created_at;
+    time_t created_at;
     int valid;
 } Creation;
 

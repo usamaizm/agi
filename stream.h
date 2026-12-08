@@ -4,6 +4,7 @@
 #include "module.h"
 #include <stdbool.h>
 #include <stddef.h>
+#include <time.h>
 
 #define MAX_STREAMS 16
 #define MAX_SUBSCRIBERS 8
@@ -25,7 +26,7 @@ typedef enum {
 typedef struct {
     unsigned char data[STREAM_BUFFER_SIZE];
     size_t size;
-    long timestamp;
+    time_t timestamp;
     int sender_port;
 } StreamChunk;
 
@@ -39,8 +40,8 @@ typedef struct {
     int chunk_count;
     int subscribers[MAX_SUBSCRIBERS];
     int subscriber_count;
-    long created_at;
-    long last_activity;
+    time_t created_at;
+    time_t last_activity;
     size_t total_bytes;
 } Stream;
 

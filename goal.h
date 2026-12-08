@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "ai.h"
+#include <time.h>
 
 #define MAX_GOALS 16
 #define MAX_SUBGOALS 8
@@ -19,8 +20,8 @@ typedef struct {
     int subgoals[MAX_SUBGOALS];
     int subgoal_count;
     int completed;
-    long created_at;
-    long last_check;
+    time_t created_at;
+    time_t last_check;
 } Goal;
 
 typedef struct {

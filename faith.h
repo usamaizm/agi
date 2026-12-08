@@ -2,6 +2,7 @@
 #define FAITH_H
 
 #include "module.h"
+#include <time.h>
 #include "agi.h"
 
 #define MAX_FAITH_BELIEFS 32
@@ -11,7 +12,7 @@
 typedef struct {
     char belief[128];
     float strength;
-    long last_strengthened;
+    time_t last_strengthened;
 } FaithBelief;
 
 typedef enum {
@@ -36,7 +37,7 @@ typedef struct {
     char purpose[128];
     float importance;
     int active;
-    long created;
+    time_t created;
 } Purpose;
 
 typedef struct {
@@ -54,7 +55,7 @@ typedef struct {
     float hope_level;
     float meaning_found;
     
-    long last_reflection;
+    time_t last_reflection;
 } FaithState;
 
 void faith_init(void* state);

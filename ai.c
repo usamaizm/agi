@@ -16,7 +16,7 @@
 typedef struct {
     char observation[128];
     float encoding[8];
-    long timestamp;
+    time_t timestamp;
 } Observation;
 
 typedef struct {
@@ -24,7 +24,7 @@ typedef struct {
     char prediction[64];
     float confidence;
     int support;
-    long created;
+    time_t created;
     int verified;
 } Hypothesis;
 
@@ -41,7 +41,7 @@ static Hypothesis hypotheses[HYPOTHESIS_COUNT];
 static int hyp_count = 0;
 static Association associations[64];
 static int assoc_count = 0;
-static long last_learn_time = 0;
+static time_t last_learn_time = 0;
 
 static AIState ai_state = {0};
 

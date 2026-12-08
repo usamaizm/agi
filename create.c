@@ -24,7 +24,7 @@ void create_run(void* state) {
     if (!c || !ctx) return;
 
     for (int i = 0; i < c->creation_count; i++) {
-        long age = time(NULL) - c->creations[i].created_at;
+        time_t age = time(NULL) - c->creations[i].created_at;
         if (age > 300 && c->creations[i].valid) {
             c->creations[i].valid = 0;
             emit_action(ctx, 1, 0.3f, 33);

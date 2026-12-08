@@ -2,6 +2,7 @@
 #define CREATIVITY_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_IDEAS 32
 #define MAX_CREATIVE_ASSOCIATIONS 16
@@ -18,7 +19,7 @@ typedef struct {
     float quality;
     float novelty;
     int developed;
-    long created_at;
+    time_t created_at;
 } Idea;
 
 typedef struct {

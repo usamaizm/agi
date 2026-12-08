@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include "module.h"
+#include <time.h>
 
 #define MAX_RULES 32
 #define RULE_NAME_MAX 24
@@ -37,7 +38,7 @@ typedef struct {
     float adaptation_rate;
     float learning_rate;
     bool auto_reflect_enabled;
-    long last_reflection;
+    time_t last_reflection;
     long reflection_interval;
 } MetaProgrammingState;
 

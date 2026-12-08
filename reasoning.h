@@ -4,6 +4,7 @@
 #include "module.h"
 #include <stdbool.h>
 #include <stddef.h>
+#include <time.h>
 
 #define MAX_THOUGHTS 64
 #define MAX_CONCLUSIONS 32
@@ -23,7 +24,7 @@ typedef struct ReasoningHypothesis {
     float confidence;
     int support_count;
     int contradiction_count;
-    long created_at;
+    time_t created_at;
     bool verified;
 } ReasoningHypothesis;
 
@@ -32,13 +33,13 @@ typedef struct {
     AdvancedReasoningType type;
     float certainty;
     ReasoningHypothesis* source_hypothesis;
-    long timestamp;
+    time_t timestamp;
 } AdvancedConclusion;
 
 typedef struct {
     char description[64];
     float weight;
-    long timestamp;
+    time_t timestamp;
     bool used;
     int hypothesis_index; /* -1 means unscoped; cannot verify a hypothesis */
     int supports;         /* 1 supports, -1 contradicts, 0 unclassified */
@@ -56,21 +57,21 @@ typedef struct {
     char name[32];
     float effectiveness;
     int use_count;
-    long last_used;
+    time_t last_used;
 } ReasoningStrategy;
 
 typedef struct {
     char premise[64];
     char conclusion[64];
     float confidence;
-    long timestamp;
+    time_t timestamp;
 } Inference;
 
 typedef struct {
     char conclusion[64];
     float confidence;
     int source_inference;
-    long timestamp;
+    time_t timestamp;
 } Conclusion;
 
 typedef struct {
@@ -110,7 +111,7 @@ typedef struct {
     int strategy_count;
     int active_strategy;
     float meta_confidence;
-    long last_evaluation;
+    time_t last_evaluation;
 } ReasoningState;
 
 void reasoning_init(void* state);

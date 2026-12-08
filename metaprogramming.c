@@ -25,7 +25,7 @@ void metapgm_run(void* state) {
     SystemContext* ctx = agi_context();
     if (!m || !ctx) return;
 
-    long now = time(NULL);
+    time_t now = time(NULL);
 
     if (m->auto_reflect_enabled && (now - m->last_reflection) > m->reflection_interval) {
         m->last_reflection = now;

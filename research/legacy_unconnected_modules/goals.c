@@ -125,7 +125,7 @@ void goals_run(void* state) {
     SystemContext* ctx = agi_context();
     if (!g || !ctx) return;
 
-    long now = time(NULL);
+    time_t now = time(NULL);
 
     
     if (now - g->last_planning > 15) {

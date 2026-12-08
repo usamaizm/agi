@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "goal.h"
+#include <time.h>
 
 #define MAX_GOALS_MANAGED 16
 
@@ -11,7 +12,7 @@ typedef struct {
     int goal_count;
     int active_goal_index;
     float total_progress;
-    long last_planning;
+    time_t last_planning;
 } GoalsState;
 
 void goals_init(void* state);

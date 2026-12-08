@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "ai.h"
+#include <time.h>
 
 #define MAX_BRAIN_REGIONS 8
 #define MAX_BRAIN_CONNECTIONS 32
@@ -26,7 +27,7 @@ typedef struct {
     int connection_count;
     float global_activity;
     float processing_power;
-    long last_thought;
+    time_t last_thought;
 } BrainState;
 
 void brain_init(void* state);
