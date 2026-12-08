@@ -74,6 +74,9 @@ agi_status shared_memory_os_create(const char *name, size_t size,
         size > SIZE_MAX - sizeof(SharedMemoryOsHeader))
         return AGI_ERR_INVALID;
     total = sizeof(SharedMemoryOsHeader) + size;
+#ifndef _WIN32
+    if (total > (size_t)INT64_MAX) return AGI_ERR_INVALID;
+#endif
     clear_handle(handle);
     if (!make_os_name(name, os_name, sizeof(os_name))) return AGI_ERR_INVALID;
 #ifdef _WIN32
@@ -175,6 +178,17 @@ agi_status shared_memory_os_open(const char *name,
         handle->native_handle = (intptr_t)fd;
     }
 #endif
+    if (total < sizeof(*header)) {
+#ifdef _WIN32
+        UnmapViewOfFile(base);
+        CloseHandle((HANDLE)handle->native_handle);
+#else
+        munmap(base, total);
+        close((int)handle->native_handle);
+#endif
+        clear_handle(handle);
+        return AGI_ERR_IO;
+    }
     header = (SharedMemoryOsHeader *)base;
     if (header->magic != SHARED_MEMORY_OS_MAGIC ||
         header->size == 0 || header->size > SIZE_MAX - sizeof(*header) ||
