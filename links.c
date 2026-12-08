@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include "context.h"
 
-static LinksState state = {0};
+static LinksState links_state = {0};
 
 void links_init(void* state) {
     (void)state;
@@ -101,13 +101,13 @@ void links_clear(LinksState* ls) {
 }
 
 LinksState* links_module_state(void) {
-    return &state;
+    return &links_state;
 }
 
 Module* links_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "links", &state, links_init, links_run, links_cleanup);
+        module_create(&m, "links", &links_state, links_init, links_run, links_cleanup);
     }
     return &m;
 }
