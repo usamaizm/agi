@@ -4,6 +4,7 @@
 
 #include <errno.h>
 #include <stdint.h>
+#include <stddef.h>
 #include <stdbool.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -14,7 +15,7 @@
 #ifdef _MSC_VER
 #include <io.h>
 #ifndef _SSIZE_T_DEFINED
-typedef long ssize_t;
+typedef ptrdiff_t ssize_t;
 #define _SSIZE_T_DEFINED
 #endif
 static ssize_t kg_getline(char **lineptr, size_t *n, FILE *stream) {
