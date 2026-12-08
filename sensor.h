@@ -1,6 +1,8 @@
 #ifndef SENSOR_H
 #define SENSOR_H
 
+#include <stdint.h>
+
 /*
  * sensor.h — one sensor's identity and latest reading.
  *
@@ -15,7 +17,7 @@ typedef struct {
     char name[32];
     int type; 
     float value;
-    long last_updated;
+    int64_t last_updated;
 } Sensor;
 
 #endif
