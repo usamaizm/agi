@@ -77,16 +77,16 @@ float scan_success_rate(ScanState* ss) {
     return (float)ss->successful_scans / (float)ss->total_scans;
 }
 
-static ScanState state = {0};
+static ScanState scan_state = {0};
 
 ScanState* scan_module_state(void) {
-    return &state;
+    return &scan_state;
 }
 
 Module* scan_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "scan", &state, scan_init, scan_run, scan_cleanup);
+        module_create(&m, "scan", &scan_state, scan_init, scan_run, scan_cleanup);
     }
     return &m;
 }
