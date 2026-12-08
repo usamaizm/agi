@@ -92,6 +92,12 @@ int main(void) {
 
     int wide_periodic_id = timer_set_periodic(wide_delay_ms, port, NULL, 0);
     assert(wide_periodic_id > 0);
+    wide_remaining = timer_next_deadline_ms();
+    if (LONG_MAX < INT64_C(5000000000)) {
+        assert(wide_remaining == LONG_MAX);
+    } else {
+        assert(wide_remaining > INT64_C(4000000000));
+    }
     assert(timer_cancel(wide_periodic_id) == AGI_OK);
 
     /* invalid arguments */
