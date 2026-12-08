@@ -2,6 +2,7 @@
 #include "knowledge.h"
 #include "ai.h"
 #include "brain.h"
+#include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -103,7 +104,7 @@ void tui_run(void* state) {
 void tui_cleanup(void* state) {
     TUIState* t = (TUIState*)state;
     if (t) {
-        printf("[TUI] Last render: %ld\n", t->last_render);
+        printf("[TUI] Last render: %" PRIdMAX "\n", (intmax_t)t->last_render);
     }
 }
 
