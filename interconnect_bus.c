@@ -31,6 +31,6 @@ agi_status interconnect_register_local_bus_provider(void) {
     };
     agi_status status = interconnect_register_provider(
         "agi-in-process-bus", INTERCONNECT_TRANSPORT_IN_PROCESS, -100,
-        caps, local_bus_send, NULL);
+        caps, ucie_local_send, NULL);
     return status == AGI_ERR_STATE ? AGI_OK : status;
 }
