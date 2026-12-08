@@ -49,16 +49,16 @@ int jump_error_count(JumpState* js) {
     return js ? js->error_count : 0;
 }
 
-static JumpState state = {0};
+static JumpState jump_state = {0};
 
 JumpState* jump_module_state(void) {
-    return &state;
+    return &jump_state;
 }
 
 Module* jump_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "jump", &state,
+        module_create(&m, "jump", &jump_state,
                       jump_init, jump_run, jump_cleanup);
     }
     return &m;
