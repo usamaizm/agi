@@ -2,6 +2,7 @@
 #define EMOTIONS_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_EMOTIONS 16
 
@@ -29,7 +30,7 @@ typedef struct {
     int emotion_count;
     float mood;
     float affect_balance;
-    long last_emotion_change;
+    time_t last_emotion_change;
 } EmotionsState;
 
 void emotions_init(void* state);
