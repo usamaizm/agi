@@ -223,12 +223,12 @@ int attention_select_next(AttentionState* a) {
     if (!a || a->item_count <= 0 || a->item_count > MAX_ATTENTION_ITEMS) return -1;
     int best = -1;
     float best_score = -1.0f;
-    long now = time(NULL);
+    time_t now = time(NULL);
     for (int i = 0; i < a->item_count; i++) {
         attention_compute_salience(a, i);
         float score = a->items[i].salience;
         if (i != a->current_focus && a->items[i].focus_count > 0) {
-            long age = now >= a->items[i].last_focused
+            time_t age = now >= a->items[i].last_focused
                 ? now - a->items[i].last_focused : 0;
             score -= a->inhibition_factor / (1.0f + (float)age);
         }
