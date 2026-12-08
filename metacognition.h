@@ -28,6 +28,7 @@
 #include "error.h"
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #define METACOGNITION_MAX_OPEN 256
 #define METACOGNITION_SOURCE_MAX 32
@@ -37,7 +38,7 @@ typedef struct {
     long prediction_id;
     float confidence;
     char source[METACOGNITION_SOURCE_MAX];
-    long opened_ms;
+    int64_t opened_ms;
     int active;
 } OpenPrediction;
 
@@ -47,7 +48,7 @@ typedef struct {
     float abstain_threshold;     /* default 0.5 */
     float abstain_brier_limit;   /* default 0.25 */
     long abstain_min_samples;    /* default 10 */
-    long prediction_timeout_ms;  /* default 60000 */
+    int64_t prediction_timeout_ms;  /* default 60000 */
     long predictions_observed;
     long outcomes_observed;
     long orphan_outcomes;        /* outcomes with no open prediction */
