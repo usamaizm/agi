@@ -2,6 +2,7 @@
 #define WRITE_H
 
 #include "module.h"
+#include <stddef.h>
 #include <time.h>
 
 #define MAX_WRITE_BUFFER 1024
@@ -13,7 +14,7 @@ typedef struct {
     char buffer[MAX_WRITE_BUFFER];
     int bytes_written;
     long write_count;
-    long total_bytes_written;
+    size_t total_bytes_written;
     time_t last_write;
     char history[MAX_WRITE_HISTORY][MAX_FILE_PATH];
     int history_count;
