@@ -259,6 +259,7 @@ AGI_SOURCES := \
     sensors.c \
     server.c \
     shared_memory.c \
+    shared_memory_os.c \
     shell.c \
     short_term_memory.c \
     snapshot.c \
