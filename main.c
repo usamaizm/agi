@@ -18,7 +18,6 @@
 #include "memory_safety.h"
 #include "port.h"
 #include "init.h"
-#include "core.h"
 #include "context.h"
 #include "io.h"
 #include "language.h"
@@ -47,7 +46,6 @@
 #endif
 
 static volatile sig_atomic_t running = 1;
-static AGICore core;
 static AGIState app_state;
 
 void sigint_handler(int sig) {
@@ -96,6 +94,8 @@ static void run_interactive(void) {
                 printf("       help           - Show this help\n");
                 printf("       quit           - Exit the chat\n");
                 printf("       stats          - Show cognitive statistics\n");
+                printf("       beliefs        - Show current hypotheses and observed relations\n");
+                printf("       drives         - Show available motivational indicators\n");
                 printf("       microstats     - Show kernel statistics\n");
                 printf("       model          - Show active language model provider\n");
                 printf("       know           - Show what I learned\n");
@@ -193,19 +193,33 @@ static void run_interactive(void) {
             }
 
             if (strcmp(io->input, "beliefs") == 0) {
-                printf("[AGI] My beliefs:\n");
-                for (int i = 0; i < core.belief_count && i < 10; i++) {
-                    printf("       %.0f%%: %s\n", core.beliefs[i].confidence * 100, core.beliefs[i].statement);
+                printf("[AGI] Current hypotheses and observed relations (not verified beliefs):\n");
+                int shown = 0;
+                for (int i = 0; i < cog->hypo_count && i < MAX_HYPOS; i++) {
+                    const Hypothesis* hypothesis = &cog->hypotheses[i];
+                    printf("       Hypothesis: %s (confidence %.0f%%, support %d, contradictions %d)\n",
+                           hypothesis->hypothesis, hypothesis->confidence * 100,
+                           hypothesis->supporting, hypothesis->contradicting);
+                    shown++;
+                }
+                for (int i = 0; i < cog->relation_count && i < MAX_RELATIONS; i++) {
+                    const Relation* relation = &cog->relations[i];
+                    printf("       Relation: %s --%s--> %s (strength %.0f%%, observations %d)\n",
+                           relation->from, relation->type, relation->to,
+                           relation->strength * 100, relation->observed);
+                    shown++;
+                }
+                if (shown == 0) {
+                    printf("       No hypotheses or observed relations recorded yet.\n");
                 }
                 continue;
             }
 
             if (strcmp(io->input, "drives") == 0) {
-                printf("[AGI] My drives:\n");
-                printf("       Curiosity: %.0f%%\n", core.drives[DRIVE_CURIOSITY].intensity * 100);
-                printf("       Competence: %.0f%%\n", core.drives[DRIVE_COMPETENCE].intensity * 100);
-                printf("       Autonomy: %.0f%%\n", core.drives[DRIVE_AUTONOMY].intensity * 100);
-                printf("       Survival: %.0f%%\n", core.drives[DRIVE_SURVIVAL].intensity * 100);
+                printf("[AGI] Available motivational indicators (limited; not a complete drive model):\n");
+                printf("       Curiosity: %.0f%%\n", cog->curiosity_level * 100);
+                printf("       Feedback response: %.0f%%\n",
+                       cognition_get_appreciation(cog) * 100);
                 continue;
             }
 
@@ -456,8 +470,6 @@ int main(int argc, char* argv[]) {
                 (unsigned int)startup_report.failed_mask);
     }
 
-    core_init(&core);
-    printf("[Core] Beliefs, drives, goals\n");
     printf("[Cognition] perceiving, learning, reasoning, planning\n");
 
     srand((unsigned)time(NULL));

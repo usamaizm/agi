@@ -13,6 +13,7 @@ ARCHIVED = {
     "dreams": {"token": "DREAMS", "active": None},
     "sleep": {"token": "SLEEP", "active": None},
     "sleeping": {"token": "SLEEPING", "active": None},
+    "core": {"token": "CORE", "active": None},
 }
 RETIRED_SYMBOLS = {
     "goals_module_state", "goals_module", "goals_init", "goals_run",
@@ -40,6 +41,9 @@ RETIRED_SYMBOLS = {
     "sleeping_module_state", "sleeping_module", "sleeping_init",
     "sleeping_run", "sleeping_cleanup", "sleeping_process_stage",
     "sleeping_get_stage", "sleeping_get_rem_count", "SleepingState",
+    "AGICore", "core_init", "core_think", "core_observe", "core_believe",
+    "core_infer", "core_plan", "core_motivate", "agi_belief_strength",
+    "agi_core_think_impl",
 }
 
 
@@ -82,6 +86,8 @@ def check():
         source = path.read_text(encoding="utf-8", errors="replace")
         if symbol_pattern.search(source):
             errors.append(f"{path.name} still depends on an archived module API")
+        if re.search(r'^\s*#include\s+"core\.h"', source, re.MULTILINE):
+            errors.append(f"{path.name} still includes the archived core.h header")
     return errors
 
 

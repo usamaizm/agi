@@ -29,10 +29,12 @@ There is **one `Cognition` allocation**: `static Cognition cognition_state` in
   `think_init`; it does not allocate another `Cognition` object.
 - `cognition_run` also receives the module-owned state through the registry.
 
-`AGICore` (`core.h`, static state in `main.c`) remains a separate legacy
-belief/drive/goal model used by its own commands. It is not a second
-`Cognition` instance, but it is still a parallel representation that should
-be reconciled or retired in a separately tested change.
+`AGICore` (`core.c` / `core.h`) has been retired from the runtime and preserved
+under `research/legacy_unconnected_modules/`. Only `core_init()` had an
+application caller; the other model APIs were unused. The old `beliefs` and
+`drives` commands displayed static initial values. They now read hypotheses,
+observed relations, curiosity, and feedback response from the canonical
+`Cognition` singleton. No parallel core state is initialized.
 
 **Cognition persistence remains incomplete:** the application save path does
 not yet persist the full `Cognition` state. Consult `docs/PERSISTENCE.md` for
@@ -132,7 +134,11 @@ Full notes with sources: `research-cog-architectures.md` and `research-memory-af
 
 ### 3.1 Principles
 
-1. **One brain.** A single `Cognition` instance, owned by the cognition module, reached only through its port. The `-a` REPL (`agi.c:54`) and `think.c:14` instances are retired (folded into the unified loop or kept as thin adapters that talk to the singleton); `AGICore`'s beliefs/drives fold into the goal/affect modules. No module reaches into another's state via `*_module_state()` — signals only (per the nervous-system design).
+1. **One brain.** A single `Cognition` instance is owned by the cognition module. The
+`-a` REPL and `think.c` are adapters over that singleton. The legacy
+`AGICore` model is archived; future belief and drive work must use typed,
+evidence-backed knowledge and measured affect. No module reaches into another's
+state via `*_module_state()` — signals only (per the nervous-system design).
 2. **Thinking rides the same pathways.** No separate thinking substrate and no by-fiat cycle: cognition fires when integrated signal crosses threshold. The stale-`last_observation` re-perception (`cognition.c:356`) is replaced by an honest, decaying self-stimulus from the heartbeat.
 3. **Beliefs carry provenance and confidence, or they don't exist.** Every stored claim records where it came from (perceived / taught / inferred-by-rule-X / consolidated-from-episode-Y), when, and with what confidence. Confidence is computed from evidence, never from generator fluency, and is scored against outcomes (calibration ledger).
 4. **The system can be wrong, and knows it.** Hypotheses get tested; predictions are scored against the future, not the present; contradiction decrements confidence; `ABSTAIN` is a first-class output.
@@ -247,7 +253,8 @@ Sequencing constraints: the nervous-system migration runs **handlers/senders →
 
 **Completed: PR C0.2 — remove double-perception.** `cognition_cycle()` now consumes the pending-observation flag instead of perceiving the stored string again. Keep a regression test proving one input contributes one perception/observation.
 
-**Completed: PR C0.3 — one Cognition state.** `agi.c` and `think.c` now obtain the state through `cognition_module_state()`; the only `Cognition` allocation is the module-owned singleton in `cognition.c`. `AGICore` remains a separate legacy model and is not included in this unification.
+**Completed: PR C0.3 — one Cognition state.** `agi.c` and `think.c` now obtain the state through `cognition_module_state()`; the only `Cognition` allocation is the module-owned singleton in `cognition.c`. The legacy `AGICore` runtime state has since been retired and archived; the
+`beliefs` and `drives` commands now read from the canonical `Cognition` state.
 
 ### Phase 1 — kg substrate (with the kg-wiring issue)
 
@@ -287,8 +294,8 @@ Sequencing constraints: the nervous-system migration runs **handlers/senders →
 - Exit: completing a goal's operator sequence marks the goal triple satisfied; operator utility changes after success/failure (asserted).
 - Tests: `tests/test_planner.c` (toy goal, 2 operators, assert selection + utility update).
 
-**PR C3.3 — Fold `AGICore`.** Beliefs → kg triples (provenance `core-legacy`); drives → affect module inputs (Phase 5) or goal priorities interim. `beliefs`/`drives` commands read from kg/affect.
-- Exit: `beliefs` output identical content, sourced from kg; `core.c` cognition-like state removed or reduced to a view.
+**Superseded: PR C3.3 — Fold `AGICore`.** The duplicate struct was retired from runtime instead of migrated. If richer beliefs or drives are needed, introduce typed, evidence-backed knowledge and measured affect; do not resurrect the static legacy model.
+- Exit: no parallel `AGICore` state is initialized; `beliefs` and `drives` report only state actually owned by the canonical cognition/knowledge subsystems.
 - Tests: smoke green; grep shows one belief store.
 
 ### Phase 4 — Reasoning that can be wrong (with threshold gating → event loop)
@@ -393,6 +400,6 @@ The following corrections are implemented in `upgrade/cognitive-core-foundations
 
 - The goal and plan tables still contain a small hardcoded starter objective and a static two-step plan. They need goal lifecycle, success criteria, dependency tracking, plan execution, and explicit completion/failure feedback.
 - Prediction scoring currently supports one pending prediction at a time and has no persistent provenance or evaluation horizon. A multi-prediction registry with source independence and calibrated scoring is still required.
-- The interactive, `-a`, and `think.c` paths now share the canonical cognition singleton, with a regression test for the think path. The separate legacy `AGICore` belief/drive model is still not unified with `Cognition`.
+- The interactive, `-a`, and `think.c` paths share the canonical cognition singleton. The duplicate `AGICore` state is retired from runtime and preserved only as research history.
 - The theory-of-mind module needs evidence-backed belief updates before it is reconnected to cognition.
 - Self-improvement remains a design goal, not an enabled runtime capability. It must operate on isolated candidate versions, run reproducible benchmarks and safety tests, and support rollback before any candidate can replace live code.

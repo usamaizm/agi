@@ -93,7 +93,7 @@ latency or load, not speculation.**
 architecture problem, not current runtime behavior. The interactive `-i`,
 `-a`, and `think.c` paths now share the module-owned `Cognition` singleton,
 and the cognition cycle no longer re-perceives a stored observation. The
-separate `AGICore` beliefs/drives model remains. See
+the legacy `AGICore` model has since been retired from runtime and archived. See
 [COGNITION_UPGRADE.md](COGNITION_UPGRADE.md) §1 for the current implementation
 snapshot. The original rationale below is retained as decision history.
 
