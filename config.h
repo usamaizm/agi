@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include <stdbool.h>
+#include <time.h>
 
 #define MAX_CONFIG_ENTRIES 64
 #define CONFIG_KEY_MAX 32
@@ -17,8 +18,8 @@ typedef struct {
 typedef struct {
     ConfigEntry entries[MAX_CONFIG_ENTRIES];
     int entry_count;
-    long last_load;
-    long last_save;
+    time_t last_load;
+    time_t last_save;
     char config_path[128];
     bool auto_save;
 } ConfigState;
