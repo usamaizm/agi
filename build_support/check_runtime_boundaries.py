@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Enforce that retired unconnected modules stay outside the runtime registry.
-
-Their source is preserved under research/ for reference. Promotion back into
-the application requires an explicit architecture review and integration tests.
-"""
+"""Enforce that retired unconnected modules stay outside the runtime registry."""
 from pathlib import Path
 import re
 
@@ -13,6 +9,37 @@ ARCHIVED = {
     "emotions": {"token": "EMOTIONS", "active": "emotion"},
     "agent": {"token": "AGENT", "active": None},
     "agents": {"token": "AGENTS", "active": None},
+    "dream": {"token": "DREAM", "active": None},
+    "dreams": {"token": "DREAMS", "active": None},
+    "sleep": {"token": "SLEEP", "active": None},
+    "sleeping": {"token": "SLEEPING", "active": None},
+}
+RETIRED_SYMBOLS = {
+    "goals_module_state", "goals_module", "goals_init", "goals_run",
+    "goals_cleanup", "goals_add", "goals_evaluate", "GoalsState",
+    "emotions_module_state", "emotions_module", "emotions_init",
+    "emotions_run", "emotions_cleanup", "emotions_feel",
+    "emotions_get_intensity", "emotions_dominant", "emotions_decay",
+    "EmotionsState",
+    "agent_module_state", "agent_module", "agent_init", "agent_run",
+    "agent_cleanup", "agent_set_name", "agent_get_name",
+    "agent_update_energy", "agent_update_knowledge",
+    "agent_update_performance", "agent_is_active", "AgentState",
+    "agents_module_state", "agents_module", "agents_init", "agents_run",
+    "agents_cleanup", "agents_create", "agents_remove", "agents_get",
+    "agents_count", "agents_tick", "AgentsState",
+    "dream_module_state", "dream_module", "dream_init", "dream_run",
+    "dream_cleanup", "dream_begin", "dream_end", "dream_get_vividness",
+    "DreamState",
+    "dreams_module_state", "dreams_module", "dreams_init", "dreams_run",
+    "dreams_cleanup", "dreams_record", "dreams_recall", "dreams_analyze",
+    "DreamsState",
+    "sleep_module_state", "sleep_module", "sleep_init", "sleep_run",
+    "sleep_cleanup", "sleep_begin", "sleep_end", "sleep_get_quality",
+    "SleepState",
+    "sleeping_module_state", "sleeping_module", "sleeping_init",
+    "sleeping_run", "sleeping_cleanup", "sleeping_process_stage",
+    "sleeping_get_stage", "sleeping_get_rem_count", "SleepingState",
 }
 
 
@@ -43,25 +70,18 @@ def check():
         if f"{name}.c" in manifest:
             errors.append(f"{name}.c must not be compiled into the application")
         active = policy["active"]
-        if active:
-            active_token = active.upper()
-            if not re.search(r"MODULE_ENTRY\(\s*" + active_token + r"\s*,", registry):
-                errors.append(f"expected active counterpart {active} is not registered")
+        if active and not re.search(
+            r"MODULE_ENTRY\(\s*" + active.upper() + r"\s*,", registry
+        ):
+            errors.append(f"expected active counterpart {active} is not registered")
 
-    # Match the archived module APIs, not unrelated Theory-of-Mind fields
-    # such as agent_count, agent_idx, or the ToM agent collection.
-    retired_identifiers = re.compile(
-        r"\b(?:goals_[A-Za-z0-9_]*|emotions_[A-Za-z0-9_]*|"
-        r"agent_(?:module_state|module|init|run|cleanup|set_name|get_name|"
-        r"update_(?:energy|knowledge|performance)|is_active)|"
-        r"agents_(?:module_state|module|init|run|cleanup|create|remove|get|count|tick)|"
-        r"GoalsState|EmotionsState|AgentState|AgentsState)\b"
+    symbol_pattern = re.compile(
+        r"\b(?:" + "|".join(re.escape(symbol) for symbol in sorted(RETIRED_SYMBOLS)) + r")\b"
     )
     for path in root_sources:
         source = path.read_text(encoding="utf-8", errors="replace")
-        if retired_identifiers.search(source):
+        if symbol_pattern.search(source):
             errors.append(f"{path.name} still depends on an archived module API")
-
     return errors
 
 

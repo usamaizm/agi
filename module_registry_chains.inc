@@ -100,10 +100,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "time") == 0) return time_module_module_state();
     if (strcmp(name, "history") == 0) return history_module_state();
     if (strcmp(name, "date") == 0) return date_module_state();
-    if (strcmp(name, "sleep") == 0) return sleep_module_state();
-    if (strcmp(name, "sleeping") == 0) return sleeping_module_state();
-    if (strcmp(name, "dream") == 0) return dream_module_state();
-    if (strcmp(name, "dreams") == 0) return dreams_module_state();
     if (strcmp(name, "read") == 0) return read_module_state();
     if (strcmp(name, "write") == 0) return write_module_state();
     if (strcmp(name, "notes") == 0) return notes_module_state();
@@ -382,10 +378,6 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "time") == 0) { Module* m = time_module_module(); module_init(m); return 0; }
     if (strcmp(name, "history") == 0) { Module* m = history_module(); module_init(m); return 0; }
     if (strcmp(name, "date") == 0) { Module* m = date_module(); module_init(m); return 0; }
-    if (strcmp(name, "sleep") == 0) { Module* m = sleep_module(); module_init(m); return 0; }
-    if (strcmp(name, "sleeping") == 0) { Module* m = sleeping_module(); module_init(m); return 0; }
-    if (strcmp(name, "dream") == 0) { Module* m = dream_module(); module_init(m); return 0; }
-    if (strcmp(name, "dreams") == 0) { Module* m = dreams_module(); module_init(m); return 0; }
     if (strcmp(name, "read") == 0) { Module* m = read_module(); module_init(m); return 0; }
     if (strcmp(name, "write") == 0) { Module* m = write_module(); module_init(m); return 0; }
     if (strcmp(name, "notes") == 0) { Module* m = notes_module(); module_init(m); return 0; }
@@ -664,10 +656,6 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "time") == 0) { Module* m = time_module_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "history") == 0) { Module* m = history_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "date") == 0) { Module* m = date_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "sleep") == 0) { Module* m = sleep_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "sleeping") == 0) { Module* m = sleeping_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "dream") == 0) { Module* m = dream_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "dreams") == 0) { Module* m = dreams_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "read") == 0) { Module* m = read_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "write") == 0) { Module* m = write_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "notes") == 0) { Module* m = notes_module(); module_cleanup(m); return 0; }

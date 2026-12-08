@@ -130,10 +130,6 @@
 #define PORT_TIME "time"
 #define PORT_HISTORY "history"
 #define PORT_DATE "date"
-#define PORT_SLEEP "sleep"
-#define PORT_SLEEPING "sleeping"
-#define PORT_DREAM "dream"
-#define PORT_DREAMS "dreams"
 
 
 #define PORT_READ "read"
