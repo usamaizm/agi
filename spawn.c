@@ -60,7 +60,7 @@ void spawn_run(void* state) {
     }
 
     
-    long now = time(NULL);
+    time_t now = time(NULL);
     if (now - s->last_maturity_check > 10) {
         s->last_maturity_check = now;
         
