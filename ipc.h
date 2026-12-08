@@ -2,6 +2,7 @@
 #define IPC_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_IPC_CHANNELS 16
 
@@ -17,7 +18,7 @@ typedef struct {
     int source;
     int destination;
     int active;
-    long last_used;
+    time_t last_used;
     int message_count;
 } IPCChannel;
 
@@ -26,7 +27,7 @@ typedef struct {
     int channel_count;
     int default_port;
     int default_pipe;
-    long last_ipc_activity;
+    time_t last_ipc_activity;
 } IPCState;
 
 void ipc_init(void* state);
