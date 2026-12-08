@@ -264,16 +264,17 @@ formula in both places:
 
 ### 3.4 Message shape
 
-The existing `Message` (`port.h`) already carries `from_port`, `to_port`,
-`type`, `timestamp`, `user_data`, and up to 256 payload bytes. Two additions
-are proposed (both internal to the repo, no external ABI):
+The current `Message` envelope (`port.h`) carries `from_port`,
+`to_port`, `type`, `timestamp`, `ts_ns`, `user_data`, and up to 256
+payload bytes. The two time fields have distinct contracts:
 
-- **`strength`** (float, 0..1) — or carry it in `user_data` via
-  `port_send_typed` during migration to avoid touching the struct first.
-- **`ts_ns`** (monotonic nanoseconds, `clock_gettime(CLOCK_MONOTONIC)` /
-  QPC) — the current `timestamp` is `time(NULL)` seconds, useless for
-  latency measurement (§7). The microkernel already has a millisecond clock
-  (`now_ms`, `microkernel.c`); the nervous system needs finer grain.
+- **`timestamp`** is a `time_t` wall-clock timestamp for human-readable
+  chronology and persistence.
+- **`ts_ns`** is an `int64_t` monotonic timestamp from the shared clock
+  backend (QPC on Windows, `CLOCK_MONOTONIC` on POSIX), for elapsed-time and
+  latency measurement. It must not be compared with wall-clock timestamps.
+
+There is no `strength` member in the current message envelope.
 
 `MessageType` already anticipates this design: `MSG_TIMER` (heartbeat),
 `MSG_NOTIFY` (modulatory), `MSG_BROADCAST`, `MSG_REQUEST`/`MSG_RESPONSE`
