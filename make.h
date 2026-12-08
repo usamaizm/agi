@@ -28,6 +28,7 @@ void make_run(void* state);
 void make_cleanup(void* state);
 
 int make_add_target(MakeState* m, const char* name, const char* recipe, const char* deps);
+/* Returns -1 until a real build-command adapter is configured. */
 int make_build(MakeState* m, const char* target);
 void make_clean(MakeState* m);
 
