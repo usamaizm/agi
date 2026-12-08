@@ -17,6 +17,7 @@ import gen_registry_chains
 import gen_modules_md
 import gen_module_maturity
 import gen_sources_mk
+import check_runtime_boundaries
 
 root = Path(__file__).resolve().parent.parent
 support = root / "build_support"
@@ -51,6 +52,9 @@ if modules_error:
 maturity_error = gen_module_maturity.check()
 if maturity_error:
     errors.append(maturity_error)
+
+boundary_errors = check_runtime_boundaries.check()
+errors.extend(boundary_errors)
 
 if errors:
     for error in errors:
