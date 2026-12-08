@@ -10,6 +10,8 @@
  */
 
 #include <stdbool.h>
+#include <stdint.h>
+#include <time.h>
 
 #define INIT_PHASE_BOOTSTRAP 1
 #define INIT_PHASE_MEMORY 2
@@ -24,7 +26,7 @@ typedef struct {
     int (*init_fn)(void);
     int phase;
     bool completed;
-    long start_time;
+    time_t start_time;
     long duration_ms;
 } InitStep;
 
@@ -35,8 +37,8 @@ typedef struct {
     bool initialized;
     bool failed;
     int last_error;
-    long start_time;
-    long total_duration_ms;
+    time_t start_time;
+    uint64_t total_duration_ms;
 } InitState;
 
 int init_run(void);
