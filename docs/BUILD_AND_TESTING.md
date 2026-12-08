@@ -16,7 +16,7 @@ From the repository root:
 make
 ~~~
 
-The default target runs python3 build_support/check_source_manifest.py, which validates source manifests and generated artifacts including the complete module maturity inventory, and python3 build_support/check_self_containment.py, which guards known unsupported integrations against regressing to fabricated success or simulated activity. The build then compiles the listed C sources into the agi executable in one compiler invocation; the Makefile does not define per-source object-file or incremental compilation rules.
+The default target runs python3 build_support/check_source_manifest.py, which validates source manifests and generated artifacts including the complete module maturity inventory, and python3 build_support/check_self_containment.py, which guards known unsupported integrations against regressing to fabricated success or simulated activity. The build compiles each listed C source into a separate object under `build/obj/`, generates compiler dependency files for included headers, and links those objects into `agi`. Subsequent builds reuse unchanged objects: editing one source recompiles only that translation unit and relinks the executable; editing a header recompiles only translation units that include it. This keeps the source manifest authoritative while avoiding a full 342-file recompilation after every small change. A source-manifest change forces a relink, and changing the Makefile forces affected object files to rebuild. When overriding compiler flags or switching compilers, run `make clean` first so cached objects cannot be reused with incompatible options.
 
 Useful commands:
 

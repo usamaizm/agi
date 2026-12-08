@@ -1,20 +1,29 @@
 CC ?= cc
 CFLAGS ?= -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -O2
 CPPFLAGS ?= -I.
+LDFLAGS ?=
 LDLIBS ?= -lm -pthread
 
 TARGET := agi
 include build_support/sources.mk
 SOURCES := $(AGI_SOURCES)
-HEADERS := $(wildcard *.h)
+OBJECT_DIR := build/obj
+OBJECTS := $(patsubst %.c,$(OBJECT_DIR)/%.o,$(SOURCES))
+DEPS := $(OBJECTS:.o=.d)
 TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_bus_fabric tests/test_attention tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_harness
 TEST_SMOKE_BIN := tests/test_smoke
 
 .PHONY: all test clean check-source-manifest check-self-containment
 all: check-source-manifest check-self-containment $(TARGET)
 
-$(TARGET): check-source-manifest $(SOURCES) $(HEADERS) build_support/sources.mk
-	$(CC) $(CPPFLAGS) $(CFLAGS) $(SOURCES) -o $@ $(LDLIBS)
+$(TARGET): $(OBJECTS) build_support/sources.mk
+	$(CC) $(LDFLAGS) $(OBJECTS) -o $@ $(LDLIBS)
+
+$(OBJECT_DIR)/%.o: %.c Makefile
+	@mkdir -p $(@D)
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -MF $(@:.o=.d) -c $< -o $@
+
+-include $(DEPS)
 
 test: check-source-manifest check-self-containment $(TEST_BINS) $(TEST_SMOKE_BIN)
 	./tests/test_knowledge_graph
