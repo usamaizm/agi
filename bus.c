@@ -55,7 +55,7 @@ int bus_send_typed(const char* from_module, const char* to_module,
     if (status != AGI_OK) return -1;
     status = interconnect_send_auto(&requirements,
                                     from_module ? from_module : "system",
-                                    to_module, data, size,
+                                    to_module, data, size, type,
                                     (uint64_t)user_data, NULL);
     return status == AGI_OK ? 0 : -1;
 }
