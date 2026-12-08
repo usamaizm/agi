@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "track.h"
+#include <time.h>
 
 #define MAX_TRACKING_SESSIONS 8
 
@@ -10,8 +11,8 @@ typedef struct {
     int session_id;
     char description[64];
     int item_count;
-    long started_at;
-    long ended_at;
+    time_t started_at;
+    time_t ended_at;
     int is_active;
 } TrackingSession;
 
