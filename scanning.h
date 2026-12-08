@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "scan.h"
+#include <time.h>
 
 #define MAX_SCAN_PATTERNS 16
 #define MAX_PATTERN_TEXT 64
@@ -19,7 +20,7 @@ typedef struct {
     int continuous_mode;
     int scan_speed;
     int total_hits;
-    long continuous_start;
+    time_t continuous_start;
 } ScanningState;
 
 void scanning_init(void* state);
