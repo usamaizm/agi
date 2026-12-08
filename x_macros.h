@@ -81,7 +81,6 @@ MODULE_ENTRY(CONSOLIDATION,      consolidation_run)
 
 
 MODULE_ENTRY(EMOTION,            emotion_run)
-MODULE_ENTRY(EMOTIONS,           emotions_run)
 MODULE_ENTRY(HEART,              heart_run)
 MODULE_ENTRY(SOUL,               soul_run)
 MODULE_ENTRY(FEELINGS,           feelings_run)
@@ -91,7 +90,6 @@ MODULE_ENTRY(INTUITION,          intuition_run)
 
 
 MODULE_ENTRY(GOAL,               goal_run)
-MODULE_ENTRY(GOALS,              goals_run)
 MODULE_ENTRY(DRIVE,              drive_run)
 MODULE_ENTRY(ASPIRATIONS,        aspirations_run)
 
