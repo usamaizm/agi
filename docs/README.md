@@ -17,6 +17,7 @@ The repository has one public entry point ([README](../README.md)) and focused r
 | Dated project-wide assessment and audit history | [Project assessment](PROJECT_ASSESSMENT.md) |
 | Registered module inventory | [Module index](../MODULES.md) |
 | Module maturity classification | [Module maturity inventory](../MODULE_MATURITY.md) |
+| Archived, unconnected module prototypes | [Legacy module research](../research/legacy_unconnected_modules/README.md) |
 | Archived, unconnected goal/emotion prototypes | [Legacy module research](../research/legacy_goal_manager/README.md) |
 | Error/status return conventions | [Error handling](ERROR_HANDLING.md) |
 | C implementation and review practices | [C engineering standard](C_ENGINEERING_STANDARD.md) |
