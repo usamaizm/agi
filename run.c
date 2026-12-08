@@ -32,7 +32,7 @@ int run_schedule(RunState* r, const char* task_name, int module_id, int priority
     return r->task_count - 1;
 }
 
-int int run_execute(RunState* r, int task_id) {
+int run_execute(RunState* r, int task_id) {
     if (!r || task_id < 0 || task_id >= r->task_count) return -1;
 
     /* No executor is connected yet. Never mark work complete without running it. */
@@ -45,7 +45,7 @@ int run_cancel(RunState* r, int task_id) {
     return 0;
 }
 
-void void run_run(void* state) {
+void run_run(void* state) {
     /* Scheduling metadata is retained, but there is no task executor yet. */
     (void)state;
 }

@@ -9,7 +9,7 @@ void task_init(void* state_ptr) {
     memset(ts, 0, sizeof(TaskState));
 }
 
-void void task_run(void* state_ptr) {
+void task_run(void* state_ptr) {
     /* Status transitions require an explicit result from a real executor. */
     (void)state_ptr;
 }

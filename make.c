@@ -15,7 +15,7 @@ void make_init(void* state) {
     printf("[Make] Initialized\n");
 }
 
-void void make_run(void* state) {
+void make_run(void* state) {
     /* Targets are metadata only until a real recipe executor is connected. */
     (void)state;
 }
@@ -36,7 +36,7 @@ int make_add_target(MakeState* m, const char* name, const char* recipe, const ch
     return 0;
 }
 
-int int make_build(MakeState* m, const char* target) {
+int make_build(MakeState* m, const char* target) {
     if (!m || !target) return -1;
 
     /* Do not report a target built without executing and checking its recipe. */
