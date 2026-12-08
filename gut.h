@@ -2,6 +2,7 @@
 #define GUT_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_GUT_FEELINGS 16
 
@@ -9,14 +10,14 @@ typedef struct {
     char feeling[48];
     float intensity;
     float urgency;
-    long timestamp;
+    time_t timestamp;
 } GutFeeling;
 
 typedef struct {
     GutFeeling feelings[MAX_GUT_FEELINGS];
     int feeling_count;
     float overall_state;
-    long last_gut_check;
+    time_t last_gut_check;
 } GutState;
 
 void gut_init(void* state);
