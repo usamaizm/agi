@@ -31,13 +31,10 @@ The user-facing invocations documented by the README are:
 | ./agi | Event-driven reactor mode |
 | ./agi -a | Separate AGI-mode interaction path |
 
-The `-i`, `-a`, and `think.c` paths use the canonical
-`cognition_module_state()` singleton. The legacy `AGICore` beliefs/drives
-structure in `main.c` remains separate. All three application modes save
-through `state_manager_save()` on exit. The exact store ownership and reload
-boundaries are described in [Persistence](docs/PERSISTENCE.md); mode-specific
-code is in `main.c` and `agi.c`. The event-driven message path is described
-in [Protocols](docs/PROTOCOLS.md).
+Do not assume these modes share one cognition instance or identical save/load
+behavior. The exact ownership and persistence boundaries are described in
+[Persistence](docs/PERSISTENCE.md); the mode-specific code is in main.c and
+agi.c. The event-driven message path is described in [Protocols](docs/PROTOCOLS.md).
 
 ## Runtime and communication
 
@@ -68,16 +65,12 @@ triggers, and unwired persistence code are enumerated in
 [Persistence](docs/PERSISTENCE.md). Do not infer that a module's state is
 durable merely because it has a save-like function or a file name.
 
-The knowledge-graph module loads and saves through the application
-lifecycle coordinator and exposes the `kg_*` API with focused tests.
-Code-generation operations can call that API, but the graph is not yet the
-canonical substrate used by the cognition cycle. The knowledge, semantic-web,
-memory, working-memory, episodic, counterfactual, cognition, and long-term
-memory stores have distinct formats and reload behavior; see the table in
-the persistence document rather than duplicating it here.
-
-`make clean` removes generated build artifacts only and preserves persisted
-application state. `make clean-state` is the explicit destructive reset.
+The knowledge-graph library in knowledge_graph.c exposes the kg_* API and has
+focused tests. Runtime integration and persistence wiring must be checked
+separately from the existence of the library. The knowledge, semantic-web,
+memory, working-memory, episodic, counterfactual, and long-term-memory stores
+have distinct ownership and persistence behavior; see the table in the
+persistence document rather than duplicating it here.
 
 ## Where to make common changes
 
@@ -91,7 +84,7 @@ application state. `make clean-state` is the explicit destructive reset.
 | Change routing policy | router.c / router.h, startup seeding, and tests/test_router.c |
 | Change timer/deadline behavior | timer.c / timer.h, reactor.c, and tests/test_clock_timer.c / tests/test_reactor.c |
 | Change a persistent format | the owning store implementation and docs/PERSISTENCE.md; add compatibility and corruption tests |
-| Add or rename a root C source | build_support/sources.txt and build_support/sources.mk, then run the manifest validator |
+| Add or rename a root C source | Update `build_support/sources.txt`, regenerate `build_support/sources.mk`, then run the manifest validator |
 | Register a module | Follow the generated-registration procedure in AGENTS.md; do not hand-edit generated chains |
 | Change build or CI behavior | Makefile, build.bat, .github/workflows/ci.yml, and docs/BUILD_AND_TESTING.md |
 

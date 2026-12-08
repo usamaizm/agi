@@ -1,13 +1,10 @@
 # Repository assessment
 
-> **Historical snapshot (2026-12-06):** This audit describes `main` at
-> `3eda5f3ae66d18f8c02b7dc481845cd139c4e44a`. Several findings in this
-> snapshot have since been addressed, including registry generation, the
-> runtime harness, shared cognition ownership, cognition/knowledge-graph
-> persistence, and save-on-exit. For the current assessment, use
-> [docs/PROJECT_ASSESSMENT.md](docs/PROJECT_ASSESSMENT.md), which is maintained
-> against the current main revision. The detailed findings below are retained
-> as historical evidence, not as a statement of current behavior.
+> **Historical snapshot — do not use as current status.** This static audit
+> describes `main` at `3eda5f3ae66d18f8c02b7dc481845cd139c4e44a` on
+> 2026-12-06. The post-run assessment and later corrections are maintained in
+> [docs/PROJECT_ASSESSMENT.md](docs/PROJECT_ASSESSMENT.md). Keep this file as
+> historical evidence; do not maintain a second live assessment here.
 
 **Assessment date:** 2026-12-06  
 **Assessed revision:** `main` at `3eda5f3ae66d18f8c02b7dc481845cd139c4e44a`  

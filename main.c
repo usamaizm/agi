@@ -86,8 +86,6 @@ static void run_interactive(void) {
             /* Only explicit feedback tokens are interpreted as feedback. */
             cognition_handle_user_feedback(cog, io->input);
 
-            cognition_handle_user_feedback(cog, io->input);
-
             if (strcmp(io->input, "quit") == 0 || strcmp(io->input, "exit") == 0) {
                 printf("[AGI] Goodbye! It was nice talking with you.\n");
                 break;

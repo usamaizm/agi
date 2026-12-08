@@ -109,7 +109,7 @@ static int test_wm_phonological_loop(void) {
     working_memory_init(&wm);
 
     for (int i = 0; i < WM_PHONO_LOOP_SIZE + 1; i++) {
-        char item[16];
+        char item[32];
         snprintf(item, sizeof(item), "phono_%d", i);
         wm_add_phonological(&wm, item);
     }

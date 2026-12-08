@@ -21,6 +21,15 @@ cites the file (and line, where verified at this commit) it was read from.
 #22 (vision). Companion reading: `ARCHITECTURE.md`, `SELF_IMPROVEMENT.md`,
 `docs/ERROR_HANDLING.md`, the 2026-12-05 module review and system analysis.
 
+
+
+> **Implementation update (2026-12-08):** the `-i`, `-a`, and `think.c`
+> paths now use the same module-owned `Cognition` state, and the observation
+> lifecycle no longer re-perceives a stored input during `cognition_cycle()`.
+> The old three-instance statements in the original design discussion are
+> historical. Interactive `-i` and default reactor dispatch are still
+> separate execution paths; this update does not claim they have been unified.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a
@@ -492,7 +501,7 @@ In migration order (each is a small, independently verifiable change):
 | `inference.c` / `semantic_web.c` | Inferred-link strength propagation (§3.3) replacing flat `0.5f`. |
 | `cognition.c` | Cycle outputs become messages; self-stimulus via heartbeat replaces stale `last_observation` re-perception (`cognition.c:356`). |
 | `main.c` | Interactive stdin becomes a sensory adapter feeding the loop; `-i` and default modes share one dispatch path. |
-| `agi.c` | `-a` mode is a separate interaction adapter that shares the canonical cognition singleton with `-i` and `think.c`; the legacy AGICore remains separate. |
+| `agi.c` | `-a` remains a separate UI entry path but uses the canonical module-owned `Cognition` singleton; unifying its dispatch path with the default reactor remains open. |
 | `init.c` | New init step after module registration: load/declare routing table, verify every declared channel's endpoints exist (fail loudly, per `docs/ERROR_HANDLING.md`). |
 | `tests/` | New `test_nervous.c` (§7); smoke test gains a stimulus→response assertion. |
 | `docs/` | This document lands as `docs/NERVOUS_SYSTEM.md`; `SYSTEM_MAP.md` (issue #15) gains the signal-flow section. |
@@ -618,7 +627,7 @@ deliberately does not make alone:
    latency or load does threading earn its complexity?
 8. **Interactive unification.** Stdin reader thread posting to the `io`
    port, or non-blocking stdin folded into the dispatcher's wait set? And
-   what remains of the separate `-a` interaction adapter (`agi.c`) and legacy AGICore —
+   what happens to `-a` mode (`agi.c`) and the three Cognition instances —
    consolidate to one brain before, during, or after the loop flip?
 9. **Strength propagation formula.** Product×decay (proposed) vs min for
    inferred links (`inference.c`/`semantic_web.c`) — and should message
