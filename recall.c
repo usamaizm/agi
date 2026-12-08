@@ -47,16 +47,16 @@ void recall_log_attempt(RecallState* rs, int success) {
     }
 }
 
-static RecallState state = {0};
+static RecallState recall_state = {0};
 
 RecallState* recall_module_state(void) {
-    return &state;
+    return &recall_state;
 }
 
 Module* recall_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "recall", &state, recall_init, recall_run, recall_cleanup);
+        module_create(&m, "recall", &recall_state, recall_init, recall_run, recall_cleanup);
     }
     return &m;
 }
