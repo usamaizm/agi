@@ -99,7 +99,7 @@ void confusion_run(void* state) {
     }
 
     
-    long now = time(NULL);
+    time_t now = time(NULL);
     if (now - c->last_clarification > 30 && c->confusion_level < 0.5f) {
         c->confusion_level *= 0.9f;
     }
