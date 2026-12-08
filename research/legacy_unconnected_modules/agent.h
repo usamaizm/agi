@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include <stdbool.h>
+#include <time.h>
 
 #define AGENT_NAME_MAX 64
 
@@ -12,7 +13,7 @@ typedef struct {
     float knowledge_level;
     float performance;
     bool active;
-    long created;
+    time_t created;
 } AgentState;
 
 void agent_init(void* state);
