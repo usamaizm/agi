@@ -8,6 +8,7 @@
  */
 
 #include "port.h"
+#include "clock.h"
 #include "checked_alloc.h"
 
 #include <string.h>
@@ -38,18 +39,6 @@ PortManager* get_port_manager(void) {
     return &global_port_manager;
 }
 
-static long monotonic_ns(void) {
-#ifdef _WIN32
-    LARGE_INTEGER freq, count;
-    QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&count);
-    return (long)(count.QuadPart * 1000000000LL / freq.QuadPart);
-#else
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (long)ts.tv_sec * 1000000000L + (long)ts.tv_nsec;
-#endif
-}
 
 static WaitHandle* wait_handle_create(void) {
     WaitHandle* handle = (WaitHandle*)xcalloc(1, sizeof(*handle));
@@ -104,6 +93,7 @@ static int wait_handle_wait_locked(WaitHandle* handle, long timeout_ms,
                                    const struct timespec* deadline) {
     int result = 0;
 #ifdef _WIN32
+    (void)deadline;
     DWORD wait_ms = timeout_ms < 0 ? INFINITE :
                     (timeout_ms > MAXDWORD - 1 ? MAXDWORD - 1 : (DWORD)timeout_ms);
     while (handle->pending_signals == 0) {
@@ -130,6 +120,7 @@ static int wait_handle_wait_locked(WaitHandle* handle, long timeout_ms,
 static int wait_condition_locked(WaitHandle* handle, long timeout_ms,
                                  const struct timespec* deadline) {
 #ifdef _WIN32
+    (void)deadline;
     DWORD wait_ms = timeout_ms < 0 ? INFINITE :
                     (timeout_ms > MAXDWORD - 1 ? MAXDWORD - 1 : (DWORD)timeout_ms);
     return SleepConditionVariableCS(&handle->cond, &handle->mutex, wait_ms) ? 0 : -1;
@@ -350,9 +341,9 @@ static int port_send_internal(PortManager* pm, int from_port, int to_port,
     message->from_port = from_port;
     message->to_port = to_port;
     message->type = type;
-    message->timestamp = (long)time(NULL);
+    message->timestamp = time(NULL);
     message->user_data = user_data;
-    message->ts_ns = monotonic_ns();
+    message->ts_ns = clock_now_ns();
     port->queue_tail = (port->queue_tail + 1) % MAX_MESSAGES;
     ++port->message_count;
 
