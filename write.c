@@ -116,7 +116,7 @@ void write_cleanup(void* state) {
     WriteState* w = (WriteState*)state;
     if (w) {
         printf("[Write] Files written: %ld\n", w->write_count);
-        printf("[Write] Total bytes: %ld\n", w->total_bytes_written);
+        printf("[Write] Total bytes: %zu\n", w->total_bytes_written);
         printf("[Write] Files in history: %d\n", w->history_count);
     }
 }
