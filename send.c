@@ -55,16 +55,16 @@ int send_str_impl(SendState* ss, const char* port, char* str) {
     return send_message(ss, port, 3, str, len);
 }
 
-static SendState state = {0};
+static SendState send_state = {0};
 
 SendState* send_module_state(void) {
-    return &state;
+    return &send_state;
 }
 
 Module* send_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "send", &state, send_init, send_run, send_cleanup);
+        module_create(&m, "send", &send_state, send_init, send_run, send_cleanup);
     }
     return &m;
 }
