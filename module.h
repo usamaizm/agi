@@ -12,6 +12,7 @@
  */
 
 #include <stdbool.h>
+#include <stdint.h>
 
 #define MODULE_NAME_MAX 32
 #define MAX_ACTIONS 64
@@ -49,7 +50,7 @@ typedef struct {
     float contribution;
     bool active;
     ModuleCheck has_work;
-    long last_run_us;
+    int64_t last_run_us;
     int skip_count;
 } Module;
 
