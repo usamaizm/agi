@@ -3,6 +3,9 @@
 #include "audit.h"
 #include "ports.h"
 #include "ipc.h"
+#include "log.h"
+#include "logs.h"
+#include "context.h"
 
 #include <assert.h>
 #include <math.h>
@@ -56,6 +59,20 @@ int main(void) {
     for (int i = 0; i < ipc.channel_count; i++) {
         assert(ipc.channels[i].message_count == 0);
     }
+
+    /* Log storage must not emit stochastic reward merely because it is non-empty. */
+    context_reset();
+    LogState single_log = {0};
+    log_init(&single_log);
+    log_write(&single_log, LOG_LEVEL_INFO, "diagnostic event");
+    log_run(&single_log);
+    assert(context_get()->action_count == 0);
+
+    LogsState log_buffer = {0};
+    logs_init(&log_buffer);
+    logs_add(&log_buffer, LOGS_LEVEL_INFO, "diagnostic event");
+    logs_run(&log_buffer);
+    assert(context_get()->action_count == 0);
 
     puts("truthful diagnostics tests passed");
     return 0;
