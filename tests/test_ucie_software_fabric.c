@@ -11,7 +11,7 @@ static size_t seen_size;
 static MessageType seen_type;
 static uintptr_t seen_correlation;
 
-int bus_send_typed(const char *source, const char *target, const void *data,
+int bus_send_typed_local(const char *source, const char *target, const void *data,
                    size_t size, MessageType type, uintptr_t user_data) {
     assert(source && target && data && size <= sizeof(seen_payload));
     ++calls;
