@@ -24,8 +24,9 @@ code should use the bound root instead of inventing another instance.
 The runtime, interactive `-i` mode, AGI `-a` mode, and `think` pipeline now
 share the cognition module singleton. Do not instantiate a local `Cognition`
 or call `cognition_init()` from an entry point. Module initialization is the
-single initialization point. `AGICore` remains a separate legacy beliefs /
-drives structure; it has not yet been migrated into the cognition model.
+single initialization point. The duplicate `AGICore` beliefs/drives structure
+has been retired from runtime; the `beliefs` and `drives` commands read from
+the canonical cognition state.
 
 ## Lifecycle
 
@@ -89,8 +90,7 @@ The following work remains deliberately open:
 - The knowledge graph remains a distinct triple store alongside the fact
   store and semantic web; persistence is wired into the application lifecycle,
   but those stores are not yet one unified knowledge substrate.
-- `AGICore` beliefs/drives remain separate and are not part of the saved
-  state root.
+- The archived `AGICore` source is research history; it is neither initialized nor persisted as application state.
 - There is no multi-process locking or thread-safety guarantee for these
   singleton stores. The current coordinator assumes one application process
   owns the files.
