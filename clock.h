@@ -23,22 +23,23 @@
  */
 
 #include "module.h"
+#include <stdint.h>
 
 typedef struct {
-    long init_ms;          /* clock_now_ms() at init */
-    long last_now_ms;      /* most recent clock_now_ms() observed by run() */
-    long resolution_ns;    /* measured minimum positive delta at init */
-    long call_count;       /* direct-call count (bookkeeping only) */
+    int64_t init_ms;          /* clock_now_ms() at init */
+    int64_t last_now_ms;      /* most recent clock_now_ms() observed by run() */
+    int64_t resolution_ns;    /* measured minimum positive delta at init */
+    uint64_t call_count;       /* direct-call count (bookkeeping only) */
 } ClockState;
 
 void clock_init(void* state);
 void clock_run(void* state);
 void clock_cleanup(void* state);
 
-long clock_now_ms(void);
-long clock_now_us(void);
-long clock_now_ns(void);
-long clock_elapsed_ms(long since_ms);   /* now - since, clamped >= 0 */
+int64_t clock_now_ms(void);
+int64_t clock_now_us(void);
+int64_t clock_now_ns(void);
+int64_t clock_elapsed_ms(int64_t since_ms);   /* now - since, clamped >= 0 */
 int clock_is_monotonic(void);
 
 ClockState* clock_module_state(void);
