@@ -26,8 +26,8 @@ Accumulator* accumulator_find(const char* name) {
     return NULL;
 }
 
-static void apply_leak(Accumulator* a, long now_ms) {
-    long dt = now_ms - a->last_update_ms;
+static void apply_leak(Accumulator* a, int64_t now_ms) {
+    int64_t dt = now_ms - a->last_update_ms;
     if (dt <= 0) return;
     if (a->leak_per_ms > 0.0f) {
         float k = 1.0f - expf(-a->leak_per_ms * (float)dt);
@@ -84,7 +84,7 @@ void accumulator_add(const char* name, float delta) {
         AGI_REPORT(AGI_ERR_NOT_FOUND, "accumulator_add: unknown accumulator");
         return;
     }
-    long now = clock_now_ms();
+    int64_t now = clock_now_ms();
     apply_leak(a, now);
     if (a->max_add > 0.0f) {
         if (delta > a->max_add) delta = a->max_add;
@@ -115,7 +115,7 @@ float accumulator_error(const char* name) {
     return a->setpoint - a->value;
 }
 
-float accumulator_pid(const char* name, float kp, float ki, float kd, long now_ms) {
+float accumulator_pid(const char* name, float kp, float ki, float kd, int64_t now_ms) {
     Accumulator* a = accumulator_find(name);
     if (!a) {
         AGI_REPORT(AGI_ERR_NOT_FOUND, "accumulator_pid: unknown accumulator");
@@ -123,7 +123,7 @@ float accumulator_pid(const char* name, float kp, float ki, float kd, long now_m
     }
     apply_leak(a, now_ms);
     float error = a->setpoint - a->value;
-    long dt_ms = now_ms - a->prev_pid_ms;
+    int64_t dt_ms = now_ms - a->prev_pid_ms;
     if (dt_ms <= 0) return kp * error;
     float dt_s = (float)dt_ms / 1000.0f;
     a->integral += error * dt_s;
@@ -140,7 +140,7 @@ float accumulator_pid(const char* name, float kp, float ki, float kd, long now_m
     return kp * error + ki * a->integral + kd * derivative;
 }
 
-agi_status accumulator_watchdog(const char* name, long timeout_ms, int port) {
+agi_status accumulator_watchdog(const char* name, int64_t timeout_ms, int port) {
     Accumulator* a = accumulator_find(name);
     if (!a) return AGI_REPORT(AGI_ERR_NOT_FOUND, "accumulator_watchdog: unknown accumulator");
     if (timeout_ms < 0 || port < 0) {
@@ -165,7 +165,7 @@ agi_status accumulator_on_threshold(const char* name, float threshold, int port)
 
 void accumulators_run(void* state_ptr) {
     (void)state_ptr;
-    long now = clock_now_ms();
+    int64_t now = clock_now_ms();
     PortManager* pm = get_port_manager();
     int from_port = port_find(pm, "accumulators");   /* -1 (system) when unregistered */
     for (int i = 0; i < ACCUMULATOR_MAX; i++) {
