@@ -123,7 +123,7 @@ jobs:
       - name: Build focused bus and fabric test
         run: |
           cc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -Werror -O1 -g -I. \
-            tests/test_bus_fabric.c bus.c interconnect.c interconnect_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c \
+            tests/test_bus_fabric.c bus.c interconnect.c interconnect_bus.c local_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c \
             timer.c clock.c module.c context.c port.c router.c \
             -o /tmp/test_bus_fabric -lm -pthread
       - name: Verify bus delivery and fabric policy
