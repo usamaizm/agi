@@ -79,7 +79,6 @@
 
 
 #define PORT_EMOTION "emotion"
-#define PORT_EMOTIONS "emotions"
 #define PORT_HEART "heart"
 #define PORT_SOUL "soul"
 #define PORT_FEELINGS "feelings"
@@ -89,7 +88,6 @@
 
 
 #define PORT_GOAL "goal"
-#define PORT_GOALS "goals"
 #define PORT_DRIVE "drive"
 #define PORT_ASPIRATIONS "aspirations"
 
@@ -290,8 +288,6 @@
 
 #define PORT_ERROR "error"
 #define PORT_ERRORS "errors"
-#define PORT_AGENT "agent"
-#define PORT_AGENTS "agents"
 #define PORT_LOG "log"
 #define PORT_LOGS "logs"
 
