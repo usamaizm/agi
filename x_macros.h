@@ -37,10 +37,6 @@ MODULE_ENTRY(HEALTH_CHECK,       health_check_run)
 MODULE_ENTRY(HEALTH_CHECKS,      health_checks_run)
 MODULE_ENTRY(SNAPSHOT,           snapshot_run)
 MODULE_ENTRY(SNAPSHOTS,          snapshots_run)
-MODULE_ENTRY(METRIC,             metric_run)
-MODULE_ENTRY(METRICS,            metrics_run)
-MODULE_ENTRY(TASK,               task_run)
-MODULE_ENTRY(TASKS,              tasks_run)
 
 
 MODULE_ENTRY(AI,                 ai_run)
@@ -70,7 +66,6 @@ MODULE_ENTRY(LOGIC,              logic_run)
 
 
 MODULE_ENTRY(LEARNING,           learning_run)
-MODULE_ENTRY(LEARN,              learn_run)
 MODULE_ENTRY(ADAPT,              adapt_run)
 MODULE_ENTRY(EVOLVE,             evolve_run)
 MODULE_ENTRY(METAPROGRAMMING,    metapgm_run)
@@ -302,8 +297,6 @@ MODULE_ENTRY(RECEIVE,            receive_run)
 MODULE_ENTRY(CALENDAR,           calendar_run)
 
 
-MODULE_ENTRY(ERROR,              error_run)
-MODULE_ENTRY(ERRORS,             errors_run)
 MODULE_ENTRY(LOG,                log_run)
 MODULE_ENTRY(LOGS,               logs_run)
 
