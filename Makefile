@@ -81,7 +81,7 @@ tests/test_message_path: tests/test_message_path.c kernel.c scheduler.c reactor.
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_message_path.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c -o $@ $(LDLIBS)
 
 tests/test_harness: tests/test_harness.c harness.c harness.h bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_harness.c harness.c bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c -o $@ $(LDLIBS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_harness.c harness.c bus.c interconnect.c interconnect_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c -o $@ $(LDLIBS)
 
 tests/test_checked_alloc: tests/test_checked_alloc.c checked_alloc.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_checked_alloc.c -o $@
@@ -138,7 +138,7 @@ tests/test_episodic_recall: tests/test_episodic_recall.c episodic_memory.c episo
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_episodic_recall.c episodic_memory.c module.c context.c port.c clock.c -o $@ $(LDLIBS)
 
 tests/test_bus_fabric: tests/test_bus_fabric.c bus.c interconnect.c interconnect_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c bus.h fabric.h kernel.h scheduler.h reactor.h timer.h clock.h module.h context.h port.h router.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_bus_fabric.c bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c -o $@ $(LDLIBS)
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_bus_fabric.c bus.c interconnect.c interconnect_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c -o $@ $(LDLIBS)
 
 tests/test_reasoning: tests/test_reasoning.c reasoning.c reasoning.h module.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_reasoning.c reasoning.c -o $@ $(LDLIBS)
