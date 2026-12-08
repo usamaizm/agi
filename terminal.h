@@ -2,6 +2,7 @@
 #define TERMINAL_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_TERMINAL_LINES 32
 #define MAX_LINE_LENGTH 128
@@ -13,7 +14,7 @@ typedef struct {
     int cursor_col;
     char prompt[16];
     int echo_enabled;
-    long last_input_time;
+    time_t last_input_time;
 } TerminalState;
 
 void terminal_init(void* state);
