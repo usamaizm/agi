@@ -288,8 +288,6 @@
 
 #define PORT_ERROR "error"
 #define PORT_ERRORS "errors"
-#define PORT_AGENT "agent"
-#define PORT_AGENTS "agents"
 #define PORT_LOG "log"
 #define PORT_LOGS "logs"
 
