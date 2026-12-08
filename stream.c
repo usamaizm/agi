@@ -40,7 +40,7 @@ void stream_run(void* state) {
 void stream_cleanup(void* state) {
     StreamState* s = (StreamState*)state;
     if (s) {
-        printf("[Stream] Streams: %d, chunks: %ld, bytes: %ld\n",
+        printf("[Stream] Streams: %d, chunks: %ld, bytes: %zu\n",
                s->stream_count, s->total_chunks_processed, s->total_bytes_transferred);
     }
 }
