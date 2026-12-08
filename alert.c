@@ -69,16 +69,16 @@ float alert_get_level(AlertState* a) {
     return a ? a->level : 0.0f;
 }
 
-static AlertState state = {0};
+static AlertState alert_state = {0};
 
 AlertState* alert_module_state(void) {
-    return &state;
+    return &alert_state;
 }
 
 Module* alert_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "alert", &state, alert_init, alert_run, alert_cleanup);
+        module_create(&m, "alert", &alert_state, alert_init, alert_run, alert_cleanup);
     }
     return &m;
 }
