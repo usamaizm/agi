@@ -35,16 +35,16 @@ int x_y_product(XYState* xys) {
     return xys ? xys->product : 0;
 }
 
-static XYState state = {0};
+static XYState x_y_state = {0};
 
 XYState* x_y_module_state(void) {
-    return &state;
+    return &x_y_state;
 }
 
 Module* x_y_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "x_y", &state, x_y_init, x_y_run, x_y_cleanup);
+        module_create(&m, "x_y", &x_y_state, x_y_init, x_y_run, x_y_cleanup);
     }
     return &m;
 }
