@@ -73,16 +73,16 @@ int track_count(TrackState* ts) {
     return ts ? ts->item_count : 0;
 }
 
-static TrackState state = {0};
+static TrackState track_state = {0};
 
 TrackState* track_module_state(void) {
-    return &state;
+    return &track_state;
 }
 
 Module* track_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "track", &state, track_init, track_run, track_cleanup);
+        module_create(&m, "track", &track_state, track_init, track_run, track_cleanup);
     }
     return &m;
 }
