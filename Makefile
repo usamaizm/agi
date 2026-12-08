@@ -20,9 +20,9 @@ all: $(TARGET)
 $(TARGET): $(OBJECTS) build_support/sources.mk build_support/sources.txt | check-source-manifest check-self-containment
 	$(CC) $(LDFLAGS) $(CFLAGS) $(OBJECTS) -o $@ $(LDLIBS)
 
-$(OBJECT_DIR)/%.o: %.c
+$(OBJECT_DIR)/%.o: %.c Makefile
 	@mkdir -p $(@D)
-	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -c $< -o $@
+	$(CC) $(CPPFLAGS) $(CFLAGS) -MMD -MP -MF $(@:.o=.d) -c $< -o $@
 
 -include $(DEPFILES)
 
