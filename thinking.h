@@ -2,6 +2,7 @@
 #define THINKING_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_THOUGHTS 64
 
@@ -9,7 +10,7 @@ typedef struct {
     char thought[128];
     float depth;
     int category; 
-    long timestamp;
+    time_t timestamp;
     int iterations;
 } Thought;
 
@@ -18,7 +19,7 @@ typedef struct {
     int thought_count;
     float current_depth;
     int thinking_mode;
-    long last_think_time;
+    time_t last_think_time;
 } ThinkingState;
 
 void thinking_init(void* state);
