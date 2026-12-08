@@ -2,6 +2,7 @@
 #define PIPES_H
 
 #include "module.h"
+#include <time.h>
 
 #define MAX_PIPE_CONNECTIONS 16
 
@@ -17,7 +18,7 @@ typedef struct {
 typedef struct {
     PipeConnection connections[MAX_PIPE_CONNECTIONS];
     int connection_count;
-    long last_activity;
+    time_t last_activity;
 } PipesState;
 
 void pipes_connection_init(void* state);
