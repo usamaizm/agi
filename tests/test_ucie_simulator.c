@@ -51,6 +51,7 @@ int main(void) {
            sizeof(payload), 78, &selected) == AGI_ERR_STATE);
     assert(ucie_simulator_recover(&sim) == AGI_OK);
     assert(ucie_simulator_train(&sim) == AGI_OK);
+    assert(interconnect_unregister_provider("unavailable") == AGI_OK);
     assert(ucie_simulator_shutdown(&sim) == AGI_OK);
     assert(sim.provider_registered == 0);
     assert(interconnect_select_provider(&req, &selected) == AGI_ERR_NOT_FOUND);
