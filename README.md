@@ -138,7 +138,7 @@ Show available launch options:
 
     ./agi --help
 
-The legacy `-i` and `-a` switches remain supported as compatibility aliases. The terminal interface is currently implemented; the formal adapter abstraction, desktop UI, and browser UI are future work.
+The experimental `-i` and `-a` switches have been retired; use the named `--mode` option instead. The terminal interface is currently implemented; the formal adapter abstraction, desktop UI, and browser UI are future work.
 
 Clean generated build artifacts without deleting saved application state:
 
