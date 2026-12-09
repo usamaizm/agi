@@ -138,7 +138,7 @@ Show available launch options:
 
     ./agi --help
 
-The legacy `-i` and `-a` switches remain supported as compatibility aliases. The terminal interface is the currently implemented user-facing adapter; desktop and browser interfaces are architectural targets, not shipped interfaces yet.
+The legacy `-i` and `-a` switches remain supported as compatibility aliases. The terminal interface is currently implemented; the formal adapter abstraction, desktop UI, and browser UI are future work.
 
 Clean generated build artifacts without deleting saved application state:
 
