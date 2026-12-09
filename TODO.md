@@ -47,7 +47,7 @@ Issue links: https://github.com/usamaizm/agi/issues/<number>
 - [ ] [#17](https://github.com/usamaizm/agi/issues/17) Generated MODULES.md — done (freshness enforced on every build; close when maintainer confirms)
 - [ ] [#18](https://github.com/usamaizm/agi/issues/18) Header-comment standard + PERSISTENCE.md — standard defined and core APIs documented; per-module documentation coverage has not been re-audited (do not reuse the old 24/286 count)
 - [ ] [#19](https://github.com/usamaizm/agi/issues/19) Save coverage gaps — nine stores saved on exit including cognition and knowledge graph; remaining gaps are cross-store consistency, some unversioned formats, LTM reload, calibration, and legacy state
-- [ ] [#20](https://github.com/usamaizm/agi/issues/20) Registry capacity — current 273 entries fit the 320-slot kernel/port capacity; compile-time guard and failure reporting exist; PR #106 adds runtime count regression coverage (await CI)
+- [ ] [#20](https://github.com/usamaizm/agi/issues/20) Registry capacity — current 273 entries fit the 320-slot kernel/port capacity; compile-time guard and failure reporting exist; PR #106 adds runtime count regression coverage (7/7 CI passed; awaiting merge)
 - [ ] [#21](https://github.com/usamaizm/agi/issues/21) Module review findings record — record; keep open as reference
 - [ ] [#22](https://github.com/usamaizm/agi/issues/22) Vision — standing; see docs/CONCEPTS.md §3
 
