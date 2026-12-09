@@ -11,9 +11,8 @@
 > the broader architecture below remains proposed.
 
 
-**Status:** Design proposal for open discussion. Not implemented.
-**Base:** `origin/main` @ `f335dcf` (2026-12-05). Every current-code claim below
-cites the file (and line, where verified at this commit) it was read from.
+**Status:** The full architecture in this document remains a proposal. The narrow implemented runtime substrate is described in `docs/PROTOCOLS.md`.
+**Historical source-review base:** `origin/main` @ `f335dcf` (2026-12-05). The original implementation analysis below is revision-scoped; current-code claims must be checked against the source and the current `docs/PROTOCOLS.md`.
 **Tracks:** GitHub issues #12 (real message flow), #13 (event-driven runtime),
 #22 (vision). Companion reading: `ARCHITECTURE.md`, `SELF_IMPROVEMENT.md`,
 `docs/ERROR_HANDLING.md`, the 2026-12-05 module review and system analysis.
