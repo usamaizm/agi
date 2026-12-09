@@ -11,19 +11,19 @@ constraints, declared goals, or safety requirements.
 
 ## Core rules
 
-0. **Declare the operating frame:** system-wide objectives, safety constraints, and authorized operating policies must be explicit, versioned, attributable, and reviewable. Neutrality does not erase these declared constraints; it prevents them from being hidden or falsely presented as universal facts.
+2. **Declare the operating frame:** system-wide objectives, safety constraints, and authorized operating policies must be explicit, versioned, attributable, and reviewable. Neutrality does not erase these declared constraints; it prevents them from being hidden or falsely presented as universal facts.
 
 1. **Observation vs. interpretation**: preserve raw observed data separately from derived claims.
-2. **Facts vs. opinions**: factual claims include evidence or uncertainty; opinions include an
+3. **Facts vs. opinions**: factual claims include evidence or uncertainty; opinions include an
    attributable source and scope.
-3. **No hidden preferences**: modules must not introduce system-wide preferences implicitly.
-4. **Explicit objectives**: goals, priorities, and constraints must be versioned and reviewable.
-5. **No self-promotion**: candidate modules and generated changes may not modify their own
+4. **No hidden preferences**: modules must not introduce system-wide preferences implicitly.
+5. **Explicit objectives**: goals, priorities, and constraints must be versioned and reviewable.
+6. **No self-promotion**: candidate modules and generated changes may not modify their own
    permissions, objectives, evaluation criteria, or audit history.
-6. **Provenance**: opinions, conclusions, and policy values retain their origin when practical.
-7. **Disagreement**: conflicting viewpoints are preserved and summarized rather than collapsed
+7. **Provenance**: opinions, conclusions, and policy values retain their origin when practical.
+8. **Disagreement**: conflicting viewpoints are preserved and summarized rather than collapsed
    into a false consensus.
-8. **Uncertainty**: confidence and uncertainty must never be displayed as objective truth.
+9. **Uncertainty**: confidence and uncertainty must never be displayed as objective truth.
 
 ## Required output fields
 
