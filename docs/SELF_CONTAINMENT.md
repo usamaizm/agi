@@ -2,7 +2,7 @@
 
 ## Purpose
 
-A fresh clone of AGI must be buildable, testable, and usable for its documented core workflows without requiring an external AI service, hosted API, proprietary account, network service, or unlisted helper tool. This is a repository-level engineering requirement, not a preference for individual contributors.
+AGI is intended to be a self-contained intelligence system, not a thin client whose essential operation depends on a hosted model or vendor. A fresh clone must be buildable, testable, and usable for its documented core workflows without requiring an external AI service, hosted API, proprietary account, network service, or unlisted helper tool. This is a system-level architectural requirement, not a preference for individual contributors.
 
 The project may offer integrations with external services, but those integrations must remain optional and must never be silently required by the core build, tests, or documented offline workflows.
 
@@ -17,9 +17,19 @@ A contributor or user starting from a clean clone must be able to:
 5. reproduce generated source and metadata using documented, repository-provided commands; and
 6. understand which capabilities are local, optional, experimental, or unavailable.
 
-"Self-contained" does not mean that the repository must bundle an operating-system toolchain. A C compiler, Make, Python 3 where required by build scripts, and documented platform SDKs are acceptable baseline prerequisites. They must be clearly stated, version-bounded where necessary, and available through ordinary platform development packages.
+"Self-contained" does not mean that the repository must bundle a compiler, operating system, or every optional model. The portable core targets C11 and must not require POSIX, a particular vendor SDK, or a hosted service. A C11 compiler, Make, Python 3 where required by build scripts, and documented platform SDKs are acceptable development prerequisites. Hardware, operating-system, storage, and synchronization facilities must be accessed through replaceable platform interfaces. Optional local or remote model adapters may extend capabilities but must not become mandatory dependencies of the core.
 
 ## Mandatory rules
+
+### 0. Portable core and platform independence
+
+- Keep the core's language baseline at C11 and avoid requiring compiler extensions or later-standard features for core functionality.
+- Do not make POSIX, Windows, Zephyr, a filesystem, a network stack, a heap allocator, or a particular processor mandatory for the portable core.
+- Define AGI-owned interfaces for clocks, synchronization, allocation, storage, and hardware I/O; provide platform adapters where supported.
+- Support bounded/static-memory configurations where practical. Core algorithms must declare resource limits and fail explicitly when capacity is exhausted.
+- Keep persistent formats and schemas independent of C structure layout, pointer width, alignment, and host endianness.
+
+
 
 ### 1. Core must not depend on external services
 
