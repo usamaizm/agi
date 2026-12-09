@@ -55,3 +55,21 @@ A full link check, Markdown lint, and build/test run must be executed in a
 checkout of this branch before merge. The GitHub file-editing connection used
 for this pass does not provide a local checkout in which to run those tools.
 Do not mark those checks as passed until they are run.
+
+
+## Repository-wide audit baseline — 2026-12-08
+
+A fresh review was started from main revision `a52766769f4f9ffab416341c1019c93512e8c419`; prior chat context and dated assessments were not treated as current repository state.
+
+The verified baseline is recorded in [REPOSITORY_AUDIT_2026-12-08.md](REPOSITORY_AUDIT_2026-12-08.md), with capability evidence in [EVALUATION.md](../EVALUATION.md). The audit found and corrected stale current-status claims in the evaluation page:
+
+- The Makefile contains 39 component test binaries plus one interactive smoke binary, not 37 plus one.
+- The current registry has 273 entries, not 281; the generated maturity inventory is 18 supported, 236 experimental, 18 placeholder, and one optional integration.
+- The knowledge graph is part of the nine-store application persistence coordinator; the prior claim that its save/load path remained unwired was stale.
+- The earlier Windows warning count referred to an old revision. The latest recorded Windows build log for the audited main revision contains no MSVC `warning Cxxxx` diagnostics, but it did emit an Actions Node.js 20 deprecation warning.
+
+The audit branch also adds a runtime smoke assertion that the registered module count equals the generated `MOD_COUNT` and that registration reports zero failures. This directly covers the current implementation of the historical registry-capacity issue without treating the old issue description as current fact.
+
+The main CI workflow is updated to current Node 24-compatible action majors, least-privilege read-only repository permissions, and weekly Dependabot maintenance for GitHub Actions. These changes require the audit branch's own CI run before they can be described as validated.
+
+This is an initial, revision-scoped audit tranche—not a claim that every C file or every module has been individually reviewed. Remaining module, persistence, integration, safety, evaluation, platform, and documentation work is explicitly prioritized in the audit report.
