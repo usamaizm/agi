@@ -20,8 +20,7 @@ Issue links: https://github.com/usamaizm/agi/issues/<number>
 - [x] Protocols: taxonomy, request/response, pub/sub bridge
       (docs/PROTOCOLS.md)
 - [x] PHY evaluation (docs/PHY_EVALUATION.md)
-- [x] Legacy/dummy audit pass (report in maintainer workspace;
-      dispositions pending — see below)
+- [x] Legacy/dummy audit pass (historical 2026-12-05 review; current maturity inventory is MODULE_MATURITY.md)
 - [x] Flesh-out batch 1: codegen KG ops, sensor accumulators,
       port_drops_total (#14, partial)
 - [x] Concepts discussion (docs/CONCEPTS.md)
@@ -29,8 +28,7 @@ Issue links: https://github.com/usamaizm/agi/issues/<number>
       (docs/PROJECT_ASSESSMENT.md)
 - [x] Documentation: MODULES.md (#17), PERSISTENCE.md (#18),
       header comments on core files (#18, partial), doc sweep
-- [ ] Neutralize fabricated diagnostics (vitals/telemetry/
-      audit/ports/ipc) — PROJECT_ASSESSMENT Lane F
+- [x] Neutralize fabricated diagnostics (vitals/telemetry/audit/ports/ipc); regression coverage in tests/test_truthful_diagnostics.c
 - [x] Resolve prior PRs #32/#33/#34: #32/#34 merged; #33 closed without merge; current cognition paths use the module-owned singleton
 - [x] Share canonical Cognition state across -i, -a, and think.c; default reactor remains a separate execution path
 - [ ] Close the self-improvement loop: bench harness,
