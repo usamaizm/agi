@@ -91,9 +91,9 @@ def main():
                 failures.append(f"{filename}:{name} must return {status}")
             if re.search(r"\breturn\s+0\s*;", body):
                 failures.append(f"{filename}:{name} must not report success")
-    # These modules only record log data; their run callbacks must not turn
-    # non-empty logs into stochastic reward signals.
-    for filename, function in (("log.c", "log_run"), ("logs.c", "logs_run")):
+    # These logging modules are observational; their run callbacks must not turn
+    # diagnostic volume into stochastic reward signals.
+    for filename, function in (("log.c", "log_run"), ("logs.c", "logs_run"), ("logging.c", "logging_run_module")):
         source = (ROOT / filename).read_text(encoding="utf-8")
         try:
             body = function_body(source, function)
@@ -101,7 +101,7 @@ def main():
             failures.append(f"{filename}: {error}")
             continue
         if re.search(r"\b(?:context_add_reward|emit_action|rand)\s*\(", body) or "ACTION_REWARD" in body:
-            failures.append(f"{filename}:{function} must not synthesize reward from log activity")
+            failures.append(f"{filename}:{function} must not synthesize reward from logging activity")
 
     registry = (ROOT / "module_registry.c").read_text(encoding="utf-8")
     try:
