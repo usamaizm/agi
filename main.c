@@ -2,7 +2,7 @@
  * main.c — entry point, modes, REPL, lifecycle.
  *
  * The default launch is the terminal interface. Explicit runtime modes are
- * selected with --mode; -i and -a remain compatibility aliases.
+ * selected with --mode. Legacy experimental -i and -a switches are retired.
  * state_manager.c coordinates startup load, explicit reload/save,
  * and shutdown persistence across the bound application stores.
  */
@@ -466,9 +466,6 @@ static void print_usage(FILE* stream, const char* executable) {
             "  terminal     Start the interactive terminal interface (default).\n"
             "  reactor      Run the event-driven runtime without an interactive prompt.\n"
             "  autonomous   Start the autonomous demonstration interaction.\n\n"
-            "Compatibility aliases:\n"
-            "  -i           Same as --mode terminal.\n"
-            "  -a           Same as --mode autonomous.\n",
             executable, executable);
 }
 
@@ -481,10 +478,6 @@ static int parse_launch_mode(int argc, char* argv[], LaunchMode* mode) {
         if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
             *mode = LAUNCH_HELP;
             return 0;
-        } else if (strcmp(argv[i], "-i") == 0) {
-            value = "terminal";
-        } else if (strcmp(argv[i], "-a") == 0) {
-            value = "autonomous";
         } else if (strcmp(argv[i], "--mode") == 0) {
             if (i + 1 >= argc) {
                 fprintf(stderr, "[Main] --mode requires terminal, reactor, or autonomous.\n");
