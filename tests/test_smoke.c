@@ -31,7 +31,7 @@
 #include <sys/wait.h>
 #include <unistd.h>
 
-#include "module_registry.h"\n\n#include "module_registry.h"
+#include "module_registry.h"
 
 static const char *const state_files[] = {
     "state.kb", "ltm.dat", "agi_log.txt", "knowledge.dat", "cognition.dat", "memory.dat",
