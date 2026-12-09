@@ -3,7 +3,8 @@
 #include <stdio.h>
 #include <string.h>
 typedef struct{unsigned calls;agi_status result;} Endpoint;
-static agi_status send_fake(void*ctx,const char*s,const char*t,const void*d,size_t n,uint64_t c){
+static agi_status send_fake(void*ctx,const char*s,const char*t,const void*d,size_t n,MessageType type,uint64_t c){
+ (void)type;
  Endpoint*e=(Endpoint*)ctx;(void)s;(void)t;(void)d;(void)n;(void)c;++e->calls;return e->result;
 }
 int main(void){
@@ -21,7 +22,7 @@ int main(void){
  assert(interconnect_register_provider("modern",INTERCONNECT_TRANSPORT_CXL,100,mc,send_fake,&modern)==AGI_OK);
  assert(interconnect_register_provider("legacy",INTERCONNECT_TRANSPORT_LEGACY_BUS,10,lc,send_fake,&legacy)==AGI_OK);
  assert(interconnect_select_provider(&req,&sel)==AGI_OK&&strcmp(sel.provider_name,"modern")==0);
- assert(interconnect_send_auto(&req,"a","b",data,sizeof(data),2,&sel)==AGI_OK);
+ assert(interconnect_send_auto(&req,"a","b",data,sizeof(data),MSG_NOTIFY,2,&sel)==AGI_OK);
  assert(strcmp(sel.provider_name,"legacy")==0&&modern.calls==1&&legacy.calls==1);
  req.allow_legacy=0;req.allow_software=0;req.minimum_protocol_revision=4;
  assert(interconnect_select_provider(&req,&sel)==AGI_ERR_NOT_FOUND);

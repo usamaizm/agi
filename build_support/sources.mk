@@ -122,11 +122,11 @@ AGI_SOURCES := \
     include.c \
     includes.c \
     inference.c \
-    interconnect.c \
-    interconnect_bus.c \
     init.c \
     int.c \
     integer.c \
+    interconnect.c \
+    interconnect_bus.c \
     internet.c \
     intuition.c \
     invariant.c \
@@ -147,6 +147,7 @@ AGI_SOURCES := \
     learning_evaluator.c \
     link.c \
     links.c \
+    local_bus.c \
     localization.c \
     log.c \
     logging.c \
@@ -257,6 +258,7 @@ AGI_SOURCES := \
     sense.c \
     sensors.c \
     server.c \
+    shared_memory.c \
     shell.c \
     short_term_memory.c \
     snapshot.c \

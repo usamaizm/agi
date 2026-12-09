@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 BUILD_SCRIPT = Path(__file__).resolve()
 OBJECT_DIR = ROOT / "build" / "obj"
 TARGET = ROOT / "agi.exe"
-FLAGS = ["/nologo", "/O2", "/D_CRT_SECURE_NO_WARNINGS", "/W3"]
+FLAGS = ["/nologo", "/std:c11", "/experimental:c11atomics", "/O2", "/D_CRT_SECURE_NO_WARNINGS", "/W3"]
 
 
 def source_names(root=ROOT):

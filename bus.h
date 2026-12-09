@@ -25,6 +25,10 @@ int bus_send(const char* from_module, const char* to_module,
 int bus_send_typed(const char* from_module, const char* to_module,
                    const void* data, size_t size, MessageType type,
                    uintptr_t user_data);
+/* Internal local-queue primitive used by the UCIe software-fabric adapter. */
+int bus_send_typed_local(const char* from_module, const char* to_module,
+                         const void* data, size_t size, MessageType type,
+                         uintptr_t user_data);
 int bus_broadcast(const char* from_module, const void* data,
                   size_t size);
 int bus_receive(const char* module, Message* message);

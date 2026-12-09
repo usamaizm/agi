@@ -2,6 +2,7 @@
 #define INTERCONNECT_H
 /* Processor-independent AGI connectivity contracts. See docs/HARDWARE_FABRIC.md. */
 #include "error.h"
+#include "port.h"
 #include <stddef.h>
 #include <stdint.h>
 #define INTERCONNECT_MAX_BACKENDS 8
@@ -26,7 +27,7 @@ typedef struct {
  uint64_t flags; uint32_t protocol_revision; uint32_t hardware_generation;
  uint64_t max_payload_bytes; uint64_t link_rate_mbps;
 } InterconnectCapabilities;
-typedef agi_status (*InterconnectSendFn)(void*,const char*,const char*,const void*,size_t,uint64_t);
+typedef agi_status (*InterconnectSendFn)(void*,const char*,const char*,const void*,size_t,MessageType,uint64_t);
 typedef struct { InterconnectPath path; InterconnectSendFn send; void *context; char name[INTERCONNECT_PROVIDER_NAME_MAX]; } InterconnectBackend;
 typedef struct {
  InterconnectTransport transport; InterconnectCapabilities capabilities; int priority;
@@ -51,8 +52,10 @@ agi_status interconnect_unregister_provider(const char*);
 agi_status interconnect_select_provider(const InterconnectRequirements*,InterconnectSelection*);
 /* Tries lower-priority eligible providers only on NOT_FOUND or STATE.
  * IO/INVALID errors are returned; no match returns NOT_FOUND. */
-agi_status interconnect_send_auto(const InterconnectRequirements*,const char*,const char*,const void*,size_t,uint64_t,InterconnectSelection*);
-/* Explicitly register the existing in-process bus as a low-priority software fallback. */
+agi_status interconnect_send_auto(const InterconnectRequirements*,const char*,const char*,const void*,size_t,MessageType,uint64_t,InterconnectSelection*);
+/* Software implementations over the existing in-process message bus.
+ * The UCIe-labelled provider is a logical fabric adapter, not a UCIe PHY. */
+agi_status interconnect_register_ucie_software_provider(void);
 agi_status interconnect_register_local_bus_provider(void);
 void interconnect_reset(void);
 #endif
