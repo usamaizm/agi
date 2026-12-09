@@ -1,9 +1,7 @@
 #include "logging.h"
-#include "context.h"
 #include <stdarg.h>
 #include <string.h>
 #include <time.h>
-#include <stdlib.h>
 
 static LoggingState g_logging_state = {0};
 
@@ -13,12 +11,8 @@ void logging_init_module(void* state) {
 }
 
 void logging_run_module(void* state) {
-    LoggingState* ls = (LoggingState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ls || !ctx) return;
-    if (ls->written_count > 0 && rand() % 100 < 5) {
-        emit_action(ctx, ACTION_REWARD, 0.01f, 0);
-    }
+    /* Logging is observational; diagnostic volume is not a reward event. */
+    (void)state;
 }
 
 void logging_cleanup_module(void* state) {
