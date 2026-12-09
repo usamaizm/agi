@@ -5,7 +5,7 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 > **Currency note (2026-12-08).** GitHub issues are the source of truth
 > for work tracking (see TODO.md for the mirror); the sequenced
 > evolution lanes are in docs/PROJECT_ASSESSMENT.md §8. Checkboxes below
-> were re-verified against the tree on 2026-12-06.
+> were re-verified against the tree on 2026-12-08.
 
 ## Stage 0 — Reproducible baseline
 
