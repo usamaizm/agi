@@ -149,7 +149,7 @@ tests/test_state_manager: tests/test_state_manager.c state_manager.c state_manag
 tests/test_cognition_persistence: tests/test_cognition_persistence.c cognition_persistence.c cognition_persistence.h cognition.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_cognition_persistence.c cognition_persistence.c -o $@ $(LDLIBS)
 
-$(TEST_SMOKE_BIN): tests/test_smoke.c | $(TARGET)
+$(TEST_SMOKE_BIN): tests/test_smoke.c module_registry.h x_macros.h | $(TARGET)
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_smoke.c -o $@
 
 check-source-manifest:
