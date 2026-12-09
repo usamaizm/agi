@@ -61,9 +61,13 @@ The next persistence tranche should define generation IDs, a manifest/commit pro
 
 The 39 component tests and smoke test provide useful focused evidence, but most registered modules do not have dedicated behavioral tests. A full compile is not a behavioral test. Module maturity must remain conservative until contract, malformed-input, resource-bound, lifecycle, and platform tests exist.
 
+### P0 — Reward signals are not a trustworthy learning interface
+
+A source search finds reward emissions tied to mere state presence, initialization, or random chance across multiple registered modules (for example, `id`, `type`, `link`, `name`, `weak`, `enum`, `field`, `logging`, `metrics`, `registry`, and `capabilities`). The reward buffer has no production consumer: `evaluate_actions()` and `context_get_score()` have declarations/definitions but no production call sites. This means reward emissions are not evidence of task success and are not currently a validated learning signal. The open NS-6 decision in `docs/CONCEPTS.md` should be resolved before connecting learning consumers. PR #105 removes stochastic reward generation from `log.c` and `logs.c`, but it is unmerged and addresses only two producers.
+
 ### P1 — Safety and self-improvement are not end-to-end gates
 
-The safety CLI accurately reports that enforcement is not connected. That is honest, but it is not an operation-level safety boundary. Candidate evolution is disabled until benchmark and rollback gates exist. The next work must connect policy to real action boundaries and establish isolated experiments, held-out baselines, human approval, monitoring, and rollback.
+The safety CLI accurately reports that enforcement is not connected; `safety_check()` has no production callers, so this is not an operation-level safety boundary. Candidate evolution is disabled until benchmark and rollback gates exist. The next work must connect policy to real action boundaries and establish isolated experiments, held-out baselines, human approval, monitoring, and rollback.
 
 ### P1 — Platform coverage is asymmetric
 
