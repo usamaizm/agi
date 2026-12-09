@@ -2,7 +2,9 @@
 
 ## Why this repository exists
 
-This repository is scaffolding for a long-running attempt to understand, explore, and eventually help realize artificial general intelligence. It is simultaneously:
+This repository is the research and engineering home for **AGI: a self-contained, neutral, self-improving, modular Artificial General Intelligence**. These four properties define the intended system and guide every architectural decision. The current software remains a research prototype; this charter describes its direction, not an assertion that general intelligence or the complete improvement loop already exists.
+
+The repository is simultaneously:
 
 - a place to preserve the creator's ideas so they are not lost across conversations, agents, experiments, and partial implementations;
 - a coherent map of a deliberately plural research landscape;
@@ -14,9 +16,11 @@ The repository is not required to contain AGI today to be valuable. Its immediat
 
 ## North-star objective
 
-Develop an open, modular, evidence-driven research platform from which increasingly general forms of machine intelligence can be investigated and engineered.
+Develop a self-contained, neutral, self-improving, modular Artificial General Intelligence: a system able to build and use increasingly general knowledge and capabilities across domains, while remaining locally operable, inspectable, adaptable, and independent of any single model provider or platform.
 
-This is an aspiration, not a claim that the current software is generally intelligent. The project must distinguish aspiration, hypothesis, prototype, measured capability, and independently replicated result.
+The system's primary durable asset should be structured, revisable knowledge with provenance, context, evidence, uncertainty, and history. It should improve by discovering gaps, forming hypotheses, testing predictions and candidate changes, and incorporating validated results—not by treating one scalar reward or one model's output as universal truth.
+
+This is the north-star objective, not a claim that the current software is generally intelligent. The project must distinguish aspiration, hypothesis, prototype, measured capability, and independently replicated result.
 
 ## Founding principles
 
@@ -25,11 +29,12 @@ This is an aspiration, not a claim that the current software is generally intell
 3. **Make assumptions visible.** Record what is observed, what is inferred, what is hypothesized, and what remains unknown.
 4. **Invite independent creation.** Agents and people may propose alternatives, challenge premises, and introduce new disciplines or mathematical frameworks.
 5. **Prefer evidence over consensus.** Consensus can prioritize experiments; it cannot establish truth. Preserve minority objections and unresolved disagreement.
-6. **Keep the core small.** The trusted runtime should remain lean, understandable, and replaceable. Complex research belongs in isolated experiments until it earns promotion.
-7. **Remain model-neutral.** Language models and other AI systems may be useful collaborators or optional capabilities, but no single pretrained model or vendor defines the intelligence architecture.
-8. **Improve reversibly.** Experiments must be reproducible, bounded, reviewed, and rollbackable. A candidate must not grant itself authority.
-9. **Measure capabilities.** Claims must be tied to tasks, baselines, failure cases, and reproducible evidence.
-10. **Stay intellectually open.** The founding inspirations are starting points, not mandatory answers. Evidence may lead beyond them.
+6. **Self-containment.** The core should build and provide useful local behavior without mandatory hosted services, credentials, proprietary runtimes, or network access. Hardware and operating-system specifics belong behind platform interfaces.
+7. **Keep the core small.** The trusted runtime should remain lean, understandable, and replaceable. Complex research belongs in isolated experiments until it earns promotion.
+8. **Remain model-neutral.** Language models and other AI systems may be useful collaborators or optional capabilities, but no single pretrained model or vendor defines the intelligence architecture.
+9. **Improve reversibly.** Experiments must be reproducible, bounded, reviewed, and rollbackable. A candidate must not grant itself authority.
+10. **Measure capabilities.** Claims must be tied to tasks, baselines, failure cases, and reproducible evidence.
+11. **Stay intellectually open.** The founding inspirations are starting points, not mandatory answers. Evidence may lead beyond them.
 
 ## Inspiration domains
 

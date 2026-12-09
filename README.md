@@ -1,13 +1,13 @@
 <!--
-AGI — an open research scaffold for exploring modular, evidence-driven paths toward
-artificial general intelligence. Keep this page welcoming, accurate, and easy to navigate.
+AGI — a self-contained, neutral, self-improving, modular Artificial General Intelligence project.
+Keep this page welcoming, accurate, and easy to navigate.
 -->
 
 <div align="center">
 
 # AGI
 
-### An open research scaffold for exploring the foundations of general intelligence.
+### A self-contained, neutral, self-improving, modular Artificial General Intelligence project.
 
 **Mathematics · Physics · Neuroscience · Modular Systems · Collective Research**
 
@@ -28,7 +28,7 @@ artificial general intelligence. Keep this page welcoming, accurate, and easy to
 
 ## What is this project?
 
-AGI is an open-ended research and engineering effort investigating how increasingly general machine intelligence might be understood and built.
+AGI is an open research and engineering project to develop a **self-contained, neutral, self-improving, modular Artificial General Intelligence**. The four properties below define the intended system; they are architectural commitments and development goals, not claims that the current prototype has already achieved general intelligence.
 
 It is both a **research commons** and an **experimental software project**:
 
@@ -38,6 +38,15 @@ It is both a **research commons** and an **experimental software project**:
 - An invitation for independent contributors to propose new theories, challenge assumptions, and run reproducible experiments.
 
 The project is intentionally exploratory. The ideas do not all fit together yet—and they do not have to. We want to discover which pieces genuinely interlock, which should remain independent, and which need to be replaced.
+
+## The four defining properties
+
+- **Self-contained:** the trusted core is designed to operate locally without a mandatory hosted model, vendor, API credential, network service, or proprietary runtime. Platform and hardware services sit behind replaceable interfaces; external integrations remain optional.
+- **Neutral:** observations, evidence, interpretations, opinions, objectives, and constraints are kept distinct and attributable. Neutrality means no hidden or silently imposed preferences—not an absence of explicit safety boundaries or declared operating constraints.
+- **Self-improving:** the system is intended to identify limitations, propose changes, run bounded and reproducible experiments, evaluate outcomes, and improve through reviewed, reversible updates. It does not mean unrestricted self-modification or self-granted authority.
+- **Modular:** capabilities are independently testable and replaceable, and compose through versioned contracts. No single model, vendor, operating system, or hardware platform defines the intelligence architecture.
+
+The intended intelligence substrate is **knowledge-first**: acquire, connect, evaluate, test, and revise structured knowledge with provenance and uncertainty. See [Knowledge Substrate Architecture](KNOWLEDGE_SUBSTRATE.md).
 
 ## Project status — research prototype
 

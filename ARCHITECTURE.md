@@ -2,11 +2,20 @@
 
 ## Purpose
 
-AGI is an experimental, neutral, modular intelligence research system. Its engineering objective is to make capabilities independently understandable, testable, replaceable, and improvable. This is an architectural direction, not a claim that the current prototype is an AGI system or has subjective preferences, intentions, or self-awareness.
+AGI is being engineered as a **self-contained, neutral, self-improving, modular Artificial General Intelligence**. These are system-level design requirements:
+
+- **Self-contained:** a portable local core with no mandatory hosted model, vendor, network service, or operating-system dependency; platform-specific facilities are adapters.
+- **Neutral:** evidence, interpretations, opinions, objectives, and constraints remain explicit and attributable. No module silently installs system-wide preferences.
+- **Self-improving:** the system can progressively gain the ability to diagnose limitations, propose and test improvements, and incorporate validated changes through bounded, auditable, reversible processes.
+- **Modular:** capabilities compose through explicit, versioned contracts and remain independently testable and replaceable.
+
+The current repository is a research prototype and does not yet implement all these properties completely. This architecture is the target contract, not a claim of achieved general intelligence, consciousness, intrinsic preferences, or unrestricted autonomy.
 
 The system should become better by accumulating reproducible evidence about what works, what fails, and under which conditions. For the currently verified baseline, see [EVALUATION.md](EVALUATION.md).
 
 ## Architectural invariants
+
+The invariants below operationalize the four defining properties. The portable core is intended to use C11 as its baseline language, avoid mandatory POSIX or vendor-specific APIs, and isolate platform, storage, synchronization, and hardware operations behind AGI-owned interfaces. Embedded, edge, and server deployments should share the same knowledge and module contracts while using different resource profiles.
 
 1. **Modularity:** capabilities communicate through documented contracts. A capability must not require unrelated modules to compile or run.
 2. **Replaceability:** implementations can be substituted when they satisfy the same contract and pass the same conformance suite.
@@ -27,10 +36,11 @@ The system should become better by accumulating reproducible evidence about what
 
 The intended dependency direction is:
 
-- **Platform layer:** operating-system adaptation, time, synchronization, filesystem, and process boundaries.
+- **Portable core:** common types, knowledge contracts, bounded reasoning primitives, and module interfaces, written to the C11 baseline without requiring a particular operating system.
+- **Platform layer:** operating-system and hardware adaptation, time, synchronization, filesystem, storage, and process boundaries. Bare-metal, embedded, POSIX, and Windows implementations are adapters, not dependencies of the portable core.
 - **Runtime layer:** lifecycle, scheduling, message transport, resource accounting, and fault isolation.
 - **Contract layer:** versioned module interfaces, capability declarations, dependency resolution, and health reporting.
-- **Core knowledge layer:** a canonical semantic substrate for typed claims, entities, relations, provenance, evidence, uncertainty, conflicts, and bounded queries. See [Knowledge Substrate Architecture](KNOWLEDGE_SUBSTRATE.md).
+- **Core knowledge layer:** the primary durable intelligence substrate—a canonical semantic store for typed claims, entities, relations, provenance, evidence, uncertainty, conflicts, and bounded queries. See [Knowledge Substrate Architecture](KNOWLEDGE_SUBSTRATE.md).
 - **Cognitive capabilities:** language, memory, attention, planning, learning, perception, and reasoning. These remain optional until independently validated.
 - **Meta-system:** self-description, evaluation, experiment orchestration, change proposals, and audit records.
 - **Interfaces and adapters:** CLI, user interaction, model adapters, external services, and ecosystem integrations.
@@ -71,6 +81,14 @@ Modules interlock only when interface versions, data types, capabilities, permis
 discovered -> validated -> initialized -> active -> degraded/stopped -> retired
 
 Transitions must be explicit. Initialization failure must release resources already acquired. Degraded modules should expose a reason and must not be advertised as fully available. Retired modules must not receive new work.
+
+## Self-improvement as a governed capability
+
+Self-improvement is a first-class architectural objective, but it must not become unrestricted self-modification. The intended loop is observe → identify a gap → hypothesize → design a bounded experiment → evaluate against a baseline → obtain required review → promote or reject → monitor and roll back. A candidate cannot change its own permissions, objectives, evaluation criteria, or audit history. Knowledge acquisition and revision are central learning mechanisms; scalar reward remains optional for explicitly bounded decision problems. See [Controlled self-improvement](SELF_IMPROVEMENT.md).
+
+## Deployment profiles
+
+The same architecture should scale across three resource profiles: **microcontroller** (bounded local capabilities and fixed resource budgets, with no filesystem or network requirement), **edge** (larger local knowledge stores and optional local models), and **server/workstation** (larger repositories and computationally intensive research). Knowledge may be tiered and synchronized, but synchronization must preserve provenance, version history, and conflicts. No profile changes the canonical knowledge semantics.
 
 ## Core versus experiments
 

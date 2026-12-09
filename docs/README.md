@@ -27,6 +27,8 @@ The repository has one public entry point ([README](../README.md)) and focused r
 
 ## Architecture and design
 
+The project identity and four defining properties—self-contained, neutral, self-improving, and modular—are set out in the [Vision and project charter](../VISION.md). The [self-containment policy](SELF_CONTAINMENT.md), [opinion neutrality contract](../OPINION_NEUTRALITY.md), and [controlled self-improvement design](../SELF_IMPROVEMENT.md) define their engineering boundaries.
+
 | Hardware fabric and provider architecture | [Hardware fabric](HARDWARE_FABRIC.md) |
 
 - [Architecture and engineering principles](../ARCHITECTURE.md) — intended layering and invariants.
