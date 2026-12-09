@@ -51,6 +51,7 @@ The project identity and four defining properties—self-contained, neutral, sel
 - [Research item template](RESEARCH_ITEM_TEMPLATE.md)
 - [Proposal template](PROPOSAL_TEMPLATE.md)
 - [Documentation audit and maintenance notes](DOCUMENTATION_AUDIT.md)
+- [Repository consolidation audit](REPOSITORY_CONSOLIDATION_AUDIT.md)
 
 ## Documentation ownership
 
