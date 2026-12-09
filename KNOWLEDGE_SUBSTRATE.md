@@ -1,12 +1,29 @@
 # Knowledge Substrate Architecture
 
-Status: proposed architecture contract; not yet implemented.
+Status: target architecture contract; implementation is partial. The existing `kg_*` triple core is tested, but typed assertions, epistemic metadata, and unified adapters described here are not yet implemented.
 
 ## Purpose
 
 The runtime currently has several overlapping stores: taught facts in `KnowledgeState`, concepts and relations in `SemanticMemoryState`, triples in the `kg_*` core, and additional representations in cognition and episodic memory. These stores have different owners and persistence paths. A fact written to one is not guaranteed to be visible to the others.
 
 This document defines the target contract for unifying semantic knowledge without replacing specialized memory systems or claiming that the current implementation already satisfies it.
+
+## Knowledge is the primary direction
+
+The system's central long-lived product is structured, revisable knowledge about the world—not a scalar reward score or a collection of disconnected module-local memories. The intended cycle is to acquire observations and testimony; represent claims with context and origin; connect claims to entities, relations, evidence, and models; reason while preserving uncertainty; identify gaps and hypotheses; test predictions; and revise knowledge while retaining history.
+
+This is a research direction, not a claim that the current prototype performs the complete cycle.
+
+Principles:
+
+- **Shared infrastructure:** cognitive modules query and contribute through one canonical contract rather than creating competing authoritative copies.
+- **Claims are not automatically facts:** inputs begin as observations or proposed assertions; acceptance is explicit and policy-governed.
+- **Provenance and context are first-class:** preserve origin, acquisition method, time, assumptions, scope, and relevant conditions.
+- **Uncertainty is explicit:** confidence, source reliability, evidence quality, and epistemic category are distinct.
+- **Contradictions are retained:** conflicting claims coexist and are linked; never silently overwrite disagreement.
+- **Revision is traceable:** corrections, retractions, and supersession preserve history.
+- **Evaluation is capability-specific:** more stored records do not by themselves demonstrate more intelligence.
+- **Learning is not synonymous with reward maximization:** a scalar reward may serve a bounded decision policy, but it is not the universal representation of progress or knowledge.
 
 ## Architectural decision
 
@@ -21,6 +38,17 @@ The graph is authoritative for durable semantic assertions and relationships. Ot
 - Semantic-memory module: becomes an adapter/cache over canonical concepts and relations; it must not independently own conflicting copies.
 - Knowledge graph: canonical semantic assertion store and query substrate.
 
+## Epistemic categories
+
+Each assertion should declare the kind of knowledge it represents, because different claims require different validation methods:
+
+- **Formal:** definitions, axioms, mathematical/logical statements, and proofs; validate against explicit premises and derivation rules.
+- **Empirical:** measurements, observations, and experimental results; validate through methods, instruments, sampling, replication, and uncertainty.
+- **Interpretive:** explanations, causal accounts, models, and hypotheses; evaluate explanatory scope, predictions, alternatives, and evidence.
+- **Testimonial:** reports from people, historical records, and testimony; evaluate source, context, corroboration, and limits of first-person access.
+
+The category does not determine truth. Keep provenance, context, evidence, confidence, and source reliability separate. High confidence is not proof; repeated statements from one source are not independent corroboration; fluent model output is not independent evidence.
+
 ## Canonical assertion model
 
 A canonical assertion must contain:
@@ -28,7 +56,11 @@ A canonical assertion must contain:
 - Stable assertion identifier.
 - Subject, predicate, and object.
 - Value kind (entity, text, number, boolean, or timestamp) and an unambiguous representation.
-- Provenance: source type, source identifier, and optional episode/reference.
+- Epistemic category (formal, empirical, interpretive, or testimonial).
+- Provenance: source type, source identifier, acquisition method, and optional episode/reference.
+- Context: time, place, conditions, assumptions, scope, and domain where relevant.
+- Evidence references that support, weaken, contradict, or contextualize the assertion.
+- Optional derivation with premise IDs and method.
 - Confidence as a validated finite value in [0, 1].
 - Lifecycle status: proposed, accepted, disputed, retracted.
 - Created and updated timestamps.
@@ -51,6 +83,14 @@ The implementation should expose operations equivalent to:
 All APIs must validate nulls, lengths, enum values, finite numeric values, and capacity/overflow. Returned data ownership must be explicit. Queries must have deterministic ordering or document that ordering is unspecified.
 
 The initial implementation may use bounded in-memory storage, consistent with the existing C project. The API must not expose internal array layout as its long-term contract.
+
+## Knowledge-change events, not a universal reward scalar
+
+Modules should report typed, inspectable events such as `KNOWLEDGE_OBSERVED`, `ASSERTION_PROPOSED`, `EVIDENCE_ATTACHED`, `RELATION_DISCOVERED`, `CONFLICT_IDENTIFIED`, `KNOWLEDGE_GAP_IDENTIFIED`, `HYPOTHESIS_PROPOSED`, `PREDICTION_RECORDED`, `PREDICTION_TESTED`, `ASSERTION_ACCEPTED`, `ASSERTION_REVISED`, `MODEL_VALIDATED`, and `MODEL_WEAKENED`.
+
+Events carry stable record IDs and operation metadata, not a second mutable copy of the claim. Subscribers retrieve canonical state. Delivery failure must not roll back a committed assertion; consumers need a resynchronization/query path. Guard against cyclic republishing.
+
+A scalar reward is not required for knowledge acquisition, representation, reasoning, or scientific investigation. Reinforcement learning remains an optional technique for a specific sequential decision problem when its objective, feedback source, and evaluation protocol are defensible. Reward must not be treated as a universal measure of truth, understanding, or intelligence.
 
 ## Write and propagation rules
 
@@ -106,12 +146,28 @@ Cross-store generation manifests are a later phase. They are only valid after ev
 - Replace direct duplicate writes with assertion references and typed change events.
 - Preserve legacy file import as a one-time migration path; never silently discard unparseable records.
 
-### Phase 4 — Consumers and feedback
+### Phase 4 — Cognitive consumers
 
 - Make cognition query the substrate for reasoning.
 - Link episodic records to assertion provenance.
 - Make working memory cache references/views rather than authoritative copies.
-- Add contradiction and confidence evaluation with explicit policy gates.
+- Add evidence evaluation and contradiction handling with explicit policy gates.
+
+### Phase 5 — Discovery and understanding
+
+- Identify missing relationships and knowledge gaps.
+- Generate competing hypotheses with assumptions and predicted consequences.
+- Record predictions before testing them.
+- Use formal checks, experiments, observations, and independent critique as appropriate to the epistemic category.
+
+### Phase 6 — Knowledge evolution
+
+- Consolidate without erasing source records.
+- Revise claims while preserving history.
+- Evaluate retention, integration, prediction, transfer, and belief revision on held-out tasks.
+- Improve representations and cognitive processes only through reproducible, reviewable experiments.
+
+Do not build an autonomous discovery loop before the canonical representation, provenance, and evidence lifecycle are reliable.
 
 ### Phase 5 — Durable application generations
 
@@ -119,6 +175,12 @@ Cross-store generation manifests are a later phase. They are only valid after ev
 - Add staged-path support to every store.
 - Write and validate a complete generation before atomically switching the active generation pointer.
 - Test interruption at every write/commit boundary and recovery to the last complete generation.
+
+## Evaluation
+
+Measure knowledge capabilities, not raw record counts. Initial benchmark families should include retention across restart; entity and relationship integration; contradiction detection without deletion; evidence/source distinction; formal reasoning against explicit premises; predictions recorded before held-out observations; transfer with scope limits; belief revision with preserved history; and explanations exposing premises and derivations.
+
+Every benchmark needs fixtures, baselines, acceptance criteria, failure cases, and reproducible results. A passing unit test proves only its tested contract.
 
 ## Acceptance criteria
 
@@ -138,9 +200,10 @@ The substrate is not considered integrated until tests prove that:
 - Replacing episodic or working memory with a graph database.
 - Claiming that a unified data model by itself creates general intelligence.
 - Treating every generated or inferred statement as verified knowledge.
+- Requiring a universal reward function or removing reinforcement learning as an optional technique.
 - Introducing a network database or distributed consensus system.
 - Promising cross-store atomicity before staged persistence exists.
 
 ## Current implementation status
 
-The above is a target contract. On the current `main` branch, the stores remain separate. The open cognition snapshot work and canonical state-lifecycle work are not equivalent to this semantic unification and must be reviewed/merged independently. No runtime behavior is changed by this document.
+The `kg_*` triple core is implemented and has focused tests. The typed assertion API, epistemic metadata, shared adapters, knowledge-change event contract, and unified knowledge lifecycle remain planned work until source code and tests implement them. The existing stores remain distinct; see [SYSTEM_MAP.md](SYSTEM_MAP.md) and [PERSISTENCE.md](docs/PERSISTENCE.md).

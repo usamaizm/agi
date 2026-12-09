@@ -19,6 +19,9 @@ The system should become better by accumulating reproducible evidence about what
 9. **Least privilege:** modules receive only the data, ports, filesystem access, and external capabilities they need.
 10. **Honest reporting:** diagnostics distinguish implemented, experimental, unavailable, failed, and unverified behavior.
 11. **Revisability:** the architecture itself is revisable when better evidence or a better theory appears; no current structure is a permanent dependency.
+12. **Knowledge integrity:** canonical semantic claims retain provenance, context, epistemic category, evidence, uncertainty, and revision history. Contradictions are represented, not silently overwritten.
+13. **Shared knowledge access:** cognitive modules query and contribute through the canonical knowledge contract; module-local stores are specialized memories or projections, not competing authorities.
+14. **No universal reward assumption:** reward is an optional mechanism for bounded decision problems, not the system-wide definition of learning, truth, or intelligence.
 
 ## Layering
 
@@ -27,7 +30,7 @@ The intended dependency direction is:
 - **Platform layer:** operating-system adaptation, time, synchronization, filesystem, and process boundaries.
 - **Runtime layer:** lifecycle, scheduling, message transport, resource accounting, and fault isolation.
 - **Contract layer:** versioned module interfaces, capability declarations, dependency resolution, and health reporting.
-- **Core knowledge layer:** tested knowledge representation, persistence, provenance, and bounded reasoning.
+- **Core knowledge layer:** a canonical semantic substrate for typed claims, entities, relations, provenance, evidence, uncertainty, conflicts, and bounded queries. See [Knowledge Substrate Architecture](KNOWLEDGE_SUBSTRATE.md).
 - **Cognitive capabilities:** language, memory, attention, planning, learning, perception, and reasoning. These remain optional until independently validated.
 - **Meta-system:** self-description, evaluation, experiment orchestration, change proposals, and audit records.
 - **Interfaces and adapters:** CLI, user interaction, model adapters, external services, and ecosystem integrations.
@@ -71,7 +74,7 @@ Transitions must be explicit. Initialization failure must release resources alre
 
 ## Core versus experiments
 
-The knowledge-graph core and its tests are the current evidence-backed foundation. The broader module collection is research material. A module graduates only after:
+The knowledge-graph triple core and its tests are the current evidence-backed foundation. The typed assertion/epistemic contract in [KNOWLEDGE_SUBSTRATE.md](KNOWLEDGE_SUBSTRATE.md) is a target architecture, not yet implemented. The broader module collection is research material. A module graduates only after:
 
 1. a stable interface and documented ownership rules;
 2. deterministic unit and contract tests;

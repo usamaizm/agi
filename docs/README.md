@@ -32,7 +32,7 @@ The repository has one public entry point ([README](../README.md)) and focused r
 - [Architecture and engineering principles](../ARCHITECTURE.md) — intended layering and invariants.
 - [Nervous-system design](NERVOUS_SYSTEM.md) — proposed signaling architecture; pair with [Protocols](PROTOCOLS.md) for implemented behavior.
 - [Cognition upgrade](COGNITION_UPGRADE.md) — design proposal, not a claim that all described capabilities exist.
-- [Knowledge substrate](../KNOWLEDGE_SUBSTRATE.md) — knowledge architecture and migration contract.
+- [Knowledge substrate](../KNOWLEDGE_SUBSTRATE.md) — knowledge-first architecture, epistemic contract, schema, and migration plan.
 - [Concepts](CONCEPTS.md) — vocabulary and conceptual relationships.
 
 ## Research and evaluation
