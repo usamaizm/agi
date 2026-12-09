@@ -77,8 +77,9 @@ The planned adapter contract should provide:
 - capability declarations and permission checks;
 - bounded buffers, diagnostics, and deterministic tests.
 
-The terminal REPL is the first concrete adapter. The current reactor mode is a
-runtime execution profile, not a graphical or browser interface. The existing
+The terminal REPL is the current user-facing interface, but it has not yet
+been extracted behind a formal adapter contract. The current reactor mode is
+a runtime execution profile, not a graphical or browser interface. The existing
 autonomous demonstration remains a separate interaction path for compatibility
 and research; it should progressively become a runtime capability rather than
 a second application architecture.
