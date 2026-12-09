@@ -21,7 +21,7 @@ A contributor or user starting from a clean clone must be able to:
 
 ## Mandatory rules
 
-### 0. Portable core and platform independence
+### Portable core and platform independence
 
 - Keep the core's language baseline at C11 and avoid requiring compiler extensions or later-standard features for core functionality.
 - Do not make POSIX, Windows, Zephyr, a filesystem, a network stack, a heap allocator, or a particular processor mandatory for the portable core.
