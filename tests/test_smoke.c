@@ -160,7 +160,7 @@ int main(void) {
         "[AGI] I am learning.",
         "Goodbye!",
     };
-    failures += run_session("feedback-applied-once",
+    failures += run_session("feedback-applied-once", "-i",
                             "feedback: good\\nquit\\n", feedback_expected,
                             sizeof(feedback_expected) /
                                 sizeof(feedback_expected[0]));
@@ -175,7 +175,7 @@ int main(void) {
         "Feedback response: 50%",
         "Goodbye!",
     };
-    failures += run_session("cognition-backed-beliefs-and-drives",
+    failures += run_session("cognition-backed-beliefs-and-drives", "--mode=terminal",
                             "beliefs\\ndrives\\nquit\\n",
                             cognition_view_expected,
                             sizeof(cognition_view_expected) /
@@ -196,7 +196,7 @@ int main(void) {
         "Goodbye!",
     };
     failures += run_session(
-        "teach-know-stats-save",
+        "teach-know-stats-save", "-i",
         "know\\nteach: sky=blue\\nknow\\nstats\\nrelations\\nsave\\nquit\\n",
         teach_expected,
         sizeof(teach_expected) / sizeof(teach_expected[0]));
@@ -207,7 +207,7 @@ int main(void) {
         "Working memory (",
         "Goodbye!",
     };
-    failures += run_session("load-episodic-wm",
+    failures += run_session("load-episodic-wm", "-i",
                             "load\\nepisodic\\nwm\\nquit\\n", load_expected,
                             sizeof(load_expected) /
                                 sizeof(load_expected[0]));
