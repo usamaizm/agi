@@ -161,7 +161,7 @@ int main(void) {
         "Goodbye!",
     };
     failures += run_session("feedback-applied-once", "--mode terminal",
-                            "feedback: good\\nquit\\n", feedback_expected,
+                            "feedback: good\nquit\n", feedback_expected,
                             sizeof(feedback_expected) /
                                 sizeof(feedback_expected[0]));
 
@@ -176,7 +176,7 @@ int main(void) {
         "Goodbye!",
     };
     failures += run_session("cognition-backed-beliefs-and-drives", "--mode=terminal",
-                            "beliefs\\ndrives\\nquit\\n",
+                            "beliefs\ndrives\nquit\n",
                             cognition_view_expected,
                             sizeof(cognition_view_expected) /
                                 sizeof(cognition_view_expected[0]));
@@ -197,7 +197,7 @@ int main(void) {
     };
     failures += run_session(
         "teach-know-stats-save", "--mode terminal",
-        "know\\nteach: sky=blue\\nknow\\nstats\\nrelations\\nsave\\nquit\\n",
+        "know\nteach: sky=blue\nknow\nstats\nrelations\nsave\nquit\n",
         teach_expected,
         sizeof(teach_expected) / sizeof(teach_expected[0]));
 
@@ -208,7 +208,7 @@ int main(void) {
         "Goodbye!",
     };
     failures += run_session("load-episodic-wm", "--mode terminal",
-                            "load\\nepisodic\\nwm\\nquit\\n", load_expected,
+                            "load\nepisodic\nwm\nquit\n", load_expected,
                             sizeof(load_expected) /
                                 sizeof(load_expected[0]));
 
@@ -219,14 +219,14 @@ int main(void) {
     int legacy_a_status = system("./agi -a >/dev/null 2>&1");
     if (!WIFEXITED(legacy_i_status) || WEXITSTATUS(legacy_i_status) != 2 ||
         !WIFEXITED(legacy_a_status) || WEXITSTATUS(legacy_a_status) != 2) {
-        fprintf(stderr, "FAIL [retired-switches]: -i and -a must be rejected with usage error\\n");
+        fprintf(stderr, "FAIL [retired-switches]: -i and -a must be rejected with usage error\n");
         failures++;
     } else {
-        printf("ok [retired-switches]\\n");
+        printf("ok [retired-switches]\n");
     }
 
     if (failures > 0) {
-        fprintf(stderr, "smoke test: %d session(s) failed\\n", failures);
+        fprintf(stderr, "smoke test: %d session(s) failed\n", failures);
         return 1;
     }
     printf("smoke test: all sessions passed\n");
