@@ -63,7 +63,7 @@ The 39 component tests and smoke test provide useful focused evidence, but most 
 
 ### P0 — Reward signals are not a trustworthy learning interface
 
-A source search finds reward emissions tied to mere state presence, initialization, or random chance across multiple registered modules (for example, `id`, `type`, `link`, `name`, `weak`, `enum`, `field`, `logging`, `metrics`, `registry`, and `capabilities`). The reward buffer has no production consumer: `evaluate_actions()` and `context_get_score()` have declarations/definitions but no production call sites. This means reward emissions are not evidence of task success and are not currently a validated learning signal. The open NS-6 decision in `docs/CONCEPTS.md` should be resolved before connecting learning consumers. PR #105 removes stochastic reward generation from `log.c` and `logs.c`, but it is unmerged and addresses only two producers.
+A source search finds reward emissions tied to mere state presence, initialization, or random chance across multiple registered modules (for example, `id`, `type`, `link`, `name`, `weak`, `enum`, `field`, `logging`, `metrics`, `registry`, and `capabilities`). The reward buffer has no production consumer: `evaluate_actions()` and `context_get_score()` have declarations/definitions but no production call sites. This means reward emissions are not evidence of task success and are not currently a validated learning signal. The open NS-6 decision in `docs/CONCEPTS.md` should be resolved before connecting learning consumers. PR #105 removes stochastic reward generation from `log.c`, `logs.c`, and `logging.c`, but it is unmerged and addresses only three producers.
 
 ### P1 — Safety and self-improvement are not end-to-end gates
 
