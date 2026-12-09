@@ -71,15 +71,21 @@ signals. Senders should not block — a blocked sender is a
 deadlocked reflex arc. **Decided by evidence for now; revisit
 trigger: sustained `port_drops_total` growth.**
 
-**NS-6 — Reward transport.**
-The legacy/dummy pass (2026-12-06) changed this question: 81
-files add reward in their run paths for merely existing, and
-the reward buffer has zero readers. Before choosing a
-transport, the project must decide what reward *is for*.
-Position: once defined, migrate to `MSG_NOTIFY` broadcasts
-(observable in the same stats as everything else; migration
-cost is low precisely because nothing reads the buffer).
-**Usama's call** (reward's purpose), then mechanical.
+**NS-6 — Reward transport and purpose.**
+The legacy/dummy pass (2026-12-06) found reward writes in many
+module run paths while the reward buffer had no readers. The
+maintainer has since stated the project's fundamental direction
+as knowledge: the system should improve by acquiring, connecting,
+testing, and revising knowledge. Therefore a universal scalar
+reward is not the system-wide learning or progress signal.
+Position: replace meaningless reward writes with typed,
+inspectable knowledge-change and evaluation events as the
+relevant contracts are implemented. Keep scalar reward optional
+inside a bounded decision algorithm only when its objective and
+feedback are explicit and measurable. Do not mechanically migrate
+the current writes to broadcasts before defining event semantics.
+**Direction decided by maintainer; event design and migration
+sequencing open for agents.**
 
 **NS-7 — Threading.**
 Position: single dispatcher thread. The measured in-process
@@ -272,7 +278,7 @@ rather than inventing values). The line in NERVOUS_SYSTEM.md
 | NS-3 | Time-scaled decay | **Decided by evidence** (implemented) |
 | NS-4 | Priority queue, not synchronous dispatch | Open for agents |
 | NS-5 | Drop-newest + counted; coalesce later for state signals | **Decided by evidence** (revisit on drop data) |
-| NS-6 | Define reward first, then MSG_NOTIFY transport | **Usama's call** |
+| NS-6 | Knowledge-first typed events; reward optional for bounded policies | **Direction decided; implementation open** |
 | NS-7 | Single dispatcher thread | **Decided by evidence** (revisit on measured latency) |
 | NS-8 | One brain; sequence around PR #33 | Direction decided; sequencing open |
 | NS-9/CU-1 | Product×decay, one formula both places | Open for agents; default-strength sub-Q is **Usama's call** |
@@ -289,7 +295,7 @@ rather than inventing values). The line in NERVOUS_SYSTEM.md
 | CU-11 | Bench harness gates capability claims | **Usama's call** (sign-off) |
 | CU-12 | `-a` fold vs adapter | **Usama's call** |
 
-**Usama's-call list (6):** NS-6 reward purpose · NS-9
+**Usama's-call list (5):** NS-9
 inferred-link default strength · CU-6 retraction policy ·
 CU-7 empathy line · CU-11 measurement sign-off · CU-12 `-a`
 mode fate. Everything else above is either settled by evidence
