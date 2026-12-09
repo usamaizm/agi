@@ -124,17 +124,21 @@ Read the detailed [architecture](ARCHITECTURE.md) and [module contract](docs/MOD
     make
     make test
 
-Run the interactive prototype:
-
-    ./agi -i
-
-Run the event-driven application:
+Launch AGI in its default interactive terminal interface:
 
     ./agi
 
-Run the autonomous demonstration mode:
+Select a runtime mode explicitly when needed:
 
-    ./agi -a
+    ./agi --mode terminal
+    ./agi --mode reactor
+    ./agi --mode autonomous
+
+Show available launch options:
+
+    ./agi --help
+
+The legacy `-i` and `-a` switches remain supported as compatibility aliases. The terminal interface is the currently implemented user-facing adapter; desktop and browser interfaces are architectural targets, not shipped interfaces yet.
 
 Clean generated build artifacts without deleting saved application state:
 
@@ -152,7 +156,7 @@ From a Visual Studio Developer Command Prompt:
 
 Then run:
 
-    agi.exe -i
+    agi.exe
 
 ### Try the bounded teaching interaction
 
