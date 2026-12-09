@@ -1,8 +1,8 @@
 /*
  * main.c — entry point, modes, REPL, lifecycle.
  *
- * Modes: default (reactor loop), -i (interactive REPL), -a
- * (separate entry in agi.c, sharing canonical Cognition state).
+ * The default launch is the terminal interface. Explicit runtime modes are
+ * selected with --mode; -i and -a remain compatibility aliases.
  * state_manager.c coordinates startup load, explicit reload/save,
  * and shutdown persistence across the bound application stores.
  */
@@ -451,69 +451,134 @@ static void run_interactive(void) {
     }
 }
 
+typedef enum {
+    LAUNCH_TERMINAL,
+    LAUNCH_REACTOR,
+    LAUNCH_AUTONOMOUS,
+    LAUNCH_HELP
+} LaunchMode;
+
+static void print_usage(FILE* stream, const char* executable) {
+    fprintf(stream,
+            "Usage: %s [--mode terminal|reactor|autonomous]\\n"
+            "       %s [--help]\\n\\n"
+            "Launch modes:\\n"
+            "  terminal     Start the interactive terminal interface (default).\\n"
+            "  reactor      Run the event-driven runtime without an interactive prompt.\\n"
+            "  autonomous   Start the autonomous demonstration interaction.\\n\\n"
+            "Compatibility aliases:\\n"
+            "  -i           Same as --mode terminal.\\n"
+            "  -a           Same as --mode autonomous.\\n",
+            executable, executable);
+}
+
+static int parse_launch_mode(int argc, char* argv[], LaunchMode* mode) {
+    bool selected = false;
+    *mode = LAUNCH_TERMINAL;
+
+    for (int i = 1; i < argc; ++i) {
+        const char* value = NULL;
+        if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
+            *mode = LAUNCH_HELP;
+            return 0;
+        } else if (strcmp(argv[i], "-i") == 0) {
+            value = "terminal";
+        } else if (strcmp(argv[i], "-a") == 0) {
+            value = "autonomous";
+        } else if (strcmp(argv[i], "--mode") == 0) {
+            if (i + 1 >= argc) {
+                fprintf(stderr, "[Main] --mode requires terminal, reactor, or autonomous.\\n");
+                return -1;
+            }
+            value = argv[++i];
+        } else if (strncmp(argv[i], "--mode=", 7) == 0) {
+            value = argv[i] + 7;
+        } else {
+            fprintf(stderr, "[Main] Unknown argument: %s\\n", argv[i]);
+            return -1;
+        }
+
+        LaunchMode requested;
+        if (strcmp(value, "terminal") == 0) {
+            requested = LAUNCH_TERMINAL;
+        } else if (strcmp(value, "reactor") == 0) {
+            requested = LAUNCH_REACTOR;
+        } else if (strcmp(value, "autonomous") == 0) {
+            requested = LAUNCH_AUTONOMOUS;
+        } else {
+            fprintf(stderr, "[Main] Unknown launch mode: %s\\n", value);
+            return -1;
+        }
+
+        if (selected && requested != *mode) {
+            fprintf(stderr, "[Main] Choose exactly one launch mode.\\n");
+            return -1;
+        }
+        *mode = requested;
+        selected = true;
+    }
+    return 0;
+}
+
 int main(int argc, char* argv[]) {
-    printf("=========================================\n");
-    printf("  AGI Kernel v0.3.0\n");
-    printf("  Hurd-inspired Server Architecture\n");
-    printf("=========================================\n\n");
+    LaunchMode mode;
+    if (parse_launch_mode(argc, argv, &mode) != 0) {
+        print_usage(stderr, argv[0]);
+        return 2;
+    }
+    if (mode == LAUNCH_HELP) {
+        print_usage(stdout, argv[0]);
+        return 0;
+    }
+
+    printf("=========================================\\n");
+    printf("  AGI Kernel v0.3.0\\n");
+    printf("  Hurd-inspired Server Architecture\\n");
+    printf("=========================================\\n\\n");
 
     if (init_run() != 0) {
-        printf("[Main] Initialization failed!\n");
+        printf("[Main] Initialization failed!\\n");
         return 1;
     }
 
     if (state_manager_bind(&app_state) != 0) {
-        fprintf(stderr, "[Main] Could not bind canonical application state.\n");
+        fprintf(stderr, "[Main] Could not bind canonical application state.\\n");
         return 1;
     }
     StatePersistenceReport startup_report;
     if (state_manager_load(&app_state, &startup_report) != 0) {
-        fprintf(stderr, "[Main] Persisted store validation failed (0x%02x).\n",
+        fprintf(stderr, "[Main] Persisted store validation failed (0x%02x).\\n",
                 (unsigned int)startup_report.failed_mask);
     }
 
-    printf("[Cognition] perceiving, learning, reasoning, planning\n");
+    printf("[Cognition] perceiving, learning, reasoning, planning\\n");
 
     srand((unsigned)time(NULL));
     signal(SIGINT, sigint_handler);
     signal(SIGTERM, sigint_handler);
 
-    int interactive = (argc > 1 && strcmp(argv[1], "-i") == 0);
-    int agi_mode = (argc > 1 && strcmp(argv[1], "-a") == 0);
-
-    if (agi_mode) {
-        int result = agi_entry_point(argc - 1, argv + 1);
-        StatePersistenceReport shutdown_report;
-        if (state_manager_save(&app_state, &shutdown_report) != 0) {
-            fprintf(stderr, "[Main] Shutdown save incomplete (0x%02x).\n",
-                    (unsigned int)shutdown_report.failed_mask);
-        }
-        return result;
-    } else if (interactive) {
+    int result = 0;
+    if (mode == LAUNCH_AUTONOMOUS) {
+        result = agi_entry_point(argc, argv);
+    } else if (mode == LAUNCH_TERMINAL) {
         run_interactive();
     } else {
-        printf("\n[Kernel] Running (event-driven reactor loop)...\n");
-        printf("[Kernel] Use './agi -i' to chat interactively.\n");
-        printf("[Kernel] Use './agi -a' for AGI mode.\n");
-        printf("[Kernel] Ctrl+C to stop.\n\n");
-
+        printf("\\n[Kernel] Running (event-driven reactor loop)...\\n");
+        printf("[Kernel] Ctrl+C to stop.\\n\\n");
         /* The reactor blocks until a real mailbox event or the next
          * explicitly scheduled timer deadline. No heartbeat sweep. */
         reactor_loop();
     }
 
-    printf("\n[Kernel] Shutting down...\n");
-    /* Save-on-exit + registry-wide cleanup (issue #19). Note: -a
-     * mode returns through agi_entry_point above and does not pass
-     * through here. */
+    printf("\\n[Kernel] Shutting down...\\n");
     StatePersistenceReport shutdown_report;
     if (state_manager_save(&app_state, &shutdown_report) == 0) {
-        printf("[Kernel] Application state saved.\n");
+        printf("[Kernel] Application state saved.\\n");
     } else {
-        fprintf(stderr, "[Kernel] Shutdown save incomplete (0x%02x).\n",
+        fprintf(stderr, "[Kernel] Shutdown save incomplete (0x%02x).\\n",
                 (unsigned int)shutdown_report.failed_mask);
     }
-    printf("[Kernel] Cleaned up %d modules.\n", module_registry_cleanup_all());
-    printf("[Kernel] Done.\n");
-    return 0;
+    printf("[Kernel] Cleaned up %d modules.\\n", module_registry_cleanup_all());
+    printf("[Kernel] Done.\\n");
+    return result;
 }
