@@ -64,7 +64,7 @@ New visitors can follow this path:
 2. **See the system direction:** [Architecture and engineering principles](ARCHITECTURE.md)
 3. **Explore the research questions:** [Research program](docs/RESEARCH_PROGRAM.md)
 4. **Explore the mathematical inspirations:** [Mathematical and structural foundations](docs/MATHEMATICAL_FOUNDATIONS.md)
-5. **Understand the current evidence:** [System evaluation](EVALUATION.md), [Project assessment](docs/PROJECT_ASSESSMENT.md), and the [historical repository assessment](ASSESSMENT.md)
+5. **Understand the current evidence:** [System evaluation](EVALUATION.md), the [latest repository audit](docs/REPOSITORY_AUDIT_2026-12-08.md), [Project assessment](docs/PROJECT_ASSESSMENT.md), and the [historical repository assessment](ASSESSMENT.md)
 6. **See how it actually runs:** [System map](SYSTEM_MAP.md), the [module index](MODULES.md), and the [documentation index](docs/README.md)
 7. **Find a way to help:** [Contributing guide](CONTRIBUTING.md) and the [TODO mirror](TODO.md)
 
