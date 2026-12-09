@@ -7,7 +7,7 @@ interfaces treated as replaceable adapters. A user should not need to know
 which internal loop or subsystem implements a conversation.
 
 The first entry-point change makes the interactive terminal interface the
-default launch and gives non-interactive runtime modes explicit names. It is
+default launch and gives runtime modes explicit names. It is
 an incremental foundation, not a claim that every planned interface exists.
 
 ## Current launch contract
@@ -19,8 +19,6 @@ an incremental foundation, not a claim that every planned interface exists.
 | `agi --mode reactor` | Run the event-driven reactor without a prompt |
 | `agi --mode autonomous` | Run the autonomous demonstration interaction |
 | `agi --help` | Print launch help |
-| `agi -i` | Compatibility alias for terminal mode |
-| `agi -a` | Compatibility alias for autonomous mode |
 
 The Windows executable follows the same contract (for example,
 `agi.exe --mode terminal`). The default mode is terminal so a fresh launch
@@ -99,7 +97,7 @@ These are explicit follow-on milestones, not hidden assumptions.
 
 1. **Single host and predictable launch:** default to terminal interaction,
    parse named modes, and route all modes through one startup/persistence/
-   shutdown lifecycle. Keep `-i` and `-a` aliases during migration.
+   shutdown lifecycle. Retire the experimental `-i` and `-a` switches outright; do not reassign them.
 2. **Adapter contract:** define typed requests, responses, events, lifecycle,
    cancellation, capabilities, and error semantics independent of terminal IO.
 3. **Terminal adapter migration:** move REPL presentation and command parsing
@@ -123,12 +121,13 @@ These are explicit follow-on milestones, not hidden assumptions.
 - Headless operation remains possible for automation and deployment.
 - No adapter may silently elevate capabilities or change objectives.
 - Unsupported interfaces must fail clearly rather than simulate success.
-- Existing command-line aliases remain until a documented compatibility
-  window ends.
+- Retired experimental switches are rejected explicitly; short options are
+  reserved for future stable, documented meanings.
 
 ## Verification expectations
 
 The first migration step is covered by scripted smoke tests for no-argument
-startup, explicit terminal mode, and the legacy `-i` alias. The full project
+startup, explicit terminal mode, and rejection of the retired `-i` and `-a`
+switches. The full project
 test suite and Windows build should be run before merging. Later adapter work
 must add shared conformance tests before an adapter is classified as supported.
