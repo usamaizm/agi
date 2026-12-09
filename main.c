@@ -460,15 +460,15 @@ typedef enum {
 
 static void print_usage(FILE* stream, const char* executable) {
     fprintf(stream,
-            "Usage: %s [--mode terminal|reactor|autonomous]\\n"
-            "       %s [--help]\\n\\n"
-            "Launch modes:\\n"
-            "  terminal     Start the interactive terminal interface (default).\\n"
-            "  reactor      Run the event-driven runtime without an interactive prompt.\\n"
-            "  autonomous   Start the autonomous demonstration interaction.\\n\\n"
-            "Compatibility aliases:\\n"
-            "  -i           Same as --mode terminal.\\n"
-            "  -a           Same as --mode autonomous.\\n",
+            "Usage: %s [--mode terminal|reactor|autonomous]\n"
+            "       %s [--help]\n\n"
+            "Launch modes:\n"
+            "  terminal     Start the interactive terminal interface (default).\n"
+            "  reactor      Run the event-driven runtime without an interactive prompt.\n"
+            "  autonomous   Start the autonomous demonstration interaction.\n\n"
+            "Compatibility aliases:\n"
+            "  -i           Same as --mode terminal.\n"
+            "  -a           Same as --mode autonomous.\n",
             executable, executable);
 }
 
@@ -487,14 +487,14 @@ static int parse_launch_mode(int argc, char* argv[], LaunchMode* mode) {
             value = "autonomous";
         } else if (strcmp(argv[i], "--mode") == 0) {
             if (i + 1 >= argc) {
-                fprintf(stderr, "[Main] --mode requires terminal, reactor, or autonomous.\\n");
+                fprintf(stderr, "[Main] --mode requires terminal, reactor, or autonomous.\n");
                 return -1;
             }
             value = argv[++i];
         } else if (strncmp(argv[i], "--mode=", 7) == 0) {
             value = argv[i] + 7;
         } else {
-            fprintf(stderr, "[Main] Unknown argument: %s\\n", argv[i]);
+            fprintf(stderr, "[Main] Unknown argument: %s\n", argv[i]);
             return -1;
         }
 
@@ -506,12 +506,12 @@ static int parse_launch_mode(int argc, char* argv[], LaunchMode* mode) {
         } else if (strcmp(value, "autonomous") == 0) {
             requested = LAUNCH_AUTONOMOUS;
         } else {
-            fprintf(stderr, "[Main] Unknown launch mode: %s\\n", value);
+            fprintf(stderr, "[Main] Unknown launch mode: %s\n", value);
             return -1;
         }
 
         if (selected && requested != *mode) {
-            fprintf(stderr, "[Main] Choose exactly one launch mode.\\n");
+            fprintf(stderr, "[Main] Choose exactly one launch mode.\n");
             return -1;
         }
         *mode = requested;
@@ -531,27 +531,27 @@ int main(int argc, char* argv[]) {
         return 0;
     }
 
-    printf("=========================================\\n");
-    printf("  AGI Kernel v0.3.0\\n");
-    printf("  Hurd-inspired Server Architecture\\n");
-    printf("=========================================\\n\\n");
+    printf("=========================================\n");
+    printf("  AGI Kernel v0.3.0\n");
+    printf("  Hurd-inspired Server Architecture\n");
+    printf("=========================================\n\n");
 
     if (init_run() != 0) {
-        printf("[Main] Initialization failed!\\n");
+        printf("[Main] Initialization failed!\n");
         return 1;
     }
 
     if (state_manager_bind(&app_state) != 0) {
-        fprintf(stderr, "[Main] Could not bind canonical application state.\\n");
+        fprintf(stderr, "[Main] Could not bind canonical application state.\n");
         return 1;
     }
     StatePersistenceReport startup_report;
     if (state_manager_load(&app_state, &startup_report) != 0) {
-        fprintf(stderr, "[Main] Persisted store validation failed (0x%02x).\\n",
+        fprintf(stderr, "[Main] Persisted store validation failed (0x%02x).\n",
                 (unsigned int)startup_report.failed_mask);
     }
 
-    printf("[Cognition] perceiving, learning, reasoning, planning\\n");
+    printf("[Cognition] perceiving, learning, reasoning, planning\n");
 
     srand((unsigned)time(NULL));
     signal(SIGINT, sigint_handler);
@@ -563,22 +563,22 @@ int main(int argc, char* argv[]) {
     } else if (mode == LAUNCH_TERMINAL) {
         run_interactive();
     } else {
-        printf("\\n[Kernel] Running (event-driven reactor loop)...\\n");
-        printf("[Kernel] Ctrl+C to stop.\\n\\n");
+        printf("\n[Kernel] Running (event-driven reactor loop)...\n");
+        printf("[Kernel] Ctrl+C to stop.\n\n");
         /* The reactor blocks until a real mailbox event or the next
          * explicitly scheduled timer deadline. No heartbeat sweep. */
         reactor_loop();
     }
 
-    printf("\\n[Kernel] Shutting down...\\n");
+    printf("\n[Kernel] Shutting down...\n");
     StatePersistenceReport shutdown_report;
     if (state_manager_save(&app_state, &shutdown_report) == 0) {
-        printf("[Kernel] Application state saved.\\n");
+        printf("[Kernel] Application state saved.\n");
     } else {
-        fprintf(stderr, "[Kernel] Shutdown save incomplete (0x%02x).\\n",
+        fprintf(stderr, "[Kernel] Shutdown save incomplete (0x%02x).\n",
                 (unsigned int)shutdown_report.failed_mask);
     }
-    printf("[Kernel] Cleaned up %d modules.\\n", module_registry_cleanup_all());
-    printf("[Kernel] Done.\\n");
+    printf("[Kernel] Cleaned up %d modules.\n", module_registry_cleanup_all());
+    printf("[Kernel] Done.\n");
     return result;
 }
