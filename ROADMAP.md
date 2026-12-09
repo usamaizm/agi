@@ -2,10 +2,11 @@
 
 This roadmap is provisional. It describes engineering milestones, not a promise that the system will achieve artificial general intelligence. Completion requires implementation, tests, documentation, and reviewable evidence.
 
-> **Currency note (2026-12-06).** GitHub issues are the source of truth
+> **Currency note (2026-12-09).** GitHub issues are the source of truth
 > for work tracking (see TODO.md for the mirror); the sequenced
-> evolution lanes are in docs/PROJECT_ASSESSMENT.md §8. Checkboxes below
-> were re-verified against the tree on 2026-12-06.
+> evolution lanes are in docs/PROJECT_ASSESSMENT.md §8. The unified launch
+> lifecycle milestone below was verified against PR #110; other checkboxes
+> retain their prior audit dates unless explicitly noted.
 
 ## Stage 0 — Reproducible baseline
 
@@ -26,6 +27,7 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 - [x] Release module ports on unregister and reuse freed module/port slots (unregister currently requires a quiescent event loop).
 - [ ] Make shutdown/cleanup idempotent across concurrent callers and verify complete teardown. *(Partial 2026-12-06: save-on-exit + generated cleanup chain run at shutdown; concurrent-caller idempotency unverified.)*
 - [x] Add regression tests for lifecycle, message delivery, timeouts, saturation, and concurrent delivery.
+- [x] Unify launch modes behind one startup/persistence/shutdown lifecycle; retire the experimental `-i` and `-a` switches (PR #110, 2026-12-09).
 - [x] Replace the unrestricted source wildcard with an explicit, CI-validated prototype source manifest (experimental modules are still listed until they are split into separate targets).
 - [ ] Separate interfaces from experimental implementations.
 - [ ] Add focused unit and contract tests before modules enter the supported build.
