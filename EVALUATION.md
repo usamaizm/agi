@@ -4,7 +4,7 @@
 
 This document records an evidence-conscious assessment of the repository. It distinguishes source presence and design intent from demonstrated behavior.
 
-The current repository is a C11 research prototype with a tested knowledge-graph component, runtime/port primitives, and a separate interactive entry path. The current Makefile defines 37 C test binaries plus one scripted smoke test; the Makefile is the canonical test-target inventory. CI defines seven jobs: schema and local-Markdown-link validation, warning-free POSIX build/smoke/full component tests, ASan+UBSan, offline build/test, Windows/MSVC build, focused message-path integration, deterministic evaluation-runner tests, and focused bus/fabric integration. The whole-project assessment (`docs/PROJECT_ASSESSMENT.md`) records the dated project audit; this file is the verified-baseline record. A successful CI run establishes only that those configured checks passed for that revision; it does not validate every source file or every registered module.
+The current repository is a C11 research prototype with a tested knowledge-graph component, runtime/port primitives, and an interactive terminal entry point. The Makefile is the canonical inventory of C test binaries and the scripted smoke test; consult it rather than copying a test count into multiple documents. CI currently defines seven jobs: schema and local-Markdown-link validation, POSIX build/smoke/component tests, ASan+UBSan, offline build/test, Windows/MSVC build, focused message-path integration, deterministic evaluation-runner tests, and focused bus/fabric integration. The whole-project assessment (`docs/PROJECT_ASSESSMENT.md`) records a dated audit; this file records the verified baseline. A successful CI run establishes only that those configured checks passed for that revision; it does not validate every source file or every registered module.
 
 ## Demonstrated baseline
 
@@ -12,7 +12,7 @@ The current repository is a C11 research prototype with a tested knowledge-graph
 - A knowledge-graph test target exists and is run in CI.
 - Knowledge-graph persistence and bounded reasoning are the best-documented tested core.
 - The tested `kg_*` knowledge-graph core is wired as the `knowledge_graph` module (PR #30) and callable from `code_generation` KG ops, but no production path in `main` queries it yet and `kg_save`/`kg_load` remain unwired (draft PR #34); the interactive path still runs on separate, less-tested stores, so the knowledge-graph tests do not cover interactive behavior.
-- Since 2026-12-06 the port fabric carries its first integrated runtime traffic (sensors → working_memory, event-bus bridge, router policy on every send, reactor loop as default) — proven by `tests/test_message_path.c`. The registry currently declares 281 module names. All 281 entries are registered with the failure-returning default message handler; registration does not establish message handling. The generated maturity inventory classifies 18 narrow components as supported, 18 as placeholders, one as an optional integration, and the remaining 244 as experimental by default. See docs/PROTOCOLS.md and MODULE_MATURITY.md for the exact boundaries.
+- The port fabric carries a narrow integrated runtime message path (including sensor-to-working-memory delivery and event-bus/router behavior), covered by `tests/test_message_path.c`. Registration is not equivalent to a real message handler or end-to-end capability. Use the generated `MODULES.md` and `MODULE_MATURITY.md` as the current inventories, and see `docs/PROTOCOLS.md` for the actual producers, consumers, and message contracts.
 - The repository contains a broader set of kernel and cognitive-module experiments.
 
 ## Tested compiler and platform matrix
@@ -29,7 +29,7 @@ Python 3 is required for schema and source-manifest validation. macOS and Clang 
 
 ## Not yet established
 
-The presence of source files or module registration entries does not demonstrate that the corresponding capabilities work. A 2026-12-05 module-by-module review of the 312 root source files found 25 sound, 95 needing work, 29 rewrite candidates, and 162 dead or dummy modules; most registered modules are experiments whose presence does not establish working capability. The following require implementation-level tests and evaluation before they can be claimed:
+The presence of source files or module registration entries does not demonstrate that the corresponding capabilities work. Historical source audits are snapshots tied to their review date and should not be treated as current inventories; consult the generated module inventories and current tests for present evidence. The following require implementation-level tests and evaluation before they can be claimed:
 
 - integrated natural-language understanding;
 - robust causal, probabilistic, or counterfactual reasoning;
@@ -50,7 +50,7 @@ Static source inspection has identified areas that need targeted investigation a
 4. The application source inventory now has one canonical `build_support/sources.txt`; `sources.mk` is generated and checked for freshness. Separating supported build inputs from experimental files remains open.
 5. Coverage gaps between the module registry and the configured test target remain: 37 C test binaries plus the smoke test exercise focused slices, while most application modules lack dedicated behavioral coverage.
 6. Command-loop consistency and checking persistence operation results — save-on-exit and per-store result reporting landed 2026-12-06; cognition persistence and kg wiring remain open (docs/PERSISTENCE.md).
-7. Windows build reproducibility and error handling: incremental MSVC planning is tested on POSIX CI and the actual compiler/linker path runs on Windows CI. The Windows job currently succeeds but emits 187 MSVC warnings on revision `10518b4933b21c7bf19376437657fffb756eec3f`; all 187 are `C4244` time_t-to-long conversions. The earlier 279-warning baseline has been reduced by fixing timestamp storage, size conversions, integer boundaries, and format/signedness issues. The POSIX build is warning-as-error; the remaining Windows timestamp warnings are an explicit cleanup task. Toolchain pinning and Windows behavioral tests also remain open.
+7. Windows build reproducibility and error handling: incremental MSVC planning is tested on POSIX CI and the actual compiler/linker path runs on Windows CI. The Windows job is build-only; it does not run the POSIX behavioral test suite. Toolchain pinning and Windows behavioral tests remain open. Re-check compiler warnings against the current revision before carrying forward any warning counts from older audits.
 
 These are audit findings to validate and address, not a claim that all have been reproduced by runtime tests in this environment.
 
