@@ -467,7 +467,7 @@ static void print_usage(FILE* stream, const char* executable) {
             "Launch modes:\n"
             "  terminal     Start the interactive terminal interface (default).\n"
             "  reactor      Run the event-driven runtime without an interactive prompt.\n"
-            "  autonomous   Start the autonomous demonstration interaction.\n\n"
+            "  autonomous   Start the autonomous demonstration interaction.\n\n",
             executable, executable);
 }
 
