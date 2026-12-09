@@ -92,7 +92,7 @@ The audited workflow used older action majors and emitted a Node.js 20 deprecati
 
 ## Scope limitations
 
-This is a static repository and GitHub CI audit of the stated main revision, not a claim that every C function has been executed or formally verified. The audit branch adds the registry regression test and documentation/CI corrections, but those changes must pass their own CI before being considered validated. Hardware-backed UCIe, cross-process shared-memory deployment, universal safety enforcement, and AGI-level capabilities are not established by this report.
+This is a static repository and GitHub CI audit of the stated main revision, not a claim that every C function has been executed or formally verified. The audit branch adds the registry regression test and documentation/CI corrections. All seven jobs passed on the latest PR head in [run #48238161730](https://github.com/usamaizm/agi/actions/runs/48238161730); these changes remain unmerged and are not yet part of main. Hardware-backed UCIe, cross-process shared-memory deployment, universal safety enforcement, and AGI-level capabilities are not established by this report.
 
 ## Canonical sources
 
