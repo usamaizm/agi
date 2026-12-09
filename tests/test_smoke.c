@@ -1,7 +1,7 @@
 /*
  * Smoke test for the supported interactive path on main.
  *
- * Drives the default launch and explicit named modes with scripted stdin via popen\n * and asserts on fixed-format
+ * Drives the default launch and explicit named modes with scripted stdin via popen and asserts on fixed-format
  * output substrings plus exit codes. Every input line is a recognized
  * command, so no rand()-dependent free-text response is ever asserted.
  *
