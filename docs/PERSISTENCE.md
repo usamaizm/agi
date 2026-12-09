@@ -1,6 +1,6 @@
 # Persistence — current application lifecycle
 
-**Verified against the current source on 2026-12-07.** The application
+**Verified against the current source on 2026-12-08.** The application
 persistence coordinator is `state_manager.c`; the individual stores still
 own their formats and serializers. All default paths are relative to the
 process working directory.
