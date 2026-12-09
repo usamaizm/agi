@@ -36,7 +36,7 @@ make clean
 - ./agi --mode terminal explicitly selects the terminal interface.
 - ./agi --mode reactor runs the event-driven runtime without an interactive prompt.
 - ./agi --mode autonomous starts the autonomous demonstration interaction.
-- Legacy -i and -a switches remain supported as compatibility aliases.
+- The retired experimental -i and -a switches are rejected; use named --mode values instead.
 - --help lists the supported launch modes. Desktop and browser adapters are not implemented yet; see [Entry-point architecture](ENTRYPOINT_ARCHITECTURE.md).
 - make clean removes the POSIX and Windows executables, declared test binaries, the object/dependency directory, and the state files listed in the Makefile. It is not a general-purpose backup or data migration command.
 
