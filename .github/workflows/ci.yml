@@ -5,14 +5,17 @@ on:
     branches: [main, master]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.x"
+          python-version: "3.12"
       - name: Install schema validation dependency
         run: python -m pip install --disable-pip-version-check "jsonschema==4.23.0"
       - name: Validate JSON schemas and representative records
@@ -61,14 +64,14 @@ jobs:
   offline-core:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and test with networking disabled
         run: sudo unshare --net -- bash -euo pipefail -c 'make clean && make && make test && make clean'
 
   sanitizers:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Run tests with AddressSanitizer and UndefinedBehaviorSanitizer
         run: |
           make test CFLAGS="-std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -Werror -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" LDLIBS="-lm -pthread -fsanitize=address,undefined"
@@ -76,7 +79,7 @@ jobs:
   windows-msvc:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build with MSVC
         shell: cmd
         run: build.bat
@@ -95,7 +98,7 @@ jobs:
   focused-message-path:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build focused end-to-end message-path test
         run: |
           cc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -Werror -O1 -g -I. \
@@ -118,8 +121,8 @@ jobs:
   evaluation-runner:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - name: Install pinned schema validator
@@ -130,7 +133,7 @@ jobs:
   focused-bus-fabric:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build focused bus and fabric test
         run: |
           cc -std=c11 -D_POSIX_C_SOURCE=200809L -Wall -Wextra -Wpedantic -Werror -O1 -g -I. \

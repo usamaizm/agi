@@ -4,8 +4,9 @@
  * Registers/initializes all modules, installs the real message
  * handlers (working_memory, event_bus, episodic_memory), subscribes
  * working_memory to the built-in sensors, and seeds the router
- * table. Failures here are reported (AGI_REPORT), not fatal:
- * direct-call paths still work. See docs/PROTOCOLS.md.
+ * table. Incomplete registry registration is fatal; individual module-init
+ * and optional harness-wiring failures are reported so unaffected direct-call
+ * paths can remain available. See docs/PROTOCOLS.md.
  */
 #include "init.h"
 #include "harness.h"
