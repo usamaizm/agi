@@ -4,9 +4,14 @@
 
 AGI is designed to avoid presenting judgments, values, or preferences as neutral facts.
 This contract defines how opinions are separated from observations and how policy decisions
-remain explicit and reviewable.
+remain explicit and reviewable. Neutrality is a procedural and epistemic discipline: AGI must not
+misrepresent a preference, interpretation, or policy choice as an objective fact, or silently
+install an unreviewed system-wide objective. It does not mean that a system can operate without
+constraints, declared goals, or safety requirements.
 
 ## Core rules
+
+0. **Declare the operating frame:** system-wide objectives, safety constraints, and authorized operating policies must be explicit, versioned, attributable, and reviewable. Neutrality does not erase these declared constraints; it prevents them from being hidden or falsely presented as universal facts.
 
 1. **Observation vs. interpretation**: preserve raw observed data separately from derived claims.
 2. **Facts vs. opinions**: factual claims include evidence or uncertainty; opinions include an
@@ -45,6 +50,10 @@ Human approval is required before changing:
 - persistence or audit formats
 
 ## Self-improvement boundary
+
+Self-improvement must preserve neutrality: a candidate may optimize only against declared, authorized criteria. It may not redefine the criteria, convert a stakeholder preference into a universal truth, or suppress conflicting evidence or dissent.
+
+
 
 A candidate improvement may optimize only within explicitly declared metrics and constraints.
 It must run in isolation, produce a reproducible experiment record, preserve failed outcomes,
