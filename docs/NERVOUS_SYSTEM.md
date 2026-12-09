@@ -1,17 +1,14 @@
 # The nervous system: a neuron-firing communication layer for AGI
 
-> **Status (2026-12-06): partially implemented.** This document is the
-> design record, grounded in the pre-rename tree (`microkernel.c`,
-> 280 modules — read `kernel.c`, 286 modules today). Implemented by
-> the 2026-12-06 emergent run: the event-driven reactor loop as default (§6.4
-> step 4's loop flip; the running reactor has no periodic heartbeat), the first real senders and
-> receivers (sensors → working_memory, event-bus bridge), the router
-> consulted on every send (§4.6 migration semantics: delivered +
-> counted), and the message taxonomy (`docs/PROTOCOLS.md` is the
-> ground truth for what flows). Not yet: threshold-gated dispatch
-> replacing the `run_autonomous` sweep, reflex queue, STDP enablement,
-> and 284 modules still on `dummy_handler`. Open questions §9 are
-> worked through in `docs/CONCEPTS.md`.
+> **Status (2026-12-08): design proposal with a narrow implemented substrate.**
+> The historical 2026-12-06 baseline described 286 registrations; the current
+> registry has 273. The reactor is event-driven by default and has no periodic
+> module sweep; dispatch remains serial. Three modules have real message
+> handlers (`working_memory`, `event_bus`, `episodic_memory`), while 270
+> registered modules retain the rejecting default handler. The router is
+> consulted on sends, but denials are counted rather than globally enforced.
+> `docs/PROTOCOLS.md` and `EVALUATION.md` are the current sources of truth;
+> the broader architecture below remains proposed.
 
 
 **Status:** Design proposal for open discussion. Not implemented.
