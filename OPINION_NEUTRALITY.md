@@ -53,8 +53,6 @@ Human approval is required before changing:
 
 Self-improvement must preserve neutrality: a candidate may optimize only against declared, authorized criteria. It may not redefine the criteria, convert a stakeholder preference into a universal truth, or suppress conflicting evidence or dissent.
 
-
-
 A candidate improvement may optimize only within explicitly declared metrics and constraints.
 It must run in isolation, produce a reproducible experiment record, preserve failed outcomes,
 and require human review before trusted-runtime promotion.
