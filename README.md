@@ -18,7 +18,7 @@ Keep this page welcoming, accurate, and easy to navigate.
   <img src="https://img.shields.io/badge/Stage-Research%20Prototype-orange" alt="Research prototype">
 </p>
 
-[Explore the vision](VISION.md) · [Read the architecture](ARCHITECTURE.md) · [Get started](#quick-start) · [Contribute](CONTRIBUTING.md) · [Engineering standards](docs/C_ENGINEERING_STANDARD.md)
+[Explore the vision](VISION.md) · [Read the architecture](ARCHITECTURE.md) · [Entry-point architecture](docs/ENTRYPOINT_ARCHITECTURE.md) · [Get started](#quick-start) · [Contribute](CONTRIBUTING.md) · [Engineering standards](docs/C_ENGINEERING_STANDARD.md)
 
 </div>
 
@@ -181,7 +181,7 @@ The supported core is intended to build, run, and test from a clean clone using 
 | MODULES.md | Generated registered-module name index (freshness-checked on every build) |
 | MODULE_MATURITY.md | Generated supported/experimental/optional/placeholder classification for all registered modules |
 | TODO.md | At-a-glance mirror of the open GitHub issues (issues are the source of truth) |
-| ARCHITECTURE.md | System boundaries, layering, and engineering invariants |
+| ARCHITECTURE.md | System boundaries, layering, and engineering invariants |\n| docs/ENTRYPOINT_ARCHITECTURE.md | Unified application host and interface-adapter design |
 | ROADMAP.md | Staged engineering milestones and open work |
 | EVALUATION.md | Verified behavior, limitations, and evidence standards |
 | SELF_IMPROVEMENT.md | Proposed controlled improvement lifecycle |
