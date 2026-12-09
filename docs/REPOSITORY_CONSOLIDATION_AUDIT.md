@@ -120,11 +120,11 @@ Examples verified against current files and issue records:
 
 - `EVALUATION.md` says there are 37 C test binaries; the current Makefile defines 43, plus the scripted smoke test.
 - `docs/PERSISTENCE.md` still lists the retired `./agi -i` and `./agi -a` invocations.
-- `docs/COGNITION_UPGRADE.md` still describes interactive `-i` and separate `-a` paths in its current-code section, despite the unified launch work.
+- `docs/COGNITION_UPGRADE.md` still describes interactive `-i` and separate `-a` paths in its current-code section, despite the unified launch work. Its issue references and some implementation details also need a current-source pass.
 - `TODO.md` reports older message-handler counts and says cognition persistence is absent; newer issue #55 records three real handlers, and issue #19 records that the state coordinator saves nine stores including cognition and the knowledge graph.
-- `TODO.md` also retains references to old draft PRs and older work estimates.
+- `TODO.md` also retains references to old draft PRs and older work estimates. Issue #10's body still describes missing initializers even though the registry generator now covers those mappings; its remaining API-migration scope should be made explicit.
 - `docs/NERVOUS_SYSTEM.md` explicitly grounds itself in a pre-rename, 280-module snapshot. Its design material may remain useful, but the historical implementation map must not be mistaken for current behavior.
-- Open issues #15, #16, #17, and #20 contain descriptions of work that appears to have been delivered in the system map, generated registry chains, generated module index, and registry checks. Their closure or scope should be reviewed against current tests before changing issue state.
+- Open issues #15, #16, and #17 still describe the absence of a system map, generated registry chains, and generated module index, although those artifacts and generators now exist. Issue #20 is different: it records that the registry-capacity handling was improved but says the regression assertion from PR #106 still needs to reach main. Refresh these issue descriptions individually; do not close #20 until its test is verified on main.
 - Issue #79 records that main branch protection is not configured. The available maintenance connection cannot change that repository-admin setting.
 
 **Recommendation:** do a documentation-truth pass before moving files. Fix the current references, update the canonical map, and preserve dated findings as historical records.
