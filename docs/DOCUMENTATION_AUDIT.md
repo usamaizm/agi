@@ -1,13 +1,14 @@
-# Documentation audit — 2026-12-07
+# Documentation audit history
 
-## Changes in this branch
+## Historical audit — 2026-12-07
 
 - Added this directory's navigation index so contributors can find the canonical
   page for runtime behavior, persistence, build/test instructions, research, and
   design proposals.
 - Added a build and testing guide checked against the current Makefile and
-  GitHub Actions workflow. It lists all 18 dedicated test binaries plus the
-  scripted smoke test and describes the Windows job's build-only scope.
+  GitHub Actions workflow. At that time it listed 18 dedicated test binaries plus the
+  scripted smoke test and described the Windows job's build-only scope.
+  The current guide now treats the Makefile as the canonical test inventory.
 - Replaced the system map's stale execution narrative with a shorter
   source-of-truth map. Detailed message and persistence tables now have one
   canonical home rather than being copied into several overview documents.
@@ -55,3 +56,28 @@ A full link check, Markdown lint, and build/test run must be executed in a
 checkout of this branch before merge. The GitHub file-editing connection used
 for this pass does not provide a local checkout in which to run those tools.
 Do not mark those checks as passed until they are run.
+
+
+## Documentation refresh — 2026-12-09
+
+This pass follows the unified launch lifecycle merged in PR #110 and aligns
+public-facing documentation with the implementation on `main`.
+
+- Refreshed the README navigation and added an explicit interface-status
+  summary: terminal is implemented; desktop and browser interfaces remain
+  planned.
+- Clarified that all current launch modes share one application lifecycle,
+  while reactor is a runtime mode and autonomous is a demonstration path.
+- Updated the evaluation baseline to avoid stale module/test inventory counts
+  and revision-specific compiler warning totals. Generated inventories and
+  the Makefile remain the sources of truth for those facts.
+- Kept the current launch contract and retired-switch behavior in
+  `docs/ENTRYPOINT_ARCHITECTURE.md`, `SYSTEM_MAP.md`, and
+  `docs/BUILD_AND_TESTING.md`; the README links to those canonical references.
+- Updated the roadmap with the completed unified-launch milestone.
+
+This is a focused documentation consistency pass, not a claim that every
+research note, historical assessment, source comment, or module description
+has been re-audited. Historical audit findings remain dated snapshots.
+Repository-local Markdown links and the full build/test suite must be checked
+in CI before merge; no local checkout was available during this pass.

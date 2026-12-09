@@ -18,7 +18,7 @@ Keep this page welcoming, accurate, and easy to navigate.
   <img src="https://img.shields.io/badge/Stage-Research%20Prototype-orange" alt="Research prototype">
 </p>
 
-[Explore the vision](VISION.md) · [Read the architecture](ARCHITECTURE.md) · [Entry-point architecture](docs/ENTRYPOINT_ARCHITECTURE.md) · [Get started](#quick-start) · [Contribute](CONTRIBUTING.md) · [Engineering standards](docs/C_ENGINEERING_STANDARD.md)
+[Explore the vision](VISION.md) · [Read the architecture](ARCHITECTURE.md) · [Entry-point architecture](docs/ENTRYPOINT_ARCHITECTURE.md) · [Documentation index](docs/README.md) · [Build and testing](docs/BUILD_AND_TESTING.md) · [Get started](#quick-start) · [Contribute](CONTRIBUTING.md)
 
 </div>
 
@@ -109,6 +109,26 @@ The intended dependency direction is from small, dependable foundations toward o
 The trusted core should stay small. Experimental ideas should be independently testable and replaceable before they become dependencies.
 
 Read the detailed [architecture](ARCHITECTURE.md) and [module contract](docs/MODULE_CONTRACT.md).
+
+## One application, multiple interfaces
+
+The long-term product direction is one cross-platform `agi` application and
+one canonical runtime, presented through replaceable interfaces. The current
+implementation is the first step toward that design—not the finished
+multi-interface product.
+
+| Interface | Status |
+|---|---|
+| Command line / interactive terminal | Implemented; the terminal is the current default interface |
+| Native desktop application | Planned; no desktop shell is shipped yet |
+| Browser interface | Planned; no working local web server or browser UI is shipped yet |
+
+All current launch modes share one application startup, persistence, and
+shutdown lifecycle. The event-driven reactor is a runtime mode, not a separate
+user interface. The autonomous mode is a demonstration interaction, not a
+general autonomous-agent capability. See
+[Unified application entry point](docs/ENTRYPOINT_ARCHITECTURE.md) for the
+current command contract, target architecture, and migration sequence.
 
 ## Quick start
 
