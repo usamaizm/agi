@@ -1,7 +1,7 @@
 /*
  * Smoke test for the supported interactive path on main.
  *
- * Drives ./agi -i with scripted stdin via popen and asserts on fixed-format
+ * Drives the default launch and compatibility aliases with scripted stdin via popen\n * and asserts on fixed-format
  * output substrings plus exit codes. Every input line is a recognized
  * command, so no rand()-dependent free-text response is ever asserted.
  *
@@ -47,11 +47,11 @@ static void clean_state_files(void) {
 /* Run one scripted interactive session. `script` is passed to printf as
  * its format string, so use \n escapes and avoid % characters. Returns 0
  * on success, 1 on any failed expectation. */
-static int run_session(const char *name, const char *script,
+static int run_session(const char *name, const char *launch_args, const char *script,
                        const char *const *expected, size_t expected_count) {
     char command[1024];
     int written = snprintf(command, sizeof(command),
-                           "printf '%s' | ./agi -i", script);
+                           "printf '%s' | ./agi %s", script, launch_args);
     if (written < 0 || (size_t)written >= sizeof(command)) {
         fprintf(stderr, "FAIL [%s]: command too long\n", name);
         return 1;
@@ -152,7 +152,7 @@ int main(void) {
         "[Interactive Mode]",
         "[Kernel] Done.",
     };
-    failures += run_session("startup-eof", "", startup_expected,
+    failures += run_session("default-terminal-startup", "", "", startup_expected,
                             sizeof(startup_expected) /
                                 sizeof(startup_expected[0]));
 
