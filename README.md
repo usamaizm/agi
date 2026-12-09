@@ -1,6 +1,6 @@
 <!--
-AGI — an open research scaffold for exploring modular, evidence-driven paths toward
-artificial general intelligence. Keep this page welcoming, accurate, and easy to navigate.
+AGI — a self-contained, neutral, self-improving, modular Artificial General Intelligence project.
+Keep this page welcoming, accurate, and easy to navigate.
 -->
 
 <div align="center">
