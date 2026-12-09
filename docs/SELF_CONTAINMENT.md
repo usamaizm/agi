@@ -30,7 +30,6 @@ A contributor or user starting from a clean clone must be able to:
 - Keep persistent formats and schemas independent of C structure layout, pointer width, alignment, and host endianness.
 
 
-
 ### 1. Core must not depend on external services
 
 - Core runtime behavior, the default build, and required tests must not require network access, API keys, hosted databases, model endpoints, telemetry services, or external agent platforms.
