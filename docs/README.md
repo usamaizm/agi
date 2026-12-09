@@ -14,7 +14,7 @@ The repository has one public entry point ([README](../README.md)) and focused r
 | Current message, timer, scheduler, and router behavior | [Protocols](PROTOCOLS.md) |
 | State ownership and persistence | [Persistence](PERSISTENCE.md) |
 | Evidence for current capability claims | [Evaluation](../EVALUATION.md) |
-| Repository-wide audit findings and sequenced remediation | [2026-12-08 audit baseline](REPOSITORY_AUDIT_2026-12-08.md) |\n| Repository-wide audit findings and sequenced remediation | [2026-12-08 audit baseline](REPOSITORY_AUDIT_2026-12-08.md) |
+| Repository-wide audit findings and sequenced remediation | [2026-12-08 audit baseline](REPOSITORY_AUDIT_2026-12-08.md) |
 | Dated project-wide assessment and audit history | [Project assessment](PROJECT_ASSESSMENT.md) |
 | Registered module inventory | [Module index](../MODULES.md) |
 | Module maturity classification | [Module maturity inventory](../MODULE_MATURITY.md) |
