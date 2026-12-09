@@ -461,7 +461,9 @@ typedef enum {
 static void print_usage(FILE* stream, const char* executable) {
     fprintf(stream,
             "Usage: %s [--mode terminal|reactor|autonomous]\n"
-            "       %s [--help]\n\n"
+            "       %s [-h|--help]\n\n"
+            "Options:\n"
+            "  -h, --help   Show this help.\n\n"
             "Launch modes:\n"
             "  terminal     Start the interactive terminal interface (default).\n"
             "  reactor      Run the event-driven runtime without an interactive prompt.\n"
