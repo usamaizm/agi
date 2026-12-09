@@ -9,10 +9,10 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.x"
+          python-version: "3.12"
       - name: Install schema validation dependency
         run: python -m pip install --disable-pip-version-check "jsonschema==4.23.0"
       - name: Validate JSON schemas and representative records
