@@ -32,7 +32,7 @@ and persistence state once, then selects a runtime mode:
 | ./agi --mode terminal | Explicit terminal interface |
 | ./agi --mode reactor | Event-driven runtime without an interactive prompt |
 | ./agi --mode autonomous | Autonomous demonstration interaction |
-| ./agi -i / ./agi -a | Compatibility aliases for terminal / autonomous |
+| ./agi --help / ./agi -h | Display launch help |
 
 All currently supported modes pass through the same application startup and
 shutdown lifecycle. The terminal interaction loop lives in main.c; the
