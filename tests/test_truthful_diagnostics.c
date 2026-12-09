@@ -5,6 +5,7 @@
 #include "ipc.h"
 #include "log.h"
 #include "logs.h"
+#include "logging.h"
 #include "context.h"
 
 #include <assert.h>
@@ -72,6 +73,12 @@ int main(void) {
     logs_init(&log_buffer);
     logs_add(&log_buffer, LOGS_LEVEL_INFO, "diagnostic event");
     logs_run(&log_buffer);
+    assert(context_get()->action_count == 0);
+
+    LoggingState runtime_log = {0};
+    logging_init(&runtime_log);
+    runtime_log.written_count = 1;
+    logging_run_module(&runtime_log);
     assert(context_get()->action_count == 0);
 
     puts("truthful diagnostics tests passed");
