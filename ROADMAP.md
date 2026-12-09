@@ -2,7 +2,7 @@
 
 This roadmap is provisional. It describes engineering milestones, not a promise that the system will achieve artificial general intelligence. Completion requires implementation, tests, documentation, and reviewable evidence.
 
-> **Currency note (2026-12-06).** GitHub issues are the source of truth
+> **Currency note (2026-12-08).** GitHub issues are the source of truth
 > for work tracking (see TODO.md for the mirror); the sequenced
 > evolution lanes are in docs/PROJECT_ASSESSMENT.md §8. Checkboxes below
 > were re-verified against the tree on 2026-12-06.
@@ -55,7 +55,7 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 - [x] Define and test a provider-neutral callback interface for external language-model adapters (no concrete provider is configured yet).
 - [x] Connect exact-match taught response rules to the interactive language path and verify persistence across restart.
 - [x] Connect cognition-cycle observations to the bounded persistent memory store.
-- [x] First real message path + event-driven reactor loop (2026-12-06, issues #12/#13 — narrow: 2 real handlers, 284 modules still lack real message handlers; the default handler rejects unhandled messages).
+- [x] First real message path + event-driven reactor loop (2026-12-06, issues #12/#13 — narrow: 3 real handlers (`working_memory`, `event_bus`, `episodic_memory`), 270 registered modules still use the rejecting default handler).
 - [ ] Integrate language, memory, attention, planning, learning, and reasoning behind fully tested interfaces.
 - [ ] Keep each capability optional and independently replaceable.
 - [ ] Measure capability-specific performance and limitations.
