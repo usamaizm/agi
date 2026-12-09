@@ -13,7 +13,7 @@ The repository has one public entry point ([README](../README.md)) and focused r
 | Current execution paths and source ownership | [System map](../SYSTEM_MAP.md) |
 | Current message, timer, scheduler, and router behavior | [Protocols](PROTOCOLS.md) |
 | State ownership and persistence | [Persistence](PERSISTENCE.md) |
-| Evidence for current capability claims | [Evaluation](../EVALUATION.md) |
+| Evidence for current capability claims | [Evaluation](../EVALUATION.md) |\n| Repository-wide audit findings and sequenced remediation | [2026-12-08 audit baseline](REPOSITORY_AUDIT_2026-12-08.md) |
 | Dated project-wide assessment and audit history | [Project assessment](PROJECT_ASSESSMENT.md) |
 | Registered module inventory | [Module index](../MODULES.md) |
 | Module maturity classification | [Module maturity inventory](../MODULE_MATURITY.md) |
@@ -39,7 +39,7 @@ The repository has one public entry point ([README](../README.md)) and focused r
 
 - [Research program](RESEARCH_PROGRAM.md)
 - [Mathematical foundations](MATHEMATICAL_FOUNDATIONS.md)
-- [Evaluation plan](EVALUATION_PLAN.md) — deterministic fixture specification, not an executable benchmark runner.
+- [Evaluation plan](EVALUATION_PLAN.md) — deterministic fixture specification. The executable deterministic runner and its tests live under `benchmarks/`.
 - [Physics evaluation](PHY_EVALUATION.md)
 - [Project assessment](PROJECT_ASSESSMENT.md)
 
