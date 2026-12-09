@@ -11,9 +11,11 @@
 
 ## Goal
 
-Build an auditable process through which the system can identify limitations, propose changes, test hypotheses, and recommend improvements. The process must not silently rewrite or promote its trusted runtime.
+Self-improvement is one of AGI's defining design goals. Build an auditable process through which the system can use its knowledge and evaluation results to identify limitations, expose knowledge gaps, propose hypotheses and changes, test them, and incorporate validated improvements. The process must not silently rewrite or promote its trusted runtime.
 
-"Self-improvement" in this repository means measurable improvement to software or capability performance under reproducible evaluation. It does not imply consciousness, intrinsic desires, unrestricted autonomy, or guaranteed general intelligence.
+The intended learning foundation is knowledge-first: preserve observations and claims with provenance, connect evidence and explanations, test predictions, and revise conclusions when warranted. A universal scalar reward is not the definition of learning or progress; reward may remain useful inside a bounded decision algorithm with explicit objectives and measurable feedback.
+
+"Self-improvement" in this repository means measurable improvement to software, knowledge quality, or capability performance under reproducible evaluation. It does not imply consciousness, intrinsic desires, unrestricted autonomy, self-granted authority, or guaranteed general intelligence.
 
 ## Improvement loop
 
