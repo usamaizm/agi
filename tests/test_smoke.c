@@ -1,7 +1,7 @@
 /*
  * Smoke test for the supported interactive path on main.
  *
- * Drives ./agi -i with scripted stdin via popen and asserts on fixed-format
+ * Drives the default launch and explicit named modes with scripted stdin via popen and asserts on fixed-format
  * output substrings plus exit codes. Every input line is a recognized
  * command, so no rand()-dependent free-text response is ever asserted.
  *
@@ -47,11 +47,11 @@ static void clean_state_files(void) {
 /* Run one scripted interactive session. `script` is passed to printf as
  * its format string, so use \n escapes and avoid % characters. Returns 0
  * on success, 1 on any failed expectation. */
-static int run_session(const char *name, const char *script,
+static int run_session(const char *name, const char *launch_args, const char *script,
                        const char *const *expected, size_t expected_count) {
     char command[1024];
     int written = snprintf(command, sizeof(command),
-                           "printf '%s' | ./agi -i", script);
+                           "printf '%s' | ./agi %s", script, launch_args);
     if (written < 0 || (size_t)written >= sizeof(command)) {
         fprintf(stderr, "FAIL [%s]: command too long\n", name);
         return 1;
@@ -152,7 +152,7 @@ int main(void) {
         "[Interactive Mode]",
         "[Kernel] Done.",
     };
-    failures += run_session("startup-eof", "", startup_expected,
+    failures += run_session("default-terminal-startup", "", "", startup_expected,
                             sizeof(startup_expected) /
                                 sizeof(startup_expected[0]));
 
@@ -160,8 +160,8 @@ int main(void) {
         "[AGI] I am learning.",
         "Goodbye!",
     };
-    failures += run_session("feedback-applied-once",
-                            "feedback: good\\nquit\\n", feedback_expected,
+    failures += run_session("feedback-applied-once", "--mode terminal",
+                            "feedback: good\nquit\n", feedback_expected,
                             sizeof(feedback_expected) /
                                 sizeof(feedback_expected[0]));
 
@@ -175,8 +175,8 @@ int main(void) {
         "Feedback response: 50%",
         "Goodbye!",
     };
-    failures += run_session("cognition-backed-beliefs-and-drives",
-                            "beliefs\\ndrives\\nquit\\n",
+    failures += run_session("cognition-backed-beliefs-and-drives", "--mode=terminal",
+                            "beliefs\ndrives\nquit\n",
                             cognition_view_expected,
                             sizeof(cognition_view_expected) /
                                 sizeof(cognition_view_expected[0]));
@@ -196,8 +196,8 @@ int main(void) {
         "Goodbye!",
     };
     failures += run_session(
-        "teach-know-stats-save",
-        "know\\nteach: sky=blue\\nknow\\nstats\\nrelations\\nsave\\nquit\\n",
+        "teach-know-stats-save", "--mode terminal",
+        "know\nteach: sky=blue\nknow\nstats\nrelations\nsave\nquit\n",
         teach_expected,
         sizeof(teach_expected) / sizeof(teach_expected[0]));
 
@@ -207,12 +207,23 @@ int main(void) {
         "Working memory (",
         "Goodbye!",
     };
-    failures += run_session("load-episodic-wm",
-                            "load\\nepisodic\\nwm\\nquit\\n", load_expected,
+    failures += run_session("load-episodic-wm", "--mode terminal",
+                            "load\nepisodic\nwm\nquit\n", load_expected,
                             sizeof(load_expected) /
                                 sizeof(load_expected[0]));
 
     clean_state_files();
+
+    /* Retired experimental switches must be rejected, never reinterpreted. */
+    int legacy_i_status = system("./agi -i >/dev/null 2>&1");
+    int legacy_a_status = system("./agi -a >/dev/null 2>&1");
+    if (!WIFEXITED(legacy_i_status) || WEXITSTATUS(legacy_i_status) != 2 ||
+        !WIFEXITED(legacy_a_status) || WEXITSTATUS(legacy_a_status) != 2) {
+        fprintf(stderr, "FAIL [retired-switches]: -i and -a must be rejected with usage error\n");
+        failures++;
+    } else {
+        printf("ok [retired-switches]\n");
+    }
 
     if (failures > 0) {
         fprintf(stderr, "smoke test: %d session(s) failed\n", failures);

@@ -31,7 +31,7 @@ jobs:
       - name: Exercise interactive learning, reasoning, statistics, and persistence
         run: |
           set -o pipefail
-          first="$(printf 'teach: sky = blue\nwater causes fire\nrelations\nstats\nrun_tests\nmicrostats\nmodel\nsave\nquit\n' | ./agi -i)"
+          first="$(printf 'teach: sky = blue\nwater causes fire\nrelations\nstats\nrun_tests\nmicrostats\nmodel\nsave\nquit\n' | ./agi --mode terminal)"
           printf '%s\n' "$first"
           grep -F 'I will remember the complete rule: sky = blue' <<< "$first"
           grep -F 'water --causal--> fire' <<< "$first"
@@ -45,13 +45,13 @@ jobs:
           test -s semantic_web.dat
           test -s ltm.dat
           test -s knowledge_graph.dat
-          second="$(printf 'memory\nsky\nquit\n' | ./agi -i)"
+          second="$(printf 'memory\nsky\nquit\n' | ./agi --mode terminal)"
           printf '%s\n' "$second"
           grep -F 'water causes fire' <<< "$second"
           grep -F '[AGI] blue' <<< "$second"
       - name: Verify safety display does not claim enforcement
         run: |
-          output="$(printf 'safety\nquit\n' | ./agi -a)"
+          output="$(printf 'safety\nquit\n' | ./agi --mode autonomous)"
           printf '%s\n' "$output"
           grep -F 'Enforcement:   NOT CONNECTED' <<< "$output"
           grep -F 'configuration only' <<< "$output"
