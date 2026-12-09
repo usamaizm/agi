@@ -23,18 +23,25 @@ in the same change.
 ## Executable entry points
 
 The main executable is built from the source list included by the Makefile.
-The user-facing invocations documented by the README are:
+The launch dispatcher in main.c initializes the shared application runtime
+and persistence state once, then selects a runtime mode:
 
 | Invocation | Entry behavior |
 |---|---|
-| ./agi -i | Interactive REPL |
-| ./agi | Event-driven reactor mode |
-| ./agi -a | Separate AGI-mode interaction path |
+| ./agi | Interactive terminal interface (default) |
+| ./agi --mode terminal | Explicit terminal interface |
+| ./agi --mode reactor | Event-driven runtime without an interactive prompt |
+| ./agi --mode autonomous | Autonomous demonstration interaction |
+| ./agi -i / ./agi -a | Compatibility aliases for terminal / autonomous |
 
-Do not assume these modes share one cognition instance or identical save/load
-behavior. The exact ownership and persistence boundaries are described in
-[Persistence](docs/PERSISTENCE.md); the mode-specific code is in main.c and
-agi.c. The event-driven message path is described in [Protocols](docs/PROTOCOLS.md).
+All currently supported modes pass through the same application startup and
+shutdown lifecycle. The terminal interaction loop lives in main.c; the
+autonomous demonstration loop lives in agi.c; the reactor is implemented in
+reactor.c. Desktop and browser interfaces are future adapters, not current
+capabilities. See [Entry-point architecture](docs/ENTRYPOINT_ARCHITECTURE.md)
+for the intended adapter boundary and staged rollout. Persistence ownership
+is documented in [Persistence](docs/PERSISTENCE.md); the event-driven message
+path is described in [Protocols](docs/PROTOCOLS.md).
 
 ## Runtime and communication
 
