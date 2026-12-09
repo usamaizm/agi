@@ -1,7 +1,7 @@
 /*
  * Smoke test for the supported interactive path on main.
  *
- * Drives the default launch and compatibility aliases with scripted stdin via popen\n * and asserts on fixed-format
+ * Drives the default launch and explicit named modes with scripted stdin via popen\n * and asserts on fixed-format
  * output substrings plus exit codes. Every input line is a recognized
  * command, so no rand()-dependent free-text response is ever asserted.
  *
@@ -160,7 +160,7 @@ int main(void) {
         "[AGI] I am learning.",
         "Goodbye!",
     };
-    failures += run_session("feedback-applied-once", "-i",
+    failures += run_session("feedback-applied-once", "--mode terminal",
                             "feedback: good\\nquit\\n", feedback_expected,
                             sizeof(feedback_expected) /
                                 sizeof(feedback_expected[0]));
@@ -196,7 +196,7 @@ int main(void) {
         "Goodbye!",
     };
     failures += run_session(
-        "teach-know-stats-save", "-i",
+        "teach-know-stats-save", "--mode terminal",
         "know\\nteach: sky=blue\\nknow\\nstats\\nrelations\\nsave\\nquit\\n",
         teach_expected,
         sizeof(teach_expected) / sizeof(teach_expected[0]));
@@ -207,15 +207,26 @@ int main(void) {
         "Working memory (",
         "Goodbye!",
     };
-    failures += run_session("load-episodic-wm", "-i",
+    failures += run_session("load-episodic-wm", "--mode terminal",
                             "load\\nepisodic\\nwm\\nquit\\n", load_expected,
                             sizeof(load_expected) /
                                 sizeof(load_expected[0]));
 
     clean_state_files();
 
+    /* Retired experimental switches must be rejected, never reinterpreted. */
+    int legacy_i_status = system("./agi -i >/dev/null 2>&1");
+    int legacy_a_status = system("./agi -a >/dev/null 2>&1");
+    if (!WIFEXITED(legacy_i_status) || WEXITSTATUS(legacy_i_status) != 2 ||
+        !WIFEXITED(legacy_a_status) || WEXITSTATUS(legacy_a_status) != 2) {
+        fprintf(stderr, "FAIL [retired-switches]: -i and -a must be rejected with usage error\\n");
+        failures++;
+    } else {
+        printf("ok [retired-switches]\\n");
+    }
+
     if (failures > 0) {
-        fprintf(stderr, "smoke test: %d session(s) failed\n", failures);
+        fprintf(stderr, "smoke test: %d session(s) failed\\n", failures);
         return 1;
     }
     printf("smoke test: all sessions passed\n");
