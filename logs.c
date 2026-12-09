@@ -1,9 +1,7 @@
 #include "logs.h"
-#include "context.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
-#include <stdlib.h>
 
 static LogsState logs_state = {0};
 
@@ -14,12 +12,8 @@ void logs_init(void* state) {
 }
 
 void logs_run(void* state) {
-    LogsState* ls = (LogsState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ls || !ctx) return;
-    if (ls->count > 0 && rand() % 100 < 5) {
-        emit_action(ctx, ACTION_REWARD, 0.01f, 0);
-    }
+    /* Recording log entries is not evidence of task success or reward. */
+    (void)state;
 }
 
 void logs_cleanup(void* state) {

@@ -114,8 +114,8 @@ tests/test_scheduler: tests/test_scheduler.c scheduler.c scheduler.h module.c co
 tests/test_unavailable_integrations: tests/test_unavailable_integrations.c network.c http.c https.c internet.c socket.c tcp.c networks.c i2p.c p2p.c server.c ip.c ipv4.c ipv6.c vision.c hearing.c speech.c motor.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_unavailable_integrations.c network.c http.c https.c internet.c socket.c tcp.c networks.c i2p.c p2p.c server.c ip.c ipv4.c ipv6.c vision.c hearing.c speech.c motor.c -o $@ $(LDLIBS)
 
-tests/test_truthful_diagnostics: tests/test_truthful_diagnostics.c vitals.c telemetry.c audit.c ports.c ipc.c module.c context.c vitals.h telemetry.h audit.h ports.h ipc.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_truthful_diagnostics.c vitals.c telemetry.c audit.c ports.c ipc.c module.c context.c -o $@ $(LDLIBS)
+tests/test_truthful_diagnostics: tests/test_truthful_diagnostics.c vitals.c telemetry.c audit.c ports.c ipc.c log.c logs.c logging.c module.c context.c vitals.h telemetry.h audit.h ports.h ipc.h log.h logs.h logging.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_truthful_diagnostics.c vitals.c telemetry.c audit.c ports.c ipc.c log.c logs.c logging.c module.c context.c -o $@ $(LDLIBS)
 
 tests/test_diagnostics: tests/test_diagnostics.c diagnostics.c diagnostics.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_diagnostics.c diagnostics.c -o $@ $(LDLIBS)
