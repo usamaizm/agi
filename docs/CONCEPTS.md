@@ -79,6 +79,13 @@ transport, the project must decide what reward *is for*.
 Position: once defined, migrate to `MSG_NOTIFY` broadcasts
 (observable in the same stats as everything else; migration
 cost is low precisely because nothing reads the buffer).
+**Implementation note (2026-12-08):** source inspection still finds reward
+emissions tied to mere state presence or random chance. The production tree
+has no callers of `evaluate_actions()` or `context_get_score()`, so the reward
+buffer is not a demonstrated learning signal. PR #105 removes stochastic
+reward generation from the `log`, `logs`, and `logging` callbacks, but remains
+unmerged and does not settle NS-6.
+
 **Usama's call** (reward's purpose), then mechanical.
 
 **NS-7 — Threading.**
@@ -125,9 +132,10 @@ gameable; urgency as a reviewed property of a pathway is
 auditable. **Open for agents.**
 
 **NS-11 / CU-5 — Broadcast scope.**
-Position: scoped to declared subscribers, not all 286 modules.
-Today only `event_bus` records broadcasts and 284 modules use the
-failure-returning default handler; a global fan-out would mostly
+Position: scoped to declared subscribers, not all 273 registered modules.
+Today three modules (`working_memory`, `event_bus`, `episodic_memory`) have
+real message handlers; the other 270 registered modules use the
+failure-returning default handler. A global fan-out would mostly
 produce rejected deliveries, not working communication. The router table is
 the natural subscription registry. **Open for agents.**
 
