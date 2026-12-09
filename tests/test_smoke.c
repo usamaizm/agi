@@ -29,7 +29,9 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/wait.h>
-#include <unistd.h>\n\n#include "module_registry.h"
+#include <unistd.h>
+
+#include "module_registry.h"\n\n#include "module_registry.h"
 
 static const char *const state_files[] = {
     "state.kb", "ltm.dat", "agi_log.txt", "knowledge.dat", "cognition.dat", "memory.dat",
@@ -92,6 +94,22 @@ static int run_session(const char *name, const char *script,
 
     int status = pclose(pipe);
     int failures = 0;
+
+    /* Startup must register every generated module exactly once. */
+    const char *registry_line = strstr(output, "[ModuleRegistry] Registered ");
+    int registered = -1, declared = -1, registration_failures = -1;
+    if (!registry_line ||
+        sscanf(registry_line,
+               "[ModuleRegistry] Registered %d of %d modules (%d failures).",
+               &registered, &declared, &registration_failures) != 3 ||
+        registered != MOD_COUNT || declared != MOD_COUNT ||
+        registration_failures != 0) {
+        fprintf(stderr,
+                "FAIL [%s]: registry incomplete (registered=%d declared=%d "
+                "failures=%d expected=%d)\n",
+                name, registered, declared, registration_failures, MOD_COUNT);
+        failures++;
+    }
 
     if (!WIFEXITED(status) || WEXITSTATUS(status) != 0) {
         fprintf(stderr, "FAIL [%s]: expected exit 0, got status %d\n",
