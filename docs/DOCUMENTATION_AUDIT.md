@@ -70,6 +70,6 @@ The verified baseline is recorded in [REPOSITORY_AUDIT_2026-12-08.md](REPOSITORY
 
 The audit branch also adds a runtime smoke assertion that the registered module count equals the generated `MOD_COUNT` and that registration reports zero failures. This directly covers the current implementation of the historical registry-capacity issue without treating the old issue description as current fact.
 
-The main CI workflow is updated to current Node 24-compatible action majors, least-privilege read-only repository permissions, and weekly Dependabot maintenance for GitHub Actions. These changes require the audit branch's own CI run before they can be described as validated.
+The main CI workflow is updated to current Node 24-compatible action majors, least-privilege read-only repository permissions, and weekly Dependabot maintenance for GitHub Actions. The audit branch's latest CI run (#48238161730) passed all seven jobs, including build/test, offline core, sanitizers, Windows/MSVC, focused integrations, and evaluation runner. The changes are validated on the PR branch but remain unmerged.
 
 This is an initial, revision-scoped audit tranche—not a claim that every C file or every module has been individually reviewed. Remaining module, persistence, integration, safety, evaluation, platform, and documentation work is explicitly prioritized in the audit report.
