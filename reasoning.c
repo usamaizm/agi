@@ -210,8 +210,10 @@ void reasoning_cleanup(void* state) {
 }
 
 int reasoning_add_hypothesis(ReasoningState* r, const char* claim, float confidence) {
-    if (!r || !claim || claim[0] == '\0' || !isfinite(confidence) ||
-        r->hypothesis_count < 0 || r->hypothesis_count >= MAX_HYPOTHESES) return -1;
+    if (!r || !claim || claim[0] == '\0' ||
+        strlen(claim) >= sizeof(r->hypotheses[0].claim) ||
+        !isfinite(confidence) || r->hypothesis_count < 0 ||
+        r->hypothesis_count >= MAX_HYPOTHESES) return -1;
     ReasoningHypothesis* h = &r->hypotheses[r->hypothesis_count];
     memset(h, 0, sizeof(*h));
     strncpy(h->claim, claim, sizeof(h->claim) - 1);
