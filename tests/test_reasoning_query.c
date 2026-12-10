@@ -98,8 +98,8 @@ static void test_functional_contradiction(void) {
     reasoning_init(&r);
 
     /* Functional conflict: oak is_a tree (0.95) vs oak is_a shrub (0.7).
-     * Both become DISPUTED at add time; the consult attaches the shrub
-     * as supports=-1 evidence and the claim does not verify. */
+     * Both become DISPUTED at add time. Neither is positive evidence; the
+     * disputed records are represented only in the contradiction channel. */
     int64_t tree_id = add(mk("oak", "is_a", "tree", 0.95f));
     int64_t shrub_id = add(mk("oak", "is_a", "shrub", 0.7f));
     assert(kg_dispute_count() == 1);
@@ -109,14 +109,14 @@ static void test_functional_contradiction(void) {
     assert(reasoning_consult_query(&r, "oak", "is_a", "tree", &ans) == 0);
     assert(ans.verified == 0);
     assert(ans.conclusion_index == -1);
-    assert(fabsf(ans.support - 0.95f) < 0.0001f);
-    assert(fabsf(ans.contradiction - 0.7f) < 0.0001f);
-    assert(ans.premise_count == 1);
-    assert(ans.premise_ids[0] == (uint64_t)tree_id);
+    assert(ans.support == 0.0f);
+    assert(fabsf(ans.contradiction - 0.95f) < 0.0001f);
+    assert(ans.premise_count == 0);
+    (void)tree_id;
 
     /* The hypothesis itself records the contradicting evidence. */
     const ReasoningHypothesis *h = &r.hypotheses[before];
-    assert(h->support_count == 1);
+    assert(h->support_count == 0);
     assert(h->contradiction_count == 1);
     assert(!h->verified);
     /* The contradicting premise is a real stored assertion. */
@@ -140,30 +140,49 @@ static void test_polarity_contradiction(void) {
     ReasoningState r;
     reasoning_init(&r);
 
-    /* Strong polarity twin (0.85) blocks verification. */
-    add(mk("iron", "property", "magnetic", 0.9f));
-    add(mk("iron", "NOT property", "magnetic", 0.85f));
+    /* Contract A (conservative disputed-pair contract): a polarity
+     * conflict disputes BOTH records at add time, and the consult
+     * counts only ACCEPTED assertions as support. A disputed claim
+     * therefore has support 0.0 and cannot verify; the conflict is
+     * reported in the contradiction channel, strongest record per
+     * source (both twins share source "reasoning-fixture"). */
+    int64_t iron_id = add(mk("iron", "property", "magnetic", 0.9f));
+    int64_t iron_not_id = add(mk("iron", "NOT property", "magnetic", 0.85f));
+    Assertion prem;
+    assert(kg_assert_get((uint64_t)iron_id, &prem) == 0);
+    assert(prem.status == ASSERT_DISPUTED);
+    assert(kg_assert_get((uint64_t)iron_not_id, &prem) == 0);
+    assert(prem.status == ASSERT_DISPUTED);
     ReasoningAnswer ans;
     assert(reasoning_consult_query(&r, "iron", "property", "magnetic",
                                    &ans) == 0);
     assert(ans.verified == 0);
     assert(ans.conclusion_index == -1);
-    assert(fabsf(ans.support - 0.9f) < 0.0001f);
-    assert(fabsf(ans.contradiction - 0.85f) < 0.0001f);
+    assert(ans.support == 0.0f);
+    assert(fabsf(ans.contradiction - 0.9f) < 0.0001f);
+    assert(ans.premise_count == 0);
 
-    /* Weak polarity twin (0.1, below the 0.2 ceiling) does not block it. */
-    add(mk("rain", "causes", "wet-ground", 0.9f));
-    add(mk("rain", "NOT causes", "wet-ground", 0.1f));
+    /* Weak polarity twin (0.1): same lifecycle — both records are
+     * DISPUTED, so the claim still cannot verify. The contradiction
+     * aggregate is 0.9, not 0.1: best-per-source keeps the strongest
+     * record of the shared source across the combined contradiction
+     * array (reasoning.c: assertion_is_best_for_source). */
+    int64_t rain_id = add(mk("rain", "causes", "wet-ground", 0.9f));
+    int64_t rain_not_id = add(mk("rain", "NOT causes", "wet-ground", 0.1f));
+    assert(kg_assert_get((uint64_t)rain_id, &prem) == 0);
+    assert(prem.status == ASSERT_DISPUTED);
+    assert(kg_assert_get((uint64_t)rain_not_id, &prem) == 0);
+    assert(prem.status == ASSERT_DISPUTED);
     assert(reasoning_consult_query(&r, "rain", "causes", "wet-ground",
                                    &ans) == 0);
-    assert(ans.verified == 1);
-    assert(ans.conclusion_index >= 0);
-    assert(fabsf(ans.contradiction - 0.1f) < 0.0001f);
-    assert(r.adv_conclusions[ans.conclusion_index].source_hypothesis !=
-           NULL);
+    assert(ans.verified == 0);
+    assert(ans.conclusion_index == -1);
+    assert(ans.support == 0.0f);
+    assert(fabsf(ans.contradiction - 0.9f) < 0.0001f);
+    assert(ans.premise_count == 0);
 
-    printf("[reasoning-query] polarity: strong twin (0.85) blocks, weak "
-           "twin (0.10) does not\n");
+    printf("[reasoning-query] polarity: disputed pair cannot verify "
+           "(support 0.0, contradiction 0.9)\n");
     kg_cleanup();
 }
 
@@ -198,6 +217,72 @@ static void test_repeated_source_is_not_independent(void) {
     assert(ans.premise_count == 2);
 
     printf("[reasoning-query] repeated source counted once; independent source corroborates\n");
+    kg_cleanup();
+}
+
+static void test_unaccepted_assertions_never_verify(void) {
+    ReasoningState r;
+    ReasoningAnswer ans;
+
+    /* A proposed assertion is not evidence, even at maximum confidence. */
+    assert(kg_init() == 0);
+    reasoning_init(&r);
+    Assertion proposed = mk("bird", "is_a", "animal", 1.0f);
+    proposed.status = ASSERT_PROPOSED;
+    add(proposed);
+    assert(reasoning_consult_query(&r, "bird", "is_a", "animal", &ans) == 0);
+    assert(ans.verified == 0);
+    assert(ans.support == 0.0f);
+    assert(ans.contradiction == 0.0f);
+    assert(ans.premise_count == 0);
+    assert(ans.conclusion_index == -1);
+    kg_cleanup();
+
+    /* A disputed assertion is conflict information, not positive support. */
+    assert(kg_init() == 0);
+    reasoning_init(&r);
+    Assertion disputed = mk("whale", "is_a", "fish", 1.0f);
+    disputed.status = ASSERT_DISPUTED;
+    add(disputed);
+    assert(reasoning_consult_query(&r, "whale", "is_a", "fish", &ans) == 0);
+    assert(ans.verified == 0);
+    assert(ans.support == 0.0f);
+    assert(fabsf(ans.contradiction - 1.0f) < 0.0001f);
+    assert(ans.premise_count == 0);
+    assert(ans.conclusion_index == -1);
+    kg_cleanup();
+}
+
+static void test_consult_survives_repeated_queries(void) {
+    assert(kg_init() == 0);
+    ReasoningState r;
+    reasoning_init(&r);
+
+    /* Finding (9): 20 distinct claims, each backed by one ACCEPTED
+     * assertion at 0.95. Every consult must verify, even past the
+     * 16-hypothesis and 8-conclusion caps: the adds evict the oldest
+     * entries instead of failing. */
+    char subject[32];
+    for (int i = 0; i < 20; i++) {
+        snprintf(subject, sizeof(subject), "item%d", i);
+        add(mk(subject, "is_a", "thing", 0.95f));
+    }
+    ReasoningAnswer ans;
+    for (int i = 0; i < 20; i++) {
+        snprintf(subject, sizeof(subject), "item%d", i);
+        assert(reasoning_consult_query(&r, subject, "is_a", "thing", &ans) == 0);
+        assert(ans.verified == 1);
+        assert(ans.conclusion_index >= 0);
+        assert(ans.premise_count == 1);
+    }
+    /* Bounded retention: the arrays never exceed their caps, and the
+     * saturated ones hold exactly the cap (oldest evicted, not leaked). */
+    assert(r.hypothesis_count == MAX_HYPOTHESES);
+    assert(r.adv_conclusion_count == MAX_ADVANCED_CONCLUSIONS);
+    assert(r.evidence_count == 20);
+
+    printf("[reasoning-query] 20 sequential consults: all verified, "
+           "conclusion recorded, arrays bounded\n");
     kg_cleanup();
 }
 
@@ -291,6 +376,8 @@ int main(void) {
     test_functional_contradiction();
     test_polarity_contradiction();
     test_repeated_source_is_not_independent();
+    test_unaccepted_assertions_never_verify();
+    test_consult_survives_repeated_queries();
     test_overlong_claim_is_rejected();
     test_negatives();
     printf("test_reasoning_query: PASS\n");
