@@ -83,6 +83,13 @@ int main(void) {
     assert(learning_add_experience(&ring, sample, output, 0.5f) == 0);
     assert(ring.experiences[1].input[0] == 1001.0f);
 
+    assert(learning_acquire_skill(&state, "testing") == 0);
+    assert(learning_acquire_skill(&state, "testing") == -1);
+    float proficiency = learning_get_skill_proficiency(&state, "testing");
+    assert(learning_practice_skill(&state, "testing") == 0);
+    assert(learning_get_skill_proficiency(&state, "testing") == proficiency);
+    assert(state.skills[0].usage_count == 1 && !state.skills[0].learned);
+
     puts("controlled learning tests passed");
     return 0;
 }
