@@ -2,6 +2,8 @@
 #include "sense.h"
 #include "accumulators.h"
 #include "clock.h"
+#include "memory_safety.h"
+#include "observation.h"
 #include "port.h"
 #include <math.h>
 #include <stdio.h>
@@ -31,6 +33,26 @@ static SensorsState sensors_state = {0};
 static SensorSource sources[8] = {0};
 static int watched_port = -1;
 static char stdin_line[SENSOR_STDIN_LINE_MAX] = {0};
+
+/* Milestone B: per-source observation sequence, one counter per sensor
+ * slot. Incremented on every typed-send attempt, so a failed send
+ * still advances the sequence and the gap is visible at the receiver
+ * (design §3.2). Deliberately NOT reset by sensors_init: the
+ * cognition dedup table also survives restarts, so restarting the
+ * sequence would turn a live stream into replays. */
+static uint32_t observation_seq[8] = {0};
+
+/* Milestone B: typed-delivery readiness mirror. The harness owns the
+ * authoritative flag (harness_cognition_observations_ready) and pushes
+ * it here; sensors_run never calls into the harness or kernel, so
+ * this file keeps linking standalone (test_sensors links neither).
+ * Defaults to off: no typed send is ever attempted without the
+ * harness having installed and verified the cognition handler. */
+static int cognition_observations_ready = 0;
+
+void sensors_set_cognition_observations_ready(int ready) {
+    cognition_observations_ready = ready ? 1 : 0;
+}
 
 static Sensor* find_sensor(int id, int* index_out) {
     for (int i = 0; i < sensors_state.count; i++) {
@@ -149,6 +171,31 @@ void sensors_run(void* state) {
             if (fabsf(v - src->sub_last_value[k]) >= src->sub_threshold[k]) {
                 port_send(pm, from_port, src->sub_port[k], &v, sizeof(v), MSG_NOTIFY);
                 src->sub_last_value[k] = v;
+            }
+        }
+        /* Milestone B: one typed observation per freshly-read sensor,
+         * after the float sends, so a typed-send failure can never
+         * delay Milestone A's delivery. Sent only while the harness
+         * has verified the cognition handler (readiness mirror, set
+         * by the harness). A failed send is dropped, never retried,
+         * never blocking, and never logged per-send; the seq gap
+         * makes it visible at the receiver, and the queue's own drop
+         * counter (port_dropped) counts it. */
+        if (cognition_observations_ready) {
+            int cog_port = port_find(pm, "cognition");
+            if (cog_port >= 0) {
+                Observation obs;
+                obs.magic = OBSERVATION_MAGIC;
+                obs.seq = ++observation_seq[i];
+                obs.measured_ms = sensors_state.sensors[i].last_updated;
+                safe_strcpy(obs.source, sensors_state.sensors[i].name,
+                            sizeof(obs.source));
+                obs.sensor_id = sensors_state.sensors[i].id;
+                obs.modality = OBS_SENSOR;
+                obs.value = v;
+                obs.precision = src->precision;
+                (void)port_send(pm, from_port, cog_port, &obs, sizeof(obs),
+                                MSG_OBSERVATION);
             }
         }
     }

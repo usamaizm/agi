@@ -14,6 +14,7 @@
 #include "fabric.h"
 #include "kernel.h"
 #include "sensors.h"
+#include "cognition.h"
 #include "working_memory.h"
 #include "timer.h"
 
@@ -53,6 +54,11 @@ static int sensor_timer_id;
 static int sensor_ready[sizeof(sensor_links) / sizeof(sensor_links[0])];
 static int route_ready[sizeof(routes) / sizeof(routes[0])];
 static int episodic_ready;
+/* Milestone B: separate from handler_ready[]/handlers_installed on
+ * purpose. The cognition handler is the fifth real handler, but it is
+ * NOT folded into the connected predicate (handlers_installed == 4
+ * stays as Milestone A left it). */
+static int cognition_observations_ready;
 
 void harness_init(void) {
     memset(&state, 0, sizeof(state));
@@ -61,6 +67,8 @@ void harness_init(void) {
     memset(route_ready, 0, sizeof(route_ready));
     episodic_ready = 0;
     sensor_timer_id = 0;
+    cognition_observations_ready = 0;
+    sensors_set_cognition_observations_ready(0);
     fabric_init(fabric_state());
     state.initialized = 1;
 }
@@ -104,6 +112,17 @@ int harness_connect(void) {
             (int)(sizeof(sensor_links) / sizeof(sensor_links[0]))) {
         if (harness_restore_sensor_handler() != 0) {
             state.errors++;
+        }
+    }
+
+    /* Milestone B: fifth handler, separate readiness. A failure here
+     * is reported, typed delivery stays off, and it does not fail
+     * startup or touch the connected predicate below: B cannot break
+     * A. Deliberately not counted in state.errors, which tracks the
+     * connected set; the readiness query is the failure signal. */
+    if (!cognition_observations_ready) {
+        if (harness_restore_cognition_handler() != 0) {
+            fprintf(stderr, "[Harness] Cognition observations unavailable; typed delivery off.\n");
         }
     }
 
@@ -174,6 +193,22 @@ int harness_restore_sensor_handler(void) {
         state.sensor_subscriptions++;
     }
     return 0;
+}
+
+int harness_restore_cognition_handler(void) {
+    if (kernel_get_port("cognition") < 0 ||
+        kernel_set_module_handler("cognition", cognition_handle_message) != 0) {
+        cognition_observations_ready = 0;
+        sensors_set_cognition_observations_ready(0);
+        return -1;
+    }
+    cognition_observations_ready = 1;
+    sensors_set_cognition_observations_ready(1);
+    return 0;
+}
+
+int harness_cognition_observations_ready(void) {
+    return cognition_observations_ready;
 }
 
 int harness_start_periodic_sensors(void) {

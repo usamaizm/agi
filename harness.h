@@ -30,6 +30,19 @@ int harness_connect(void);
 /* Reinstall the sensor handler after a supervised module restart. */
 int harness_restore_sensor_handler(void);
 
+/* Milestone B: reinstall the cognition handler after a supervised
+ * module restart (handler-only; there are no subscriptions to
+ * rebuild). Sets the typed-observations readiness flag only on
+ * verified success; on failure the flag is cleared and typed sending
+ * stops, while the sensor timer keeps running. */
+int harness_restore_cognition_handler(void);
+
+/* Milestone B: whether the cognition handler is installed and
+ * verified, i.e. whether sensors_run may send typed observations.
+ * Deliberately separate from the connected predicate: a cognition
+ * failure must never block the Milestone A sensor timer. */
+int harness_cognition_observations_ready(void);
+
 /* Arm/cancel the reactor-mode periodic sensor timer. The interval is read
  * from AGI_SENSOR_INTERVAL_MS, defaulting to 1000 ms. */
 int harness_start_periodic_sensors(void);

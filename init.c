@@ -39,6 +39,13 @@ static int init_restart_module(const char* name) {
             return -1;
         }
     }
+    if (name && strcmp(name, "cognition") == 0) {
+        if (result != 0 || harness_restore_cognition_handler() != 0) {
+            /* Typed delivery stops, but the Milestone A sensor timer
+             * keeps running: a cognition failure must never block it. */
+            return -1;
+        }
+    }
     return result;
 }
 
