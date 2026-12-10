@@ -1,0 +1,75 @@
+#include "planning.h"
+#include "semantic_web.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static web_node fixture;
+int semantic_web_find(const char* word) {
+    return (word && strcmp(word, "known") == 0) ? 0 : -1;
+}
+const web_node* semantic_web_node(int idx) {
+    return idx == 0 ? &fixture : NULL;
+}
+
+int main(void) {
+    memset(&fixture, 0, sizeof(fixture));
+    fixture.familiarity = 0.1f;
+    planning_init();
+
+    assert(planning_create(NULL) == -1);
+    assert(planning_create("") == -1);
+    char too_long[64];
+    memset(too_long, 'x', sizeof(too_long));
+    too_long[sizeof(too_long) - 1] = '\0';
+    assert(planning_create(too_long) == -1);
+
+    int plan = planning_create("known");
+    assert(plan == 0);
+    learning_plan* p = &planning_get()->plans[plan];
+    assert(p->status == PLAN_ACTIVE && p->active);
+    assert(p->step_count == 3);
+
+    char action[128];
+    assert(planning_next_action(action, (int)sizeof(action)) == plan);
+    assert(p->current_step == 0);
+    char repeated[128];
+    assert(planning_next_action(repeated, (int)sizeof(repeated)) == plan);
+    assert(strcmp(action, repeated) == 0);
+    assert(p->current_step == 0);
+
+    char too_small[2];
+    assert(planning_next_action(too_small, (int)sizeof(too_small)) == -1);
+    assert(p->current_step == 0);
+
+    assert(planning_mark_step_result(plan, true) == 0);
+    assert(p->current_step == 1);
+    assert(planning_next_action(action, (int)sizeof(action)) == plan);
+    assert(planning_mark_step_result(plan, false) == 0);
+    assert(p->status == PLAN_FAILED && !p->active);
+    assert(planning_mark_step_result(plan, true) == -1);
+    assert(planning_next_action(action, (int)sizeof(action)) == -1);
+
+    int cancelled = planning_create("unknown");
+    assert(cancelled == 1);
+    assert(planning_cancel(cancelled) == 0);
+    assert(planning_get()->plans[cancelled].status == PLAN_CANCELLED);
+    assert(planning_cancel(cancelled) == -1);
+
+    int completed = planning_create("another");
+    assert(completed == 2);
+    planning_mark_complete(completed);
+    planning_mark_complete(completed);
+    assert(planning_get()->plans[completed].status == PLAN_COMPLETED);
+    assert(planning_get()->plans_completed == 1);
+
+    fixture.familiarity = 1.0f;
+    strcpy(fixture.definition, "already known");
+    fixture.edge_count = 3;
+    planning_tick();
+    assert(p->status == PLAN_FAILED); /* knowledge does not rewrite terminal state */
+
+    puts("bounded planning lifecycle tests passed");
+    return 0;
+}
