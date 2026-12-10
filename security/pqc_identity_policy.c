@@ -6,6 +6,8 @@
 
 #define AGI_NODE_URI_PREFIX "spiffe://agi/node/"
 #define AGI_ENDPOINT_URI_PREFIX "spiffe://agi/endpoint/"
+#define AGI_TENANT_URI_PREFIX "spiffe://agi/tenant/"
+#define AGI_CAPABILITY_URI_PREFIX "spiffe://agi/capability/"
 
 static int valid_id(const unsigned char *value, size_t length) {
     size_t i;
@@ -56,7 +58,7 @@ int agi_pqc_identity_from_certificate(X509 *certificate,
                                       AgiPqcPeerIdentity *identity) {
     GENERAL_NAMES *names = NULL;
     int critical = -1;
-    int count, i, node_count = 0, ok = 0;
+    int count, i, node_count = 0, tenant_count = 0, ok = 0;
     const EVP_PKEY *public_key;
 
     if (!certificate || !identity) return 0;
@@ -112,13 +114,41 @@ int agi_pqc_identity_from_certificate(X509 *certificate,
             memcpy(identity->endpoint_ids[endpoint_index], candidate,
                    sizeof(candidate));
             ++identity->endpoint_count;
+        } else if (length >= sizeof(AGI_TENANT_URI_PREFIX) - 1 &&
+                   memcmp(data, AGI_TENANT_URI_PREFIX,
+                          sizeof(AGI_TENANT_URI_PREFIX) - 1) == 0) {
+            if (++tenant_count != 1 ||
+                !copy_id(identity->tenant_id,
+                         data + sizeof(AGI_TENANT_URI_PREFIX) - 1,
+                         length - (sizeof(AGI_TENANT_URI_PREFIX) - 1)))
+                goto done;
+        } else if (length >= sizeof(AGI_CAPABILITY_URI_PREFIX) - 1 &&
+                   memcmp(data, AGI_CAPABILITY_URI_PREFIX,
+                          sizeof(AGI_CAPABILITY_URI_PREFIX) - 1) == 0) {
+            size_t index = identity->capability_count;
+            char candidate[AGI_PQC_IDENTITY_ID_SIZE];
+            size_t j;
+            if (index >= AGI_PQC_IDENTITY_MAX_CAPABILITIES ||
+                !copy_id(candidate,
+                         data + sizeof(AGI_CAPABILITY_URI_PREFIX) - 1,
+                         length - (sizeof(AGI_CAPABILITY_URI_PREFIX) - 1)))
+                goto done;
+            for (j = 0; j < index; ++j) {
+                if (strcmp(identity->capability_ids[j], candidate) == 0)
+                    goto done;
+            }
+            memcpy(identity->capability_ids[index], candidate,
+                   sizeof(candidate));
+            ++identity->capability_count;
         } else if (length >= sizeof("spiffe://agi/") - 1 &&
                    memcmp(data, "spiffe://agi/",
                           sizeof("spiffe://agi/") - 1) == 0) {
             goto done;
         }
     }
-    if (node_count != 1 || identity->endpoint_count == 0) goto done;
+    if (node_count != 1 || tenant_count != 1 ||
+        identity->endpoint_count == 0 || identity->capability_count == 0)
+        goto done;
     ok = 1;
 
 done:
@@ -161,4 +191,37 @@ int agi_pqc_identity_authorize_message(
                                  message->target))
         return 0;
     return 1;
+}
+
+static int contains_capability(const AgiPqcPeerIdentity *peer,
+                               const char *capability) {
+    size_t i;
+    for (i = 0; i < peer->capability_count; ++i) {
+        if (strcmp(peer->capability_ids[i], capability) == 0)
+            return 1;
+    }
+    return 0;
+}
+
+int agi_pqc_identity_authorize_message_ex(
+    const AgiPqcPeerIdentity *peer,
+    const AgiWireMessage *message,
+    const char *const *local_endpoint_ids,
+    size_t local_endpoint_count,
+    uint32_t allowed_message_types,
+    const char *local_tenant_id,
+    const char *required_capability) {
+    if (!peer || !message || !local_tenant_id || !required_capability ||
+        !valid_id((const unsigned char *)local_tenant_id,
+                  strlen(local_tenant_id)) ||
+        !valid_id((const unsigned char *)required_capability,
+                  strlen(required_capability)) ||
+        peer->capability_count == 0 ||
+        peer->capability_count > AGI_PQC_IDENTITY_MAX_CAPABILITIES ||
+        strcmp(peer->tenant_id, local_tenant_id) != 0 ||
+        !contains_capability(peer, required_capability))
+        return 0;
+    return agi_pqc_identity_authorize_message(
+        peer, message, local_endpoint_ids, local_endpoint_count,
+        allowed_message_types);
 }
