@@ -242,7 +242,7 @@ Implementation invariants:
 
 ## 12. Related work and references
 
-- [Ethernet transport contract](ETHERNET_TRANSPORT.md) — architecture decision and initial wire/provider requirements (introduced by PR #136).
+- [Ethernet transport contract (PR #136)](https://github.com/usamaizm/agi/blob/feat/ethernet-interconnect-foundation/docs/ETHERNET_TRANSPORT.md) — architecture decision and initial wire/provider requirements.
 - [Hardware fabric](HARDWARE_FABRIC.md) — provider model and hardware compatibility boundaries.
 - [Protocols](PROTOCOLS.md) — actual runtime messaging behavior.
 - [Nervous-system design](NERVOUS_SYSTEM.md) — intended module signaling model.
