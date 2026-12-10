@@ -93,6 +93,7 @@ void planning_mark_complete(int plan_idx) {
     if (plan_idx < 0 || plan_idx >= state.plan_count) return;
     learning_plan* plan = &state.plans[plan_idx];
     if (plan->status != PLAN_ACTIVE) return;
+    plan->step_offered = 0;
     plan->active = 0;
     plan->status = PLAN_COMPLETED;
     state.plans_completed++;
