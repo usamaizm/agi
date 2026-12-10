@@ -129,17 +129,18 @@ def evaluate(dataset):
         if case["query_id"] in held_out_ids
     ]
     if contradiction_cases:
+        # Contradiction visibility is evaluated at the same rank horizon as
+        # Recall@10; evidence buried below rank 10 is not considered surfaced.
+        def surfaced_conflicts(case):
+            ranked_top_10 = query_by_id[case["query_id"]]["retrieved"][:10]
+            return {item["assertion_id"] for item in ranked_top_10}
+
         complete = sum(
             1 for case in contradiction_cases
-            if set(case["contradictory_assertion_ids"]).issubset(
-                {item["assertion_id"] for item in query_by_id[case["query_id"]]["retrieved"]}
-            )
+            if set(case["contradictory_assertion_ids"]).issubset(surfaced_conflicts(case))
         )
         coverage = sum(
-            len(
-                set(case["contradictory_assertion_ids"])
-                & {item["assertion_id"] for item in query_by_id[case["query_id"]]["retrieved"]}
-            )
+            len(set(case["contradictory_assertion_ids"]) & surfaced_conflicts(case))
             / float(len(case["contradictory_assertion_ids"]))
             for case in contradiction_cases
         ) / len(contradiction_cases)
