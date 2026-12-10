@@ -1,6 +1,6 @@
 # Cognition upgrade design — a thinking system for agi
 
-> **Implementation snapshot (2026-12-10, main `2449d93`):** the observation lifecycle and shared
+> **Implementation snapshot (2026-12-10, main `33daf19`):** the observation lifecycle and shared
 > `Cognition` singleton described below are implemented in the current source.
 > The broader architecture remains a research design, not an implemented
 > system. This document separates current behavior (§1) from target design and

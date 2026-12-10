@@ -15,12 +15,12 @@ green at commit time).
 > implementation snapshot. The dated findings below are retained as historical
 > evidence and must not be repeated as current facts without re-verification.
 
-> **Current-state corrections (2026-12-10, main `2449d93`, verified against
+> **Current-state corrections (2026-12-10, main `33daf19`, verified against
 > source):** the headline numbers below are superseded — 268 of 273 modules
 > on `dummy_handler` (not 284 of 286); one unified `Cognition` singleton,
 > AGICore retired from runtime (not three diverging instances); 69 files emit
 > reward signal (not 81) and the three fabricated diagnostics are
-> neutralized; 54 test binaries (53 TEST_BINS + smoke) (not 17); the `agi_status`
+> neutralized; 56 test binaries (55 TEST_BINS + smoke) (not 17); the `agi_status`
 > convention is in 27 files (not 16); cognition and the knowledge graph both
 > persist — PR #34 merged, `kg_save` runs on every shutdown save; the
 > sensors→working_memory path now runs in production in reactor mode — a
