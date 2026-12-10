@@ -1,10 +1,14 @@
 #include "semantic.h"
 #include "semantic_web.h"
+#include "knowledge_graph.h"
 #include "memory_safety.h"
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include <ctype.h>
+#include <time.h>
+
 
 static int is_stop(const char* w) {
     const char* stop[] = {
@@ -202,6 +206,13 @@ void semantic_analyze(const char* input, semantic_analysis* out) {
         out->has_negation = 1;
     }
 
+    /* Negation is recorded per triple: a negated claim is submitted to
+     * the canonical store as "NOT <predicate>" and never becomes a web
+     * association (see semantic_feed_web). */
+    for (int t = 0; t < out->triple_count; t++) {
+        out->triples[t].negated = out->has_negation;
+    }
+
     char copy[512];
     safe_strcpy(copy, input, sizeof(copy));
     char* tok = strtok(copy, " \t\n.,!?;:\"'()");
@@ -224,18 +235,85 @@ void semantic_analyze(const char* input, semantic_analysis* out) {
     }
 }
 
+/* Epistemic category for an extracted predicate (design §2.4):
+ * is_a is formal, means is testimonial, causes/leads_to (and anything
+ * else the extractor produces) is interpretive. The category is taken
+ * from the base predicate, so a negated "NOT is_a" keeps its category. */
+static AssertionCategory category_for_predicate(const char* predicate) {
+    if (strcmp(predicate, "is_a") == 0) return ASSERT_FORMAL;
+    if (strcmp(predicate, "means") == 0) return ASSERT_TESTIMONIAL;
+    return ASSERT_INTERPRETIVE;
+}
+
+/* Submit one extracted triple to the canonical store as a PROPOSED
+ * assertion with the extraction confidence. source_id is "terminal":
+ * neither semantic_feed_web call site (language_run, semantics.c)
+ * carries an origin string for the input line. Returns 0 on success,
+ * -1 when the proposal was rejected. A failed proposal is reported on
+ * stderr and never breaks the live language path: the caller still
+ * writes the web link. */
+static int submit_triple_proposal(const semantic_triple* tr) {
+    char predicate[32];
+    if (tr->negated) {
+        safe_snprintf(predicate, sizeof(predicate), "NOT %s", tr->predicate);
+    } else {
+        safe_strcpy(predicate, tr->predicate, sizeof(predicate));
+    }
+
+    Assertion a;
+    memset(&a, 0, sizeof(a));
+    safe_strcpy(a.subject, tr->subject, sizeof(a.subject));
+    safe_strcpy(a.predicate, predicate, sizeof(a.predicate));
+    safe_strcpy(a.object, tr->object, sizeof(a.object));
+    a.category = category_for_predicate(tr->predicate);
+    a.source_type = SRC_TEXT_PARSE;
+    safe_strcpy(a.source_id, "terminal", sizeof(a.source_id));
+    safe_snprintf(a.method, sizeof(a.method), "pattern:%s", predicate);
+    a.episode_id = -1;
+    a.confidence = tr->confidence;
+    a.status = ASSERT_PROPOSED;
+    a.created_at = time(NULL);
+    a.updated_at = a.created_at;
+    a.supersedes_id = -1;
+    a.retracts_id = -1;
+    a.premise_count = 0;
+    a.derivation_method[0] = '\0';
+    a.retraction_reason[0] = '\0';
+
+    int64_t id = kg_assert_add(&a);
+    if (id < 0) {
+        fprintf(stderr,
+                "[semantic] kg_assert_add failed for '%s %s %s' "
+                "(confidence %.2f); canonical proposal dropped, web link kept.\n",
+                tr->subject, predicate, tr->object, (double)tr->confidence);
+        return -1;
+    }
+    return 0;
+}
+
 void semantic_feed_web(const semantic_analysis* analysis) {
     if (!analysis) return;
     for (int t = 0; t < analysis->triple_count; t++) {
         const semantic_triple* tr = &analysis->triples[t];
+
+        /* Canonical mirror first: every extracted triple is proposed to
+         * the canonical store with its extraction confidence. */
+        (void)submit_triple_proposal(tr);
+
+        /* A negated claim is not a learned association: no web link,
+         * no definition, no nodes created for it. */
+        if (tr->negated) continue;
+
         int si = semantic_web_get_or_create(tr->subject);
         int oi = semantic_web_get_or_create(tr->object);
+        if (si < 0 || oi < 0) continue;
         if (strcmp(tr->predicate, "causes") == 0 || strcmp(tr->predicate, "leads_to") == 0) {
+            /* Asymmetric: one direction only. The reverse edge is never
+             * created (the old bidirectional link fed the closure a
+             * reverse causal link for every extraction). */
             semantic_web_link(si, oi, link_causes);
-            semantic_web_link(oi, si, link_causes);
         } else if (strcmp(tr->predicate, "is_a") == 0) {
             semantic_web_link(si, oi, link_is_a);
-            semantic_web_link(oi, si, link_is_a);
         } else if (strcmp(tr->predicate, "means") == 0) {
             semantic_web_add_definition(si, tr->object);
         } else {

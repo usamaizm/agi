@@ -32,13 +32,18 @@ int ecc_audit_web(web_issue* issues, int max_issues) {
                     wn->edges[e1].type != wn->edges[e2].type) {
                     const web_node* other = semantic_web_node(wn->edges[e1].target);
                     if (other) {
+                        /* Conflict, not a warning and never a deletion
+                         * trigger: two different link types to the same
+                         * target are contradictory claims about one
+                         * pair of words. Both edges stay; a human (or
+                         * a later retraction step) resolves it. */
                         safe_snprintf(issues[count].description, sizeof(issues[count].description),
-                                      "'%s' has multiple link types to '%s'.",
+                                      "'%s' has conflicting link types to '%s'.",
                                       wn->word, other->word);
-                        issues[count].severity = severity_warning;
+                        issues[count].severity = severity_error;
                         issues[count].web_node_index = i;
                         safe_snprintf(issues[count].suggested_fix, sizeof(issues[count].suggested_fix),
-                                      "Merge redundant edges from '%s' to '%s'.", wn->word, other->word);
+                                      "Review the conflicting links from '%s' to '%s' by hand; do not merge them automatically.", wn->word, other->word);
                         count++;
                     }
                 }
@@ -52,9 +57,11 @@ int ecc_audit_web(web_issue* issues, int max_issues) {
             if (wn->edges[e].type == link_antonym) antonym_count++;
         }
         if (synonym_count > 0 && antonym_count > 0 && count < max_issues) {
+            /* Conflict, promoted from info: a word with both synonyms
+             * and antonyms holds contradictory associations. */
             safe_snprintf(issues[count].description, sizeof(issues[count].description),
-                          "'%s' has both synonyms and antonyms — possible confusion.", wn->word);
-            issues[count].severity = severity_info;
+                          "'%s' has both synonyms and antonyms — conflicting associations.", wn->word);
+            issues[count].severity = severity_error;
             issues[count].web_node_index = i;
             safe_snprintf(issues[count].suggested_fix, sizeof(issues[count].suggested_fix),
                           "Review and separate synonym/antonym links for '%s'.", wn->word);
@@ -72,7 +79,15 @@ int ecc_check_consistency(void) {
         const web_node* wn = semantic_web_node(i);
         if (!wn) continue;
 
+        /* Exact duplicates only: same target AND same type AND same
+         * derived flag. Different-type edges to the same target are
+         * legitimate (e.g. is_a + related) and are flagged by
+         * ecc_audit_web as conflicts, never deleted. A learned edge and
+         * a derived edge of the same type are likewise distinct claims
+         * and both stay. */
         int seen_targets[MAX_WEB_EDGES];
+        link_type seen_types[MAX_WEB_EDGES];
+        int seen_derived[MAX_WEB_EDGES];
         int seen_count = 0;
         int to_remove[MAX_WEB_EDGES];
         int remove_count = 0;
@@ -80,12 +95,19 @@ int ecc_check_consistency(void) {
         for (int e = 0; e < wn->edge_count; e++) {
             int dup = 0;
             for (int s = 0; s < seen_count; s++) {
-                if (seen_targets[s] == wn->edges[e].target) { dup = 1; break; }
+                if (seen_targets[s] == wn->edges[e].target &&
+                    seen_types[s] == wn->edges[e].type &&
+                    seen_derived[s] == wn->edges[e].derived) { dup = 1; break; }
             }
             if (dup) {
                 if (remove_count < MAX_WEB_EDGES) to_remove[remove_count++] = e;
             } else {
-                if (seen_count < MAX_WEB_EDGES) seen_targets[seen_count++] = wn->edges[e].target;
+                if (seen_count < MAX_WEB_EDGES) {
+                    seen_targets[seen_count] = wn->edges[e].target;
+                    seen_types[seen_count] = wn->edges[e].type;
+                    seen_derived[seen_count] = wn->edges[e].derived;
+                    seen_count++;
+                }
             }
         }
 

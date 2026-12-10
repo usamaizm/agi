@@ -20,6 +20,7 @@ typedef struct {
     char predicate[MAX_TERM_LEN];
     char object[MAX_TERM_LEN];
     float confidence;
+    int negated; /* 1 when the input negated this triple ("not"/"n't"/"never") */
 } semantic_triple;
 
 typedef struct {
