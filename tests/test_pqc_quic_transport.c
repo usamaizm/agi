@@ -111,6 +111,30 @@ static int run_reject_server(const char *port, const char *chain,
     return 0;
 }
 
+static int run_classical_signature_client(const char *port,
+                                           const char *chain,
+                                           const char *key,
+                                           const char *trust) {
+    SSL_CTX *ctx = agi_pqc_quic_tls_context_new(0);
+    SSL *connection;
+    assert(ctx != NULL);
+    /* Keep hybrid KEX, but deliberately present an RSA client identity.
+     * The strict server requests ML-DSA-65 client authentication only. */
+    assert(SSL_CTX_use_certificate_chain_file(ctx, chain) == 1);
+    assert(SSL_CTX_use_PrivateKey_file(ctx, key, SSL_FILETYPE_PEM) == 1);
+    assert(SSL_CTX_check_private_key(ctx) == 1);
+    assert(SSL_CTX_load_verify_locations(ctx, trust, NULL) == 1);
+    connection = agi_pqc_quic_client_connect(
+        ctx, "127.0.0.1", port, "agi-server.test");
+    if (connection != NULL) {
+        agi_pqc_quic_connection_close(connection);
+        SSL_CTX_free(ctx);
+        return 1;
+    }
+    SSL_CTX_free(ctx);
+    return 0;
+}
+
 static int run_classical_client(const char *port, const char *chain,
                                 const char *key, const char *trust) {
     SSL_CTX *ctx = agi_pqc_quic_tls_context_new(0);
@@ -141,6 +165,8 @@ int main(int argc, char **argv) {
         return run_reject_server(argv[2], argv[3], argv[4], argv[5]);
     if (argc == 6 && strcmp(argv[1], "classical-client") == 0)
         return run_classical_client(argv[2], argv[3], argv[4], argv[5]);
-    fprintf(stderr, "usage: %s server|client|reject-server|classical-client port chain key trust\n", argv[0]);
+    if (argc == 6 && strcmp(argv[1], "classical-signature-client") == 0)
+        return run_classical_signature_client(argv[2], argv[3], argv[4], argv[5]);
+    fprintf(stderr, "usage: %s server|client|reject-server|classical-client|classical-signature-client port chain key trust\n", argv[0]);
     return 2;
 }
