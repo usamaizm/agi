@@ -23,8 +23,8 @@ openssl req -x509 -new -key "$tmp_dir/ca.key" -out "$tmp_dir/ca.crt" \
 
 mkdir "$tmp_dir/newcerts"
 : > "$tmp_dir/index.txt"
-printf '1000\\n' > "$tmp_dir/serial"
-printf '1000\\n' > "$tmp_dir/crlnumber"
+printf '1000\n' > "$tmp_dir/serial"
+printf '1000\n' > "$tmp_dir/crlnumber"
 cat > "$tmp_dir/ca.cnf" <<EOF
 [ ca ]
 default_ca = CA_default
