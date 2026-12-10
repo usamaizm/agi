@@ -1,12 +1,12 @@
-/* tests/test_knowledge_retrieval.c — Milestone C §8 benchmarks.
+/* tests/test_knowledge_retrieval.c — Milestone C fixture/query smoke checks.
  *
  * ADAPTATION (Stage E did not land): there is no benchmarks module and no
  * checked-in tests/fixtures/knowledge_corpus.dat. The fixture corpus is
- * therefore built IN-MEMORY here (via kg_assert_add) and the §8 numbers are
- * measured with DIRECT calls to kg_assert_query_all, memory_retrieve, and
- * reasoning_consult_query — the same measures, without the benchmarks
- * module. The memory_retrieve baseline (§8.3) is measured FIRST and printed
- * before the KG numbers.
+ * built IN-MEMORY here. This test does NOT measure ranked KG retrieval:
+ * kg_assert_query_all returns insertion order, so the first-k accepted
+ * fractions below are store-order diagnostics only. The memory_retrieve MRR
+ * is a small baseline ranking smoke check, not the Milestone E benchmark.
+ * The memory baseline is measured FIRST and printed before KG diagnostics.
  *
  * Fixture: 55 assertions across the 4 epistemic categories, 5 planted
  * contradiction pairs, 5 stale records (updated_at > 90 days), 5
@@ -14,12 +14,9 @@
  * relations rejected on write, and a 3-step chain A→B→C→D with
  * confidences 0.9/0.8/0.7 and traceable premises.
  *
- * Expected sets for precision/recall are the ACCEPTED assertions for the
- * query subject: disputed assertions are returned by query_all (they are
- * non-retracted) and count against precision, which is the point — the
- * measure is live, not vacuous. The fixture inserts accepted facts before
- * the conflicting twin, the realistic order (core facts first, disputes
- * discovered later).
+ * Expected sets contain ACCEPTED assertions for each subject. Disputed
+ * assertions remain queryable, but query_all preserves insertion order; the
+ * first-k fractions below are diagnostics, not retrieval precision/recall.
  */
 #include "knowledge_graph.h"
 #include "memory.h"
@@ -265,10 +262,10 @@ static int in_set(uint64_t id, const uint64_t *set, int n) {
     return 0;
 }
 
-/* precision@5 / recall@10 for one subject query against its expected set. */
+/* Store-order diagnostic for one subject query; this is not a ranker. */
 static void measure_query(const char *subject, const uint64_t *expected,
-                          int expected_n, double *precision5,
-                          double *recall10) {
+                          int expected_n, double *first5_fraction,
+                          double *first10_coverage) {
     Assertion top[10];
     int n = kg_assert_query_all(subject, NULL, NULL, -1, top, 10);
     assert(n >= 5);
@@ -279,14 +276,14 @@ static void measure_query(const char *subject, const uint64_t *expected,
     int hits10 = 0;
     for (int i = 0; i < n; i++)
         if (in_set(top[i].id, expected, expected_n)) hits10++;
-    *precision5 = (double)hits5 / (double)top5;
-    *recall10 = (double)hits10 / (double)expected_n;
-    printf("[retrieval] query '%s': returned %d, precision@5 %.3f, "
-           "recall@10 %.3f (expected %d)\n",
-           subject, n, *precision5, *recall10, expected_n);
+    *first5_fraction = (double)hits5 / (double)top5;
+    *first10_coverage = (double)hits10 / (double)expected_n;
+    printf("[query-smoke] subject '%s': returned %d, accepted-in-first-5 %.3f, "
+           "accepted-coverage-in-first-10 %.3f (expected %d; insertion order)\n",
+           subject, n, *first5_fraction, *first10_coverage, expected_n);
 }
 
-static double measure_precision_recall(void) {
+static double measure_store_order_diagnostics(void) {
     double p_oak, r_oak, p_water, r_water, p_iron, r_iron;
     measure_query("oak", oak_expected, oak_expected_n, &p_oak, &r_oak);
     measure_query("water", water_expected, water_expected_n, &p_water,
@@ -294,12 +291,10 @@ static double measure_precision_recall(void) {
     measure_query("iron", iron_expected, iron_expected_n, &p_iron, &r_iron);
     double mean_p = (p_oak + p_water + p_iron) / 3.0;
     double mean_r = (r_oak + r_water + r_iron) / 3.0;
-    printf("[retrieval] mean precision@5 %.3f (gate >= 0.8), "
-           "mean recall@10 %.3f (gate >= 0.8)\n",
-           mean_p, mean_r);
-    assert(mean_p >= 0.8 - 1e-9);
-    assert(mean_r >= 0.8 - 1e-9);
-    return mean_p + mean_r; /* determinism fingerprint */
+    printf("[query-smoke] mean first-5 accepted fraction %.3f; "
+           "mean first-10 accepted coverage %.3f (insertion-order diagnostics; "
+           "not ranking gates)\n", mean_p, mean_r);
+    return mean_p + mean_r; /* determinism fingerprint only */
 }
 
 /* §8.3 baseline, measured FIRST: memory_retrieve ranking on the same
@@ -526,7 +521,7 @@ int main(void) {
     /* §8.3: baseline first. */
     double baseline_mrr = measure_memory_baseline();
 
-    double pr_fingerprint1 = measure_precision_recall();
+    double query_fingerprint1 = measure_store_order_diagnostics();
     test_contradiction_detection();
     test_stale_and_invalid();
     test_chain_and_trace();
@@ -550,19 +545,19 @@ int main(void) {
     oak_expected_n = water_expected_n = iron_expected_n = 0;
     build_fixture();
     double baseline_mrr2 = measure_memory_baseline();
-    double pr_fingerprint2 = measure_precision_recall();
+    double query_fingerprint2 = measure_store_order_diagnostics();
     int tc2, to2;
     int correct2 = run_verification_suite(&tc2, &to2);
     assert(baseline_mrr2 == baseline_mrr);
-    assert(pr_fingerprint2 == pr_fingerprint1);
+    assert(query_fingerprint2 == query_fingerprint1);
     assert(correct2 == correct);
     assert(tc2 == trace_checked && to2 == trace_ok);
     /* Ids are identical across runs (kg_cleanup resets next_id to 1). */
     Assertion out[2];
     assert(kg_assert_query_all("a", "causes", "b", -1, out, 2) == 1);
     assert(out[0].id == (uint64_t)id_chain_ab);
-    printf("[retrieval] determinism: two runs identical "
-           "(precision/recall fingerprint %.3f, accuracy %d/10, "
+    printf("[query-smoke] determinism: two runs identical "
+           "(store-order fingerprint %.3f, accuracy %d/10, "
            "baseline MRR %.3f)\n",
            pr_fingerprint2, correct2, baseline_mrr2);
 
