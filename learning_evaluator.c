@@ -11,7 +11,7 @@ void learning_evaluator_init(LearningEvaluator *e, size_t min_samples,
                          : (min_samples ? min_samples : 1);
     e->min_improvement =
         isfinite(min_improvement) && min_improvement >= 0.0
-            ? min_improvement : 0.0;
+            ? min_improvement : INFINITY;
     e->max_regression = 0.0;
 }
 
