@@ -1,5 +1,7 @@
 #include "pqc_identity_policy.h"
 
+#include <openssl/pem.h>
+
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
