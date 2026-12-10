@@ -88,6 +88,8 @@ def _query_metrics(query, precision_k=5, recall_k=10):
         "precision_at_5": hits_precision / float(precision_k),
         "recall_at_10": hits_recall / float(len(relevant)),
         "mrr": 0.0 if first_rank is None else 1.0 / first_rank,
+        # A query with no retrieved results scores 1.0 vacuously: there are
+        # no traces to be incomplete. Its precision, recall, and MRR are 0.
         "provenance_trace_completeness_at_10": (
             1.0 if not trace_items else complete_traces / float(len(trace_items))
         ),
@@ -124,10 +126,14 @@ def evaluate(dataset):
     }
 
     held_out_ids = {query["query_id"] for query in held_out}
+    all_contradiction_cases = dataset.get("contradictions", [])
     contradiction_cases = [
-        case for case in dataset.get("contradictions", [])
+        case for case in all_contradiction_cases
         if case["query_id"] in held_out_ids
     ]
+    excluded_contradiction_case_count = (
+        len(all_contradiction_cases) - len(contradiction_cases)
+    )
     if contradiction_cases:
         # Contradiction visibility is evaluated at the same rank horizon as
         # Recall@10; evidence buried below rank 10 is not considered surfaced.
@@ -146,12 +152,14 @@ def evaluate(dataset):
         ) / len(contradiction_cases)
         contradiction_report = {
             "case_count": len(contradiction_cases),
+            "excluded_contradiction_case_count": excluded_contradiction_case_count,
             "complete_conflict_rate": complete / float(len(contradiction_cases)),
             "contradictory_evidence_coverage": coverage,
         }
     else:
         contradiction_report = {
             "case_count": 0,
+            "excluded_contradiction_case_count": excluded_contradiction_case_count,
             "complete_conflict_rate": None,
             "contradictory_evidence_coverage": None,
         }
@@ -186,15 +194,18 @@ def main(argv=None):
     try:
         with open(args.dataset, "r", encoding="utf-8") as handle:
             report = evaluate(json.load(handle))
+        rendered = json.dumps(report, indent=2, sort_keys=True) + "\n"
+        if args.out == "-":
+            sys.stdout.write(rendered)
+        else:
+            # Exclusive-create ("x") lives inside the error handling so an
+            # existing output path fails cleanly (exit 2) instead of an
+            # uncaught FileExistsError traceback.
+            with open(args.out, "x", encoding="utf-8") as handle:
+                handle.write(rendered)
     except (OSError, ValueError, json.JSONDecodeError) as exc:
         print("evaluation error: %s" % exc, file=sys.stderr)
         return 2
-    rendered = json.dumps(report, indent=2, sort_keys=True) + "\n"
-    if args.out == "-":
-        sys.stdout.write(rendered)
-    else:
-        with open(args.out, "x", encoding="utf-8") as handle:
-            handle.write(rendered)
     return 0
 
 
