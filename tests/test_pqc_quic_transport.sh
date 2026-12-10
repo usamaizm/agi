@@ -27,7 +27,7 @@ openssl req -new -key "$tmp_dir/server.key" -out "$tmp_dir/server.csr" \
 printf '%s\n' \
     "basicConstraints=critical,CA:FALSE" \
     "keyUsage=critical,digitalSignature" \
-    "subjectAltName=DNS:agi-server.test" > "$tmp_dir/server.ext"
+    "subjectAltName=DNS:agi-server.test,URI:spiffe://agi/node/node.server,URI:spiffe://agi/endpoint/node.server.core" > "$tmp_dir/server.ext"
 openssl x509 -req -in "$tmp_dir/server.csr" -CA "$tmp_dir/ca.crt" \
     -CAkey "$tmp_dir/ca.key" -CAcreateserial -out "$tmp_dir/server.crt" \
     -days 2 -extfile "$tmp_dir/server.ext"
@@ -44,7 +44,7 @@ openssl x509 -req -in "$tmp_dir/client.csr" -CA "$tmp_dir/ca.crt" \
     -CAkey "$tmp_dir/ca.key" -CAcreateserial -out "$tmp_dir/client.crt" \
     -days 2 -extfile "$tmp_dir/client.ext"
 cat "$tmp_dir/client.crt" "$tmp_dir/ca.crt" > "$tmp_dir/client-chain.pem"
-"$identity_test" "$tmp_dir/client.crt"
+"$identity_test" "$tmp_dir/client.crt" "$tmp_dir/server.crt"
 
 "$binary" server "$port" "$tmp_dir/server-chain.pem" \
     "$tmp_dir/server.key" "$tmp_dir/ca.crt" >"$tmp_dir/server.log" 2>&1 &
