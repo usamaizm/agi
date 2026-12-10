@@ -6,6 +6,7 @@
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
+typedef int socklen_t;
 typedef SOCKET agi_socket_t;
 #define AGI_INVALID_SOCKET INVALID_SOCKET
 #define agi_close_socket closesocket
@@ -98,6 +99,7 @@ agi_status agi_udp_transport_start(AgiUdpTransport *t,
         agi_close_socket(s);
     }
     freeaddrinfo(addresses);
+    addresses = NULL;
     if (!t->started) goto fail;
     return AGI_OK;
 fail:
