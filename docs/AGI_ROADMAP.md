@@ -24,8 +24,8 @@ The roadmap is a research and engineering plan, not a claim that the current sys
 | A. Runtime foundation | Reliable sensor/event activation and working-memory delivery | Existing kernel, ports, timers, harness, working memory | Implementation merged; independent review and owner acceptance pending |
 | B. Cognition integration | Observations cause measurable cognitive processing | A | Implementation merged; independent review and owner acceptance pending |
 | C. Knowledge and reasoning | Knowledge can be created, retrieved, updated, and used in reasoning | B; existing memory and knowledge components | Planned |
-| D. Learning and adaptation | Experience and feedback measurably change future behavior | B and C | Planned |
-| E. Goals, planning, and agency | The system can pursue bounded goals, act, monitor, and recover | A–D | Planned |
+| D. Learning and adaptation | Experience and feedback measurably change future behavior | B and C | Partial implementation on stacked draft branch; acceptance pending |
+| E. Goals, planning, and agency | The system can pursue bounded goals, act, monitor, and recover | A–D | Partial planning lifecycle on stacked draft branch; action execution/evaluation pending |
 | F. Generalization and evaluation | Capabilities transfer to unfamiliar tasks and are independently measured | A–E, with evaluation infrastructure developed throughout | Planned |
 
 These are capability gates, not a promise of a strictly linear implementation sequence. Evaluation, reliability, safety, and documentation are continuous workstreams.
