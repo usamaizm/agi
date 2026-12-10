@@ -36,7 +36,9 @@ int agi_pqc_quic_tls_load_identity_with_crl(
     const char *trust_bundle_file, const char *crl_file);
 int agi_pqc_quic_tls_set_crl_policy(SSL_CTX *ctx,
                                      const char *crl_file);
-/* True only when full-chain CRL flags are enabled and at least one loaded\n * CRL is currently within its lastUpdate/nextUpdate validity window. */\nint agi_pqc_quic_tls_has_crl_policy(const SSL_CTX *ctx);
+/* True only when full-chain CRL flags are enabled and at least one loaded
+ * CRL is currently within its lastUpdate/nextUpdate validity window. */
+int agi_pqc_quic_tls_has_crl_policy(const SSL_CTX *ctx);
 
 /* Configure mandatory AGI ALPN and DNS-SAN peer-name verification on clients. */
 int agi_pqc_quic_tls_set_client_alpn(SSL *ssl);
