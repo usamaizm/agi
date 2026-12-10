@@ -403,7 +403,9 @@ int kg_assert_supersede(uint64_t old_id, uint64_t new_id) {
     copy_reason(old_a->retraction_reason, sizeof(old_a->retraction_reason),
                 "superseded");
     old_a->updated_at = now;
-    /* Design §5 direction: the new assertion records what it replaces. */
+    /* Both directions are recorded deliberately: the retired assertion
+     * points at its replacement and the replacement points at what it
+     * replaced, so either side resolves without a second lookup. */
     new_a->supersedes_id = (int64_t)old_id;
     new_a->updated_at = now;
     kg_call_retraction_hook(old_id);

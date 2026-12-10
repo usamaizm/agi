@@ -77,8 +77,10 @@ typedef struct {
     AssertionStatus status;
     time_t created_at;         /* wall clock */
     time_t updated_at;         /* wall clock */
-    int64_t supersedes_id;     /* -1 = none; see kg_assert_supersede for the
-                                  * direction this field is set in */
+    int64_t supersedes_id;     /* -1 = none; kg_assert_supersede sets it on
+                                  * BOTH assertions: the retired one points
+                                  * at its replacement, the replacement
+                                  * points at what it replaced */
     int64_t retracts_id;       /* -1 = none; the assertion this retracts */
     uint64_t premise_ids[4];   /* derivation premises (assertion ids); 0 = unused */
     int premise_count;
@@ -137,9 +139,13 @@ int kg_assert_set_status(uint64_t id, AssertionStatus status, const char* reason
 int kg_assert_retract(uint64_t id, const char* reason);
 /* Retire old_id in favor of new_id: old becomes RETRACTED with
  * supersedes_id=new_id, retraction_reason "superseded", updated_at set;
- * the new assertion records supersedes_id=old_id (design §5 direction)
- * and its updated_at is set. Fires the retraction hook for old_id.
- * Returns 0 / -1 (either id missing, old==new, old already retracted). */
+ * the new assertion records supersedes_id=old_id and its updated_at is
+ * set. The link is deliberately recorded on BOTH assertions (not only
+ * on the new one, as design §5 first worded it): a reader of the
+ * retired assertion finds its replacement, and a reader of the
+ * replacement finds what it replaced. Fires the retraction hook for
+ * old_id. Returns 0 / -1 (either id missing, old==new, old already
+ * retracted). */
 int kg_assert_supersede(uint64_t old_id, uint64_t new_id);
 
 /* In-memory dispute list (cap KG_MAX_DISPUTES). */

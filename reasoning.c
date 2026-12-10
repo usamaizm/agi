@@ -209,11 +209,64 @@ void reasoning_cleanup(void* state) {
     }
 }
 
+/* Finding (9) — bounded retention for the consult path. The hypothesis,
+ * evidence, and advanced-conclusion arrays are fixed-size, and every
+ * reasoning_consult_query appends one hypothesis (plus evidence, plus
+ * one conclusion when verified). Without retention the 17th consult
+ * fails outright and the 9th verified consult reports verified=1 with
+ * conclusion_index=-1. The adds below therefore evict the OLDEST entry
+ * when full instead of failing: hypotheses, evidence, and conclusions
+ * are a bounded working history, not an archive. Evicting a hypothesis
+ * also retires its evidence (unscoped) and clears any conclusion
+ * pointer to it; evicting evidence or conclusions touches nothing
+ * else. A single consult attaches at most MAX_EVIDENCE items, so
+ * eviction can never drop evidence the current consult just attached.
+ */
+static void reasoning_evict_oldest_hypothesis(ReasoningState* r) {
+    if (!r || r->hypothesis_count <= 0) return;
+    ReasoningHypothesis* first = &r->hypotheses[0];
+    ReasoningHypothesis* last = &r->hypotheses[r->hypothesis_count];
+    for (int i = 1; i < r->hypothesis_count; ++i)
+        r->hypotheses[i - 1] = r->hypotheses[i];
+    --r->hypothesis_count;
+    for (int i = 0; i < r->evidence_count; ++i) {
+        if (r->evidence[i].hypothesis_index == 0)
+            r->evidence[i].hypothesis_index = -1;
+        else if (r->evidence[i].hypothesis_index > 0)
+            --r->evidence[i].hypothesis_index;
+    }
+    for (int i = 0; i < r->adv_conclusion_count; ++i) {
+        ReasoningHypothesis* src = r->adv_conclusions[i].source_hypothesis;
+        if (!src || src < first || src >= last) continue;
+        if (src == first)
+            r->adv_conclusions[i].source_hypothesis = NULL;
+        else
+            r->adv_conclusions[i].source_hypothesis = src - 1;
+    }
+    if (r->active_hypothesis == 0) r->active_hypothesis = -1;
+    else if (r->active_hypothesis > 0) --r->active_hypothesis;
+}
+
+static void reasoning_evict_oldest_evidence(ReasoningState* r) {
+    if (!r || r->evidence_count <= 0) return;
+    for (int i = 1; i < r->evidence_count; ++i)
+        r->evidence[i - 1] = r->evidence[i];
+    --r->evidence_count;
+}
+
+static void reasoning_evict_oldest_adv_conclusion(ReasoningState* r) {
+    if (!r || r->adv_conclusion_count <= 0) return;
+    for (int i = 1; i < r->adv_conclusion_count; ++i)
+        r->adv_conclusions[i - 1] = r->adv_conclusions[i];
+    --r->adv_conclusion_count;
+}
+
 int reasoning_add_hypothesis(ReasoningState* r, const char* claim, float confidence) {
     if (!r || !claim || claim[0] == '\0' ||
         strlen(claim) >= sizeof(r->hypotheses[0].claim) ||
-        !isfinite(confidence) || r->hypothesis_count < 0 ||
-        r->hypothesis_count >= MAX_HYPOTHESES) return -1;
+        !isfinite(confidence) || r->hypothesis_count < 0) return -1;
+    if (r->hypothesis_count >= MAX_HYPOTHESES)
+        reasoning_evict_oldest_hypothesis(r);
     ReasoningHypothesis* h = &r->hypotheses[r->hypothesis_count];
     memset(h, 0, sizeof(*h));
     strncpy(h->claim, claim, sizeof(h->claim) - 1);
@@ -226,7 +279,9 @@ int reasoning_add_hypothesis(ReasoningState* r, const char* claim, float confide
 int reasoning_add_evidence(ReasoningState* r, const char* description, float weight) {
     if (!r || !description || description[0] == '\0' || !isfinite(weight) ||
         weight < 0.0f || weight > 1.0f ||
-        r->evidence_count < 0 || r->evidence_count >= MAX_EVIDENCE) return -1;
+        r->evidence_count < 0) return -1;
+    if (r->evidence_count >= MAX_EVIDENCE)
+        reasoning_evict_oldest_evidence(r);
     Evidence* e = &r->evidence[r->evidence_count];
     memset(e, 0, sizeof(*e));
     strncpy(e->description, description, sizeof(e->description) - 1);
@@ -254,8 +309,9 @@ int reasoning_add_adv_conclusion(ReasoningState* r, const char* statement,
                                  AdvancedReasoningType type, float certainty) {
     if (!r || !statement || statement[0] == '\0' || !isfinite(certainty) ||
         type < REASONING_DEDUCTIVE || type > REASONING_CAUSAL ||
-        r->adv_conclusion_count < 0 ||
-        r->adv_conclusion_count >= MAX_ADVANCED_CONCLUSIONS) return -1;
+        r->adv_conclusion_count < 0) return -1;
+    if (r->adv_conclusion_count >= MAX_ADVANCED_CONCLUSIONS)
+        reasoning_evict_oldest_adv_conclusion(r);
     AdvancedConclusion* c = &r->adv_conclusions[r->adv_conclusion_count];
     memset(c, 0, sizeof(*c));
     strncpy(c->statement, statement, sizeof(c->statement) - 1);
@@ -348,8 +404,8 @@ int reasoning_consult_query(ReasoningState* r, const char* subject,
     out->contradiction = 0.0f;
 
 /* (a) Supporting assertions plus their contradicting twins. A
-     * failed store query is treated as no matches for that leg; the
-     * consult still runs on whatever evidence was assembled. */
+     * failed store query fails the consult (kg_assert_query_all only
+     * fails on bad input, which these call sites cannot produce). */
     Assertion supporting[REASONING_CONSULT_MAX_EVIDENCE];
     Assertion contradicting[REASONING_CONSULT_MAX_EVIDENCE];
     /* Only ACCEPTED assertions are positive evidence. PROPOSED assertions
@@ -451,7 +507,6 @@ int reasoning_deduct(ReasoningState* r, int hypothesis_index) {
     if (!valid_counts(r) || hypothesis_index < 0 ||
         hypothesis_index >= r->hypothesis_count) return -1;
     if (reasoning_verify_hypothesis(r, hypothesis_index) != 0) return -1;
-    if (r->adv_conclusion_count >= MAX_ADVANCED_CONCLUSIONS) return -1;
 
     ReasoningHypothesis* h = &r->hypotheses[hypothesis_index];
     int index = reasoning_add_adv_conclusion(r, h->claim,
@@ -465,8 +520,7 @@ int reasoning_deduct(ReasoningState* r, int hypothesis_index) {
 }
 
 int reasoning_induce(ReasoningState* r) {
-    if (!valid_counts(r) || r->evidence_count < 2 ||
-        r->adv_conclusion_count >= MAX_ADVANCED_CONCLUSIONS) return -1;
+    if (!valid_counts(r) || r->evidence_count < 2) return -1;
 
     for (int i = 0; i < r->hypothesis_count; ++i) {
         int supporting = 0;
