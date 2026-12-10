@@ -146,7 +146,17 @@ int semantic_extract_triples(const char* input, semantic_triple* out, int max) {
 
     int count = 0;
 
+    /* "cause" (plural) as well as "causes": "dogs do not cause floods"
+     * is a real causes claim, and the negation test expects the triple
+     * (subject "not", per the extractor's last-word rule). The pattern
+     * stays word-bounded by its leading and trailing spaces, so
+     * "because" does not match. */
     char* cause = strstr(copy, " causes ");
+    int cause_len = 8;
+    if (!cause) {
+        cause = strstr(copy, " cause ");
+        cause_len = 7;
+    }
     if (cause && count < max) {
         int pre_len = (int)(cause - copy);
         char before[48] = {0};
@@ -156,7 +166,7 @@ int semantic_extract_triples(const char* input, semantic_triple* out, int max) {
         if (last_space) safe_strcpy(before, last_space + 1, sizeof(before));
 
         char after[48] = {0};
-        safe_strcpy(after, cause + 8, sizeof(after));
+        safe_strcpy(after, cause + cause_len, sizeof(after));
         char* space = strchr(after, ' ');
         if (space) *space = '\0';
         char* punct = strchr(after, '.');
