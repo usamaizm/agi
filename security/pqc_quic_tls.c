@@ -165,7 +165,7 @@ int agi_pqc_quic_tls_verify_peer(SSL *ssl) {
     cipher = SSL_get_current_cipher(ssl);
     SSL_get0_alpn_selected(ssl, &alpn, &alpn_len);
 
-    if (!version || strcmp(version, "TLSv1.3") != 0 ||
+    if (!version || strcmp(version, "QUICv1") != 0 ||
         !group || strcmp(group, AGI_PQC_QUIC_GROUP) != 0 ||
         !signature || OPENSSL_strcasecmp(signature, AGI_PQC_QUIC_SIGNATURE) != 0 ||
         !cipher || strcmp(SSL_CIPHER_get_name(cipher), AGI_PQC_QUIC_CIPHER) != 0 ||
