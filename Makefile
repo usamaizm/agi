@@ -249,8 +249,12 @@ tests/test_ethernet_udp: tests/test_ethernet_udp.c ethernet_udp.c interconnect_w
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_ethernet_udp.c ethernet_udp.c interconnect_wire.c interconnect.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c -o $@ $(LDLIBS)
 
 # Optional PQC/QUIC TLS policy test. Requires OpenSSL 3.5+ (native QUIC API).
-test-pqc: tests/test_pqc_quic_tls
+test-pqc: tests/test_pqc_quic_tls tests/test_pqc_quic_transport
 	sh tests/test_pqc_quic_tls.sh ./tests/test_pqc_quic_tls
+	sh tests/test_pqc_quic_transport.sh ./tests/test_pqc_quic_transport
 
 tests/test_pqc_quic_tls: tests/test_pqc_quic_tls.c security/pqc_quic_tls.c security/pqc_quic_tls.h
 	$(CC) $(CPPFLAGS) -Isecurity $(CFLAGS) $< security/pqc_quic_tls.c -o $@ $$(pkg-config --cflags --libs openssl)
+
+tests/test_pqc_quic_transport: tests/test_pqc_quic_transport.c security/pqc_quic_transport.c security/pqc_quic_transport.h security/pqc_quic_tls.c security/pqc_quic_tls.h interconnect_wire.c interconnect_wire.h
+	$(CC) $(CPPFLAGS) -Isecurity $(CFLAGS) tests/test_pqc_quic_transport.c security/pqc_quic_transport.c security/pqc_quic_tls.c interconnect_wire.c -o $@ $$(pkg-config --cflags --libs openssl) -pthread
