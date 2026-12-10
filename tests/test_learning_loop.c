@@ -49,9 +49,6 @@ static void init_all(void)
     curiosity_init(curiosity_get());
     learning_init(learning_module_state());
     metacognition_init(metacognition_module_state());
-    /* Keep repeated cognitive-cycle tests independent of wall-clock speed.
-     * The dedicated expiry case below restores the production timeout. */
-    metacognition_module_state()->prediction_timeout_ms = 86400000;
     calibration_init(calibration_module_state());
 }
 
@@ -125,20 +122,24 @@ int main(void)
     }
 
     /* --- B: bounds hold at 0.05 and 1.0. The 0.1 floor bounds the
-     * lower end through scoring: after 9 wrong outcomes the
-     * strength is 0.05, below the floor, so no further prediction
-     * can be created and a 10th wrong cannot be scored. The
+     * lower end through scoring: eight scored wrong outcomes drive
+     * the strength from 0.5 to 0.09999996... in binary float — below
+     * the floor — so a ninth prediction is never created and a
+     * ninth wrong cannot be scored. The decimal story (nine wrongs
+     * -> 0.05) does not survive float accumulation; what the floor
+     * guarantees is that scoring stops at the floor, and the
      * strength therefore never reaches 0.0 through the router; the
      * [0,1] clamp's lower bound is defensive only. --- */
     {
         init_all();
         teach(c, "rain", "wet");
-        for (int i = 0; i < 9; i++) {
+        for (int i = 0; i < 8; i++) {
             assert(feed(c, "rain") == 0);
             assert(c->prediction_pending);
             assert(feed(c, "not wet") == 1);
         }
-        assert(relation_strength(c, "rain", "wet") == 0.05f);
+        assert(relation_strength(c, "rain", "wet") < 0.1f);
+        assert(relation_strength(c, "rain", "wet") > 0.0f);
         /* Below the floor: no new prediction is created. */
         cognition_perceive(c, "rain");
         cognition_cycle(c);
@@ -199,7 +200,6 @@ int main(void)
         init_all();
         teach(c, "rain", "wet");
         assert(c->prediction_pending);
-        m->prediction_timeout_ms = 60000;
         /* Age the single open entry past the 60 s timeout. */
         int found = 0;
         for (int i = 0; i < METACOGNITION_MAX_OPEN; i++) {
@@ -297,16 +297,18 @@ int main(void)
     }
 
     /* --- I: the floor — a relation driven below 0.1 stops
-     * predicting. Nine wrong outcomes take it to 0.05, the lowest
-     * strength reachable through scoring. --- */
+     * predicting. Eight wrong outcomes take it just below the
+     * floor (0.09999996... in binary float), the lowest strength
+     * reachable through scoring. --- */
     {
         init_all();
         teach(c, "rain", "wet");
-        for (int i = 0; i < 9; i++) {
+        for (int i = 0; i < 8; i++) {
             assert(feed(c, "rain") == 0);
             assert(feed(c, "not wet") == 1);
         }
-        assert(relation_strength(c, "rain", "wet") == 0.05f);
+        assert(relation_strength(c, "rain", "wet") < 0.1f);
+        assert(relation_strength(c, "rain", "wet") > 0.0f);
         cognition_perceive(c, "rain");
         cognition_cycle(c);
         assert(!c->prediction_pending);
