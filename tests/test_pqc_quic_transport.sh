@@ -76,4 +76,36 @@ if ! timeout 30s "$binary" classical-client "$port" "$tmp_dir/client-chain.pem" 
 fi
 wait "$server_pid"
 server_pid=
-printf '%s\n' "test_pqc_quic_transport: PQ mutual-auth exchange and classical-only downgrade rejection OK"
+# Keep hybrid X25519MLKEM768 key establishment but offer an RSA client
+# identity. The strict server must reject classical client authentication.
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \
+    -out "$tmp_dir/classical-client.key"
+openssl req -new -key "$tmp_dir/classical-client.key" \
+    -out "$tmp_dir/classical-client.csr" -subj "/CN=agi-classical-client"
+printf '%s\\n' \
+    "basicConstraints=critical,CA:FALSE" \
+    "keyUsage=critical,digitalSignature" > "$tmp_dir/classical-client.ext"
+openssl x509 -req -in "$tmp_dir/classical-client.csr" -CA "$tmp_dir/ca.crt" \
+    -CAkey "$tmp_dir/ca.key" -CAcreateserial \
+    -out "$tmp_dir/classical-client.crt" -days 2 \
+    -extfile "$tmp_dir/classical-client.ext"
+cat "$tmp_dir/classical-client.crt" "$tmp_dir/ca.crt" \
+    > "$tmp_dir/classical-client-chain.pem"
+
+"$binary" reject-server "$port" "$tmp_dir/server-chain.pem" \
+    "$tmp_dir/server.key" "$tmp_dir/ca.crt" >"$tmp_dir/reject-signature-server.log" 2>&1 &
+server_pid=$!
+sleep 1
+if ! kill -0 "$server_pid" 2>/dev/null; then
+    cat "$tmp_dir/reject-signature-server.log" >&2
+    exit 1
+fi
+if ! timeout 30s "$binary" classical-signature-client "$port" \
+    "$tmp_dir/classical-client-chain.pem" "$tmp_dir/classical-client.key" \
+    "$tmp_dir/ca.crt"; then
+    cat "$tmp_dir/reject-signature-server.log" >&2
+    exit 1
+fi
+wait "$server_pid"
+server_pid=
+printf '%s\\n' "test_pqc_quic_transport: PQ exchange and classical KEX/certificate rejection OK"
