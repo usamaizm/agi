@@ -21,6 +21,28 @@ openssl req -x509 -new -key "$tmp_dir/ca.key" -out "$tmp_dir/ca.crt" \
     -addext "basicConstraints=critical,CA:TRUE" \
     -addext "keyUsage=critical,keyCertSign,cRLSign"
 
+mkdir "$tmp_dir/newcerts"
+: > "$tmp_dir/index.txt"
+printf '1000\\n' > "$tmp_dir/serial"
+printf '1000\\n' > "$tmp_dir/crlnumber"
+cat > "$tmp_dir/ca.cnf" <<EOF
+[ ca ]
+default_ca = CA_default
+[ CA_default ]
+database = $tmp_dir/index.txt
+new_certs_dir = $tmp_dir/newcerts
+certificate = $tmp_dir/ca.crt
+private_key = $tmp_dir/ca.key
+serial = $tmp_dir/serial
+crlnumber = $tmp_dir/crlnumber
+default_md = sha256
+default_crl_days = 1
+policy = policy_any
+[ policy_any ]
+commonName = supplied
+EOF
+openssl ca -gencrl -config "$tmp_dir/ca.cnf" -out "$tmp_dir/ca.crl" -batch
+
 openssl genpkey -algorithm ML-DSA-65 -out "$tmp_dir/server.key"
 openssl req -new -key "$tmp_dir/server.key" -out "$tmp_dir/server.csr" \
     -subj "/CN=agi-server.test"
@@ -46,7 +68,7 @@ openssl x509 -req -in "$tmp_dir/client.csr" -CA "$tmp_dir/ca.crt" \
 cat "$tmp_dir/client.crt" "$tmp_dir/ca.crt" > "$tmp_dir/client-chain.pem"
 
 "$binary" server "$port" "$tmp_dir/server-chain.pem" \
-    "$tmp_dir/server.key" "$tmp_dir/ca.crt" >"$tmp_dir/server.log" 2>&1 &
+    "$tmp_dir/server.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl" >"$tmp_dir/server.log" 2>&1 &
 server_pid=$!
 sleep 1
 if ! kill -0 "$server_pid" 2>/dev/null; then
@@ -54,7 +76,7 @@ if ! kill -0 "$server_pid" 2>/dev/null; then
     exit 1
 fi
 if ! timeout 30s "$binary" client "$port" "$tmp_dir/client-chain.pem" \
-    "$tmp_dir/client.key" "$tmp_dir/ca.crt"; then
+    "$tmp_dir/client.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl"; then
     cat "$tmp_dir/server.log" >&2
     exit 1
 fi
@@ -64,7 +86,7 @@ server_pid=
 # A client restricted to classical X25519 must not negotiate with the
 # production server's X25519MLKEM768-only policy.
 "$binary" reject-server "$port" "$tmp_dir/server-chain.pem" \
-    "$tmp_dir/server.key" "$tmp_dir/ca.crt" >"$tmp_dir/reject-server.log" 2>&1 &
+    "$tmp_dir/server.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl" >"$tmp_dir/reject-server.log" 2>&1 &
 server_pid=$!
 sleep 1
 if ! kill -0 "$server_pid" 2>/dev/null; then
@@ -72,7 +94,7 @@ if ! kill -0 "$server_pid" 2>/dev/null; then
     exit 1
 fi
 if ! timeout 30s "$binary" classical-client "$port" "$tmp_dir/client-chain.pem" \
-    "$tmp_dir/client.key" "$tmp_dir/ca.crt"; then
+    "$tmp_dir/client.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl"; then
     cat "$tmp_dir/reject-server.log" >&2
     exit 1
 fi
@@ -96,7 +118,7 @@ cat "$tmp_dir/classical-client.crt" "$tmp_dir/ca.crt" \
 "$identity_test" "$tmp_dir/client.crt" "$tmp_dir/server.crt" "$tmp_dir/classical-client.crt"
 
 "$binary" reject-server "$port" "$tmp_dir/server-chain.pem" \
-    "$tmp_dir/server.key" "$tmp_dir/ca.crt" >"$tmp_dir/reject-signature-server.log" 2>&1 &
+    "$tmp_dir/server.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl" >"$tmp_dir/reject-signature-server.log" 2>&1 &
 server_pid=$!
 sleep 1
 if ! kill -0 "$server_pid" 2>/dev/null; then
@@ -105,7 +127,7 @@ if ! kill -0 "$server_pid" 2>/dev/null; then
 fi
 if ! timeout 30s "$binary" classical-signature-client "$port" \
     "$tmp_dir/classical-client-chain.pem" "$tmp_dir/classical-client.key" \
-    "$tmp_dir/ca.crt"; then
+    "$tmp_dir/ca.crt" "$tmp_dir/ca.crl"; then
     cat "$tmp_dir/reject-signature-server.log" >&2
     exit 1
 fi
