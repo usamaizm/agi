@@ -133,8 +133,12 @@ server_pid=
 
 # OpenSSL must reject an otherwise valid peer when the configured CRL has
 # expired. The server callback records the specific verification error.
-openssl ca -gencrl -batch -config "$tmp_dir/ca.cnf" -crldays 0 \
-    -out "$tmp_dir/expired.crl"
+"$binary" expire-crl "$tmp_dir/ca.crl" "$tmp_dir/expired.crl" \
+    "$tmp_dir/ca.key"
+openssl crl -in "$tmp_dir/expired.crl" -noout -checkend 0 && {
+    echo "expired CRL fixture unexpectedly passed freshness check" >&2
+    exit 1
+}
 sleep 2
 "$binary" expired-crl-server "$port" "$tmp_dir/server-chain.pem" \
     "$tmp_dir/server.key" "$tmp_dir/ca.crt" "$tmp_dir/expired.crl" \
