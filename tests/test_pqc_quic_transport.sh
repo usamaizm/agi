@@ -44,7 +44,6 @@ openssl x509 -req -in "$tmp_dir/client.csr" -CA "$tmp_dir/ca.crt" \
     -CAkey "$tmp_dir/ca.key" -CAcreateserial -out "$tmp_dir/client.crt" \
     -days 2 -extfile "$tmp_dir/client.ext"
 cat "$tmp_dir/client.crt" "$tmp_dir/ca.crt" > "$tmp_dir/client-chain.pem"
-"$identity_test" "$tmp_dir/client.crt" "$tmp_dir/server.crt"
 
 "$binary" server "$port" "$tmp_dir/server-chain.pem" \
     "$tmp_dir/server.key" "$tmp_dir/ca.crt" >"$tmp_dir/server.log" 2>&1 &
@@ -94,6 +93,7 @@ openssl x509 -req -in "$tmp_dir/classical-client.csr" -CA "$tmp_dir/ca.crt" \
     -extfile "$tmp_dir/classical-client.ext"
 cat "$tmp_dir/classical-client.crt" "$tmp_dir/ca.crt" \
     > "$tmp_dir/classical-client-chain.pem"
+"$identity_test" "$tmp_dir/client.crt" "$tmp_dir/server.crt" "$tmp_dir/classical-client.crt"
 
 "$binary" reject-server "$port" "$tmp_dir/server-chain.pem" \
     "$tmp_dir/server.key" "$tmp_dir/ca.crt" >"$tmp_dir/reject-signature-server.log" 2>&1 &
