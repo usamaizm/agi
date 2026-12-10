@@ -55,6 +55,12 @@ int main(void) {
     LearningCheckpoint forged = checkpoint;
     forged.weights[0] = INFINITY;
     assert(learning_restore_pattern(&state, &forged) == -1);
+    forged = checkpoint;
+    forged.weights[0] = 2.0f;
+    assert(learning_restore_pattern(&state, &forged) == -1);
+    forged = checkpoint;
+    forged.bias = -2.0f;
+    assert(learning_restore_pattern(&state, &forged) == -1);
 
     float output[4] = {0};
     assert(learning_add_experience(&state, (float*)positive, output, 0.8f) == 0);
