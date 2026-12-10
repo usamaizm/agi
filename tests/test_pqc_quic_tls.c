@@ -25,7 +25,7 @@ int main(int argc, char **argv) {
         assert(revocation != NULL);
             assert(agi_pqc_quic_tls_load_identity_with_crl(
             revocation, argv[1], argv[2], argv[3], argv[7]) == 1);
-        assert(agi_pqc_quic_tls_has_crl_policy(revocation) == 1);
+        assert(agi_pqc_quic_tls_has_crl_policy(revocation) == 1); /* loaded CRL is currently valid */
         assert(agi_pqc_quic_tls_load_identity_with_crl(
             revocation, argv[1], argv[2], argv[3],
             "/nonexistent/agi-test.crl") == 0);
