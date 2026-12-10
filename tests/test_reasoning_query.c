@@ -371,12 +371,48 @@ static void test_negatives(void) {
     kg_cleanup();
 }
 
+static void test_taught_rule_is_testimonial_not_proof(void) {
+    assert(kg_init() == 0);
+    ReasoningState r;
+    reasoning_init(&r);
+
+    int64_t id = kg_assert_add_taught_rule("rain", "wet");
+    assert(id > 0);
+    Assertion taught;
+    assert(kg_assert_get((uint64_t)id, &taught) == 0);
+    assert(strcmp(taught.subject, "rain") == 0);
+    assert(strcmp(taught.predicate, "implies") == 0);
+    assert(strcmp(taught.object, "wet") == 0);
+    assert(taught.category == ASSERT_TESTIMONIAL);
+    assert(taught.source_type == SRC_USER_TEACH);
+    assert(taught.status == ASSERT_ACCEPTED);
+    assert(fabsf(taught.confidence - 0.5f) < 1e-6f);
+
+    /* One user report is retained with provenance, but does not become
+     * independently verified knowledge merely because it was taught. */
+    ReasoningAnswer answer;
+    assert(reasoning_consult_query(&r, "rain", "implies", "wet", &answer) == 0);
+    assert(answer.verified == 0);
+    assert(answer.premise_count == 1);
+    assert(answer.premise_ids[0] == (uint64_t)id);
+    assert(fabsf(answer.support - 0.5f) < 1e-6f);
+
+    char too_long[65];
+    memset(too_long, 'x', sizeof(too_long) - 1);
+    too_long[sizeof(too_long) - 1] = '\0';
+    assert(kg_assert_add_taught_rule(too_long, "result") == -1);
+    assert(kg_assert_add_taught_rule("condition", "") == -1);
+    puts("[reasoning-query] taught rules retain testimonial provenance and do not self-verify");
+    kg_cleanup();
+}
+
 int main(void) {
     test_verified_consult();
     test_functional_contradiction();
     test_polarity_contradiction();
     test_repeated_source_is_not_independent();
     test_unaccepted_assertions_never_verify();
+    test_taught_rule_is_testimonial_not_proof();
     test_consult_survives_repeated_queries();
     test_overlong_claim_is_rejected();
     test_negatives();
