@@ -98,8 +98,8 @@ static void test_functional_contradiction(void) {
     reasoning_init(&r);
 
     /* Functional conflict: oak is_a tree (0.95) vs oak is_a shrub (0.7).
-     * Both become DISPUTED at add time; the consult attaches the shrub
-     * as supports=-1 evidence and the claim does not verify. */
+     * Both become DISPUTED at add time. Neither is positive evidence; the
+     * disputed records are represented only in the contradiction channel. */
     int64_t tree_id = add(mk("oak", "is_a", "tree", 0.95f));
     int64_t shrub_id = add(mk("oak", "is_a", "shrub", 0.7f));
     assert(kg_dispute_count() == 1);
@@ -109,14 +109,14 @@ static void test_functional_contradiction(void) {
     assert(reasoning_consult_query(&r, "oak", "is_a", "tree", &ans) == 0);
     assert(ans.verified == 0);
     assert(ans.conclusion_index == -1);
-    assert(fabsf(ans.support - 0.95f) < 0.0001f);
-    assert(fabsf(ans.contradiction - 0.7f) < 0.0001f);
-    assert(ans.premise_count == 1);
-    assert(ans.premise_ids[0] == (uint64_t)tree_id);
+    assert(ans.support == 0.0f);
+    assert(fabsf(ans.contradiction - 0.95f) < 0.0001f);
+    assert(ans.premise_count == 0);
+    (void)tree_id;
 
     /* The hypothesis itself records the contradicting evidence. */
     const ReasoningHypothesis *h = &r.hypotheses[before];
-    assert(h->support_count == 1);
+    assert(h->support_count == 0);
     assert(h->contradiction_count == 1);
     assert(!h->verified);
     /* The contradicting premise is a real stored assertion. */
@@ -198,6 +198,39 @@ static void test_repeated_source_is_not_independent(void) {
     assert(ans.premise_count == 2);
 
     printf("[reasoning-query] repeated source counted once; independent source corroborates\n");
+    kg_cleanup();
+}
+
+static void test_unaccepted_assertions_never_verify(void) {
+    ReasoningState r;
+    ReasoningAnswer ans;
+
+    /* A proposed assertion is not evidence, even at maximum confidence. */
+    assert(kg_init() == 0);
+    reasoning_init(&r);
+    Assertion proposed = mk("bird", "is_a", "animal", 1.0f);
+    proposed.status = ASSERT_PROPOSED;
+    add(proposed);
+    assert(reasoning_consult_query(&r, "bird", "is_a", "animal", &ans) == 0);
+    assert(ans.verified == 0);
+    assert(ans.support == 0.0f);
+    assert(ans.contradiction == 0.0f);
+    assert(ans.premise_count == 0);
+    assert(ans.conclusion_index == -1);
+    kg_cleanup();
+
+    /* A disputed assertion is conflict information, not positive support. */
+    assert(kg_init() == 0);
+    reasoning_init(&r);
+    Assertion disputed = mk("whale", "is_a", "fish", 1.0f);
+    disputed.status = ASSERT_DISPUTED;
+    add(disputed);
+    assert(reasoning_consult_query(&r, "whale", "is_a", "fish", &ans) == 0);
+    assert(ans.verified == 0);
+    assert(ans.support == 0.0f);
+    assert(fabsf(ans.contradiction - 1.0f) < 0.0001f);
+    assert(ans.premise_count == 0);
+    assert(ans.conclusion_index == -1);
     kg_cleanup();
 }
 
@@ -291,6 +324,7 @@ int main(void) {
     test_functional_contradiction();
     test_polarity_contradiction();
     test_repeated_source_is_not_independent();
+    test_unaccepted_assertions_never_verify();
     test_overlong_claim_is_rejected();
     test_negatives();
     printf("test_reasoning_query: PASS\n");
