@@ -15,11 +15,11 @@
 | Milestone A implementation | Merged; milestone acceptance pending | [PR #113](https://github.com/usamaizm/agi/pull/113) merged at `67565f81fa805b6d2f4ab988cc73a5d3ed4be4db` |
 | Milestone A CI | Passed on implementation and merge commits | PR-head run [#48442054626](https://github.com/usamaizm/agi/actions/runs/48442054626) and merge-commit run [#48443051729](https://github.com/usamaizm/agi/actions/runs/48443051729) |
 | Independent architecture review | Not recorded; acceptance remains open | No submitted review is recorded on #113; review startup/restart ordering, mailbox failure isolation, shutdown, and sensor-to-working-memory behavior |
-| Milestone B implementation | Draft PR open; branch synchronized with current main; not accepted | [PR #117](https://github.com/usamaizm/agi/pull/117), current head `5031c1afc631041fcd73b893f35a588b0beb1a7d` |
+| Milestone B implementation | Ready for independent review; branch synchronized with current main; not accepted | [PR #117](https://github.com/usamaizm/agi/pull/117), current head `5031c1afc631041fcd73b893f35a588b0beb1a7d` |
 | Milestone B CI | Passed on the corrected head; all seven CI jobs succeeded | [Run #48453364693](https://github.com/usamaizm/agi/actions/runs/48453364693). Earlier failed runs and fixes: [#48453157717](https://github.com/usamaizm/agi/actions/runs/48453157717), [#48452598968](https://github.com/usamaizm/agi/actions/runs/48452598968), and [#48448259034](https://github.com/usamaizm/agi/actions/runs/48448259034) |
 | Local build/test pause | Remains in force unless explicitly lifted | Do not run local builds or tests until the project owner explicitly authorizes it |
 
-**Important:** CI success establishes that the workflow passed on the exact tested commit; it does not substitute for independent review or project-owner acceptance. PR #117 remains draft while its new CI run and design review are pending.
+**Important:** CI success establishes that the workflow passed on the exact tested commit; it does not substitute for independent review or project-owner acceptance. PR #117 is ready for independent review; design review and project-owner acceptance remain pending.
 
 ## Milestone gates
 
@@ -39,7 +39,7 @@
 **Current blockers:** Independent review and explicit project-owner acceptance. The implementation is merged and CI passed, but the milestone is not marked complete.
 
 ### B — Cognition integration
-**Status:** Draft implementation PR open; not accepted.
+**Status:** Implementation PR ready for independent review; not accepted.
 
 **Prerequisites:** Milestone A implementation is merged, but Milestone A has not yet been formally accepted.
 
@@ -51,7 +51,7 @@
 - [ ] Define and verify cognitive-cycle completion and measurable observables.
 - [ ] Review duplicate, stale, malformed, and dropped-event behavior.
 - [ ] Complete independent code review and resolve findings.
-- [ ] Pass all required CI jobs on the final proposed commit.
+- [x] All required CI jobs passed on the current proposed commit (`5031c1a`).
 - [ ] Project owner accepts Milestone B.
 
 **Implementation caveat:** The current bridge validates precision but does not yet incorporate it into the cognitive state update; sensor values are reduced to a bounded activation proxy. Review whether that is sufficient for this milestone before acceptance.
