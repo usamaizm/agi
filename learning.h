@@ -75,6 +75,8 @@ int learning_recognize_pattern(LearningState* l, float* input);
 int learning_train_pattern(LearningState* l, int pattern_index,
                            const float input[8], float target,
                            float learning_rate);
+int learning_pattern_predict(const LearningState* l, int pattern_index,
+                             const float input[8], float* probability);
 int learning_checkpoint_pattern(const LearningState* l, int pattern_index,
                                 LearningCheckpoint* checkpoint);
 int learning_restore_pattern(LearningState* l,
