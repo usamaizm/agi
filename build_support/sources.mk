@@ -11,6 +11,7 @@ AGI_SOURCES := \
     alertness.c \
     alignment.c \
     api.c \
+    app_cli.c \
     approval_manager.c \
     arch.c \
     artifact_integrity.c \
