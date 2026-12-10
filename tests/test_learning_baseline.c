@@ -208,7 +208,7 @@ int main(void)
         cognition_handle_user_feedback(c, "feedback: good");
         cognition_handle_user_feedback(c, "feedback: good");
         float appreciation_before = cognition_get_appreciation(c);
-        assert(appreciation_before == 0.7f);
+        assert(fabsf(appreciation_before - 0.7f) < 1e-6f);
         cognition_handle_user_feedback(c, "feedback: bad");
         float appreciation_after = cognition_get_appreciation(c);
         assert(appreciation_after < appreciation_before);
