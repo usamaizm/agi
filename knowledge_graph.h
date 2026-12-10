@@ -123,6 +123,10 @@ void kg_cleanup(void);
  * (PROPOSED), both assertions are marked DISPUTED, a dispute record is
  * created, and CONFLICT_IDENTIFIED is published. */
 int64_t kg_assert_add(const Assertion* in);
+/* Store an explicit user-taught condition => result rule as a typed
+ * testimonial assertion (subject, "implies", object). Returns its id
+ * or -1 when either field is empty/too long or the store is full. */
+int64_t kg_assert_add_taught_rule(const char* condition, const char* result);
 /* Retrieve by stable id. Returns 0 / -1. Caller provides the struct. */
 int kg_assert_get(uint64_t id, Assertion* out);
 /* Bounded multi-result query: all matching assertions, insertion order.
