@@ -559,7 +559,7 @@ int main(void) {
     printf("[query-smoke] determinism: two runs identical "
            "(store-order fingerprint %.3f, accuracy %d/10, "
            "baseline MRR %.3f)\n",
-           pr_fingerprint2, correct2, baseline_mrr2);
+           query_fingerprint2, correct2, baseline_mrr2);
 
     kg_cleanup();
     printf("test_knowledge_retrieval: PASS\n");
