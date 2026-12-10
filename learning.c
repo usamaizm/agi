@@ -111,7 +111,7 @@ int learning_recall_best(LearningState* l, float* input, float* output) {
     if (l->exp_count == 0) return -1;
 
     int best_idx = -1;
-    float best_reward = -1.0f;
+    float best_reward = -INFINITY;
 
     for (int i = 0; i < l->exp_count; i++) {
         if (l->experiences[i].reward > best_reward) {
