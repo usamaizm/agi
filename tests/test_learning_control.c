@@ -83,6 +83,14 @@ int main(void) {
     assert(learning_add_experience(&ring, sample, output, 0.5f) == 0);
     assert(ring.experiences[1].input[0] == 1001.0f);
 
+    LearningState negative;
+    memset(&negative, 0, sizeof(negative));
+    float negative_output[4] = {42.0f, 0, 0, 0};
+    assert(learning_add_experience(&negative, sample, negative_output, -1.0f) == 0);
+    float recalled[4] = {0};
+    assert(learning_recall_best(&negative, sample, recalled) == 0);
+    assert(recalled[0] == 42.0f);
+
     assert(learning_acquire_skill(&state, "testing") == 0);
     assert(learning_acquire_skill(&state, "testing") == -1);
     float proficiency = learning_get_skill_proficiency(&state, "testing");
