@@ -28,7 +28,8 @@ typedef enum {
     MSG_NOTIFY,
     MSG_ERROR,
     MSG_TIMER,
-    MSG_SHUTDOWN
+    MSG_SHUTDOWN,
+    MSG_OBSERVATION /* typed sensor observation; payload is Observation (observation.h) */
 } MessageType;
 
 typedef struct {

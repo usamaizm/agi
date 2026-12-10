@@ -205,6 +205,7 @@ static double message_urgency(MessageType type) {
         case MSG_REQUEST:   return 0.85;
         case MSG_TIMER:     return 0.65;
         case MSG_NOTIFY:    return 0.55;
+        case MSG_OBSERVATION: return 0.55; /* same as MSG_NOTIFY, its closest analog */
         case MSG_BROADCAST: return 0.40;
         case MSG_NONE:      return 0.30;
         case MSG_RESPONSE:  return 0.25;

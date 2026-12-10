@@ -17,6 +17,8 @@
 #include <time.h>
 #include "memory_safety.h"
 #include "module.h"
+#include "observation.h"
+#include "port.h"
 
 
 #define MAX_CONCEPTS 128
@@ -138,6 +140,16 @@ Module* cognition_module(void);
 void cognition_init(void* state);
 void cognition_run(void* state);
 void cognition_perceive(Cognition* c, const char* input);
+/* Milestone B: typed sensor observations (docs/PROTOCOLS.md §10).
+ * cognition_handle_message is the real message handler installed by
+ * the harness; cognition_perceive_observation is the typed entry it
+ * calls. Neither renders a sensor value as text for perception (the
+ * text firewall); the canonical trace string is bookkeeping only.
+ * cognition_observation_dropped reports how many observations were
+ * skipped as seq gaps for a source (-1 when the source is unknown). */
+int cognition_handle_message(const Message* msg);
+void cognition_perceive_observation(Cognition* c, const Observation* obs);
+int cognition_observation_dropped(const char* source);
 void cognition_learn(Cognition* c);
 void cognition_reason(Cognition* c);
 void cognition_goal(Cognition* c);

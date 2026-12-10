@@ -5,10 +5,12 @@
 #include "attention.h"
 #include "working_memory.h"
 #include "episodic_memory.h"
+#include "event_bus.h"
 #include "counter_factual.h"
 #include "curiosity.h"
 #include "persistence.h"
 #include "memory.h"
+#include "observation.h"
 #include "theory_of_mind.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +20,48 @@
 #include <time.h>
 
 static Cognition cognition_state = {0};
+
+/* Milestone B: per-source replay/stale detection for typed
+ * observations. File-static by design (design §6): not part of the
+ * Cognition struct, so the persistence format does not change. The
+ * table resets only on process restart; cognition_init deliberately
+ * does not touch it, so a supervised module restart cannot turn a
+ * live sensor stream into replays. One entry per sensor slot
+ * (Sensor[8]); a ninth distinct source is rejected, never evicted. */
+#define COGNITION_OBS_DEDUP_SLOTS 8
+
+typedef struct {
+    char source[OBSERVATION_SOURCE_MAX];
+    uint32_t last_seq;
+    int64_t last_ms;
+    uint32_t dropped;
+    int used;
+} CognitionObsDedup;
+
+static CognitionObsDedup obs_dedup[COGNITION_OBS_DEDUP_SLOTS];
+
+static CognitionObsDedup* obs_dedup_lookup(const char* source, int create) {
+    for (int i = 0; i < COGNITION_OBS_DEDUP_SLOTS; i++) {
+        if (obs_dedup[i].used && strcmp(obs_dedup[i].source, source) == 0)
+            return &obs_dedup[i];
+    }
+    if (!create) return NULL;
+    for (int i = 0; i < COGNITION_OBS_DEDUP_SLOTS; i++) {
+        if (!obs_dedup[i].used) {
+            memset(&obs_dedup[i], 0, sizeof(obs_dedup[i]));
+            safe_strcpy(obs_dedup[i].source, source, sizeof(obs_dedup[i].source));
+            obs_dedup[i].used = 1;
+            return &obs_dedup[i];
+        }
+    }
+    return NULL;
+}
+
+int cognition_observation_dropped(const char* source) {
+    if (!source) return -1;
+    CognitionObsDedup* entry = obs_dedup_lookup(source, 0);
+    return entry ? (int)entry->dropped : -1;
+}
 
 void cognition_init(void* state) {
     Cognition* c = (Cognition*)state;
@@ -210,6 +254,130 @@ void cognition_perceive(Cognition* c, const char* input) {
     }
     c->profile_perceive_us =
         (long)((clock() - started) * 1000000 / CLOCKS_PER_SEC);
+}
+
+/* Find the concept named `name`, or create it with exactly the given
+ * activation and measurement time. Unlike add_concept(), this never
+ * adds +0.2f to an existing concept: the latest reading wins
+ * (design §6). Returns NULL when the concept table is full; the
+ * caller still counts the perception (the observation was valid). */
+static Concept* cognition_find_or_create_sensor_concept(Cognition* c,
+        const char* name, float activation, int64_t measured_ms) {
+    for (int i = 0; i < c->concept_count; i++) {
+        if (strcmp(c->concepts[i].name, name) == 0) {
+            c->concepts[i].type = PERCEPT_EVENT;
+            c->concepts[i].activation = activation;
+            c->concepts[i].last_observed = (long)measured_ms;
+            return &c->concepts[i];
+        }
+    }
+    if (c->concept_count >= MAX_CONCEPTS) return NULL;
+    Concept* concept = &c->concepts[c->concept_count++];
+    safe_strcpy(concept->name, name, sizeof(concept->name));
+    concept->type = PERCEPT_EVENT;
+    concept->activation = activation;
+    concept->last_observed = (long)measured_ms;
+    return concept;
+}
+
+void cognition_perceive_observation(Cognition* c, const Observation* obs) {
+    if (!c || !obs) return;
+    clock_t started = clock();
+    /* Activation is the same bounded salience proxy the working-memory
+     * path already uses (working_memory.c): v/(1+v) for v > 0, else
+     * 0.1f. Sign and magnitude beyond the squash are not preserved in
+     * the concept; the raw value survives only in the episodic trace
+     * below and transiently in the message. */
+    float activation = obs->value > 0.0f ? obs->value / (1.0f + obs->value) : 0.1f;
+    if (!isfinite(activation)) activation = 0.1f;
+    cognition_find_or_create_sensor_concept(c, obs->source, activation,
+                                            obs->measured_ms);
+    /* Canonical trace string: bookkeeping only. It feeds the cycle's
+     * episodic record and the phonological loop exactly as a typed
+     * line does today. It is never parsed back into concepts, and no
+     * sensor value is ever rendered into a string for
+     * cognition_perceive() — the text firewall (design §3.3). */
+    char trace[64];
+    safe_snprintf(trace, sizeof(trace), "sensor:%s=%g@%lld",
+                  obs->source, (double)obs->value,
+                  (long long)obs->measured_ms);
+    safe_strcpy(c->last_observation, trace, sizeof(c->last_observation));
+    if (c->perceptions < INT_MAX) ++c->perceptions;
+    c->observation_pending = true;
+
+    /* Same attention feed as the text path (cognition.c
+     * cognition_process_with_attention): bottom-up salience from the
+     * concept name, then the same spotlight application (+0.15 for
+     * spotlighted concepts). No new attention semantics are invented.
+     * Note the spotlight can lift a very small reading's activation
+     * by +0.15; that is the inherited text-path rule, not a B
+     * invention (see tests/test_cognition_observation.c). */
+    AttentionState* attn = attention_module_state();
+    if (attn) {
+        attention_bottom_up(attn, obs->source, 1.0f - activation, 0.3f);
+        const char* spotlight[8];
+        int sc = attention_get_spotlight(attn, spotlight, 8);
+        for (int i = 0; i < sc; i++) {
+            for (int j = 0; j < c->concept_count; j++) {
+                if (strcmp(c->concepts[j].name, spotlight[i]) == 0) {
+                    c->concepts[j].activation =
+                        fminf(1.0f, c->concepts[j].activation + 0.15f);
+                }
+            }
+        }
+    }
+
+    /* Per-observation audit trail (design §4). The bus already maps
+     * MSG_NOTIFY to this type; the explicit publish is the typed
+     * path's own record, one per accepted observation. */
+    EventBusState* bus = event_bus_module_state();
+    if (bus) {
+        event_bus_publish(bus, EVENT_BUS_PERCEPT_RECEIVED, "cognition", trace);
+    }
+    c->profile_perceive_us =
+        (long)((clock() - started) * 1000000 / CLOCKS_PER_SEC);
+}
+
+int cognition_handle_message(const Message* msg) {
+    /* Validation matrix (design §3.3). Any failure returns -1: a
+     * supervised failure under the §7 rule, with no cycle and no
+     * state change. The handler never partially applies an
+     * observation. */
+    if (!msg || msg->type != MSG_OBSERVATION ||
+        msg->size != sizeof(Observation)) {
+        return -1;
+    }
+    /* Copy out of the payload (the sensors pattern) rather than
+     * casting the byte array: the copy is alignment-safe on every
+     * target the repo builds for. */
+    Observation obs_copy;
+    memcpy(&obs_copy, msg->data, sizeof(obs_copy));
+    const Observation* obs = &obs_copy;
+    if (obs->magic != OBSERVATION_MAGIC || obs->modality != OBS_SENSOR) {
+        return -1;
+    }
+    if (obs->source[0] == '\0' ||
+        memchr(obs->source, '\0', sizeof(obs->source)) == NULL) {
+        return -1;
+    }
+    if (obs->sensor_id < 0) return -1;
+    if (!isfinite(obs->value) || !isfinite(obs->precision) ||
+        obs->precision < 0.0f) {
+        return -1;
+    }
+    if (obs->measured_ms <= 0 || obs->seq == 0) return -1;
+    CognitionObsDedup* entry = obs_dedup_lookup(obs->source, 1);
+    if (!entry) return -1; /* dedup table full for an unknown source */
+    if (obs->seq <= entry->last_seq || obs->measured_ms < entry->last_ms) {
+        return -1; /* replay, conflicting seq, or stale */
+    }
+    if (obs->seq - entry->last_seq > 1) {
+        entry->dropped += obs->seq - entry->last_seq - 1;
+    }
+    entry->last_seq = obs->seq;
+    entry->last_ms = obs->measured_ms;
+    cognition_perceive_observation(cognition_module_state(), obs);
+    return 0;
 }
 
 void cognition_learn(Cognition* c) {

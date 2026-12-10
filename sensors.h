@@ -58,6 +58,12 @@ void sensors_watch_port(int port);              /* port for the queue-depth sens
 agi_status sensors_register_stdin(void);
 const char* sensors_last_stdin_line(void);
 
+/* Milestone B: the harness pushes typed-delivery readiness here once
+ * the cognition handler is installed and verified (and clears it when
+ * the handler is lost). sensors_run gates its typed observation sends
+ * on this mirror so it never calls into the harness or kernel. */
+void sensors_set_cognition_observations_ready(int ready);
+
 SensorsState* sensors_module_state(void);
 Module* sensors_module(void);
 

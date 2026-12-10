@@ -1,0 +1,553 @@
+#include "kernel.h"
+#include "reactor.h"
+#include "router.h"
+#include "sensors.h"
+#include "harness.h"
+#include "cognition.h"
+#include "observation.h"
+#include "attention.h"
+#include "working_memory.h"
+#include "event_bus.h"
+#include "episodic_memory.h"
+#include "memory.h"
+#include "counter_factual.h"
+#include "curiosity.h"
+#include "timer.h"
+#include "clock.h"
+#include "port.h"
+
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include <stdint.h>
+
+/* Milestone B (design §5, §12): typed sensor observations reach
+ * cognition through the production message path and leave measurable
+ * state changes. Message receipt alone is never the evidence: every
+ * assertion below is on cognition state (perceptions, cycles,
+ * concept activation, episodic records) or on the supervisor's
+ * per-message accounting.
+ *
+ * The dedup table (cognition.c, file-static) and the sensors'
+ * per-source seq counters persist for the life of the process by
+ * design, so each phase uses its own source names and tracks its own
+ * seq. Phases re-init the kernel and the module states; they never
+ * assume a fresh process. */
+
+static int reject_handler(const Message* msg) {
+    (void)msg;
+    return -1;
+}
+
+static Concept* find_concept(Cognition* c, const char* name) {
+    for (int i = 0; i < c->concept_count; i++) {
+        if (strcmp(c->concepts[i].name, name) == 0) return &c->concepts[i];
+    }
+    return NULL;
+}
+
+static int float_eq(float a, float b) {
+    return fabsf(a - b) < 1e-6f;
+}
+
+static Observation make_obs(const char* source, int sensor_id, uint32_t seq,
+                            int64_t ms, float value, float precision) {
+    Observation obs;
+    memset(&obs, 0, sizeof(obs));
+    obs.magic = OBSERVATION_MAGIC;
+    obs.seq = seq;
+    obs.measured_ms = ms;
+    if (source) {
+        size_t n = strlen(source);
+        if (n >= sizeof(obs.source)) n = sizeof(obs.source) - 1;
+        memcpy(obs.source, source, n);
+    }
+    obs.sensor_id = sensor_id;
+    obs.modality = OBS_SENSOR;
+    obs.value = value;
+    obs.precision = precision;
+    return obs;
+}
+
+static int send_obs(const Observation* obs) {
+    return kernel_send(-1, "cognition", obs, sizeof(*obs), MSG_OBSERVATION);
+}
+
+static void init_cognition_side(void) {
+    cognition_init(cognition_module_state());
+    attention_init(attention_module_state());
+    working_memory_init(working_memory_module_state());
+    episodic_memory_init(episodic_memory_module_state());
+    event_bus_init(event_bus_module_state());
+    memory_init(memory_module_state());
+    counter_factual_init(counter_factual_module_state());
+    curiosity_init(curiosity_get());
+}
+
+/* Register the five Milestone A/B modules and wire them with the
+ * production harness. When with_cognition is 0 the cognition module
+ * is left unregistered, so the harness must still connect (the
+ * decoupling rule) with typed delivery off. */
+static void register_and_connect(int with_cognition) {
+    assert(kernel_init() == 0);
+    reactor_init(reactor_module_state());
+    timer_init(timer_module_state());
+
+    KernelModule sensors_mod = {0};
+    sensors_mod.run_autonomous = sensors_run;
+    assert(kernel_register_module("sensors", &sensors_mod) >= 0);
+    kernel_set_module_state("sensors", sensors_module_state());
+
+    KernelModule wm_mod = {0};
+    wm_mod.run_autonomous = working_memory_run;
+    wm_mod.handle_message = working_memory_handle_message;
+    assert(kernel_register_module("working_memory", &wm_mod) >= 0);
+    kernel_set_module_state("working_memory", working_memory_module_state());
+
+    KernelModule bus_mod = {0};
+    bus_mod.handle_message = event_bus_handle_message;
+    assert(kernel_register_module("event_bus", &bus_mod) >= 0);
+    kernel_set_module_state("event_bus", event_bus_module_state());
+
+    KernelModule episodic_mod = {0};
+    episodic_mod.handle_message = episodic_memory_handle_message;
+    assert(kernel_register_module("episodic_memory", &episodic_mod) >= 0);
+    kernel_set_module_state("episodic_memory", episodic_memory_module_state());
+
+    if (with_cognition) {
+        KernelModule cog_mod = {0};
+        cog_mod.run_autonomous = cognition_run;
+        assert(kernel_register_module("cognition", &cog_mod) >= 0);
+        kernel_set_module_state("cognition", cognition_module_state());
+    }
+
+    sensors_init(sensors_module_state());
+    working_memory_init(working_memory_module_state());
+    event_bus_init(event_bus_module_state());
+    episodic_memory_init(episodic_memory_module_state());
+    router_init(router_module_state());
+    init_cognition_side();
+
+    harness_init();
+    assert(harness_connect() == 0);
+}
+
+static int has_episode(EpisodicMemoryState* em, const char* source,
+                       const char* event) {
+    for (int i = 0; i < em->episode_count; i++) {
+        if (strcmp(em->episodes[i].source, source) == 0 &&
+            strcmp(em->episodes[i].event, event) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static float stub_reading = 0.0f;
+
+static float stub_read(void* ctx) {
+    (void)ctx;
+    return stub_reading;
+}
+
+static int64_t sensor_last_updated(const char* name) {
+    SensorsState* s = sensors_module_state();
+    for (int i = 0; i < s->count; i++) {
+        if (strcmp(s->sensors[i].name, name) == 0) return s->sensors[i].last_updated;
+    }
+    return -1;
+}
+
+static void fire_sensor_timer(void) {
+    uint32_t magic = SENSORS_TIMER_MAGIC;
+    assert(kernel_send(-1, "sensors", &magic, sizeof(magic), MSG_TIMER) == 0);
+    assert(kernel_poll_once(0) == 0);
+}
+
+int main(void) {
+    Cognition* c = cognition_module_state();
+
+    /* ---- Phase 1: handler validation matrix, mapping, dedup (direct) ---- */
+    assert(kernel_init() == 0);
+    init_cognition_side();
+    /* No kernel registration here: the handler is exercised directly,
+     * so a failure cannot be confused with a wiring problem. */
+
+    Observation base = make_obs("m_probe", 7, 1, 1000, 3.0f, 1.0f);
+    Message msg;
+    memset(&msg, 0, sizeof(msg));
+    msg.type = MSG_OBSERVATION;
+    msg.size = sizeof(Observation);
+    memcpy(msg.data, &base, sizeof(base));
+
+    assert(cognition_handle_message(NULL) == -1);
+    assert(c->perceptions == 0);
+
+    Message wrong_type = msg;
+    wrong_type.type = MSG_NOTIFY;
+    assert(cognition_handle_message(&wrong_type) == -1);
+
+    Message short_msg = msg;
+    short_msg.size = sizeof(Observation) - 1;
+    assert(cognition_handle_message(&short_msg) == -1);
+
+    Message long_msg = msg;
+    long_msg.size = sizeof(Observation) + 1;
+    assert(cognition_handle_message(&long_msg) == -1);
+
+    Observation bad = base;
+    bad.magic = 0;
+    memcpy(msg.data, &bad, sizeof(bad));
+    assert(cognition_handle_message(&msg) == -1);
+
+    bad = base;
+    bad.modality = (ObservationModality)2;
+    memcpy(msg.data, &bad, sizeof(bad));
+    assert(cognition_handle_message(&msg) == -1);
+
+    bad = base;
+    bad.source[0] = '\0';
+    memcpy(msg.data, &bad, sizeof(bad));
+    assert(cognition_handle_message(&msg) == -1);
+
+    bad = base;
+    memset(bad.source, 'x', sizeof(bad.source)); /* no NUL in 32 bytes */
+    memcpy(msg.data, &bad, sizeof(bad));
+    assert(cognition_handle_message(&msg) == -1);
+
+    bad = base;
+    bad.sensor_id = -1;
+    memcpy(msg.data, &bad, sizeof(bad));
+    assert(cognition_handle_message(&msg) == -1);
+
+    bad = base;
+    bad.value = NAN;
+    memcpy(msg.data, &bad, sizeof(bad));
+    assert(cognition_handle_message(&msg) == -1);
+
+    bad = base;
+    bad.value = INFINITY;
+    memcpy(msg.data, &bad, sizeof(bad));
+    assert(cognition_handle_message(&msg) == -1);
+
+    bad = base;
+    bad.precision = NAN;
+    memcpy(msg.data, &bad, sizeof(bad));
+    assert(cognition_handle_message(&msg) == -1);
+
+    bad = base;
+    bad.precision = -0.5f;
+    memcpy(msg.data, &bad, sizeof(bad));
+    assert(cognition_handle_message(&msg) == -1);
+
+    bad = base;
+    bad.measured_ms = 0;
+    memcpy(msg.data, &bad, sizeof(bad));
+    assert(cognition_handle_message(&msg) == -1);
+
+    bad = base;
+    bad.seq = 0;
+    memcpy(msg.data, &bad, sizeof(bad));
+    assert(cognition_handle_message(&msg) == -1);
+
+    /* Every rejection above left no state behind. */
+    assert(c->perceptions == 0);
+    assert(find_concept(c, "m_probe") == NULL);
+
+    /* Valid: concept, squash, timestamp, perception, audit trail. */
+    memcpy(msg.data, &base, sizeof(base));
+    assert(cognition_handle_message(&msg) == 0);
+    Concept* concept = find_concept(c, "m_probe");
+    assert(concept != NULL);
+    assert(concept->type == PERCEPT_EVENT);
+    assert(float_eq(concept->activation, 3.0f / 4.0f));
+    assert(concept->last_observed == 1000);
+    assert(c->perceptions == 1);
+    assert(c->observation_pending);
+    assert(strcmp(c->last_observation, "sensor:m_probe=3@1000") == 0);
+    const EventBusEvent* latest = event_bus_latest(event_bus_module_state());
+    assert(latest != NULL);
+    assert(latest->type == EVENT_BUS_PERCEPT_RECEIVED);
+    assert(strcmp(latest->source, "cognition") == 0);
+    assert(strcmp(latest->payload, "sensor:m_probe=3@1000") == 0);
+
+    /* Duplicate seq: rejected, nothing changes. */
+    assert(cognition_handle_message(&msg) == -1);
+    assert(c->perceptions == 1);
+    assert(float_eq(find_concept(c, "m_probe")->activation, 3.0f / 4.0f));
+
+    /* Seq gap: accepted, gap counted, latest wins. */
+    Observation gap = make_obs("m_probe", 7, 3, 2000, 1.0f, 1.0f);
+    memcpy(msg.data, &gap, sizeof(gap));
+    assert(cognition_handle_message(&msg) == 0);
+    assert(cognition_observation_dropped("m_probe") == 1);
+    assert(c->perceptions == 2);
+    assert(float_eq(find_concept(c, "m_probe")->activation, 1.0f / 2.0f));
+    assert(find_concept(c, "m_probe")->last_observed == 2000);
+
+    /* Stale time: rejected even with a fresh seq. */
+    Observation stale = make_obs("m_probe", 7, 4, 1500, 1.0f, 1.0f);
+    memcpy(msg.data, &stale, sizeof(stale));
+    assert(cognition_handle_message(&msg) == -1);
+    assert(c->perceptions == 2);
+
+    /* Same (source, seq) with a different value: a conflict, rejected. */
+    Observation conflict = make_obs("m_probe", 7, 3, 2500, 9.0f, 1.0f);
+    memcpy(msg.data, &conflict, sizeof(conflict));
+    assert(cognition_handle_message(&msg) == -1);
+    assert(c->perceptions == 2);
+
+    /* Next valid seq continues after the gap accounting. */
+    Observation next = make_obs("m_probe", 7, 4, 3000, 12.5f, 1.0f);
+    memcpy(msg.data, &next, sizeof(next));
+    assert(cognition_handle_message(&msg) == 0);
+    assert(cognition_observation_dropped("m_probe") == 1);
+    assert(c->perceptions == 3);
+    assert(float_eq(find_concept(c, "m_probe")->activation, 12.5f / 13.5f));
+    assert(find_concept(c, "m_probe")->last_observed == 3000);
+
+    /* Dedup is per source: a second source starts its own sequence. */
+    Observation other = make_obs("m_probe2", 8, 1, 500, 2.0f, 1.0f);
+    memcpy(msg.data, &other, sizeof(other));
+    assert(cognition_handle_message(&msg) == 0);
+    assert(cognition_observation_dropped("m_probe2") == 0);
+    assert(cognition_observation_dropped("no_such_source") == -1);
+
+    /* A negative reading takes the 0.1f branch, not the squash. */
+    Observation neg = make_obs("m_probe", 7, 5, 4000, -5.0f, 1.0f);
+    memcpy(msg.data, &neg, sizeof(neg));
+    assert(cognition_handle_message(&msg) == 0);
+    assert(float_eq(find_concept(c, "m_probe")->activation, 0.1f));
+
+    /* Spotlight edge (inherited text-path rule): a very small reading
+     * has novelty ~0.98, so its salience clears the 0.5 spotlight
+     * threshold and the concept gains the usual +0.15. Pinned here so
+     * the behavior is explicit, not accidental. */
+    Observation tiny = make_obs("m_probe", 7, 6, 5000, 0.02f, 1.0f);
+    memcpy(msg.data, &tiny, sizeof(tiny));
+    assert(cognition_handle_message(&msg) == 0);
+    assert(float_eq(find_concept(c, "m_probe")->activation,
+                    0.02f / 1.02f + 0.15f));
+
+    /* Prediction interaction, matching antecedent: a text-taught
+     * causal relation about the sensor applies to its readings. */
+    cognition_init(c);
+    attention_init(attention_module_state());
+    cognition_perceive(c, "m_probe causes alert");
+    assert(c->relation_count == 1);
+    Observation pred = make_obs("m_probe", 7, 7, 6000, 3.0f, 1.0f);
+    memcpy(msg.data, &pred, sizeof(pred));
+    assert(cognition_handle_message(&msg) == 0);
+    cognition_run(c);
+    assert(c->prediction_pending);
+    assert(strcmp(c->last_prediction, "If m_probe then alert") == 0);
+    cognition_record_prediction_outcome(c, "If m_probe then alert", true);
+    assert(c->predictions_scored == 1);
+    assert(c->predictions_correct == 1);
+    assert(float_eq(c->prediction_accuracy, 1.0f));
+    assert(!c->prediction_pending);
+
+    /* Prediction interaction, non-matching antecedent: no prediction. */
+    cognition_init(c);
+    attention_init(attention_module_state());
+    cognition_perceive(c, "gyro causes drift");
+    Observation nopred = make_obs("m_probe", 7, 8, 7000, 3.0f, 1.0f);
+    memcpy(msg.data, &nopred, sizeof(nopred));
+    assert(cognition_handle_message(&msg) == 0);
+    cognition_run(c);
+    assert(!c->prediction_pending);
+    assert(c->last_prediction[0] == '\0');
+
+    kernel_shutdown();
+
+    /* ---- Phase 2: mixed drain via the kernel (§7 property) ---- */
+    register_and_connect(1);
+    assert(harness_cognition_observations_ready() == 1);
+    c = cognition_module_state();
+    int perc_before = c->perceptions;
+    int cycles_before = c->cycles;
+
+    Observation malformed = make_obs("d_probe", 7, 1, 1000, 2.0f, 1.0f);
+    malformed.magic = 0;
+    assert(send_obs(&malformed) == 0);
+    Observation valid = make_obs("d_probe", 7, 1, 1000, 2.0f, 1.0f);
+    assert(send_obs(&valid) == 0);
+    assert(kernel_poll_once(0) == 0);
+    /* The malformed sibling did not suppress the valid activation. */
+    assert(c->perceptions == perc_before + 1);
+    assert(c->cycles == cycles_before + 1);
+    concept = find_concept(c, "d_probe");
+    assert(concept != NULL);
+    assert(float_eq(concept->activation, 2.0f / 3.0f));
+    const SupervisedModule* sup = reactor_supervision_for("cognition");
+    assert(sup != NULL);
+    assert(sup->handler_calls >= 2);
+    assert(sup->handler_failures == 1);
+    long failures_after_mixed = sup->handler_failures;
+
+    /* A drain of only malformed observations: no cycle, no change. */
+    Observation bad2 = make_obs("d_probe", 7, 2, 2000, 2.0f, 1.0f);
+    bad2.magic = 0;
+    assert(send_obs(&bad2) == 0);
+    Observation bad3 = make_obs("d_probe", 7, 3, 3000, 2.0f, 1.0f);
+    bad3.modality = (ObservationModality)9;
+    assert(send_obs(&bad3) == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(c->perceptions == perc_before + 1);
+    assert(c->cycles == cycles_before + 1);
+    assert(float_eq(find_concept(c, "d_probe")->activation, 2.0f / 3.0f));
+    sup = reactor_supervision_for("cognition");
+    assert(sup != NULL);
+    assert(sup->handler_failures == failures_after_mixed + 2);
+    assert(sup->disabled == 0); /* two failures are below the threshold */
+
+    kernel_shutdown();
+
+    /* ---- Phase 3: reactor e2e, known sensor sequence (§5) ---- */
+    register_and_connect(1);
+    assert(harness_cognition_observations_ready() == 1);
+    c = cognition_module_state();
+
+    assert(sensor_register("e2e_probe", 200, stub_read, NULL) == AGI_OK);
+    int e2e_id = sensor_id_by_name("e2e_probe");
+    assert(e2e_id > 0);
+    int wm_port = kernel_get_port("working_memory");
+    assert(wm_port >= 0);
+    assert(sensor_subscribe(e2e_id, wm_port, 0.5f) == AGI_OK);
+
+    perc_before = c->perceptions;
+    cycles_before = c->cycles;
+    int episodic_before = episodic_memory_count(episodic_memory_module_state());
+
+    /* Tick 1: stub 3.0. Four sourced sensors (three built-ins + stub)
+     * each send one typed observation; one cycle consumes the drain. */
+    stub_reading = 3.0f;
+    fire_sensor_timer();
+    assert(c->perceptions == perc_before + 4);
+    assert(c->cycles == cycles_before + 1);
+    concept = find_concept(c, "e2e_probe");
+    assert(concept != NULL);
+    assert(float_eq(concept->activation, 3.0f / 4.0f));
+    assert(concept->last_observed == sensor_last_updated("e2e_probe"));
+    assert(c->profile_total_us > 0);
+    char trace[64];
+    snprintf(trace, sizeof(trace), "sensor:e2e_probe=%g@%lld",
+             (double)3.0f, (long long)sensor_last_updated("e2e_probe"));
+    EpisodicMemoryState* em = episodic_memory_module_state();
+    assert(episodic_memory_count(em) > episodic_before);
+    assert(has_episode(em, "cognition", trace));
+    assert(has_episode(em, "event_bus", trace));
+    /* The Milestone A float path is intact alongside the typed path. */
+    WorkingMemory* wm = working_memory_module_state();
+    int found_wm = 0;
+    for (int i = 0; i < wm->chunk_count; i++) {
+        if (strcmp(wm->chunks[i].name, "sensor:sensors") == 0) found_wm = 1;
+    }
+    assert(found_wm);
+
+    /* Tick 2: stub 1.0. Latest reading wins. */
+    stub_reading = 1.0f;
+    fire_sensor_timer();
+    assert(c->perceptions == perc_before + 8);
+    assert(c->cycles == cycles_before + 2);
+    assert(float_eq(find_concept(c, "e2e_probe")->activation, 1.0f / 2.0f));
+    assert(find_concept(c, "e2e_probe")->last_observed ==
+           sensor_last_updated("e2e_probe"));
+
+    /* Determinism: reset the cognitive state and replay the identical
+     * stub sequence. Same perception/cycle deltas, same activation. */
+    init_cognition_side();
+    c = cognition_module_state();
+    perc_before = c->perceptions;
+    cycles_before = c->cycles;
+    stub_reading = 3.0f;
+    fire_sensor_timer();
+    assert(c->perceptions == perc_before + 4);
+    assert(c->cycles == cycles_before + 1);
+    assert(float_eq(find_concept(c, "e2e_probe")->activation, 3.0f / 4.0f));
+    stub_reading = 1.0f;
+    fire_sensor_timer();
+    assert(c->perceptions == perc_before + 8);
+    assert(c->cycles == cycles_before + 2);
+    assert(float_eq(find_concept(c, "e2e_probe")->activation, 1.0f / 2.0f));
+
+    kernel_shutdown();
+
+    /* ---- Phase 4: decoupling + restart restoration ---- */
+    register_and_connect(0);
+    const HarnessState* wiring = harness_state();
+    assert(wiring->connected);
+    assert(wiring->handlers_installed == 4);
+    assert(wiring->errors == 0);
+    assert(harness_cognition_observations_ready() == 0);
+
+    /* A failed cognition install leaves the sensor timer armed
+     * (design §13 risk 3). */
+    assert(harness_start_periodic_sensors() == 0);
+    harness_stop_periodic_sensors();
+
+    /* The float path still works while typed delivery is off. */
+    assert(sensor_register("g_probe", 201, stub_read, NULL) == AGI_OK);
+    int g_id = sensor_id_by_name("g_probe");
+    assert(g_id > 0);
+    wm_port = kernel_get_port("working_memory");
+    assert(sensor_subscribe(g_id, wm_port, 0.5f) == AGI_OK);
+    int wm_before = wm_count(working_memory_module_state());
+    stub_reading = 2.0f;
+    fire_sensor_timer();
+    assert(wm_count(working_memory_module_state()) > wm_before);
+
+    /* Register cognition now; restore installs the handler. */
+    KernelModule cog_mod = {0};
+    cog_mod.run_autonomous = cognition_run;
+    assert(kernel_register_module("cognition", &cog_mod) >= 0);
+    kernel_set_module_state("cognition", cognition_module_state());
+    init_cognition_side();
+    c = cognition_module_state();
+    assert(harness_restore_cognition_handler() == 0);
+    assert(harness_cognition_observations_ready() == 1);
+    perc_before = c->perceptions;
+    stub_reading = 2.0f;
+    fire_sensor_timer();
+    assert(c->perceptions > perc_before);
+    assert(find_concept(c, "g_probe") != NULL);
+
+    /* Handler loss: restore reinstalls it and readiness returns. */
+    assert(kernel_set_module_handler("cognition", reject_handler) == 0);
+    assert(harness_restore_cognition_handler() == 0);
+    assert(harness_cognition_observations_ready() == 1);
+    perc_before = c->perceptions;
+    fire_sensor_timer();
+    assert(c->perceptions > perc_before);
+
+    /* Module gone: restore fails, readiness clears, and the sensor
+     * timer is still armable — the Milestone A driver is untouched. */
+    assert(kernel_unregister_module("cognition") == 0);
+    assert(harness_restore_cognition_handler() == -1);
+    assert(harness_cognition_observations_ready() == 0);
+    assert(harness_start_periodic_sensors() == 0);
+    harness_stop_periodic_sensors();
+
+    /* Gate check: with cognition re-registered but the handler NOT
+     * restored, a timer tick sends no observation. */
+    memset(&cog_mod, 0, sizeof(cog_mod));
+    cog_mod.run_autonomous = cognition_run;
+    assert(kernel_register_module("cognition", &cog_mod) >= 0);
+    kernel_set_module_state("cognition", cognition_module_state());
+    cognition_init(c);
+    attention_init(attention_module_state());
+    perc_before = c->perceptions;
+    fire_sensor_timer();
+    assert(c->perceptions == perc_before);
+    assert(find_concept(c, "g_probe") == NULL);
+    assert(harness_restore_cognition_handler() == 0);
+    assert(harness_cognition_observations_ready() == 1);
+    fire_sensor_timer();
+    assert(c->perceptions > perc_before);
+    assert(find_concept(c, "g_probe") != NULL);
+
+    kernel_shutdown();
+    printf("test_cognition_observation: OK\n");
+    return 0;
+}
