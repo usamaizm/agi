@@ -124,6 +124,7 @@ int main(void) {
 
     /* A failed logical restart disables the module instead of leaving it
      * active with an unverified handler/runtime state. */
+    assert(kernel_init() == 0);
     reactor_set_restart_hook(failed_restart);
     reactor_set_failure_threshold("restart_fail_mod", 1);
     KernelModule failed = {0};
