@@ -7,7 +7,7 @@ Status: **initial transport implementation**. This page describes the code curre
 - A version 1 binary message envelope in `interconnect_wire.h/.c`.
 - Explicit big-endian integer encoding; no native C structs are sent on the wire.
 - Fixed endpoint ID fields, message type, delivery-class field, sequence and correlation IDs, payload length, flags, and CRC-32 integrity check.
-- A bounded 1,200-byte UDP datagram format, with payload limited to 1,096 bytes to avoid IP fragmentation under the chosen conservative envelope.
+- A bounded 1,200-byte UDP datagram format, with payload limited to 1,096 bytes. This fits within a conventional 1,500-byte IP MTU, but deployments with smaller path MTUs or encapsulation must validate fragmentation behavior.
 - IPv4/IPv6 address-family selection through `getaddrinfo` and UDP sockets, including Winsock on Windows.
 - A configured endpoint-to-host/port peer table.
 - A receive poll API with a synchronous callback; the callback's payload pointer is valid only during that callback.
