@@ -82,7 +82,7 @@ openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 \
     -out "$tmp_dir/classical-client.key"
 openssl req -new -key "$tmp_dir/classical-client.key" \
     -out "$tmp_dir/classical-client.csr" -subj "/CN=agi-classical-client"
-printf '%s\\n' \
+printf '%s\n' \
     "basicConstraints=critical,CA:FALSE" \
     "keyUsage=critical,digitalSignature" > "$tmp_dir/classical-client.ext"
 openssl x509 -req -in "$tmp_dir/classical-client.csr" -CA "$tmp_dir/ca.crt" \
@@ -108,4 +108,4 @@ if ! timeout 30s "$binary" classical-signature-client "$port" \
 fi
 wait "$server_pid"
 server_pid=
-printf '%s\\n' "test_pqc_quic_transport: PQ exchange and classical KEX/certificate rejection OK"
+printf '%s\n' "test_pqc_quic_transport: PQ exchange and classical KEX/certificate rejection OK"
