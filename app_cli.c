@@ -72,7 +72,7 @@ static int parse_run_options(int argc, char *argv[], int first,
         const char *value = NULL;
         if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
             request->action = APP_CLI_HELP;
-            request->help_topic = "run";
+            snprintf(request->help_topic, sizeof(request->help_topic), "%s", "run");
             return 0;
         }
         if (strcmp(argv[i], "--mode") == 0) {
@@ -110,14 +110,19 @@ int app_cli_parse(int argc, char *argv[], AppCliRequest *request,
 
     request->action = APP_CLI_RUN;
     request->mode = APP_RUNTIME_TERMINAL;
-    request->help_topic = NULL;
+    request->help_topic[0] = '\0';
 
     if (argc == 1) return 0;
 
     if (strcmp(argv[1], "--help") == 0 || strcmp(argv[1], "-h") == 0) {
-        if (argc > 3) return fail(error_stream, "Usage: agi help [command].");
+        if (argc > 4) return fail(error_stream, "Usage: agi help [command [subcommand]].");
         request->action = APP_CLI_HELP;
-        request->help_topic = argc == 3 ? argv[2] : NULL;
+        if (argc == 4) {
+            snprintf(request->help_topic, sizeof(request->help_topic),
+                     "%s %s", argv[2], argv[3]);
+        } else if (argc == 3) {
+            snprintf(request->help_topic, sizeof(request->help_topic), "%s", argv[2]);
+        }
         return 0;
     }
     if (strcmp(argv[1], "--version") == 0 || strcmp(argv[1], "-V") == 0 ||
@@ -127,9 +132,14 @@ int app_cli_parse(int argc, char *argv[], AppCliRequest *request,
         return 0;
     }
     if (strcmp(argv[1], "help") == 0) {
-        if (argc > 3) return fail(error_stream, "Usage: agi help [command].");
+        if (argc > 4) return fail(error_stream, "Usage: agi help [command [subcommand]].");
         request->action = APP_CLI_HELP;
-        request->help_topic = argc == 3 ? argv[2] : NULL;
+        if (argc == 4) {
+            snprintf(request->help_topic, sizeof(request->help_topic),
+                     "%s %s", argv[2], argv[3]);
+        } else if (argc == 3) {
+            snprintf(request->help_topic, sizeof(request->help_topic), "%s", argv[2]);
+        }
         return 0;
     }
 
@@ -145,7 +155,7 @@ int app_cli_parse(int argc, char *argv[], AppCliRequest *request,
         if (argc == 3 && (strcmp(argv[2], "--help") == 0 ||
                           strcmp(argv[2], "-h") == 0)) {
             request->action = APP_CLI_HELP;
-            request->help_topic = "chat";
+            snprintf(request->help_topic, sizeof(request->help_topic), "%s", "chat");
             return 0;
         }
         return fail(error_stream, "'chat' takes no arguments; use 'agi run --mode ...' for runtime modes.");
@@ -182,7 +192,7 @@ int app_cli_parse(int argc, char *argv[], AppCliRequest *request,
     if (argc == 3 && (strcmp(argv[2], "--help") == 0 ||
                       strcmp(argv[2], "-h") == 0)) {
         request->action = APP_CLI_HELP;
-        request->help_topic = argv[1];
+        snprintf(request->help_topic, sizeof(request->help_topic), "%s", argv[1]);
         return 0;
     }
 
