@@ -310,21 +310,6 @@ int reasoning_verify_hypothesis(ReasoningState* r, int hypothesis_index) {
  * no conclusion, premise_count 0. */
 #define REASONING_CONSULT_MAX_EVIDENCE 16
 
-int reasoning_consult_query(ReasoningState* r, const char* subject,
-                            const char* predicate, const char* object,
-                            ReasoningAnswer* out) {
-    if (!r || !subject || !predicate || !object || !out ||
-        subject[0] == '\0' || predicate[0] == '\0' || object[0] == '\0' ||
-        strlen(subject) >= 64 || strlen(predicate) >= 32 ||
-        strlen(object) >= 64) return -1;
-
-    memset(out, 0, sizeof(*out));
-    out->verified = 0;
-    out->conclusion_index = -1;
-    out->premise_count = 0;
-    out->support = 0.0f;
-    out->contradiction = 0.0f;
-
     /* Multiple records from one provenance source are not independent
  * corroboration. Keep the strongest record per (source_type, source_id)
  * for this claim; ties retain the earliest assertion for determinism. */
@@ -344,6 +329,21 @@ static int assertion_is_best_for_source(const Assertion *records, int count,
     }
     return 1;
 }
+
+int reasoning_consult_query(ReasoningState* r, const char* subject,
+                            const char* predicate, const char* object,
+                            ReasoningAnswer* out) {
+    if (!r || !subject || !predicate || !object || !out ||
+        subject[0] == '\0' || predicate[0] == '\0' || object[0] == '\0' ||
+        strlen(subject) >= 64 || strlen(predicate) >= 32 ||
+        strlen(object) >= 64) return -1;
+
+    memset(out, 0, sizeof(*out));
+    out->verified = 0;
+    out->conclusion_index = -1;
+    out->premise_count = 0;
+    out->support = 0.0f;
+    out->contradiction = 0.0f;
 
 /* (a) Supporting assertions plus their contradicting twins. A
      * failed store query is treated as no matches for that leg; the
