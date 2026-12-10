@@ -10,6 +10,17 @@
 #define AGI_UDP_MAX_PEERS 16u
 #define AGI_UDP_HOST_MAX 64u
 
+/* The application supplies a cryptographic verifier (for example DTLS or a
+ * vetted HMAC implementation) and an authorization policy. The verifier must
+ * bind the claimed source endpoint to the returned principal. No built-in
+ * cryptography is implied by CRC-32. */
+typedef int (*AgiUdpAuthenticate)(void *context,
+                                  const AgiWireMessage *message,
+                                  char *principal, size_t principal_capacity);
+typedef int (*AgiUdpAuthorize)(void *context, const char *principal,
+                               const char *source, const char *target,
+                               MessageType type);
+
 typedef struct {
     char endpoint_id[AGI_WIRE_ENDPOINT_ID_SIZE];
     char host[AGI_UDP_HOST_MAX];
@@ -35,17 +46,6 @@ typedef struct {
 
 typedef void (*AgiUdpMessageHandler)(void *context,
                                      const AgiWireMessage *message);
-/* The application supplies a cryptographic verifier (for example DTLS or a
- * vetted HMAC implementation) and an authorization policy. The verifier must
- * bind the claimed source endpoint to the returned principal. No built-in
- * cryptography is implied by CRC-32. */
-typedef int (*AgiUdpAuthenticate)(void *context,
-                                  const AgiWireMessage *message,
-                                  char *principal, size_t principal_capacity);
-typedef int (*AgiUdpAuthorize)(void *context, const char *principal,
-                               const char *source, const char *target,
-                               MessageType type);
-
 /* Bind host may be an IPv4/IPv6 literal or hostname; NULL/empty means wildcard. */
 agi_status agi_udp_transport_init(AgiUdpTransport *transport);
 agi_status agi_udp_transport_add_peer(AgiUdpTransport *transport,
