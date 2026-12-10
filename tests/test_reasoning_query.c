@@ -201,6 +201,26 @@ static void test_repeated_source_is_not_independent(void) {
     kg_cleanup();
 }
 
+static void test_overlong_claim_is_rejected(void) {
+    assert(kg_init() == 0);
+    ReasoningState r;
+    reasoning_init(&r);
+    char subject[32], predicate[20], object[32];
+    memset(subject, 's', sizeof(subject) - 1);
+    subject[sizeof(subject) - 1] = '\0';
+    memset(predicate, 'p', sizeof(predicate) - 1);
+    predicate[sizeof(predicate) - 1] = '\0';
+    memset(object, 'o', sizeof(object) - 1);
+    object[sizeof(object) - 1] = '\0';
+
+    ReasoningAnswer ans;
+    assert(reasoning_consult_query(&r, subject, predicate, object, &ans) == -1);
+    assert(r.hypothesis_count == 0);
+    assert(r.adv_conclusion_count == 0);
+    kg_cleanup();
+    printf("[reasoning-query] overlong combined claim rejected without truncation\n");
+}
+
 static void test_negatives(void) {
     assert(kg_init() == 0);
     ReasoningState r;
@@ -268,6 +288,7 @@ int main(void) {
     test_functional_contradiction();
     test_polarity_contradiction();
     test_repeated_source_is_not_independent();
+    test_overlong_claim_is_rejected();
     test_negatives();
     printf("test_reasoning_query: PASS\n");
     return 0;
