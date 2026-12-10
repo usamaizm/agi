@@ -7,11 +7,12 @@
 #include <stdio.h>
 #include <string.h>
 
-static int g_seen_revoked_certificate;
+static int g_expected_verify_error;
+static int g_seen_expected_verify_error;
 
 static int capture_verify_error(int preverify_ok, X509_STORE_CTX *store) {
-    if (X509_STORE_CTX_get_error(store) == X509_V_ERR_CERT_REVOKED)
-        g_seen_revoked_certificate = 1;
+    if (X509_STORE_CTX_get_error(store) == g_expected_verify_error)
+        g_seen_expected_verify_error = 1;
     return preverify_ok;
 }
 
@@ -135,10 +136,11 @@ static int run_client(const char *port, const char *chain,
 
 static int run_reject_server(const char *port, const char *chain,
                              const char *key, const char *trust,
-                             const char *crl, int expect_revoked) {
+                             const char *crl, int expected_verify_error) {
     SSL_CTX *ctx = load_context(1, chain, key, trust, crl);
-    if (expect_revoked) {
-        g_seen_revoked_certificate = 0;
+    if (expected_verify_error != X509_V_OK) {
+        g_expected_verify_error = expected_verify_error;
+        g_seen_expected_verify_error = 0;
         SSL_CTX_set_verify(ctx, SSL_CTX_get_verify_mode(ctx),
                            capture_verify_error);
     }
@@ -153,8 +155,8 @@ static int run_reject_server(const char *port, const char *chain,
         SSL_CTX_free(ctx);
         return 1;
     }
-    if (expect_revoked)
-        assert(g_seen_revoked_certificate == 1);
+    if (expected_verify_error != X509_V_OK)
+        assert(g_seen_expected_verify_error == 1);
     agi_pqc_quic_listener_close(listener);
     SSL_CTX_free(ctx);
     return 0;
@@ -245,9 +247,11 @@ int main(int argc, char **argv) {
     if (argc == 7 && strcmp(argv[1], "client") == 0)
         return run_client(argv[2], argv[3], argv[4], argv[5], argv[6]);
     if (argc == 7 && strcmp(argv[1], "reject-server") == 0)
-        return run_reject_server(argv[2], argv[3], argv[4], argv[5], argv[6], 0);
+        return run_reject_server(argv[2], argv[3], argv[4], argv[5], argv[6], X509_V_OK);
     if (argc == 7 && strcmp(argv[1], "revoked-server") == 0)
-        return run_reject_server(argv[2], argv[3], argv[4], argv[5], argv[6], 1);
+        return run_reject_server(argv[2], argv[3], argv[4], argv[5], argv[6], X509_V_ERR_CERT_REVOKED);
+    if (argc == 7 && strcmp(argv[1], "expired-crl-server") == 0)
+        return run_reject_server(argv[2], argv[3], argv[4], argv[5], argv[6], X509_V_ERR_CRL_HAS_EXPIRED);
     if (argc == 7 && strcmp(argv[1], "classical-client") == 0)
         return run_classical_client(argv[2], argv[3], argv[4], argv[5], argv[6]);
     if (argc == 7 && strcmp(argv[1], "revoked-client") == 0)
