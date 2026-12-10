@@ -9,7 +9,7 @@ Status: **initial transport implementation**. This page describes the code curre
 - Fixed endpoint ID fields, message type, delivery-class field, sequence and correlation IDs, payload length, flags, and CRC-32 integrity check.
 - A bounded 1,200-byte UDP datagram format, with payload limited to 1,096 bytes. This fits within a conventional 1,500-byte IP MTU, but deployments with smaller path MTUs or encapsulation must validate fragmentation behavior.
 - IPv4/IPv6 address-family selection through `getaddrinfo` and UDP sockets, including Winsock on Windows.
-- A configured endpoint-to-host/port peer table.
+- A configured endpoint-to-host/port peer table, with addresses resolved once during provider startup rather than on each send.
 - A receive poll API with a synchronous callback; the callback's payload pointer is valid only during that callback.
 - Registration with the existing interconnect provider registry as an Ethernet transport with message and remote capabilities.
 - Loopback codec/socket tests and an independent-process sender/receiver integration harness.
