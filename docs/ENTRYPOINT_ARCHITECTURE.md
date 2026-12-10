@@ -21,9 +21,12 @@ an incremental foundation, not a claim that every planned interface exists.
 | `agi help [command [subcommand]]` | Print root or command-specific help |
 | `agi version` | Print the application version |
 | `agi status` / `agi doctor` | Read-only status and capability diagnostics |
-| `agi modules list` | List module identifiers compiled into this build |\n| `agi modules count` | Print the count of compiled module identifiers |
+| `agi modules list` | List module identifiers compiled into this build |
+| `agi modules count` | Print the count of compiled module identifiers |
 | `agi models list` | Report the active provider; no model catalog exists yet |
-| `agi config show` | Show supported launch configuration |\n| `agi config validate` | Validate supported environment configuration (same checks as `doctor`) |\n| `agi completion <bash|zsh|fish>` | Print shell completion definitions |
+| `agi config show` | Show supported launch configuration |
+| `agi config validate` | Validate supported environment configuration (same checks as `doctor`) |
+| `agi completion <bash|zsh|fish>` | Print shell completion definitions |
 | `agi integrations list` | Report integration support status |
 | `agi --mode <mode>` | Compatibility alias for the first-generation launch syntax |
 
