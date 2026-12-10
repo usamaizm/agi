@@ -327,7 +327,7 @@ int main(void) {
     Observation tiny = make_obs("m_probe", 7, 6, 5000, 0.02f, 1.0f);
     memcpy(msg.data, &tiny, sizeof(tiny));
     assert(cognition_handle_message(&msg) == 0);
-    assert(float_eq(find_concept(c, "m_tiny")->activation,
+    assert(float_eq(find_concept(c, "m_probe")->activation,
                     0.02f / 1.02f + 0.15f));
 
     /* Prediction interaction, matching antecedent: a text-taught
