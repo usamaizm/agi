@@ -1,6 +1,6 @@
 # Knowledge Substrate Architecture
 
-Status: target architecture contract; implementation is partial. The existing `kg_*` triple core is tested, but typed assertions, epistemic metadata, and unified adapters described here are not yet implemented.
+Status: target architecture contract; implementation is partial. The canonical `kg_*` assertion core and epistemic metadata are implemented and tested in Milestone C. The `semantic_memory` adapter is partial (canonical writes plus a read cache); the normal taught-fact path is still separate, and unified cross-store adapters are not complete.
 
 ## Purpose
 
@@ -213,11 +213,15 @@ add-time contradiction detection with dispute records, the KG v2 format
 with v1 migration, the `reasoning_consult_query` activation route from
 `cognition_cycle`'s reason step plus the `ask:` REPL command, the
 sensor-promotion step (proposed only), the knowledge-change event
-contract, and the semantic-web v2 format with strict load reporting;
-taught facts and `semantic_memory` are adapters over the canonical
-store. Still planned: the persistence fixes (`knowledge_load_merge`,
-`ltm_reload`, memory v2, `warning_mask`, `memory_forget` wiring), the
-`migration` and `benchmarks` modules, the checked-in fixture corpus,
-and a cross-store generation manifest (a later phase by design). The
-existing stores remain distinct; see [SYSTEM_MAP.md](SYSTEM_MAP.md) and
-[PERSISTENCE.md](docs/PERSISTENCE.md).
+contract, and the semantic-web v2 format with strict load reporting.
+`semantic_memory` currently submits concepts/relations to the canonical
+store and maintains a read cache, but conflict/status propagation into that
+cache is incomplete. The normal `teach:` command still calls
+`knowledge_add()` and writes through the legacy `KnowledgeState` /
+`knowledge.dat` path; it is not yet an adapter to the canonical store.
+Still planned: the taught-fact adapter, persistence fixes
+(`knowledge_load_merge`, `ltm_reload`, memory v2, `warning_mask`,
+`memory_forget` wiring), the `migration` and `benchmarks` modules, the
+checked-in fixture corpus, and a cross-store generation manifest (a later
+phase by design). The existing stores remain distinct; see
+[SYSTEM_MAP.md](SYSTEM_MAP.md) and [PERSISTENCE.md](docs/PERSISTENCE.md).
