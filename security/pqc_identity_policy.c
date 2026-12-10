@@ -1,5 +1,6 @@
 #include "pqc_identity_policy.h"
 
+#include <openssl/evp.h>
 #include <openssl/x509v3.h>
 #include <string.h>
 
@@ -46,9 +47,13 @@ int agi_pqc_identity_from_certificate(X509 *certificate,
     GENERAL_NAMES *names = NULL;
     int critical = -1;
     int count, i, node_count = 0, ok = 0;
+    const EVP_PKEY *public_key;
 
     if (!certificate || !identity) return 0;
     memset(identity, 0, sizeof(*identity));
+    public_key = X509_get0_pubkey(certificate);
+    if (!public_key || EVP_PKEY_is_a(public_key, "ML-DSA-65") != 1)
+        return 0;
     names = X509_get_ext_d2i(certificate, NID_subject_alt_name,
                              &critical, NULL);
     if (!names || critical == -2) goto done;
