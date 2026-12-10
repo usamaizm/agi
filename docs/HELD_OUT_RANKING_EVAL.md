@@ -25,7 +25,7 @@ Duplicate query IDs, duplicate relevance labels, duplicate retrieved IDs, missin
 - **Recall@10:** relevant results in the first ten ranks divided by the number of judged-relevant assertion IDs.
 - **MRR:** reciprocal rank of the first relevant result (zero if none is retrieved).
 - **Provenance trace completeness@10:** fraction of the first ten returned results with a non-empty provenance trace.
-- **Contradiction coverage:** average fraction of expected conflicting assertion IDs surfaced; also reports the fraction of conflict cases where every expected conflicting ID is surfaced.
+- **Contradiction coverage@10:** average fraction of expected conflicting assertion IDs surfaced in the first ten ranks; also reports the fraction of conflict cases where every expected conflicting ID is surfaced in the first ten ranks. Conflicting evidence below rank 10 does not count as visible.
 
 Reports include per-query, per-family, macro-family, and micro-query values. Contradiction metrics are null when the held-out set has no contradiction cases.
 
