@@ -8,7 +8,6 @@ queries marked split="held_out" contribute to headline metrics.
 
 import argparse
 import json
-import math
 import sys
 
 
@@ -27,6 +26,7 @@ def validate_dataset(dataset):
     queries = dataset.get("queries")
     _require(isinstance(queries, list) and queries, "queries must be a non-empty array")
     seen = set()
+    query_by_id = {}
     for index, query in enumerate(queries):
         prefix = "queries[%d]" % index
         _require(isinstance(query, dict), prefix + " must be an object")
@@ -34,6 +34,7 @@ def validate_dataset(dataset):
         _require(isinstance(query_id, str) and query_id.strip(), prefix + ".query_id is required")
         _require(query_id not in seen, "duplicate query_id: " + query_id)
         seen.add(query_id)
+        query_by_id[query_id] = query
         _require(isinstance(query.get("family"), str) and query["family"].strip(),
                  prefix + ".family is required")
         _require(query.get("split") in ("train", "development", "held_out"),
@@ -69,13 +70,10 @@ def validate_dataset(dataset):
         _require(isinstance(case, dict), prefix + " must be an object")
         _require(case.get("query_id") in seen, prefix + " references an unknown query_id")
         ids = case.get("contradictory_assertion_ids")
-        surfaced = case.get("surfaced_assertion_ids")
         _require(isinstance(ids, list) and len(ids) >= 2 and all(isinstance(x, str) and x for x in ids),
                  prefix + " requires at least two contradictory_assertion_ids")
         _require(len(set(ids)) == len(ids), prefix + " has duplicate contradictory IDs")
-        _require(isinstance(surfaced, list) and all(isinstance(x, str) and x for x in surfaced),
-                 prefix + ".surfaced_assertion_ids must be an array of IDs")
-        _require(len(set(surfaced)) == len(surfaced), prefix + " has duplicate surfaced IDs")
+    dataset["_query_by_id"] = query_by_id
     return dataset
 
 
@@ -135,10 +133,15 @@ def evaluate(dataset):
     if contradiction_cases:
         complete = sum(
             1 for case in contradiction_cases
-            if set(case["contradictory_assertion_ids"]).issubset(set(case["surfaced_assertion_ids"]))
+            if set(case["contradictory_assertion_ids"]).issubset(
+                {item["assertion_id"] for item in dataset["_query_by_id"][case["query_id"]]["retrieved"]}
+            )
         )
         coverage = sum(
-            len(set(case["contradictory_assertion_ids"]) & set(case["surfaced_assertion_ids"]))
+            len(
+                set(case["contradictory_assertion_ids"])
+                & {item["assertion_id"] for item in dataset["_query_by_id"][case["query_id"]]["retrieved"]}
+            )
             / float(len(case["contradictory_assertion_ids"]))
             for case in contradiction_cases
         ) / len(contradiction_cases)
