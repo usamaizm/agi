@@ -45,7 +45,7 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 
 - [x] Add checked save/load results for semantic knowledge and persistent memory, including bounded input validation.
 - [x] Add bounded persistent memory retrieval, consolidation, and restart persistence to the interactive prototype.
-- [ ] Standardize error handling across supported modules. *(Partial: agi_status convention defined in docs/ERROR_HANDLING.md, adopted in 16 files; migration is per-module as touched — issue #10.)*
+- [ ] Standardize error handling across supported modules. *(Partial: agi_status convention defined in docs/ERROR_HANDLING.md, adopted in 27 files; migration is per-module as touched — issue #10.)*
 - [ ] Add structured diagnostics and stable error codes.
 - [ ] Track provenance for persisted facts and derived conclusions.
 - [ ] Represent confidence and uncertainty without confusing them with truth.
@@ -57,7 +57,7 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 - [x] Define and test a provider-neutral callback interface for external language-model adapters (no concrete provider is configured yet).
 - [x] Connect exact-match taught response rules to the interactive language path and verify persistence across restart.
 - [x] Connect cognition-cycle observations to the bounded persistent memory store.
-- [x] First real message path + event-driven reactor loop (2026-12-06, issues #12/#13 — narrow: 2 real handlers, 284 modules still lack real message handlers; the default handler rejects unhandled messages).
+- [x] First real message path + event-driven reactor loop (2026-12-06, issues #12/#13 — narrow: 4 real handlers, 269 modules still lack real message handlers; the default handler rejects unhandled messages; since Milestone A, PR #113, the sensors→working_memory path runs in production in reactor mode — periodic timer, 1000 ms default, `AGI_SENSOR_INTERVAL_MS` override; cognition is not driven by it yet).
 - [ ] Integrate language, memory, attention, planning, learning, and reasoning behind fully tested interfaces.
 - [ ] Keep each capability optional and independently replaceable.
 - [ ] Measure capability-specific performance and limitations.
