@@ -6,16 +6,17 @@
 #include <string.h>
 
 static SSL_CTX *load_context(int server, const char *chain,
-                             const char *key, const char *trust) {
+                             const char *key, const char *trust,
+                             const char *crl) {
     SSL_CTX *ctx = agi_pqc_quic_tls_context_new(server);
     assert(ctx != NULL);
-    assert(agi_pqc_quic_tls_load_identity(ctx, chain, key, trust) == 1);
+    assert(agi_pqc_quic_tls_load_identity_with_crl(ctx, chain, key, trust, crl) == 1);
     return ctx;
 }
 
 static int run_server(const char *port, const char *chain,
-                      const char *key, const char *trust) {
-    SSL_CTX *ctx = load_context(1, chain, key, trust);
+                      const char *key, const char *trust, const char *crl) {
+    SSL_CTX *ctx = load_context(1, chain, key, trust, crl);
     AgiPqcQuicListener *listener =
         agi_pqc_quic_listener_open(ctx, "127.0.0.1", port);
     SSL *connection, *stream;
@@ -71,8 +72,8 @@ static int run_server(const char *port, const char *chain,
 }
 
 static int run_client(const char *port, const char *chain,
-                      const char *key, const char *trust) {
-    SSL_CTX *ctx = load_context(0, chain, key, trust);
+                      const char *key, const char *trust, const char *crl) {
+    SSL_CTX *ctx = load_context(0, chain, key, trust, crl);
     SSL *connection = agi_pqc_quic_client_connect(
         ctx, "127.0.0.1", port, "agi-server.test");
     SSL *stream;
@@ -123,8 +124,9 @@ static int run_client(const char *port, const char *chain,
 }
 
 static int run_reject_server(const char *port, const char *chain,
-                             const char *key, const char *trust) {
-    SSL_CTX *ctx = load_context(1, chain, key, trust);
+                             const char *key, const char *trust,
+                             const char *crl) {
+    SSL_CTX *ctx = load_context(1, chain, key, trust, crl);
     AgiPqcQuicListener *listener =
         agi_pqc_quic_listener_open(ctx, "127.0.0.1", port);
     SSL *connection;
@@ -144,7 +146,8 @@ static int run_reject_server(const char *port, const char *chain,
 static int run_classical_signature_client(const char *port,
                                            const char *chain,
                                            const char *key,
-                                           const char *trust) {
+                                           const char *trust,
+                                           const char *crl) {
     SSL_CTX *ctx = agi_pqc_quic_tls_context_new(0);
     SSL *connection;
     assert(ctx != NULL);
@@ -154,6 +157,7 @@ static int run_classical_signature_client(const char *port,
     assert(SSL_CTX_use_PrivateKey_file(ctx, key, SSL_FILETYPE_PEM) == 1);
     assert(SSL_CTX_check_private_key(ctx) == 1);
     assert(SSL_CTX_load_verify_locations(ctx, trust, NULL) == 1);
+    assert(agi_pqc_quic_tls_set_crl_policy(ctx, crl) == 1);
     connection = agi_pqc_quic_client_connect(
         ctx, "127.0.0.1", port, "agi-server.test");
     /* A TLS 1.3 client can finish its side of the handshake before the
@@ -166,14 +170,15 @@ static int run_classical_signature_client(const char *port,
 }
 
 static int run_classical_client(const char *port, const char *chain,
-                                const char *key, const char *trust) {
+                                const char *key, const char *trust,
+                                const char *crl) {
     SSL_CTX *ctx = agi_pqc_quic_tls_context_new(0);
     SSL *connection;
     assert(ctx != NULL);
     /* Deliberately remove ML-KEM from the offered key shares. The strict
      * server must reject this classical-only offer instead of downgrading. */
     assert(SSL_CTX_set1_groups_list(ctx, "X25519") == 1);
-    assert(agi_pqc_quic_tls_load_identity(ctx, chain, key, trust) == 1);
+    assert(agi_pqc_quic_tls_load_identity_with_crl(ctx, chain, key, trust, crl) == 1);
     connection = agi_pqc_quic_client_connect(
         ctx, "127.0.0.1", port, "agi-server.test");
     if (connection != NULL) {
