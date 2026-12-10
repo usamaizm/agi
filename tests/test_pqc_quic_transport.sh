@@ -2,6 +2,7 @@
 set -eu
 
 binary="${1:-./tests/test_pqc_quic_transport}"
+identity_test="${2:-./tests/test_pqc_identity_policy}"
 tmp_dir="$(mktemp -d)"
 port=$((42000 + ($$ % 18000)))
 server_pid=
@@ -37,11 +38,13 @@ openssl req -new -key "$tmp_dir/client.key" -out "$tmp_dir/client.csr" \
     -subj "/CN=agi-client"
 printf '%s\n' \
     "basicConstraints=critical,CA:FALSE" \
-    "keyUsage=critical,digitalSignature" > "$tmp_dir/client.ext"
+    "keyUsage=critical,digitalSignature" \
+    "subjectAltName=URI:spiffe://agi/node/node.client,URI:spiffe://agi/endpoint/node.client.memory,URI:spiffe://agi/endpoint/node.client.reasoning" > "$tmp_dir/client.ext"
 openssl x509 -req -in "$tmp_dir/client.csr" -CA "$tmp_dir/ca.crt" \
     -CAkey "$tmp_dir/ca.key" -CAcreateserial -out "$tmp_dir/client.crt" \
     -days 2 -extfile "$tmp_dir/client.ext"
 cat "$tmp_dir/client.crt" "$tmp_dir/ca.crt" > "$tmp_dir/client-chain.pem"
+"$identity_test" "$tmp_dir/client.crt"
 
 "$binary" server "$port" "$tmp_dir/server-chain.pem" \
     "$tmp_dir/server.key" "$tmp_dir/ca.crt" >"$tmp_dir/server.log" 2>&1 &
