@@ -259,5 +259,5 @@ test-pqc: tests/test_pqc_quic_tls tests/test_pqc_quic_transport tests/test_pqc_i
 tests/test_pqc_quic_tls: tests/test_pqc_quic_tls.c security/pqc_quic_tls.c security/pqc_quic_tls.h
 	$(CC) $(CPPFLAGS) -Isecurity $(CFLAGS) $< security/pqc_quic_tls.c -o $@ $$(pkg-config --cflags --libs openssl)
 
-tests/test_pqc_quic_transport: tests/test_pqc_quic_transport.c security/pqc_quic_transport.c security/pqc_quic_transport.h security/pqc_quic_tls.c security/pqc_quic_tls.h interconnect_wire.c interconnect_wire.h
-	$(CC) $(CPPFLAGS) -Isecurity $(CFLAGS) tests/test_pqc_quic_transport.c security/pqc_quic_transport.c security/pqc_quic_tls.c interconnect_wire.c -o $@ $$(pkg-config --cflags --libs openssl) -pthread
+tests/test_pqc_quic_transport: tests/test_pqc_quic_transport.c security/pqc_quic_transport.c security/pqc_quic_transport.h security/pqc_quic_tls.c security/pqc_quic_tls.h interconnect_wire.c interconnect_wire.h security/pqc_identity_policy.c security/pqc_identity_policy.h
+	$(CC) $(CPPFLAGS) -Isecurity $(CFLAGS) tests/test_pqc_quic_transport.c security/pqc_quic_transport.c security/pqc_quic_tls.c security/pqc_identity_policy.c interconnect_wire.c -o $@ $$(pkg-config --cflags --libs openssl) -pthread
