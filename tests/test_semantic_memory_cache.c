@@ -117,7 +117,40 @@ static void test_fallback_skips_disputed(void) {
     kg_cleanup();
 }
 
+
+static int emitted_actions = 0;
+
+SystemContext* agi_context(void) {
+    return (SystemContext*)1; /* emit_action is stubbed and never dereferences it */
+}
+
+void emit_action(SystemContext* ctx, int type, float value, int module_id) {
+    (void)ctx;
+    (void)type;
+    (void)value;
+    (void)module_id;
+    emitted_actions++;
+}
+
+static void test_tick_is_observational(void) {
+    SemanticMemoryState sm;
+    memset(&sm, 0, sizeof(sm));
+    sm.concept_count = 1;
+    strcpy(sm.concepts[0].concept, "cedar");
+    strcpy(sm.concepts[0].category, "tree");
+    sm.concepts[0].confidence = 0.75f;
+
+    emitted_actions = 0;
+    for (int i = 0; i < 1000; ++i) semantic_memory_run(&sm);
+
+    assert(sm.concept_count == 1);
+    assert(sm.concepts[0].confidence == 0.75f);
+    assert(emitted_actions == 0);
+    puts("[semantic-memory-cache] ticks do not mutate confidence or emit rewards");
+}
+
 int main(void) {
+    test_tick_is_observational();
     test_disputed_concept_not_settled();
     test_fallback_skips_disputed();
     printf("test_semantic_memory_cache: PASS\n");
