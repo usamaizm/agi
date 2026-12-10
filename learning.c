@@ -56,11 +56,8 @@ int learning_add_experience(LearningState* l, float* input, float* output, float
         l->successful_learnings > l->total_learnings) return -1;
     for (int i = 0; i < 8; i++) if (!isfinite(input[i])) return -1;
     for (int i = 0; i < 4; i++) if (!isfinite(output[i])) return -1;
-    if (l->exp_count >= MAX_EXPERIENCES) {
-        l->exp_index = (l->exp_index + 1) % MAX_EXPERIENCES;
-    }
-
-    Experience* e = &l->experiences[l->exp_count < MAX_EXPERIENCES ? l->exp_count : l->exp_index];
+    Experience* e = &l->experiences[
+        l->exp_count < MAX_EXPERIENCES ? l->exp_count : l->exp_index];
     for (int i = 0; i < 8; i++) e->input[i] = input[i];
     for (int i = 0; i < 4; i++) e->output[i] = output[i];
     e->reward = reward;
@@ -134,7 +131,7 @@ int learning_recall_best(LearningState* l, float* input, float* output) {
 }
 
 int learning_add_pattern(LearningState* l, float* weights, float bias) {
-    if (!l || !weights || !isfinite(bias) ||
+    if (!l || !weights || !isfinite(bias) || bias < -1.0f || bias > 1.0f ||
         l->pattern_count < 0 || l->pattern_count >= MAX_PATTERNS) return -1;
     for (int i = 0; i < 8; i++)
         if (!isfinite(weights[i]) || weights[i] < -1.0f || weights[i] > 1.0f)
