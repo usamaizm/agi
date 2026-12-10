@@ -57,7 +57,7 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 - [x] Define and test a provider-neutral callback interface for external language-model adapters (no concrete provider is configured yet).
 - [x] Connect exact-match taught response rules to the interactive language path and verify persistence across restart.
 - [x] Connect cognition-cycle observations to the bounded persistent memory store.
-- [x] First real message path + event-driven reactor loop (2026-12-06, issues #12/#13 — narrow: 4 real handlers, 269 modules still lack real message handlers; the default handler rejects unhandled messages; since Milestone A, PR #113, the sensors→working_memory path runs in production in reactor mode — periodic timer, 1000 ms default, `AGI_SENSOR_INTERVAL_MS` override; cognition is not driven by it yet).
+- [x] First real message path + event-driven reactor loop (2026-12-06, issues #12/#13 — narrow: 5 real handlers, 268 modules still lack real message handlers; the default handler rejects unhandled messages; since Milestone A, PR #113, the sensors→working_memory path runs in production in reactor mode — periodic timer, 1000 ms default, `AGI_SENSOR_INTERVAL_MS` override; since Milestone B, PR #117, typed sensor observations also drive cognition in reactor mode).
 - [ ] Integrate language, memory, attention, planning, learning, and reasoning behind fully tested interfaces.
 - [ ] Keep each capability optional and independently replaceable.
 - [ ] Measure capability-specific performance and limitations.

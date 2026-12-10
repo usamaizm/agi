@@ -47,13 +47,13 @@ Issue links: https://github.com/usamaizm/agi/issues/<number>
 ## Open issues
 
 - [ ] [#10](https://github.com/usamaizm/agi/issues/10) Error-handling tranche 2 — initializers wired; legacy `int` API migration remains (agi_status in 27 files)
-- [ ] [#12](https://github.com/usamaizm/agi/issues/12) Real message flow — 4 real handlers live (working_memory, event_bus, episodic_memory, sensors — Milestone A, PR #113, merged); 269 modules still lack real handlers; the sensors→working_memory path runs in production in reactor mode; the default handler now rejects messages
+- [ ] [#12](https://github.com/usamaizm/agi/issues/12) Real message flow — 5 real handlers live (working_memory, event_bus, episodic_memory, sensors — Milestone A, PR #113, merged; cognition — Milestone B, PR #117, merged); 268 modules still lack real handlers; the sensors→working_memory path runs in production in reactor mode; the default handler now rejects messages
 - [ ] [#13](https://github.com/usamaizm/agi/issues/13) Event-driven runtime — reactor default; interactive unification done via #56 (one Cognition singleton)
 - [ ] [#14](https://github.com/usamaizm/agi/issues/14) Module flesh-out — batch 1 done; ~162 backlog remains (Dec 5 figure, never re-audited)
 - [ ] [#15](https://github.com/usamaizm/agi/issues/15) Agent fast-path — SYSTEM_MAP.md + AGENTS.md orientation (done in substance; close when maintainer confirms)
 - [ ] [#16](https://github.com/usamaizm/agi/issues/16) Generate registry from x_macros.h — done (chains generated + freshness-gated; close when maintainer confirms)
 - [ ] [#17](https://github.com/usamaizm/agi/issues/17) Generated MODULES.md — done (freshness enforced on every build; close when maintainer confirms)
-- [ ] [#18](https://github.com/usamaizm/agi/issues/18) Header-comment standard + PERSISTENCE.md — standard defined; header coverage thin (16 of 332 `.c` files, 69 of 335 `.h` files, leading-block heuristic); full pass remains
+- [ ] [#18](https://github.com/usamaizm/agi/issues/18) Header-comment standard + PERSISTENCE.md — standard defined; header coverage thin (16 of 333 `.c` files, 69 of 337 `.h` files, leading-block heuristic); full pass remains
 - [ ] [#19](https://github.com/usamaizm/agi/issues/19) Save coverage gaps — save-on-exit + ltm done; cognition and kg both persist now (#34 merged 2026-12-09); durability gaps remain
 - [ ] [#20](https://github.com/usamaizm/agi/issues/20) Registry silently drops 24/280 — fixed by capacity assert + generated chains; MOD_COUNT regression test landed via #108, not #106 (close when maintainer confirms)
 - [ ] [#21](https://github.com/usamaizm/agi/issues/21) Module review findings record — record; keep open as reference
