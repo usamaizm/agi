@@ -24,7 +24,7 @@ typedef enum {
 typedef struct {
     AppCliAction action;
     AppRuntimeMode mode;
-    const char *help_topic;
+    char help_topic[64];
 } AppCliRequest;
 
 /* Parse process arguments without starting or mutating the AGI runtime.
