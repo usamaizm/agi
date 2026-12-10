@@ -81,6 +81,7 @@ AGI_SOURCES := \
     episodic_memory.c \
     error.c \
     errors.c \
+    ethernet_udp.c \
     ethics.c \
     evaluator.c \
     event_bus.c \
@@ -127,6 +128,7 @@ AGI_SOURCES := \
     int.c \
     integer.c \
     interconnect.c \
+    interconnect_wire.c \
     interconnect_bus.c \
     internet.c \
     intuition.c \

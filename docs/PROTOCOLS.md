@@ -8,12 +8,9 @@ the ground truth for what actually runs.
 
 ## 1. Transport
 
-One production transport ships: in-process port queues (`port.c`). Every
-module owns one port (bounded queue, `MAX_MESSAGES` deep); a send
-copies the payload into the queue and wakes the reactor
-(`port_notify`). The reactor drains every port on each cycle and
-dispatches to the module's `handle_message`. Other transports
-were evaluated and not adopted — see `PHY_EVALUATION.md`.
+The application runtime's default and only automatically wired transport remains the in-process port queues (`port.c`). Every module owns one bounded queue; sends copy payloads into that queue and wake the reactor.
+
+An optional Ethernet UDP provider now exists in `ethernet_udp.c/.h`, backed by the portable versioned codec in `interconnect_wire.c/.h`. It sends real UDP/IP datagrams between independent processes, resolves explicitly configured endpoint-to-host/port peers, and can register with the provider registry. It is not yet started by application startup and does not automatically dispatch remote messages into the module runtime: an embedding runtime must own its lifecycle and receive callback. UDP currently provides best-effort datagram delivery only. See [Ethernet UDP provider](ETHERNET_UDP_PROVIDER.md) for exact limits and tests.
 
 Message envelope (`Message`, `port.h`): `from_port`, `to_port`,
 `type`, `size`, `data[MAX_MESSAGE_SIZE]`, `timestamp` (seconds),
@@ -21,7 +18,7 @@ Message envelope (`Message`, `port.h`): `from_port`, `to_port`,
 `user_data` (correlation word, see §3). A send to a full queue is
 refused and counted (`port_dropped`).
 
-An optional capability-driven provider registry now exists in `interconnect.c/.h`, alongside the original path adapter API. Providers advertise transport class, capabilities, protocol revision, payload limits, and priority. Callers can explicitly permit legacy/software paths; `interconnect_send_auto` falls back to lower-priority providers only on unavailable/not-ready results. No physical hardware provider is shipped. Startup registers the existing in-process bus as a low-priority software fallback; normal module traffic still uses the existing bus/fabric path unchanged. See [Hardware fabric](HARDWARE_FABRIC.md) for architecture, compatibility policy, and implementation limits.
+An optional capability-driven provider registry now exists in `interconnect.c/.h`, alongside the original path adapter API. Providers advertise transport class, capabilities, protocol revision, payload limits, and priority. Callers can explicitly permit legacy/software paths; `interconnect_send_auto` falls back to lower-priority providers only on unavailable/not-ready results. No physical hardware provider is shipped. Startup registers the existing in-process bus as a low-priority software fallback; the UDP provider is opt-in and must be explicitly configured and registered. See [Hardware fabric](HARDWARE_FABRIC.md) for architecture, compatibility policy, and implementation limits.
 
 ### Event-driven activation
 
