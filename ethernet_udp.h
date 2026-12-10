@@ -14,6 +14,9 @@ typedef struct {
     char endpoint_id[AGI_WIRE_ENDPOINT_ID_SIZE];
     char host[AGI_UDP_HOST_MAX];
     uint16_t port;
+    int address_family;
+    uint32_t address_length;
+    uint8_t address[128];
 } AgiUdpPeer;
 
 typedef struct {
