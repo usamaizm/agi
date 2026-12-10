@@ -30,6 +30,7 @@ int main(void) {
     learning_plan* p = &planning_get()->plans[plan];
     assert(p->status == PLAN_ACTIVE && p->active);
     assert(p->step_count == 3);
+    assert(planning_mark_step_result(plan, true) == -1);
 
     char action[128];
     assert(planning_next_action(action, (int)sizeof(action)) == plan);
@@ -78,6 +79,10 @@ int main(void) {
 
     planning_tick();
     assert(p->status == PLAN_FAILED); /* terminal state remains unchanged */
+
+    for (int i = planning_get()->plan_count; i < MAX_PLANS; i++)
+        assert(planning_create("capacity") == i);
+    assert(planning_create("overflow") == -1);
 
     puts("bounded planning lifecycle tests passed");
     return 0;
