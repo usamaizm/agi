@@ -460,7 +460,7 @@ static int execute_cli_command(const AppCliRequest* request,
 
     switch (request->action) {
         case APP_CLI_HELP:
-            app_cli_print_help(stdout, executable, request->help_topic);
+            app_cli_print_help(stdout, executable, request->help_topic[0] ? request->help_topic : NULL);
             return 0;
 
         case APP_CLI_VERSION:
