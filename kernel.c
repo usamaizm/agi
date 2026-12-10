@@ -223,26 +223,38 @@ static RegisteredModule* registered_by_name(const char* name) {
 static void execute_mailbox_work(RegisteredModule* rm) {
     if (!rm || !rm->active) return;
     int mailbox_woken = 0;
+    int activation_accepted = 0;
     int succeeded = 1;
     int64_t started = clock_now_ms();
-    while (port_available(get_port_manager(), rm->port) > 0) {
+    while (rm->active && port_available(get_port_manager(), rm->port) > 0) {
         Message msg;
         if (port_receive(get_port_manager(), rm->port, &msg) != 0) continue;
         mailbox_woken = 1;
-        if (msg.type != MSG_NONE) {
-            if (rm->module.handle_message) {
-                int result = rm->module.handle_message(&msg);
-                reactor_note_handler_result(rm->name, result);
-                if (result != 0) succeeded = 0;
-            } else {
-                fprintf(stderr, "[Kernel] module '%s' has no message handler; message rejected\n",
-                        rm->name);
-                reactor_note_handler_result(rm->name, -1);
-                succeeded = 0;
-            }
+        if (msg.type == MSG_NONE) {
+            activation_accepted = 1;
+            continue;
         }
+
+        int result = -1;
+        if (rm->module.handle_message) {
+            result = rm->module.handle_message(&msg);
+        } else {
+            fprintf(stderr, "[Kernel] module '%s' has no message handler; message rejected\n",
+                    rm->name);
+        }
+
+        /* Account for each message independently. A rejected message remains
+         * a supervised failure, but does not poison a separate valid
+         * activation later in this same mailbox drain. */
+        reactor_note_handler_result(rm->name, result);
+        if (result == 0) activation_accepted = 1;
+        else succeeded = 0;
+
+        /* Supervision may unregister the module while handling a failure. */
+        if (!rm->active) break;
     }
-    if (mailbox_woken && succeeded && rm->active && rm->module.run_autonomous) {
+    if (mailbox_woken && activation_accepted && rm->active &&
+        rm->module.run_autonomous) {
         rm->module.run_autonomous(rm->module.state);
         stats.modules_woken++;
     }
@@ -251,7 +263,6 @@ static void execute_mailbox_work(RegisteredModule* rm) {
         scheduler_report_outcome(&kernel_scheduler, rm->name, succeeded, runtime_ms);
     }
 }
-
 int kernel_poll_once(long timeout_ms) {
     stats.total_wakeups++;
     int64_t start_wait = clock_now_ms();
@@ -260,7 +271,7 @@ int kernel_poll_once(long timeout_ms) {
      * response or notification for a module already scanned this round.
      * The next round sees that event without introducing periodic polling. */
     int round = 0;
-    for (; round < 64; ++round) {
+    for (; round < 64 && !shutdown_requested; ++round) {
         int ready_count = 0;
         for (int i = 0; i < module_count; ++i) {
             RegisteredModule* rm = &registered_modules[i];
@@ -283,13 +294,19 @@ int kernel_poll_once(long timeout_ms) {
         if (ready_count == 0) break;
 
         SchedulerWork selected;
-        while (scheduler_next_work(&kernel_scheduler, (uint64_t)clock_now_ms(), &selected) == 1) {
+        while (!shutdown_requested &&
+               scheduler_next_work(&kernel_scheduler, (uint64_t)clock_now_ms(), &selected) == 1) {
+            if (shutdown_requested) break;
             RegisteredModule* rm = registered_by_name(selected.capability);
             if (rm) execute_mailbox_work(rm);
+            /* A signal-driven shutdown completes the current mailbox drain,
+             * then leaves all other queued work for shutdown cleanup to drop. */
+            if (shutdown_requested) break;
         }
+        if (shutdown_requested) break;
     }
 
-    if (round == 64 || timeout_ms == 0) return 0;
+    if (shutdown_requested || round == 64 || timeout_ms == 0) return 0;
     /* This bounded wait only observes signal-handler shutdown flags; a
      * timeout never schedules application work. */
     long remaining = timeout_ms < 0 ? 250 : timeout_ms;

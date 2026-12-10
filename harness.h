@@ -27,6 +27,14 @@ void harness_init(void);
  * Returns 0 when all configured links are wired, -1 if any failed. */
 int harness_connect(void);
 
+/* Reinstall the sensor handler after a supervised module restart. */
+int harness_restore_sensor_handler(void);
+
+/* Arm/cancel the reactor-mode periodic sensor timer. The interval is read
+ * from AGI_SENSOR_INTERVAL_MS, defaulting to 1000 ms. */
+int harness_start_periodic_sensors(void);
+void harness_stop_periodic_sensors(void);
+
 /* Read-only diagnostic snapshot of the most recent wiring attempt. */
 const HarnessState* harness_state(void);
 

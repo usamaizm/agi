@@ -8,6 +8,9 @@
 static int handled_messages = 0;
 static int autonomous_runs = 0;
 static int unhandled_autonomous_runs = 0;
+static int mixed_autonomous_runs = 0;
+static int shutdown_drain_handled = 0;
+static int shutdown_other_handled = 0;
 static int dispatch_order[2];
 static int dispatch_order_count = 0;
 
@@ -31,6 +34,28 @@ static int handle_high_priority(const Message* message) {
     (void)message;
     dispatch_order[dispatch_order_count++] = 2;
     return 0;
+}
+
+static int handle_shutdown_drain(const Message* message) {
+    (void)message;
+    shutdown_drain_handled++;
+    if (shutdown_drain_handled == 1) kernel_request_shutdown();
+    return 0;
+}
+
+static int handle_shutdown_other(const Message* message) {
+    (void)message;
+    shutdown_other_handled++;
+    return 0;
+}
+
+static int handle_mixed_message(const Message* message) {
+    return message && message->type == MSG_REQUEST ? 0 : -1;
+}
+
+static void run_mixed(void* state) {
+    (void)state;
+    mixed_autonomous_runs++;
 }
 
 static int handle_message(const Message* message) {
@@ -86,6 +111,27 @@ int main(void) {
     assert(unhandled_autonomous_runs == 1);
     assert(kernel_unregister_module("unhandled") == 0);
 
+    /* A failed message must not poison a valid activation in the same drain. */
+    KernelModule mixed = {0};
+    mixed.handle_message = handle_mixed_message;
+    mixed.run_autonomous = run_mixed;
+    assert(kernel_register_module("mixed_batch", &mixed) >= 0);
+    assert(kernel_send(-1, "mixed_batch", "bad", sizeof("bad"), MSG_ERROR) == 0);
+    assert(kernel_send(-1, "mixed_batch", "good", sizeof("good"), MSG_REQUEST) == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(mixed_autonomous_runs == 1);
+    assert(kernel_unregister_module("mixed_batch") == 0);
+
+    /* An invalid-only drain remains a failure and does not activate work. */
+    KernelModule invalid_only = {0};
+    invalid_only.handle_message = handle_mixed_message;
+    invalid_only.run_autonomous = run_mixed;
+    assert(kernel_register_module("invalid_only", &invalid_only) >= 0);
+    assert(kernel_send(-1, "invalid_only", "bad", sizeof("bad"), MSG_ERROR) == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(mixed_autonomous_runs == 1);
+    assert(kernel_unregister_module("invalid_only") == 0);
+
     /* Adaptive arbitration must choose module priority, not registry order. */
     KernelModule low = {0}, high = {0};
     low.handle_message = handle_low_priority;
@@ -110,6 +156,20 @@ int main(void) {
     assert(kernel_module_count() == 281);
     assert(strcmp(kernel_module_name(280), "inventory_279") == 0);
     assert(kernel_module_name(281) == NULL);
+
+    /* Signal shutdown finishes the active mailbox drain and drops other work. */
+    KernelModule drain = {0}, other = {0};
+    drain.handle_message = handle_shutdown_drain;
+    drain.priority = 100;
+    other.handle_message = handle_shutdown_other;
+    assert(kernel_register_module("shutdown_drain", &drain) >= 0);
+    assert(kernel_register_module("shutdown_other", &other) >= 0);
+    assert(kernel_send(-1, "shutdown_drain", "one", sizeof("one"), MSG_NOTIFY) == 0);
+    assert(kernel_send(-1, "shutdown_drain", "two", sizeof("two"), MSG_NOTIFY) == 0);
+    assert(kernel_send(-1, "shutdown_other", "drop", sizeof("drop"), MSG_NOTIFY) == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(shutdown_drain_handled == 2);
+    assert(shutdown_other_handled == 0);
 
     /* Reinitialization must release the old port wait handles and reset state. */
     assert(kernel_init() == 0);

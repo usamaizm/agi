@@ -12,6 +12,16 @@
 static int handled = 0;
 static int restart_calls = 0;
 
+static int reject_handler(const Message* msg) {
+    (void)msg;
+    return -1;
+}
+
+static int failed_restart(const char* name) {
+    (void)name;
+    return -1;
+}
+
 static int test_handler(const Message* msg) {
     (void)msg;
     handled++;
@@ -111,6 +121,20 @@ int main(void) {
     sup = reactor_supervision_for("reactor_test_mod");
     assert(sup && sup->disabled == 1);
     assert(kernel_get_port("reactor_test_mod") < 0);
+
+    /* A failed logical restart disables the module instead of leaving it
+     * active with an unverified handler/runtime state. */
+    assert(kernel_init() == 0);
+    reactor_set_restart_hook(failed_restart);
+    reactor_set_failure_threshold("restart_fail_mod", 1);
+    KernelModule failed = {0};
+    failed.handle_message = reject_handler;
+    assert(kernel_register_module("restart_fail_mod", &failed) >= 0);
+    assert(kernel_send(-1, "restart_fail_mod", "bad", sizeof("bad"), MSG_ERROR) == 0);
+    assert(kernel_poll_once(0) == 0);
+    sup = reactor_supervision_for("restart_fail_mod");
+    assert(sup && sup->disabled == 1);
+    assert(kernel_get_port("restart_fail_mod") < 0);
 
     kernel_shutdown();
     printf("test_reactor: OK\n");

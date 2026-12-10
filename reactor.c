@@ -44,6 +44,9 @@ void reactor_loop_n(long max_iterations) {
            (max_iterations < 0 || done < max_iterations)) {
         long timeout_ms = timer_next_deadline_ms();   /* block until a message or actual deadline */
         kernel_poll_once(timeout_ms);
+        /* Do not enqueue a fresh timer event after signal-driven shutdown.
+         * kernel_poll_once completes the current drain before returning. */
+        if (state.stop_requested || kernel_shutdown_requested()) break;
         timer_fire_due();
         state.iterations++;
         done++;
@@ -98,7 +101,18 @@ void reactor_note_handler_result(const char* module_name, int result) {
     e->consecutive_failures = 0;
     if (e->restarts < state.max_restarts) {
         if (restart_hook) {
-            restart_hook(e->name);   /* logical restart: re-run module init */
+            int restart_result = restart_hook(e->name);
+            if (restart_result != 0) {
+                if (kernel_unregister_module(e->name) != 0) {
+                    LOG(LOG_ERROR, "reactor could not unregister '%s' after restart failure",
+                        e->name);
+                }
+                e->disabled = 1;
+                state.escalations_total++;
+                LOG(LOG_ERROR, "reactor disabled module '%s': supervised restart failed",
+                    e->name);
+                return;
+            }
             LOG(LOG_WARN, "reactor restarted module '%s' after %d consecutive handler failures",
                 e->name, threshold);
         } else {
