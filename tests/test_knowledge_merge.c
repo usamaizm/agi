@@ -10,6 +10,7 @@
 #include "long_term_memory.h"
 #include "resource.h"
 #include "language.h"
+#include "event_bus.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -19,6 +20,17 @@
  * this test never calls knowledge_run, so a stub satisfies the link
  * (the same stub pattern tests/test_state_manager.c uses). */
 LanguageState* language_module_state(void) { return NULL; }
+
+/* knowledge_graph.c publishes knowledge-change events on the event
+ * bus (full build, no KG_CORE_ONLY); this test never triggers a
+ * publish, so stubs satisfy the link (the same pattern
+ * tests/test_migration.c uses). */
+EventBusState* event_bus_module_state(void) { return NULL; }
+int event_bus_publish(EventBusState* bus, EventBusType type, const char* source,
+                      const char* payload) {
+    (void)bus; (void)type; (void)source; (void)payload;
+    return -1;
+}
 
 static void write_text(const char* path, const char* text) {
     FILE* file = fopen(path, "w");
