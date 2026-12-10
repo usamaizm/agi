@@ -24,6 +24,28 @@ typedef int agi_socket_t;
 #define agi_close_socket close
 #endif
 
+static int resolve_peer(AgiUdpTransport *t, AgiUdpPeer *peer) {
+    struct addrinfo hints, *addresses = NULL, *it;
+    char service[8];
+    int rc, resolved = 0;
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = t->address_family;
+    hints.ai_socktype = SOCK_DGRAM;
+    hints.ai_protocol = IPPROTO_UDP;
+    (void)snprintf(service, sizeof(service), "%u", (unsigned)peer->port);
+    rc = getaddrinfo(peer->host, service, &hints, &addresses);
+    if (rc != 0) return 0;
+    for (it = addresses; it; it = it->ai_next) {
+        if ((size_t)it->ai_addrlen > sizeof(peer->address)) continue;
+        memcpy(peer->address, it->ai_addr, (size_t)it->ai_addrlen);
+        peer->address_length = (uint32_t)it->ai_addrlen;
+        peer->address_family = it->ai_family;
+        resolved = 1;
+        break;
+    }
+    freeaddrinfo(addresses);
+    return resolved;
+}
 static agi_socket_t socket_value(const AgiUdpTransport *t) {
     return (agi_socket_t)t->socket_handle;
 }
@@ -103,6 +125,9 @@ agi_status agi_udp_transport_start(AgiUdpTransport *t,
     freeaddrinfo(addresses);
     addresses = NULL;
     if (!t->started) goto fail;
+    { size_t i; for (i = 0; i < t->peer_count; ++i) {
+        if (!resolve_peer(t, &t->peers[i])) { agi_udp_transport_stop(t); return AGI_ERR_NOT_FOUND; }
+    } }
     return AGI_OK;
 fail:
     if (addresses) freeaddrinfo(addresses);
@@ -129,44 +154,35 @@ agi_status agi_udp_transport_send(void *context, const char *source,
                                   size_t payload_size, MessageType type,
                                   uint64_t correlation_id) {
     AgiUdpTransport *t = (AgiUdpTransport *)context;
-    struct addrinfo hints, *addresses = NULL, *it;
+    AgiUdpPeer *peer;
     AgiWireMessage message;
     uint8_t packet[AGI_WIRE_MAX_DATAGRAM];
     size_t packet_size, i;
-    int sent = -1, rc;
-    char service[8];
+    int sent;
     if (!t || !t->started || !source || !target ||
         (payload_size && !payload) || payload_size > AGI_WIRE_MAX_PAYLOAD)
         return AGI_ERR_INVALID;
     for (i = 0; i < t->peer_count; ++i)
         if (strcmp(t->peers[i].endpoint_id, target) == 0) break;
     if (i == t->peer_count) return AGI_ERR_NOT_FOUND;
+    peer = &t->peers[i];
+    if (peer->address_length == 0) return AGI_ERR_STATE;
     memset(&message, 0, sizeof(message));
     message.message_type = type;
     message.delivery_class = AGI_DELIVERY_BEST_EFFORT;
     message.correlation_id = correlation_id;
-    if (strlen(source) >= sizeof(message.source)) return AGI_ERR_INVALID;
-    if (strlen(target) >= sizeof(message.target)) return AGI_ERR_INVALID;
+    if (strlen(source) >= sizeof(message.source) ||
+        strlen(target) >= sizeof(message.target)) return AGI_ERR_INVALID;
     strcpy(message.source, source);
     strcpy(message.target, target);
     message.payload = payload;
     message.payload_size = payload_size;
     if (agi_wire_encode(&message, packet, sizeof(packet), &packet_size) != AGI_OK)
         return AGI_ERR_INVALID;
-    memset(&hints, 0, sizeof(hints));
-    hints.ai_family = t->address_family;
-    hints.ai_socktype = SOCK_DGRAM;
-    hints.ai_protocol = IPPROTO_UDP;
-    (void)snprintf(service, sizeof(service), "%u", (unsigned)t->peers[i].port);
-    rc = getaddrinfo(t->peers[i].host, service, &hints, &addresses);
-    if (rc != 0) return AGI_ERR_NOT_FOUND;
-    for (it = addresses; it; it = it->ai_next) {
-        sent = (int)sendto(socket_value(t), (const char *)packet,
-                           (int)packet_size, 0, it->ai_addr,
-                           (int)it->ai_addrlen);
-        if (sent >= 0) break;
-    }
-    freeaddrinfo(addresses);
+    sent = (int)sendto(socket_value(t), (const char *)packet,
+                       (int)packet_size, 0,
+                       (const struct sockaddr *)peer->address,
+                       (int)peer->address_length);
     return sent == (int)packet_size ? AGI_OK : AGI_ERR_IO;
 }
 agi_status agi_udp_transport_poll(AgiUdpTransport *t, long timeout_ms,
