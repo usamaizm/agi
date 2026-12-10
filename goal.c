@@ -1,131 +1,119 @@
 #include "goal.h"
-#include "knowledge.h"
-#include "ai.h"
-#include <stdio.h>
+
+#include <math.h>
 #include <string.h>
 #include <time.h>
 
-static int goal_initialized = 0;
+static int goal_index(const GoalState* g, int id) {
+    if (!g || id <= 0 || g->goal_count < 0 || g->goal_count > MAX_GOALS)
+        return -1;
+    for (int i = 0; i < g->goal_count; i++)
+        if (g->goals[i].id == id) return i;
+    return -1;
+}
+
+int goal_create(GoalState* g, int id, const char* desc, float priority) {
+    if (!g || id <= 0 || !desc || !desc[0] ||
+        strlen(desc) >= sizeof(g->goals[0].description) ||
+        !isfinite(priority) || priority < 0.0f || priority > 1.0f ||
+        g->goal_count < 0 || g->goal_count >= MAX_GOALS ||
+        goal_index(g, id) >= 0) return -1;
+
+    Goal* goal = &g->goals[g->goal_count];
+    memset(goal, 0, sizeof(*goal));
+    goal->id = id;
+    memcpy(goal->description, desc, strlen(desc) + 1);
+    goal->priority = priority;
+    goal->status = GOAL_PENDING;
+    goal->created_at = time(NULL);
+    goal->last_check = goal->created_at;
+    return g->goal_count++;
+}
 
 void goal_add(GoalState* g, int id, const char* desc, float priority) {
-    if (!g || g->goal_count >= MAX_GOALS) return;
-    
-    g->goals[g->goal_count].id = id;
-    strncpy(g->goals[g->goal_count].description, desc, 63);
-    g->goals[g->goal_count].description[63] = '\0';
-    g->goals[g->goal_count].priority = priority;
-    g->goals[g->goal_count].progress = 0.0f;
-    g->goals[g->goal_count].subgoal_count = 0;
-    g->goals[g->goal_count].completed = 0;
-    g->goals[g->goal_count].created_at = time(NULL);
-    g->goals[g->goal_count].last_check = time(NULL);
-    g->goal_count++;
+    (void)goal_create(g, id, desc, priority);
+}
+
+int goal_activate(GoalState* g, int id) {
+    int idx = goal_index(g, id);
+    if (idx < 0 || g->goals[idx].status != GOAL_PENDING) return -1;
+    for (int i = 0; i < g->goal_count; i++)
+        if (g->goals[i].status == GOAL_ACTIVE) return -1;
+    g->goals[idx].status = GOAL_ACTIVE;
+    g->goals[idx].last_check = time(NULL);
+    g->current_goal = idx;
+    return 0;
+}
+
+static int goal_set_terminal(GoalState* g, int id, GoalStatus status) {
+    int idx = goal_index(g, id);
+    if (idx < 0 || g->goals[idx].status != GOAL_ACTIVE) return -1;
+    Goal* goal = &g->goals[idx];
+    goal->status = status;
+    goal->completed = status == GOAL_COMPLETED;
+    goal->last_check = time(NULL);
+    return 0;
+}
+
+int goal_complete(GoalState* g, int id) {
+    return goal_set_terminal(g, id, GOAL_COMPLETED);
+}
+
+int goal_fail(GoalState* g, int id) {
+    return goal_set_terminal(g, id, GOAL_FAILED);
+}
+
+int goal_cancel(GoalState* g, int id) {
+    return goal_set_terminal(g, id, GOAL_CANCELLED);
 }
 
 void goal_update(GoalState* g, int id, float progress) {
-    if (!g) return;
-    
-    for (int i = 0; i < g->goal_count; i++) {
-        if (g->goals[i].id == id) {
-            g->goals[i].progress = progress;
-            g->goals[i].last_check = time(NULL);
-            return;
-        }
-    }
+    int idx = goal_index(g, id);
+    if (idx < 0 || g->goals[idx].status != GOAL_ACTIVE ||
+        !isfinite(progress) || progress < 0.0f || progress > 1.0f) return;
+    g->goals[idx].progress = progress;
+    g->goals[idx].last_check = time(NULL);
 }
 
 void goal_check_and_advance(GoalState* g) {
-    if (!g || g->goal_count == 0) return;
-    
-    Goal* current = &g->goals[g->current_goal];
-    if (current->progress >= 1.0f || 
-        (time(NULL) - current->last_check > 60 && current->progress > 0.5f)) {
-        current->completed = 1;
-        g->current_goal = (g->current_goal + 1) % g->goal_count;
+    if (!g || g->goal_count <= 0 || g->goal_count > MAX_GOALS) return;
+    for (int i = 0; i < g->goal_count; i++)
+        if (g->goals[i].status == GOAL_ACTIVE) return;
+
+    int start = (g->current_goal >= 0 && g->current_goal < g->goal_count)
+                    ? (g->current_goal + 1) % g->goal_count : 0;
+    for (int offset = 0; offset < g->goal_count; offset++) {
+        int idx = (start + offset) % g->goal_count;
+        if (g->goals[idx].status == GOAL_PENDING) {
+            (void)goal_activate(g, g->goals[idx].id);
+            return;
+        }
     }
+    g->current_goal = -1;
 }
 
 void goal_self_improve(GoalState* g) {
-    if (!g) return;
-    
-    g->improvement_cycles++;
-    
-    AIState* ai = ai_module_state();
-    KnowledgeState* k = knowledge_module_state();
-    if (!ai || !k) return;
-    
-    float knowledge_progress = knowledge_get_progress(k);
-    float ai_performance = 1.0f - (ai->total_error / 10.0f);
-    
-    for (int i = 0; i < g->goal_count; i++) {
-        switch (g->goals[i].id) {
-            case GOAL_IMPROVE_AI:
-                g->goals[i].progress = ai_performance;
-                break;
-            case GOAL_LEARN_KNOWLEDGE:
-                g->goals[i].progress = knowledge_progress;
-                break;
-            case GOAL_OPTIMIZE_SELF:
-                g->goals[i].progress = (ai_performance + knowledge_progress) / 2.0f;
-                break;
-        }
-    }
-    
-    if (ai_performance > 0.8f && knowledge_progress > 0.5f) {
-        for (int i = 0; i < g->goal_count; i++) {
-            if (g->goals[i].priority < 1.0f) {
-                g->goals[i].priority += 0.05f;
-            }
-        }
-    }
+    /*
+     * Legacy compatibility hook. Goals and priorities are changed only by
+     * explicit APIs; aggregate metrics cannot rewrite objectives or claim
+     * that an outcome was achieved.
+     */
+    (void)g;
 }
 
 void goal_init(void* state) {
     GoalState* g = (GoalState*)state;
+    if (!g) return;
+    memset(g, 0, sizeof(*g));
     g->target = 50.0f;
     g->threshold = 0.8f;
-    g->goal_count = 0;
-    g->current_goal = 0;
-    g->improvement_cycles = 0;
-    g->last_score = 0.0f;
-    
-    goal_add(g, GOAL_IMPROVE_AI, "Improve AI performance", 0.9f);
-    goal_add(g, GOAL_LEARN_KNOWLEDGE, "Learn new knowledge", 0.8f);
-    goal_add(g, GOAL_REASON_BETTER, "Improve reasoning", 0.7f);
-    goal_add(g, GOAL_OPTIMIZE_SELF, "Optimize self", 1.0f);
-    
-    goal_initialized = 1;
+    g->current_goal = -1;
 }
 
 void goal_run(void* state) {
     GoalState* g = (GoalState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ctx) return;
-
-    KnowledgeState* k = knowledge_module_state();
-    if (!k) return;
-    float progress = knowledge_get_progress(k);
-    float target_progress = g->threshold;
-
-    if (progress >= target_progress) {
-        emit_action(ctx, 1, 1.0f, 1);
-    } else if (progress > 0.1f) {
-        emit_action(ctx, 1, progress * 0.5f, 1);
-    }
-
-    AIState* ai = ai_module_state();
-    if (!ai) return;
-    if (ai->training_iterations > 0) {
-        float ai_progress = 1.0f - (ai->total_error / 10.0f);
-        if (ai_progress > 0.5f) {
-            emit_action(ctx, 1, ai_progress * 0.3f, 1);
-        }
-    }
-
-    if (g->goal_count > 0 && g->improvement_cycles % 10 == 0) {
-        goal_self_improve(g);
-    }
-
+    if (!g) return;
+    /* Select only an explicitly created pending goal; never execute actions. */
     goal_check_and_advance(g);
 }
 
@@ -134,13 +122,15 @@ void goal_cleanup(void* state) {
 }
 
 void goal_set_target(GoalState* g, float target) {
-    if (g) g->target = target;
+    if (g && isfinite(target) && target > 0.0f) g->target = target;
 }
 
 float goal_progress(GoalState* g, float current) {
-    if (!g || g->target <= 0) return 0.0f;
+    if (!g || !isfinite(g->target) || g->target <= 0.0f ||
+        !isfinite(current)) return 0.0f;
     float p = current / g->target;
     if (p > 1.0f) p = 1.0f;
+    if (p < 0.0f) p = 0.0f;
     return p;
 }
 

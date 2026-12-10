@@ -100,26 +100,33 @@
 ### D — Learning and adaptation
 **Status:** Partial implementation in open draft PR #121; not merged or accepted. The PR describes bounded supervised pattern updates/checkpointing, input validation, corrected experience-ring behavior, observational-only ticks, practice records that do not imply mastery, deterministic evaluation probabilities, and per-case non-regression checks. This is a controlled-learning tranche, not durable general learning or autonomous self-improvement..
 
-**Prerequisites:** Reliable cognition and knowledge/memory pathways; evaluation baselines.
+**Prerequisites:** Milestone A/B acceptance and Milestone C review remain open. Project owner explicitly authorized Stage D/E implementation on 2026-12-09; work is stacked on the unmerged Milestone C branch and is not treated as an accepted dependency.
 
-**Planning gates:**
-- [ ] Define learning signals and bounded update mechanisms.
-- [ ] Define attribution, retention, forgetting, and rollback.
-- [ ] Establish held-out tasks and baseline measurements.
-- [ ] Define regression, drift, and poisoned-feedback tests.
-- [ ] Review reversibility and safety.
+**Implemented in this tranche:**
+- [x] Explicit supervised binary-pattern update with finite/range validation and bounded weights/bias.
+- [x] Caller-owned parameter checkpoint and explicit restore.
+- [x] Paired baseline/candidate evaluation with a per-case non-regression gate.
+- [x] Learning module ticks no longer decay rewards or emit control actions; practice counts do not imply skill mastery.
+- [ ] Provenance-bearing prediction/action/outcome attribution and durable learning records.
+- [ ] Held-out task suite, replay, drift/poisoned-feedback evaluation, and statistically supported improvement.
+- [ ] Independent review and owner acceptance.
 
 ### E — Goals, planning, and agency
-**Status:** Partial implementation in open draft PR #121; not merged or accepted. The PR describes explicit goal/plan lifecycle states, outcome-gated step progression, removal of implicit completion and action emission, and a requirement that any future execution path use the permission/sandbox/approval-gated `action_gateway`. Planner offer/result correlation still needs adversarial regression coverage and the branch must be rebased onto merged `main` before review. This is bounded planning infrastructure, not autonomous agency..
+**Status:** Partial implementation in open draft PR #121; not merged or accepted. The PR describes explicit goal/plan lifecycle states, outcome-gated step progression, removal of implicit completion and action emission, and a requirement that any future execution path use the permission/sandbox/approval-gated `action_gateway`. Planner offer/result correlation is covered by per-offer-token adversarial regressions in the branch, and the branch is rebased onto merged `main`; independent review pending. This is bounded planning infrastructure, not autonomous agency..
 
-**Prerequisites:** Reliable runtime, cognition, knowledge, learning where applicable, and safety controls.
+**Prerequisites:** Reliable runtime, cognition, knowledge, learning where applicable, and safety controls. A/B acceptance and C review remain open.
 
-**Planning gates:**
-- [ ] Define goal, constraint, and completion representations.
-- [ ] Define planning and action interfaces.
-- [ ] Define permissions and human-approval requirements.
-- [ ] Define monitoring, interruption, cancellation, and recovery.
-- [ ] Define bounded end-to-end task evaluations.
+**Implemented in this tranche:**
+- [x] Explicit pending/active/completed/failed/cancelled goal lifecycle; no implicit self-improvement goals are seeded.
+- [x] At most one active goal; progress and module ticks cannot complete goals or change their priorities.
+- [x] Explicit active/completed/failed/cancelled plan lifecycle.
+- [x] Reading a proposed step does not advance it; only a reported result for an offered step advances the plan.
+- [x] Cancellation and terminal-state checks; semantic familiarity cannot auto-complete plans.
+- [ ] Typed goal constraints, dependencies, preconditions, and resource budgets.
+- [ ] Planner-to-action-gateway integration and audited end-to-end task execution.
+- [ ] Interruption/recovery demonstrations and independent review/owner acceptance.
+
+See [Controlled learning and bounded planning](CONTROLLED_LEARNING_AND_PLANNING.md) for the tranche contract and explicit non-goals.
 
 ### F — Generalization and evaluation
 **Status:** Planned; evaluation work should begin incrementally throughout development.
@@ -148,6 +155,7 @@ Add entries here when decisions are explicitly made. Do not backfill inferred ap
 |---|---|---|---|
 | 2026-12-09 | Roadmap and milestone tracker drafted as planning documents; no implementation scope beyond documentation authorized | Proposed for review | Project owner requested the documents; review/acceptance pending |
 | 2026-12-09 | Milestone C implemented (partial): canonical assertion API + KG v2, contradiction/dispute handling, reasoning consult + `ask:` + sensor promotion, knowledge-change events, semantic-web v2 + inference/ecc fixes; 52 test binaries reported green locally. Persistence fixes, `migration`/`benchmarks` modules, and fixture corpus NOT included (blocked on execution-risk flag go-ahead). OQ1–OQ9 defaults used per the finish-AGI directive; project owner may correct any | Implemented partially; PR #119 draft, CI 7/7 on head `e6e76c7`, owner acceptance pending | Finish-AGI directive 2026-12-09 + Dec 5 takeover mandate; local `make`/`make test` report at base `1de7793`; PR #119 and workflow run #48462563130 (7/7 on exact head) |
+| 2026-12-09 | Project owner authorized Stage D/E implementation. Controlled supervised pattern updates, explicit rollback, paired non-regression evaluation, and proposal-only plan lifecycle are being implemented on a branch stacked on the unmerged Milestone C branch; no automatic promotion or external action execution is enabled | Authorized partial implementation; draft [PR #121](https://github.com/usamaizm/agi/pull/121) rebased onto main `2449d93`; exact-head CI pending on the rebased head; review/acceptance pending | Explicit user instruction: “Proceed with stage d and e”; see `docs/CONTROLLED_LEARNING_AND_PLANNING.md` |
 
 ## Update protocol
 

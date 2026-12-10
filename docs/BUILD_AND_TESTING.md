@@ -55,7 +55,7 @@ accumulators, code generation, reactor, router, metacognition, sensors,
 message delivery, checked allocation, drive-state lifecycle, scheduler, unavailable integrations,
 diagnostics, research modules, runtime services, evidence decisions,
 resilience primitives, attention, reasoning, safety, state management,
-cognition persistence, bus/fabric, harness integration, integer overflow boundaries, and the interactive
+cognition persistence, bus/fabric, harness integration, integer overflow boundaries, controlled supervised learning, bounded planning lifecycle, explicit goal lifecycle, and the interactive
 smoke path. A passing binary proves only its own assertions; most application
 modules are not directly linked into a dedicated behavioral test.
 
