@@ -176,6 +176,26 @@ static float clamp_pattern_parameter(double value) {
     return (float)value;
 }
 
+int learning_pattern_predict(const LearningState* l, int pattern_index,
+                             const float input[8], float* probability) {
+    if (!l || !input || !probability || pattern_index < 0 ||
+        pattern_index >= l->pattern_count) return -1;
+    const LearningPattern* p = &l->patterns[pattern_index];
+    if (!p->active) return -1;
+    double activation = (double)p->bias;
+    for (int i = 0; i < 8; i++) {
+        if (!isfinite(input[i]) || !isfinite(p->weights[i])) return -1;
+        activation += (double)p->weights[i] * (double)input[i];
+    }
+    if (!isfinite(activation)) return -1;
+    double result;
+    if (activation >= 40.0) result = 1.0;
+    else if (activation <= -40.0) result = 0.0;
+    else result = 1.0 / (1.0 + exp(-activation));
+    *probability = (float)result;
+    return 0;
+}
+
 int learning_train_pattern(LearningState* l, int pattern_index,
                            const float input[8], float target,
                            float learning_rate) {
