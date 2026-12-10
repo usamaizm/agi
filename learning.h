@@ -84,6 +84,7 @@ int learning_restore_pattern(LearningState* l,
 
 
 int learning_acquire_skill(LearningState* l, const char* name);
+/* Records practice only; mastery requires separately validated feedback. */
 int learning_practice_skill(LearningState* l, const char* name);
 float learning_get_skill_proficiency(LearningState* l, const char* name);
 
