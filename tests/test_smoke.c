@@ -260,7 +260,7 @@ int main(void) {
 
 
     failures += run_cli_command("cli-version", "./agi --version",
-                                "Modular AGI 0.3.0", 0);
+                                "AGI Kernel v0.3.0", 0);
     failures += run_cli_command("cli-status", "./agi status",
                                 "Runtime: not started", 0);
     failures += run_cli_command("cli-modules-list", "./agi modules list",
