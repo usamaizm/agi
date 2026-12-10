@@ -65,8 +65,8 @@ tests/test_semantic_negation: tests/test_semantic_negation.c semantic.c semantic
 tests/test_migration: tests/test_migration.c migration.c migration.h knowledge.c knowledge.h knowledge_graph.c knowledge_graph.h memory.c memory.h language.c language.h module.c module.h context.c context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_migration.c migration.c knowledge.c knowledge_graph.c memory.c language.c module.c context.c -o $@ $(LDLIBS)
 
-tests/test_knowledge_merge: tests/test_knowledge_merge.c knowledge.c knowledge.h long_term_memory.c long_term_memory.h resource.c resource.h module.c module.h context.c context.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_knowledge_merge.c knowledge.c long_term_memory.c resource.c module.c context.c -o $@ $(LDLIBS)
+tests/test_knowledge_merge: tests/test_knowledge_merge.c knowledge.c knowledge.h knowledge_graph.c knowledge_graph.h long_term_memory.c long_term_memory.h resource.c resource.h module.c module.h context.c context.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_knowledge_merge.c knowledge.c knowledge_graph.c long_term_memory.c resource.c module.c context.c -o $@ $(LDLIBS)
 
 tests/test_runtime: tests/test_runtime.c port.c clock.c module.c context.c port.h clock.h module.h context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_runtime.c port.c clock.c module.c context.c -o $@ $(LDLIBS)
