@@ -71,7 +71,10 @@ static Observation make_obs(const char* source, int sensor_id, uint32_t seq,
 }
 
 static int send_obs(const Observation* obs) {
-    return kernel_send(-1, "cognition", obs, sizeof(*obs), MSG_OBSERVATION);
+    int sensors_port = kernel_get_port("sensors");
+    if (sensors_port < 0) return -1;
+    return kernel_send(sensors_port, "cognition", obs, sizeof(*obs),
+                       MSG_OBSERVATION);
 }
 
 static void init_cognition_side(void) {
@@ -175,11 +178,20 @@ int main(void) {
      * so a failure cannot be confused with a wiring problem. */
 
     Observation base = make_obs("m_probe", 7, 1, 1000, 3.0f, 1.0f);
+    int sensor_port = port_create(get_port_manager(), "sensors");
+    assert(sensor_port >= 0);
     Message msg;
     memset(&msg, 0, sizeof(msg));
+    msg.from_port = sensor_port;
     msg.type = MSG_OBSERVATION;
     msg.size = sizeof(Observation);
     memcpy(msg.data, &base, sizeof(base));
+
+    /* A well-formed payload from any non-sensor port is not sensor evidence. */
+    Message forged = msg;
+    forged.from_port = -1;
+    assert(cognition_handle_message(&forged) == -1);
+    assert(c->perceptions == 0);
 
     assert(cognition_handle_message(NULL) == -1);
     assert(c->perceptions == 0);
