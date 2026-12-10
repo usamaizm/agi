@@ -121,6 +121,8 @@ int main(void) {
                                MSG_NOTIFY) == 1);
     assert(fabric_is_connected(fabric_state(), "sensors", "cognition",
                                MSG_OBSERVATION) == 1);
+    assert(router_lookup(router_module_state(), "sensors", "cognition",
+                         "MSG_OBSERVATION") == 1);
     assert(fabric_is_connected(fabric_state(), "event_bus", "episodic_memory",
                                MSG_NOTIFY) == 1);
 
