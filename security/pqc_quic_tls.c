@@ -5,6 +5,7 @@
 #include <openssl/ssl.h>
 #include <openssl/quic.h>
 #include <openssl/x509.h>
+#include <openssl/x509_vfy.h>
 #include <openssl/objects.h>
 #include <stdio.h>
 #include <string.h>
@@ -112,6 +113,22 @@ int agi_pqc_quic_tls_load_identity(SSL_CTX *ctx, const char *chain_file,
     return public_key &&
            EVP_PKEY_is_a(public_key, "ML-DSA-65") == 1 &&
            EVP_PKEY_is_a(private_key, "ML-DSA-65") == 1;
+}
+
+int agi_pqc_quic_tls_load_identity_with_crl(
+    SSL_CTX *ctx, const char *chain_file, const char *private_key_file,
+    const char *trust_bundle_file, const char *crl_file) {
+    X509_STORE *store;
+    if (!ctx || !crl_file || !crl_file[0] ||
+        !agi_pqc_quic_tls_load_identity(ctx, chain_file, private_key_file,
+                                        trust_bundle_file))
+        return 0;
+    store = SSL_CTX_get_cert_store(ctx);
+    if (!store || X509_STORE_load_file(store, crl_file) != 1 ||
+        X509_STORE_set_flags(store,
+            X509_V_FLAG_CRL_CHECK | X509_V_FLAG_CRL_CHECK_ALL) != 1)
+        return 0;
+    return 1;
 }
 
 int agi_pqc_quic_tls_set_client_alpn(SSL *ssl) {
