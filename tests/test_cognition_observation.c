@@ -424,6 +424,19 @@ int main(void) {
      * each send one typed observation; one cycle consumes the drain. */
     stub_reading = 3.0f;
     fire_sensor_timer();
+    fprintf(stderr, "DEBUG: perception delta=%d cycles delta=%d sensor_count=%d\\n",
+            c->perceptions - perc_before, c->cycles - cycles_before,
+            sensors_module_state()->count);
+    for (int di = 0; di < sensors_module_state()->count; ++di) {
+        const Sensor* ds = &sensors_module_state()->sensors[di];
+        fprintf(stderr, "DEBUG: sensor[%d]=%s id=%d value=%g updated=%lld dedup_dropped=%d\\n",
+                di, ds->name, ds->id, (double)ds->value,
+                (long long)ds->last_updated,
+                cognition_observation_dropped(ds->name));
+    }
+    int debug_cog_port = kernel_get_port("cognition");
+    fprintf(stderr, "DEBUG: cognition port drops=%ld\\n",
+            port_dropped(get_port_manager(), debug_cog_port));
     assert(c->perceptions == perc_before + 4);
     assert(c->cycles == cycles_before + 1);
     concept = find_concept(c, "e2e_probe");
