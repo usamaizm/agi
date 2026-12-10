@@ -53,14 +53,14 @@ int main(void) {
     assert(wiring->handlers_installed == 4);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
-    assert(wiring->fabric_links == 7);
+    assert(wiring->fabric_links == 8);
     assert(wiring->errors == 0);
 
     /* Wiring is idempotent: it must not duplicate subscriptions or routes. */
     assert(harness_connect() == 0);
     assert(harness_state()->sensor_subscriptions == 3);
     assert(harness_state()->event_subscriptions == 1);
-    assert(harness_state()->fabric_links == 7);
+    assert(harness_state()->fabric_links == 8);
 
     /* Exercise the connected path: WM stores a request, publishes an event,
      * and the event-bus subscription delivers it to episodic memory. */
@@ -119,6 +119,10 @@ int main(void) {
     /* The fabric topology is inspectable and used by the same bus/port path. */
     assert(fabric_is_connected(fabric_state(), "sensors", "working_memory",
                                MSG_NOTIFY) == 1);
+    assert(fabric_is_connected(fabric_state(), "system", "sensors",
+                               MSG_TIMER) == 1);
+    assert(router_lookup(router_module_state(), "system", "sensors",
+                         "MSG_TIMER") == 1);
     assert(fabric_is_connected(fabric_state(), "sensors", "cognition",
                                MSG_OBSERVATION) == 1);
     assert(router_lookup(router_module_state(), "sensors", "cognition",
