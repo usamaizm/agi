@@ -154,6 +154,24 @@ Select a runtime mode explicitly when needed:
     ./agi --mode reactor
     ./agi --mode autonomous
 
+The equivalent command-oriented form is:
+
+    ./agi chat
+    ./agi run --mode reactor
+    ./agi run --mode autonomous
+
+Show the command tree and command-specific help:
+
+    ./agi help
+    ./agi help run
+
+Inspect the compiled modules and current runtime configuration:
+
+    ./agi status
+    ./agi doctor
+    ./agi modules list
+    ./agi config show
+
 Show available launch options:
 
     ./agi --help
