@@ -200,8 +200,20 @@ int semantic_extract_triples(const char* input, semantic_triple* out, int max) {
         }
     }
 
+    /* Finding (6) follow-up: "is not a/an" is a negated is_a claim and
+     * must be extracted as a negated triple, not skipped. The extractor
+     * previously matched only " is a " / " is an ", so "snow is not a
+     * precipitation" produced no triple at all. Prefer the earliest
+     * is_a occurrence in the string, affirmed or negated. */
     char* is_a = strstr(copy, " is a ");
     if (!is_a) is_a = strstr(copy, " is an ");
+    char* is_not_a = strstr(copy, " is not a ");
+    if (!is_not_a) is_not_a = strstr(copy, " is not an ");
+    int is_a_negated = 0;
+    if (is_not_a && (!is_a || is_not_a < is_a)) {
+        is_a = is_not_a;
+        is_a_negated = 1;
+    }
     if (is_a && count < max) {
         int pre_len = (int)(is_a - copy);
         char before[48] = {0};
@@ -210,7 +222,11 @@ int semantic_extract_triples(const char* input, semantic_triple* out, int max) {
         char* last_space = strrchr(before, ' ');
         if (last_space) safe_strcpy(before, last_space + 1, sizeof(before));
 
-        const char* after_src = is_a + (is_a[5] == 'n' ? 7 : 6);
+        const char* after_src;
+        if (is_a_negated)
+            after_src = is_a + (is_a[9] == 'n' ? 11 : 10);
+        else
+            after_src = is_a + (is_a[5] == 'n' ? 7 : 6);
         char after[48] = {0};
         safe_strcpy(after, after_src, sizeof(after));
         char* space = strchr(after, ' ');
@@ -223,8 +239,9 @@ int semantic_extract_triples(const char* input, semantic_triple* out, int max) {
             safe_strcpy(out[count].predicate, "is_a", sizeof(out[count].predicate));
             safe_strcpy(out[count].object, after, sizeof(out[count].object));
             out[count].confidence = 0.9f;
-            out[count].negated = span_has_negation(clause_start(copy, is_a),
-                                                   clause_end(is_a));
+            out[count].negated = is_a_negated ||
+                span_has_negation(clause_start(copy, is_a),
+                                  clause_end(is_a));
             count++;
         }
     }
