@@ -67,6 +67,24 @@ class TestRankingEval(unittest.TestCase):
         self.assertEqual(report["contradiction_handling"]["complete_conflict_rate"], 0.0)
         self.assertEqual(report["contradiction_handling"]["contradictory_evidence_coverage"], 0.5)
 
+    def test_contradiction_beyond_rank_ten_does_not_count_as_visible(self):
+        data = fixture()
+        query = data["queries"][1]
+        # Fill ranks 4-10, then put the second conflicting assertion at rank 11.
+        for index in range(7):
+            query["retrieved"].append({
+                "assertion_id": "filler-%d" % index,
+                "provenance_trace": ["source:filler-%d" % index],
+            })
+        query["retrieved"].append({
+            "assertion_id": "b",
+            "provenance_trace": ["source:b"],
+        })
+        report = evaluate(data)
+        self.assertEqual(report["contradiction_handling"]["case_count"], 1)
+        self.assertEqual(report["contradiction_handling"]["complete_conflict_rate"], 0.0)
+        self.assertEqual(report["contradiction_handling"]["contradictory_evidence_coverage"], 0.5)
+
     def test_no_held_out_queries_is_not_a_zero_score(self):
         data = fixture()
         for query in data["queries"]:
