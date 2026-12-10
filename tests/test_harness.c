@@ -12,6 +12,13 @@
 #include <stdio.h>
 #include <string.h>
 
+static float harness_probe_value = 0.0f;
+
+static float harness_probe_read(void* ctx) {
+    (void)ctx;
+    return harness_probe_value;
+}
+
 int main(void) {
     assert(kernel_init() == 0);
 
@@ -43,7 +50,7 @@ int main(void) {
     const HarnessState* wiring = harness_state();
     assert(wiring->initialized);
     assert(wiring->connected);
-    assert(wiring->handlers_installed == 3);
+    assert(wiring->handlers_installed == 4);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
     assert(wiring->fabric_links == 6);
@@ -80,6 +87,34 @@ int main(void) {
     assert(recalled_ids[0] == episode->id);
     assert(episodic_memory_get(episodic_memory_module_state(),
                                recalled_ids[0]) == episode);
+
+    /* The real MSG_TIMER handler activates sensors, whose observation reaches
+     * working memory through the existing subscription and message path. */
+    assert(sensor_register("harness_probe", 200, harness_probe_read, NULL) == AGI_OK);
+    int probe_id = sensor_id_by_name("harness_probe");
+    int wm_port = kernel_get_port("working_memory");
+    assert(probe_id > 0 && wm_port >= 0);
+    assert(sensor_subscribe(probe_id, wm_port, 0.1f) == AGI_OK);
+    harness_probe_value = 0.75f;
+    int wm_before = wm_count(working_memory_module_state());
+    uint32_t timer_payload = SENSORS_TIMER_MAGIC;
+    Message malformed_timer = {0};
+    uint32_t bad_magic = 0;
+    malformed_timer.type = MSG_TIMER;
+    malformed_timer.size = sizeof(bad_magic);
+    memcpy(malformed_timer.data, &bad_magic, sizeof(bad_magic));
+    assert(sensors_handle_message(&malformed_timer) == -1);
+    assert(kernel_send(-1, "sensors", &timer_payload,
+                       sizeof(timer_payload), MSG_TIMER) == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(wm_count(working_memory_module_state()) > wm_before);
+
+    /* A supervised sensors re-init resets subscriptions; the restart hook's
+     * restoration path must reinstall the handler and all WM subscriptions. */
+    sensors_init(sensors_module_state());
+    assert(harness_restore_sensor_handler() == 0);
+    assert(harness_state()->sensor_subscriptions == 3);
+    assert(harness_state()->handlers_installed == 4);
 
     /* The fabric topology is inspectable and used by the same bus/port path. */
     assert(fabric_is_connected(fabric_state(), "sensors", "working_memory",

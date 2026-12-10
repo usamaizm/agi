@@ -31,6 +31,7 @@
 #include "sensor.h"
 #include <stdint.h>
 #include "module.h"
+#include "port.h"
 #include "error.h"
 
 typedef struct {
@@ -42,6 +43,10 @@ typedef float (*SensorReadFn)(void* ctx);
 
 void sensors_init(void* state);
 void sensors_run(void* state);
+
+/* Timer activation contract: MSG_TIMER with this exact 32-bit payload. */
+#define SENSORS_TIMER_MAGIC UINT32_C(0x53454E53)
+int sensors_handle_message(const Message* msg);
 void sensors_cleanup(void* state);
 
 agi_status sensor_register(const char* name, int type, SensorReadFn read_fn, void* ctx);

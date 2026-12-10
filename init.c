@@ -29,6 +29,20 @@
 
 static InitState init_state = {0};
 
+static int init_restart_module(const char* name) {
+    int result = module_registry_init_by_name(name);
+    if (name && strcmp(name, "sensors") == 0) {
+        if (result != 0 || harness_restore_sensor_handler() != 0) {
+            /* Fail closed: do not leave a periodic timer targeting a module
+             * whose initialization, handler, or WM subscriptions failed. */
+            harness_stop_periodic_sensors();
+            return -1;
+        }
+    }
+    return result;
+}
+
+
 static int init_phase_bootstrap(void) {
     printf("[Init] Phase: Bootstrap\n");
     return 0;
@@ -63,7 +77,7 @@ static int init_phase_modules(void) {
     AGI_REPORT(semantic_web_init(), "init: loading semantic web");
     ecc_init();
     int init_failures = module_registry_init_all();
-    reactor_set_restart_hook(module_registry_init_by_name);
+    reactor_set_restart_hook(init_restart_module);
     if (init_failures > 0) {
         fprintf(stderr, "[Init] %d registered module(s) could not be initialized (see above); continuing.\n",
                 init_failures);

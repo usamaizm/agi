@@ -15,6 +15,11 @@
 #include "kernel.h"
 #include "sensors.h"
 #include "working_memory.h"
+#include "timer.h"
+
+#include <errno.h>
+#include <stdio.h>
+#include <stdlib.h>
 
 #include <string.h>
 
@@ -43,7 +48,8 @@ static const struct {
 };
 
 static HarnessState state;
-static int handler_ready[3];
+static int handler_ready[4];
+static int sensor_timer_id;
 static int sensor_ready[sizeof(sensor_links) / sizeof(sensor_links[0])];
 static int route_ready[sizeof(routes) / sizeof(routes[0])];
 static int episodic_ready;
@@ -54,6 +60,7 @@ void harness_init(void) {
     memset(sensor_ready, 0, sizeof(sensor_ready));
     memset(route_ready, 0, sizeof(route_ready));
     episodic_ready = 0;
+    sensor_timer_id = 0;
     fabric_init(fabric_state());
     state.initialized = 1;
 }
@@ -92,21 +99,15 @@ int harness_connect(void) {
         }
     }
 
-    if (handler_ready[0]) {
-        int wm_port = kernel_get_port("working_memory");
-        for (unsigned int i = 0;
-             i < sizeof(sensor_links) / sizeof(sensor_links[0]); ++i) {
-            if (sensor_ready[i]) continue;
-            int sid = sensor_id_by_name(sensor_links[i].name);
-            if (wm_port >= 0 && sid >= 0 &&
-                sensor_subscribe(sid, wm_port, sensor_links[i].threshold) == AGI_OK) {
-                sensor_ready[i] = 1;
-                state.sensor_subscriptions++;
-            } else {
-                state.errors++;
-            }
+    if (!handler_ready[3] ||
+        state.sensor_subscriptions !=
+            (int)(sizeof(sensor_links) / sizeof(sensor_links[0]))) {
+        if (harness_restore_sensor_handler() != 0) {
+            state.errors++;
         }
     }
+
+
 
     if (handler_ready[2] && !episodic_ready) {
         int episodic_port = kernel_get_port("episodic_memory");
@@ -130,7 +131,7 @@ int harness_connect(void) {
         }
     }
 
-    state.connected = state.handlers_installed == 3 &&
+    state.connected = state.handlers_installed == 4 &&
                       state.sensor_subscriptions ==
                           (int)(sizeof(sensor_links) / sizeof(sensor_links[0])) &&
                       state.event_subscriptions == 1 &&
@@ -138,6 +139,85 @@ int harness_connect(void) {
                           (int)(sizeof(routes) / sizeof(routes[0]));
     return state.connected ? 0 : -1;
 }
+
+
+int harness_restore_sensor_handler(void) {
+    if (!handler_ready[0] || kernel_get_port("sensors") < 0 ||
+        kernel_set_module_handler("sensors", sensors_handle_message) != 0) {
+        if (handler_ready[3]) {
+            handler_ready[3] = 0;
+            if (state.handlers_installed > 0) state.handlers_installed--;
+        }
+        state.connected = 0;
+        return -1;
+    }
+    if (!handler_ready[3]) {
+        handler_ready[3] = 1;
+        state.handlers_installed++;
+    }
+
+    /* sensors_init resets its subscription table on a supervised restart.
+     * Rebuild every built-in sensor -> working-memory subscription before
+     * allowing the periodic timer to continue. */
+    memset(sensor_ready, 0, sizeof(sensor_ready));
+    state.sensor_subscriptions = 0;
+    int wm_port = kernel_get_port("working_memory");
+    for (unsigned int i = 0;
+         i < sizeof(sensor_links) / sizeof(sensor_links[0]); ++i) {
+        int sid = sensor_id_by_name(sensor_links[i].name);
+        if (wm_port < 0 || sid < 0 ||
+            sensor_subscribe(sid, wm_port, sensor_links[i].threshold) != AGI_OK) {
+            state.connected = 0;
+            return -1;
+        }
+        sensor_ready[i] = 1;
+        state.sensor_subscriptions++;
+    }
+    return 0;
+}
+
+int harness_start_periodic_sensors(void) {
+    const int64_t default_interval_ms = 1000;
+    int64_t interval_ms = default_interval_ms;
+    const char* configured = getenv("AGI_SENSOR_INTERVAL_MS");
+    if (configured && configured[0] != '\0') {
+        char* end = NULL;
+        errno = 0;
+        long long parsed = strtoll(configured, &end, 10);
+        if (errno == ERANGE || end == configured || *end != '\0' || parsed <= 0) {
+            fprintf(stderr, "[Harness] AGI_SENSOR_INTERVAL_MS must be a positive integer.\n");
+            return -1;
+        }
+        interval_ms = (int64_t)parsed;
+    }
+
+    if (!state.connected || !handler_ready[3] ||
+        kernel_get_port("sensors") < 0) {
+        fprintf(stderr, "[Harness] Refusing to arm sensor timer before handler readiness.\n");
+        return -1;
+    }
+    if (sensor_timer_id > 0) return 0;
+
+    const uint32_t payload = SENSORS_TIMER_MAGIC;
+    int port = kernel_get_port("sensors");
+    int timer_id = timer_set_periodic(interval_ms, port, &payload, sizeof(payload));
+    if (timer_id <= 0) {
+        fprintf(stderr, "[Harness] Could not arm periodic sensor timer.\n");
+        return -1;
+    }
+    sensor_timer_id = timer_id;
+    fprintf(stderr, "[Harness] Periodic sensors enabled (interval=%lld ms).\n",
+            (long long)interval_ms);
+    return 0;
+}
+
+void harness_stop_periodic_sensors(void) {
+    if (sensor_timer_id > 0) {
+        (void)timer_cancel(sensor_timer_id);
+        sensor_timer_id = 0;
+    }
+}
+
 
 const HarnessState* harness_state(void) {
     return &state;

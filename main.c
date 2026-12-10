@@ -17,6 +17,7 @@
 #include "agi.h"
 #include "kernel.h"
 #include "reactor.h"
+#include "harness.h"
 #include "memory_safety.h"
 #include "port.h"
 #include "init.h"
@@ -562,7 +563,13 @@ int main(int argc, char* argv[]) {
         printf("[Kernel] Ctrl+C to stop.\n\n");
         /* The reactor blocks until a real mailbox event or the next
          * explicitly scheduled timer deadline. No heartbeat sweep. */
-        reactor_loop();
+        if (harness_start_periodic_sensors() != 0) {
+            fprintf(stderr, "[Main] Reactor startup refused: sensor handler or wiring is not ready.\n");
+            result = 1;
+        } else {
+            reactor_loop();
+            harness_stop_periodic_sensors();
+        }
     }
 
     printf("\n[Kernel] Shutting down...\n");

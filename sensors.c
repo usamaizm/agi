@@ -159,6 +159,16 @@ void sensors_run(void* state) {
     }
 }
 
+
+int sensors_handle_message(const Message* msg) {
+    uint32_t magic = 0;
+    if (!msg || msg->type != MSG_TIMER || msg->size != sizeof(magic)) {
+        return -1;
+    }
+    memcpy(&magic, msg->data, sizeof(magic));
+    return magic == SENSORS_TIMER_MAGIC ? 0 : -1;
+}
+
 void sensors_cleanup(void* state) {
     (void)state;
 }

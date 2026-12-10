@@ -38,6 +38,13 @@ sweep. Uptime is elapsed monotonic time used only for diagnostics. Timers
 are explicit one-shot or periodic deadline events; the reactor does not
 create a heartbeat timer.
 
+Within one mailbox drain, handler results are supervised per message. A
+rejected message remains a failure, but does not suppress an autonomous
+callback when another message in that same drain was successfully accepted.
+The callback runs at most once per drain; an invalid-only drain does not
+activate it. A signal-driven shutdown completes the current mailbox drain,
+then stops dispatching other queued work so shutdown cleanup can drop it.
+
 This version removes the old periodic callback behavior. Modules that
 previously relied on being called without receiving events must be changed
 to schedule a meaningful timer, subscribe to the event that makes them
@@ -132,14 +139,14 @@ wins.
 | `MSG_REQUEST` | string: "remember/do this" | tests, `protocols.h` callers | `working_memory` |
 | `MSG_RESPONSE` | responder-defined; echoes request's `user_data` | `working_memory` (stored chunk name) | requester |
 | `MSG_BROADCAST` | any | `kernel_broadcast` | `event_bus` (records) |
-| `MSG_TIMER` | set by whoever armed the timer | `timer.c` | arming module |
+| `MSG_TIMER` | `uint32_t SENSORS_TIMER_MAGIC` for periodic sensor activation; other timers define their own payload | `timer.c` | `sensors` (validated activation) |
 | `MSG_ERROR` | string describing the failure | callers | `event_bus` (records as `ERROR_RAISED`) |
 | `MSG_SHUTDOWN` | none | — | reserved, unused |
 | `MSG_NONE` | — | — | unused |
 
-Three modules currently install real handlers beyond the
-supervision default: `working_memory`, `event_bus`, and
-`episodic_memory`. Every other
+Four modules currently install real handlers beyond the
+supervision default: `working_memory`, `event_bus`,
+`episodic_memory`, and `sensors`. Every other
 module still uses the default handler, which rejects unhandled messages with a failure result. These modules do not implement message handling.
 That is the honest state of adoption; `NERVOUS_SYSTEM.md` §6.4
 gives the migration order for the rest.
@@ -165,8 +172,8 @@ port, threshold)` registers a port to receive `MSG_NOTIFY` with a
 `threshold` (max 4 subscribers per sensor). This is the
 threshold-gated firing the nervous-system design is built on.
 Production wiring (`init.c`): `working_memory` subscribes to
-`port_queue_depth` (threshold 1.0) and `process_rss_kb`
-(threshold 1024.0).
+`port_queue_depth` (threshold 1.0), `process_rss_kb`
+(threshold 1024.0), and `port_drops_total` (threshold 1.0).
 
 **Event bus** (`event_bus.c`): a typed in-memory log
 (`EventBusType`: percept received, memory stored, goal created,
@@ -217,9 +224,9 @@ design decision, not a bug fix.
 
 ## 8. Not yet adopted (honest list)
 
-- No module besides `working_memory`, `event_bus`, and
-  `episodic_memory` has a real handler; all other traffic lands on
-  the failure-returning default handler and is reported as unhandled.
+- Only `working_memory`, `event_bus`, `episodic_memory`, and
+  `sensors` have real handlers; all other modules still use the
+  failure-returning default handler and report unhandled traffic.
 - The event-bus consumer receives payload text only; original event
   type and producer metadata are not encoded on the wire.
 - Existing module producers have not all migrated to the bus facade;
@@ -230,3 +237,34 @@ design decision, not a bug fix.
   `PHY_EVALUATION.md` for the evaluation and revisit triggers).
 - The `events` module (kind counter) is unrelated to the bus and
   has no callers.
+
+## 9. Periodic sensor activation (Milestone A)
+
+The production `--mode reactor` path starts a periodic sensor timer after
+`harness_connect()` has installed and verified the real `sensors` handler.
+The default interval is 1000 ms; deployments may override it with the
+positive integer environment variable `AGI_SENSOR_INTERVAL_MS`. Invalid
+values fail closed: the reactor does not start sampling.
+
+The timer targets the sensor module port and carries the exact 32-bit
+`SENSORS_TIMER_MAGIC` payload. `sensors_handle_message()` accepts only
+`MSG_TIMER` with that payload. The existing `sensors_run()` autonomous
+callback performs sampling, and existing threshold subscriptions deliver
+changed readings to working memory as `MSG_NOTIFY` float payloads.
+
+Handler readiness is a startup invariant: the periodic timer is armed only
+after the real handler is installed. On a supervised sensor restart,
+`sensors_init()` resets sensor state and subscriptions, so the restart hook
+reinstalls the handler and rebuilds the three built-in working-memory
+subscriptions before timer delivery resumes. If initialization, handler
+installation, or subscription restoration fails, the timer is cancelled.
+
+On SIGINT/SIGTERM, the signal path calls `kernel_request_shutdown()`.
+The reactor does not fire another due timer after that request. The kernel
+finishes the mailbox drain already in progress, then stops dispatching other
+queued work; shutdown persistence and module cleanup follow in `main.c`.
+The periodic timer is cancelled when the reactor loop exits.
+
+This path is limited to sensor sampling and working-memory delivery.
+It does not invoke cognition; cognition integration remains a separate,
+future milestone.
