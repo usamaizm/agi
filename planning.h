@@ -20,6 +20,7 @@ typedef struct {
     char steps[MAX_PLAN_STEPS][128];
     int step_count;
     int current_step;
+    int step_offered;
     int active;
     float priority;
     PlanningStatus status;
