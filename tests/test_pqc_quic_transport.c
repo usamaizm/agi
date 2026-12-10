@@ -29,8 +29,10 @@ static int run_server(const char *port, const char *chain,
     assert(connection != NULL);
     assert(agi_pqc_quic_connection_identity(connection, &peer_identity) == 1);
     assert(strcmp(peer_identity.node_id, "node.client") == 0);
+    assert(agi_pqc_quic_connection_set_stream_limit(connection, 1) == 1);
     stream = agi_pqc_quic_stream_accept(connection);
     assert(stream != NULL);
+    assert(agi_pqc_quic_connection_active_streams(connection) == 1);
     assert(agi_pqc_quic_stream_receive(stream, &request, payload,
                                        sizeof(payload)) == AGI_OK);
     assert(request.message_type == MSG_REQUEST);
@@ -55,6 +57,7 @@ static int run_server(const char *port, const char *chain,
     assert(agi_pqc_quic_stream_send(stream, &response) == AGI_OK);
 
     agi_pqc_quic_stream_close(stream);
+    assert(agi_pqc_quic_connection_active_streams(connection) == 0);
     agi_pqc_quic_connection_close(connection);
     agi_pqc_quic_listener_close(listener);
     SSL_CTX_free(ctx);
@@ -75,8 +78,11 @@ static int run_client(const char *port, const char *chain,
     assert(connection != NULL);
     assert(agi_pqc_quic_connection_identity(connection, &peer_identity) == 1);
     assert(strcmp(peer_identity.node_id, "node.server") == 0);
+    assert(agi_pqc_quic_connection_set_stream_limit(connection, 1) == 1);
     stream = agi_pqc_quic_stream_open(connection);
     assert(stream != NULL);
+    assert(agi_pqc_quic_connection_active_streams(connection) == 1);
+    assert(agi_pqc_quic_stream_open(connection) == NULL);
 
     memset(&request, 0, sizeof(request));
     request.message_type = MSG_REQUEST;
@@ -103,6 +109,8 @@ static int run_client(const char *port, const char *chain,
         "tenant.alpha", "message.reply") == 1);
 
     agi_pqc_quic_stream_close(stream);
+    assert(agi_pqc_quic_connection_active_streams(connection) == 0);
+    assert(agi_pqc_quic_connection_set_stream_limit(connection, 65) == 0);
     agi_pqc_quic_connection_close(connection);
     SSL_CTX_free(ctx);
     return 0;
