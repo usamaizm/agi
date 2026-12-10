@@ -6,6 +6,7 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <math.h>
 #include <string.h>
 
 static int execute_action(void *context,
@@ -144,6 +145,15 @@ static void test_learning_evaluator(void) {
     double delta = 0;
     assert(learning_evaluator_decide(&evaluator, &delta) == LEARNING_PROMOTE);
     assert(delta > 0.1);
+
+    learning_evaluator_init(&evaluator, 2, 0.05);
+    assert(learning_evaluator_set_max_regression(&evaluator, 0.02));
+    assert(learning_evaluator_add(&evaluator, 0.80, 0.95));
+    assert(learning_evaluator_add(&evaluator, 0.90, 0.70));
+    /* A positive macro-average cannot hide a material task regression. */
+    assert(learning_evaluator_decide(&evaluator, &delta) == LEARNING_REJECT);
+    assert(!learning_evaluator_set_max_regression(&evaluator, -0.1));
+    assert(!learning_evaluator_add(&evaluator, 0.0, INFINITY));
 }
 
 static void test_durable_journal(void) {
