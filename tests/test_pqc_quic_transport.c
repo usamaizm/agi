@@ -6,16 +6,17 @@
 #include <string.h>
 
 static SSL_CTX *load_context(int server, const char *chain,
-                             const char *key, const char *trust) {
+                             const char *key, const char *trust,
+                             const char *crl) {
     SSL_CTX *ctx = agi_pqc_quic_tls_context_new(server);
     assert(ctx != NULL);
-    assert(agi_pqc_quic_tls_load_identity(ctx, chain, key, trust) == 1);
+    assert(agi_pqc_quic_tls_load_identity_with_crl(ctx, chain, key, trust, crl) == 1);
     return ctx;
 }
 
 static int run_server(const char *port, const char *chain,
-                      const char *key, const char *trust) {
-    SSL_CTX *ctx = load_context(1, chain, key, trust);
+                      const char *key, const char *trust, const char *crl) {
+    SSL_CTX *ctx = load_context(1, chain, key, trust, crl);
     AgiPqcQuicListener *listener =
         agi_pqc_quic_listener_open(ctx, "127.0.0.1", port);
     SSL *connection, *stream;
@@ -25,12 +26,19 @@ static int run_server(const char *port, const char *chain,
     unsigned char payload[128];
     static const char pong[] = "pong";
     assert(listener != NULL);
+    assert(agi_pqc_quic_listener_active_connections(listener) == 0);
+    assert(agi_pqc_quic_listener_set_connection_limit(listener, 1) == 1);
+    assert(agi_pqc_quic_listener_set_connection_limit(listener, 0) == 0);
+    assert(agi_pqc_quic_listener_set_connection_limit(listener, 1025) == 0);
     connection = agi_pqc_quic_listener_accept(listener);
     assert(connection != NULL);
+    assert(agi_pqc_quic_listener_active_connections(listener) == 1);
     assert(agi_pqc_quic_connection_identity(connection, &peer_identity) == 1);
     assert(strcmp(peer_identity.node_id, "node.client") == 0);
+    assert(agi_pqc_quic_connection_set_stream_limit(connection, 1) == 1);
     stream = agi_pqc_quic_stream_accept(connection);
     assert(stream != NULL);
+    assert(agi_pqc_quic_connection_active_streams(connection) == 1);
     assert(agi_pqc_quic_stream_receive(stream, &request, payload,
                                        sizeof(payload)) == AGI_OK);
     assert(request.message_type == MSG_REQUEST);
@@ -38,9 +46,10 @@ static int run_server(const char *port, const char *chain,
     assert(strcmp(request.target, "node.server.core") == 0);
     assert(request.payload_size == 4);
     assert(memcmp(payload, "ping", 4) == 0);
-    assert(agi_pqc_identity_authorize_message(
+    assert(agi_pqc_identity_authorize_message_ex(
         &peer_identity, &request, local_endpoints, 1,
-        AGI_PQC_MESSAGE_TYPE_BIT(MSG_REQUEST)) == 1);
+        AGI_PQC_MESSAGE_TYPE_BIT(MSG_REQUEST),
+        "tenant.alpha", "message.invoke") == 1);
 
     memset(&response, 0, sizeof(response));
     response.message_type = MSG_RESPONSE;
@@ -54,15 +63,17 @@ static int run_server(const char *port, const char *chain,
     assert(agi_pqc_quic_stream_send(stream, &response) == AGI_OK);
 
     agi_pqc_quic_stream_close(stream);
+    assert(agi_pqc_quic_connection_active_streams(connection) == 0);
     agi_pqc_quic_connection_close(connection);
+    assert(agi_pqc_quic_listener_active_connections(listener) == 0);
     agi_pqc_quic_listener_close(listener);
     SSL_CTX_free(ctx);
     return 0;
 }
 
 static int run_client(const char *port, const char *chain,
-                      const char *key, const char *trust) {
-    SSL_CTX *ctx = load_context(0, chain, key, trust);
+                      const char *key, const char *trust, const char *crl) {
+    SSL_CTX *ctx = load_context(0, chain, key, trust, crl);
     SSL *connection = agi_pqc_quic_client_connect(
         ctx, "127.0.0.1", port, "agi-server.test");
     SSL *stream;
@@ -74,8 +85,11 @@ static int run_client(const char *port, const char *chain,
     assert(connection != NULL);
     assert(agi_pqc_quic_connection_identity(connection, &peer_identity) == 1);
     assert(strcmp(peer_identity.node_id, "node.server") == 0);
+    assert(agi_pqc_quic_connection_set_stream_limit(connection, 1) == 1);
     stream = agi_pqc_quic_stream_open(connection);
     assert(stream != NULL);
+    assert(agi_pqc_quic_connection_active_streams(connection) == 1);
+    assert(agi_pqc_quic_stream_open(connection) == NULL);
 
     memset(&request, 0, sizeof(request));
     request.message_type = MSG_REQUEST;
@@ -96,19 +110,23 @@ static int run_client(const char *port, const char *chain,
     assert(strcmp(response.target, "node.client.memory") == 0);
     assert(response.payload_size == 4);
     assert(memcmp(payload, "pong", 4) == 0);
-    assert(agi_pqc_identity_authorize_message(
+    assert(agi_pqc_identity_authorize_message_ex(
         &peer_identity, &response, local_endpoints, 1,
-        AGI_PQC_MESSAGE_TYPE_BIT(MSG_RESPONSE)) == 1);
+        AGI_PQC_MESSAGE_TYPE_BIT(MSG_RESPONSE),
+        "tenant.alpha", "message.reply") == 1);
 
     agi_pqc_quic_stream_close(stream);
+    assert(agi_pqc_quic_connection_active_streams(connection) == 0);
+    assert(agi_pqc_quic_connection_set_stream_limit(connection, 65) == 0);
     agi_pqc_quic_connection_close(connection);
     SSL_CTX_free(ctx);
     return 0;
 }
 
 static int run_reject_server(const char *port, const char *chain,
-                             const char *key, const char *trust) {
-    SSL_CTX *ctx = load_context(1, chain, key, trust);
+                             const char *key, const char *trust,
+                             const char *crl) {
+    SSL_CTX *ctx = load_context(1, chain, key, trust, crl);
     AgiPqcQuicListener *listener =
         agi_pqc_quic_listener_open(ctx, "127.0.0.1", port);
     SSL *connection;
@@ -128,7 +146,8 @@ static int run_reject_server(const char *port, const char *chain,
 static int run_classical_signature_client(const char *port,
                                            const char *chain,
                                            const char *key,
-                                           const char *trust) {
+                                           const char *trust,
+                                           const char *crl) {
     SSL_CTX *ctx = agi_pqc_quic_tls_context_new(0);
     SSL *connection;
     assert(ctx != NULL);
@@ -138,6 +157,7 @@ static int run_classical_signature_client(const char *port,
     assert(SSL_CTX_use_PrivateKey_file(ctx, key, SSL_FILETYPE_PEM) == 1);
     assert(SSL_CTX_check_private_key(ctx) == 1);
     assert(SSL_CTX_load_verify_locations(ctx, trust, NULL) == 1);
+    assert(agi_pqc_quic_tls_set_crl_policy(ctx, crl) == 1);
     connection = agi_pqc_quic_client_connect(
         ctx, "127.0.0.1", port, "agi-server.test");
     /* A TLS 1.3 client can finish its side of the handshake before the
@@ -150,14 +170,15 @@ static int run_classical_signature_client(const char *port,
 }
 
 static int run_classical_client(const char *port, const char *chain,
-                                const char *key, const char *trust) {
+                                const char *key, const char *trust,
+                                const char *crl) {
     SSL_CTX *ctx = agi_pqc_quic_tls_context_new(0);
     SSL *connection;
     assert(ctx != NULL);
     /* Deliberately remove ML-KEM from the offered key shares. The strict
      * server must reject this classical-only offer instead of downgrading. */
     assert(SSL_CTX_set1_groups_list(ctx, "X25519") == 1);
-    assert(agi_pqc_quic_tls_load_identity(ctx, chain, key, trust) == 1);
+    assert(agi_pqc_quic_tls_load_identity_with_crl(ctx, chain, key, trust, crl) == 1);
     connection = agi_pqc_quic_client_connect(
         ctx, "127.0.0.1", port, "agi-server.test");
     if (connection != NULL) {
@@ -169,18 +190,36 @@ static int run_classical_client(const char *port, const char *chain,
     return 0;
 }
 
+static int run_no_crl_policy(const char *port, const char *chain,
+                                 const char *key, const char *trust) {
+    SSL_CTX *server = agi_pqc_quic_tls_context_new(1);
+    SSL_CTX *client = agi_pqc_quic_tls_context_new(0);
+    assert(server != NULL && client != NULL);
+    assert(agi_pqc_quic_tls_load_identity(server, chain, key, trust) == 1);
+    assert(agi_pqc_quic_tls_load_identity(client, chain, key, trust) == 1);
+    assert(agi_pqc_quic_listener_open(server, "127.0.0.1", port) == NULL);
+    assert(agi_pqc_quic_client_connect(
+        client, "127.0.0.1", port, "agi-server.test") == NULL);
+    SSL_CTX_free(server);
+    SSL_CTX_free(client);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     assert(agi_pqc_quic_tls_supported());
-    if (argc == 6 && strcmp(argv[1], "server") == 0)
-        return run_server(argv[2], argv[3], argv[4], argv[5]);
-    if (argc == 6 && strcmp(argv[1], "client") == 0)
-        return run_client(argv[2], argv[3], argv[4], argv[5]);
-    if (argc == 6 && strcmp(argv[1], "reject-server") == 0)
-        return run_reject_server(argv[2], argv[3], argv[4], argv[5]);
-    if (argc == 6 && strcmp(argv[1], "classical-client") == 0)
-        return run_classical_client(argv[2], argv[3], argv[4], argv[5]);
-    if (argc == 6 && strcmp(argv[1], "classical-signature-client") == 0)
-        return run_classical_signature_client(argv[2], argv[3], argv[4], argv[5]);
-    fprintf(stderr, "usage: %s server|client|reject-server|classical-client|classical-signature-client port chain key trust\n", argv[0]);
+    if (argc == 6 && strcmp(argv[1], "no-crl") == 0)
+        return run_no_crl_policy(argv[2], argv[3], argv[4], argv[5]);
+    if (argc == 7 && strcmp(argv[1], "server") == 0)
+        return run_server(argv[2], argv[3], argv[4], argv[5], argv[6]);
+    if (argc == 7 && strcmp(argv[1], "client") == 0)
+        return run_client(argv[2], argv[3], argv[4], argv[5], argv[6]);
+    if (argc == 7 && strcmp(argv[1], "reject-server") == 0)
+        return run_reject_server(argv[2], argv[3], argv[4], argv[5], argv[6]);
+    if (argc == 7 && strcmp(argv[1], "classical-client") == 0)
+        return run_classical_client(argv[2], argv[3], argv[4], argv[5], argv[6]);
+    if (argc == 7 && strcmp(argv[1], "classical-signature-client") == 0)
+        return run_classical_signature_client(argv[2], argv[3], argv[4],
+                                              argv[5], argv[6]);
+    fprintf(stderr, "usage: %s mode port chain key trust crl\\n", argv[0]);
     return 2;
 }
