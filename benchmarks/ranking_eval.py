@@ -132,7 +132,7 @@ def evaluate(dataset):
         complete = sum(
             1 for case in contradiction_cases
             if set(case["contradictory_assertion_ids"]).issubset(
-                {item["assertion_id"] for item in query_by_id[case["query_id"]}["retrieved"]}
+                {item["assertion_id"] for item in query_by_id[case["query_id"]]["retrieved"]}
             )
         )
         coverage = sum(
