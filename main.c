@@ -534,6 +534,17 @@ static int execute_cli_command(const AppCliRequest* request,
             printf("No external integration manager is implemented.\n");
             return 0;
 
+        case APP_CLI_MODULES_COUNT:
+            printf("%d\n", MOD_COUNT);
+            return 0;
+
+        case APP_CLI_COMPLETION:
+            if (app_cli_print_completion(stdout, request->help_topic) != 0) {
+                fprintf(stderr, "Unsupported completion shell. Choose bash, zsh, or fish.\n");
+                return 2;
+            }
+            return 0;
+
         case APP_CLI_RUN:
         default:
             return 2;
