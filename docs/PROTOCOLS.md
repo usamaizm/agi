@@ -180,7 +180,7 @@ Production wiring (`init.c`): `working_memory` subscribes to
 **Event bus** (`event_bus.c`): a typed in-memory log
 (`EventBusType`: percept received, memory stored, goal created,
 plan selected, action proposed/completed, error raised,
-improvement proposed). It bridges to the port fabric both ways:
+improvement proposed, load high). It bridges to the port fabric both ways:
 
 - Fabric → bus: `event_bus_handle_message` records incoming
   `MSG_NOTIFY`/`MSG_BROADCAST` as `PERCEPT_RECEIVED` and
@@ -527,3 +527,116 @@ stale 90 days; `semantic_memory` as a cache; memory v2 + 4096 cap;
 `ask:` in C; promotion >= 0.8 for 3 cycles) were decided under the
 project owner's finish-AGI directive and remain open to his
 correction.
+
+## 12. Learning and adaptation (Milestone D)
+
+Learning is a persistent, measured, reversible change in future
+behaviour attributable to a scored outcome (design DQ1, proposed
+under the finish-AGI directive; the thresholds below still await
+project-owner sign-off). All four conditions must hold: the change
+persists across a restart, it is measured against a held-out
+baseline, it is attributable to a scored outcome, and it is
+reversible by rollback. A change that fails any condition is not
+called learning.
+
+Signal hierarchy (DQ2): prediction outcomes are primary, human
+feedback is secondary, retrieval/reasoning quality deltas are
+tertiary. A scalar reward exists only inside the UCB curiosity
+policy; it is never a learning signal on its own. The six
+heuristic reward/penalty emission sites that existed before D
+(`learning_run`, `episodic_memory_run`, `working_memory_run`,
+`counter_factual_run`, `curiosity_run`, and the constant reward in
+`curiosity_learned`) are removed as theater. The reward purpose
+itself (NS-6) is still recorded as decided by #107 and still
+awaits the project owner's confirmation.
+
+The outcome router (`cognition_process_outcome`, `cognition.c`)
+runs in the terminal REPL between `cognition_perceive` and
+`cognition_cycle`, and only there in this milestone. For each
+input it determines an outcome for the pending prediction, in
+order: explicit feedback (`feedback: good` → occurred,
+`feedback: bad` → not occurred; other feedback text is not an
+outcome); negation (`"not <to>"` in the input → not occurred,
+checked before the consequent match since `"not wet"` contains
+`"wet"`); consequent match (`<to>` as a substring → occurred).
+Anything else leaves the prediction pending; the metacognition
+60 s timeout expires it, and expired is not incorrect. A
+different consequent is not an outcome. The router is
+deterministic (no `rand()`). Feedback with no pending prediction
+is an orphan: counted by metacognition, not recorded, and no
+learning state changes except appreciation. A prediction that
+expired from the open table is likewise an orphan, and its
+pending slot is freed so prediction creation cannot wedge.
+
+On a scored outcome the router, in order: scores the prediction
+(`cognition_record_prediction_outcome`, which refuses a
+double-score by construction); forwards it to metacognition
+(`metacognition_observe_outcome`, which already forwards matched
+outcomes to the calibration ledger — there is no separate
+`calibration_record` call, or every outcome would be recorded
+twice); updates the causal relation's strength by ±0.05, clamped
+to [0,1] (inferred relations are never updated); encodes the
+outcome and logs it as a learning experience; adapts the learning
+rate; records the UCB outcome; and practices the consequent's
+skill on a correct score. A failure in any step after scoring is
+logged and counted (`cognition_outcome_failures()`), never fatal,
+and never rolls back the score.
+
+Credit assignment (DQ3): relation strength moves ±0.05 per scored
+outcome, clamped to [0,1]. `cognition_act` only predicts from a
+causal relation whose strength is at least 0.1
+(`COGNITION_PREDICTION_FLOOR`). A relation driven below the floor
+stops predicting; the lowest strength reachable through scoring is
+0.05, and there is no mechanism yet to lift a floored relation
+back except a re-teach (open gap, flagged for D3). The bounded
+supervised pattern trainer (`learning_train_pattern`, sigmoid
+update with an explicit target and learning rate, weights and bias
+clamped to [-1,1]) trains one pattern on a labeled input. The encoder
+(`learning_encode_scored_outcome`) maps a scored outcome to an
+experience: input[0] is the strength before the update, output[1]
+the strength after it; the other inputs are the from/to concept
+activations, the scored fraction, the prediction accuracy (0.5
+when unmeasured), appreciation, the normalised cycle count, and a
+reserved 0.0. A skill starts at proficiency 0.1 on acquire, grows
+by `learning_rate * (1 - proficiency)` per scored success
+(`learning_record_scored_practice`; bare practice records only),
+counts as learned above 0.8, and decays 0.01 per `learning_run` tick when
+unpracticed, floored at 0.1. `learning_run` runs once per 10
+cognition cycles. Skills improve only via scored successes;
+unscored cycles never move them. The `skill: <name>` REPL command
+acquires a named skill.
+
+Persistence (DQ4, proposed): `learning.dat` v1
+(`learning_persistence.c`, magic `AGILRN1`) is a sectioned binary
+— header (magic, version 1, payload length, FNV-1a checksum) plus
+(tag, length, payload) sections: tag 1 `LearningState`, tag 2 the
+curiosity UCB state, tag 3 the metacognition counters
+(predictions_observed, outcomes_observed, orphan_outcomes,
+expired_predictions). Unknown tags are skipped on load. Saves are
+atomic (temp + fsync + rename); loads decode into a candidate
+before replacing live state. The metacognition open-prediction
+table is transient. The cognition snapshot is v2
+(`cognition.dat`, `COG_SNAPSHOT_VERSION` 2): the prediction
+counters sit right after `prediction_accuracy`; v1 files still
+load, with the counters at 0. The calibration ledger has a
+default path (`calibration.dat`), set at startup in `init.c`
+and loaded once per process; the interactive `load` command does
+not re-load it (append-only; a second load would duplicate
+records). Retraction and forgetting are human-only in this
+milestone (CU-6, still awaiting the project owner's
+ratification); rollback is via snapshots.
+
+Events: a working-memory load excursion publishes
+`EVENT_BUS_LOAD_HIGH` with payload `load=<n>` (replacing the
+former penalty emission); there is no load-low event.
+
+Evaluation (DQ5, proposed): five held-out fixture families in
+`tests/fixtures/learning_corpus.dat` (PRED, RECALL, SKILL, FORGET,
+POISON) and the runner suite `benchmarks/fixtures/learning-v1.json`
+(v1.1, `specification_only`, no adapters yet — a bare run reports
+all twelve cases inconclusive). Gates: prediction-accuracy delta
+>= +0.10 with n >= 20 and binomial alpha = 0.05, retrieval
+no-regression 0.02, forgetting bound 0.05, Brier worsening bound
+0.05. The baselines recorded in `docs/MILESTONE_STATUS.md` §D
+are predicted by design analysis, to be confirmed by the test
+run; they are not measured values.

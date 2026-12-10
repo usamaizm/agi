@@ -1,20 +1,20 @@
 # Persistence — current application lifecycle
 
-**Verified against the current source on 2026-12-10 (main `33daf19`).** The application
+**Verified against the current source on 2026-12-10 (Milestones C+D; base main `648dcefc`).** The application
 persistence coordinator is `state_manager.c`; the individual stores still
 own their formats and serializers. All default paths are relative to the
 process working directory.
 
 ## Stores saved by the application coordinator
 
-`state_manager_save()` writes nine stores. It is used by the interactive
+`state_manager_save()` writes ten stores. It is used by the interactive
 `save` command and by the shutdown paths for all three launch modes
 (`--mode terminal`, `--mode reactor`, `--mode autonomous`). The experimental
 `-i` and `-a` switches were retired by PR #110.
 
 | Store | File | Format | Save path | Load path |
 |---|---|---|---|---|
-| Cognition | `cognition.dat` | Versioned binary snapshot (`AGICOGN1`, little-endian fields, payload checksum) | `state_manager_save` / `cognition_save` | `state_manager_load` / `cognition_load` |
+| Cognition | `cognition.dat` | Versioned binary snapshot (`AGICOGN1`, little-endian fields, payload checksum); v2 adds the prediction counters (`predictions_scored`, `predictions_correct`) right after `prediction_accuracy` — v1 files still load, with the counters at 0 | `state_manager_save` / `cognition_save` | `state_manager_load` / `cognition_load` |
 | Taught knowledge | `knowledge.dat` | Text, count followed by one fact per line | `state_manager_save` / `knowledge_save` | `knowledge_init` at startup; `state_manager_reload` for explicit reload |
 | General memory | `memory.dat` | Versioned text records (`AGI_MEMORY 1`) | `state_manager_save` / `memory_save` | `state_manager_load` / `memory_load` |
 | Working memory | `wm.dat` | Text | `state_manager_save` / `wm_save` | `state_manager_load` / `wm_load` |
@@ -23,6 +23,7 @@ process working directory.
 | Semantic web | `semantic_web.dat` | Pipe-delimited text, `# AGI-WEB 2` header (v1 loads with edges derived=0/method=learned); fields escaped, per-edge derived/method columns | `state_manager_save` / `semantic_web_save` (atomic temp+rename+fsync) | `semantic_web_init` during module initialization; strict load reported via `semantic_web_load_status` |
 | Long-term memory | `ltm.dat` | Binary records | `state_manager_save` / `ltm_save` | `state_manager_load` / `ltm_init` |
 | Knowledge graph | `knowledge_graph.dat` | Escaped TSV, 18 columns, `# AGI-KG 2` header (v1 files migrate in memory to legacy-provenance assertions; disputes in a trailing `# DISPUTES` section) | `state_manager_save` / `kg_save` | `knowledge_graph_init` during module initialization; explicit reload via `knowledge_graph_reload` |
+| Learning | `learning.dat` | Versioned sectioned binary (`AGILRN1`, v1): header (magic, version, payload length, FNV-1a checksum) plus (tag, length, payload) sections — tag 1 `LearningState`, tag 2 curiosity UCB state, tag 3 metacognition counters; unknown tags skipped on load; atomic temp+rename+fsync save | `state_manager_save` / `learning_save` | `state_manager_load` / `learning_load` |
 
 Cognition, general memory, knowledge-graph, and semantic-web saves use temporary-file
 replacement paths; the other store implementations do not all provide the
@@ -36,7 +37,7 @@ sequentially, not as one cross-store transaction.
 2. `state_manager_bind()` binds the application to the canonical
    `cognition_module_state()` singleton and the other store singletons.
 3. `state_manager_load()` loads cognition, memory, working memory, episodic
-   memory, and counterfactual snapshots; it initializes long-term memory and
+   memory, counterfactual, and learning snapshots; it initializes long-term memory and
    checks the knowledge-graph load result. It also records whether the
    knowledge and semantic-web files exist.
 4. The interactive `load` command calls `state_manager_reload()`: it reloads
@@ -55,10 +56,12 @@ cognition snapshot and is not persisted.
 - `agi_backup.dat` is written by the legacy backup module. Its current
   implementation records metadata and a tick value; it is not a restorable
   full application snapshot.
-- The calibration ledger can append records to a path configured through
-  `calibration_set_persist_path()`. No default application path is configured,
-  and it is not part of `state_manager_save()`.
-- Configuration files are module-local and are not part of the nine-store
+- The calibration ledger appends records to `calibration.dat`, the default
+  path configured at startup (`init.c`); the ledger is loaded once per
+  process at startup and is not part of `state_manager_save()`. The
+  interactive `load` command does not re-load it: the ledger is
+  append-only, and a second load would duplicate records.
+- Configuration files are module-local and are not part of the ten-store
   application snapshot.
 
 ## State that is not durable
@@ -67,7 +70,6 @@ cognition snapshot and is not persisted.
   neuron potentials, router/fabric runtime rules, and open metacognitive
   predictions.
 - The legacy `AGICore` beliefs/drives.
-- Calibration records unless a persistence path is explicitly configured.
 
 ## Known limitations
 
@@ -80,8 +82,10 @@ cognition snapshot and is not persisted.
    coordinator report.
 4. Long-term-memory initialization is one-shot per process; the interactive
    reload command does not re-read it.
-5. The calibration ledger has an optional persistence API but no default
-   application wiring.
+5. The calibration ledger has a default application wiring
+   (`calibration.dat`, loaded once at startup) but is not part of
+   `state_manager_save()`; it is append-only, so the interactive
+   reload command does not re-load it.
 
 ## Cleaning build artifacts versus deleting state
 
