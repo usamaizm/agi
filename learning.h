@@ -26,7 +26,7 @@ typedef struct {
     bool active;
 } LearningPattern;
 
-/* Caller-owned exact parameter snapshot; restore is explicit and local. */
+/* Caller-owned complete pattern snapshot; restore is explicit and local. */
 typedef struct {
     float weights[8];
     float bias;
