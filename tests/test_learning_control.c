@@ -50,8 +50,11 @@ int main(void) {
     float output[4] = {0};
     assert(learning_add_experience(&state, (float*)positive, output, 0.8f) == 0);
     assert(state.overall_accuracy == 1.0f);
+    assert(learning_add_experience(&state, (float*)positive, output, -0.8f) == 0);
+    assert(state.overall_accuracy == 0.5f);
     assert(learning_add_experience(&state, (float*)positive, output, NAN) == -1);
     assert(learning_add_experience(&state, (float*)positive, output, 1.1f) == -1);
+    assert(learning_add_experience(&state, (float*)positive, output, -1.1f) == -1);
 
     LearningState ring;
     memset(&ring, 0, sizeof(ring));
