@@ -10,6 +10,7 @@ static LearningState learning_state = {0};
 
 void learning_init(void* state) {
     LearningState* l = (LearningState*)state;
+    if (!l) return;
     l->exp_count = 0;
     l->exp_index = 0;
     l->pattern_count = 0;
@@ -49,7 +50,10 @@ int learning_add_experience(LearningState* l, float* input, float* output, float
     if (!l || !input || !output || !isfinite(reward) ||
         reward < 0.0f || reward > 1.0f ||
         l->exp_count < 0 || l->exp_count > MAX_EXPERIENCES ||
-        l->total_learnings < 0 || l->total_learnings == INT_MAX) return -1;
+        l->exp_index < 0 || l->exp_index >= MAX_EXPERIENCES ||
+        l->total_learnings < 0 || l->total_learnings == INT_MAX ||
+        l->successful_learnings < 0 ||
+        l->successful_learnings > l->total_learnings) return -1;
     for (int i = 0; i < 8; i++) if (!isfinite(input[i])) return -1;
     for (int i = 0; i < 4; i++) if (!isfinite(output[i])) return -1;
     if (l->exp_count >= MAX_EXPERIENCES) {
@@ -132,7 +136,9 @@ int learning_recall_best(LearningState* l, float* input, float* output) {
 int learning_add_pattern(LearningState* l, float* weights, float bias) {
     if (!l || !weights || !isfinite(bias) ||
         l->pattern_count < 0 || l->pattern_count >= MAX_PATTERNS) return -1;
-    for (int i = 0; i < 8; i++) if (!isfinite(weights[i])) return -1;
+    for (int i = 0; i < 8; i++)
+        if (!isfinite(weights[i]) || weights[i] < -1.0f || weights[i] > 1.0f)
+            return -1;
 
     LearningPattern* p = &l->patterns[l->pattern_count++];
     for (int i = 0; i < 8; i++) p->weights[i] = weights[i];
