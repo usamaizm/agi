@@ -14,7 +14,7 @@ static const unsigned char agi_alpn_wire[] = {
 
 int agi_pqc_quic_tls_supported(void) {
 #if OPENSSL_VERSION_NUMBER >= 0x30500000L
-    return 1;
+    return OSSL_QUIC_client_method() != NULL && OSSL_QUIC_server_method() != NULL;
 #else
     return 0;
 #endif
