@@ -48,18 +48,14 @@ agi_status agi_udp_transport_send(void *context, const char *source,
 /* Wait up to timeout_ms (-1 means indefinitely) for one datagram.
  * The handler runs synchronously; its payload pointer is valid only
  * until the handler returns. */
-void agi_udp_transport_set_security(AgiUdpTransport *transport,
-                                    AgiUdpAuthenticate authenticate,
-                                    AgiUdpAuthorize authorize,
-                                    void *security_context);
-/* Raw UDP is never admitted to module mailboxes. This compatibility entry
- * point always returns AGI_ERR_STATE; use the PQ-secure QUIC provider. */
 agi_status agi_udp_transport_poll_kernel(AgiUdpTransport *transport,
                                          long timeout_ms);
 agi_status agi_udp_transport_poll(AgiUdpTransport *transport,
                                   long timeout_ms,
                                   AgiUdpMessageHandler handler,
                                   void *handler_context);
+/* Retained for source compatibility; always returns AGI_ERR_STATE because
+ * raw UDP is not an eligible runtime remote provider. */
 agi_status agi_udp_transport_register_provider(AgiUdpTransport *transport,
                                                 const char *provider_name,
                                                 int priority);
