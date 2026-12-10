@@ -1,64 +1,204 @@
 #include "knowledge.h"
 #include "language.h"
+#include "knowledge_graph.h"
 #include "memory_safety.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include <time.h>
 #include <math.h>
+#include <ctype.h>
+#include <errno.h>
+#include <stdint.h>
+
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <process.h>
+#include <io.h>
+#define knowledge_getpid _getpid
+#else
+#include <unistd.h>
+#define knowledge_getpid getpid
+#endif
 
 #define KNOWLEDGE_FILE "knowledge.dat"
 #define SPACED_REPETITION_BASE 2.0f
 #define INFERENCE_THRESHOLD 0.7f
 
+/* Save beside the destination so replacement stays on one filesystem
+ * (the memory.c temp+rename+fsync pattern). */
+static unsigned long knowledge_temp_counter;
+
+static FILE* knowledge_open_temp(const char* path, char** temp_path) {
+    size_t path_length = strlen(path);
+    if (path_length > SIZE_MAX - 80) return NULL;
+
+    size_t allocation = path_length + 80;
+    char* candidate = (char*)malloc(allocation);
+    if (!candidate) return NULL;
+
+    for (unsigned int attempt = 0; attempt < 100; ++attempt) {
+        unsigned long counter = ++knowledge_temp_counter;
+        int written = snprintf(candidate, allocation, "%s.tmp.%ld.%lu",
+                               path, (long)knowledge_getpid(), counter);
+        if (written < 0 || (size_t)written >= allocation) break;
+
+        FILE* file = fopen(candidate, "wbx");
+        if (file) {
+            *temp_path = candidate;
+            return file;
+        }
+        if (errno != EEXIST) break;
+    }
+
+    free(candidate);
+    return NULL;
+}
+
+static int knowledge_commit_temp(FILE* file, const char* temporary,
+                                 const char* destination, int write_ok) {
+    int ok = write_ok;
+    if (ok && fflush(file) != 0) ok = 0;
+#ifdef _WIN32
+    if (ok && _commit(_fileno(file)) != 0) ok = 0;
+#else
+    if (ok && fsync(fileno(file)) != 0) ok = 0;
+#endif
+    if (fclose(file) != 0) ok = 0;
+
+    if (ok) {
+#ifdef _WIN32
+        if (!MoveFileExA(temporary, destination,
+                         MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+            ok = 0;
+        }
+#else
+        if (rename(temporary, destination) != 0) ok = 0;
+#endif
+    }
+
+    if (!ok) (void)remove(temporary);
+    return ok ? 0 : -1;
+}
+
 int knowledge_save(KnowledgeState* k) {
     if (!k || k->fact_count < 0 || k->fact_count > MAX_FACTS) return -1;
-    FILE* f = fopen(KNOWLEDGE_FILE, "w");
+
+    char* temporary = NULL;
+    FILE* f = knowledge_open_temp(KNOWLEDGE_FILE, &temporary);
     if (!f) return -1;
 
     int ok = fprintf(f, "%d\n", k->fact_count) >= 0;
     for (int i = 0; ok && i < k->fact_count; ++i) {
         if (fprintf(f, "%s\n", k->facts[i]) < 0) ok = 0;
     }
-    if (fclose(f) != 0) ok = 0;
-    return ok ? 0 : -1;
+    int result = knowledge_commit_temp(f, temporary, KNOWLEDGE_FILE, ok);
+    free(temporary);
+    return result;
 }
 
-int knowledge_load(KnowledgeState* k) {
-    if (!k) return -1;
-    FILE* f = fopen(KNOWLEDGE_FILE, "r");
+int knowledge_load_file(const char* path, KnowledgeState* k) {
+    if (!path || !k) return -1;
+    FILE* f = fopen(path, "r");
     if (!f) return -1;
 
     int declared_count = 0;
     if (fscanf(f, "%d", &declared_count) != 1 ||
         declared_count < 0 || declared_count > MAX_FACTS) {
-        k->fact_count = 0;
         fclose(f);
         return -1;
     }
 
+    /* Load into a local copy first: a malformed file must leave the
+     * caller's live state untouched (the old code zeroed fact_count
+     * on a bad header, dropping everything learned since startup). */
     int ch;
     while ((ch = fgetc(f)) != '\n' && ch != EOF) { }
-    k->fact_count = 0;
+    char facts[MAX_FACTS][MAX_FACT_LEN];
+    int fact_count = 0;
     int result = 0;
     for (int i = 0; i < declared_count; ++i) {
-        if (!fgets(k->facts[i], MAX_FACT_LEN, f)) {
+        if (!fgets(facts[i], MAX_FACT_LEN, f)) {
             result = -1;
             break;
         }
-        size_t length = strlen(k->facts[i]);
-        if (length > 0 && k->facts[i][length - 1] == '\n') {
-            k->facts[i][length - 1] = '\0';
+        size_t length = strlen(facts[i]);
+        if (length > 0 && facts[i][length - 1] == '\n') {
+            facts[i][length - 1] = '\0';
         } else if (!feof(f)) {
             while ((ch = fgetc(f)) != '\n' && ch != EOF) { }
             result = -1;
             break;
         }
-        ++k->fact_count;
+        ++fact_count;
     }
-    if (k->fact_count != declared_count) result = -1;
+    if (fact_count != declared_count) result = -1;
     fclose(f);
-    return result;
+    if (result != 0) return -1;
+    /* Only the facts are replaced; patterns, associations,
+     * categories and inferences stay live. */
+    memcpy(k->facts, facts, sizeof(k->facts));
+    k->fact_count = fact_count;
+    return 0;
+}
+
+int knowledge_load(KnowledgeState* k) {
+    if (!k) return -1;
+    return knowledge_load_file(KNOWLEDGE_FILE, k);
+}
+
+int knowledge_load_merge(KnowledgeState* k) {
+    if (!k) return -1;
+    KnowledgeState candidate;
+    memset(&candidate, 0, sizeof(candidate));
+    if (knowledge_load_file(KNOWLEDGE_FILE, &candidate) != 0) return -1;
+    int merged = 0;
+    for (int i = 0; i < candidate.fact_count; ++i) {
+        int present = 0;
+        for (int j = 0; j < k->fact_count; ++j) {
+            if (strcmp(k->facts[j], candidate.facts[i]) == 0) {
+                present = 1;
+                break;
+            }
+        }
+        if (present || k->fact_count >= MAX_FACTS) continue;
+        safe_strcpy(k->facts[k->fact_count], candidate.facts[i],
+                    sizeof(k->facts[k->fact_count]));
+        ++k->fact_count;
+        ++merged;
+    }
+    return merged;
+}
+
+int knowledge_split_rule(const char* fact, char* condition, size_t condition_size,
+                         char* result, size_t result_size) {
+    if (!fact || !condition || !result || condition_size == 0 ||
+        result_size == 0) return 0;
+    const char* separator = strchr(fact, '=');
+    if (!separator) return 0;
+    size_t condition_length = (size_t)(separator - fact);
+    if (condition_length >= condition_size) return 0;
+    memcpy(condition, fact, condition_length);
+    condition[condition_length] = '\0';
+    safe_strcpy(result, separator + 1, result_size);
+
+    char* start = condition;
+    while (*start && isspace((unsigned char)*start)) ++start;
+    if (start != condition) memmove(condition, start, strlen(start) + 1);
+    size_t length = strlen(condition);
+    while (length > 0 && isspace((unsigned char)condition[length - 1])) {
+        condition[--length] = '\0';
+    }
+
+    start = result;
+    while (*start && isspace((unsigned char)*start)) ++start;
+    if (start != result) memmove(result, start, strlen(start) + 1);
+    length = strlen(result);
+    while (length > 0 && isspace((unsigned char)result[length - 1])) {
+        result[--length] = '\0';
+    }
+    return condition[0] != '\0' && result[0] != '\0';
 }
 
 void knowledge_learn_pattern(KnowledgeState* k, const char* text) {
@@ -220,6 +360,47 @@ void knowledge_cleanup(void* state) {
     }
 }
 
+/* Mirror a teach: fact into the canonical store (Milestone C, Stage D;
+ * design §2.1; owner decision 2026-12-10: PROPOSED only, overriding
+ * the design's ACCEPTED position): (condition, "taught", result),
+ * TESTIMONIAL, SRC_USER_TEACH, source_id "teach", method "teach",
+ * confidence 0.5, status PROPOSED. A taught fact is a claim, not
+ * accepted evidence: the reasoning consult counts ACCEPTED assertions
+ * only, so it cannot become a verified conclusion until promoted
+ * (no promotion path is defined yet — see the summary). A failed
+ * mirror is reported on stderr and never breaks the legacy add; an
+ * identical non-retracted taught assertion already present means the
+ * mirror is skipped, so a fact is never mirrored twice. */
+static void knowledge_mirror_teach_fact(const char* fact) {
+    char condition[128] = {0};
+    char result[128] = {0};
+    if (!knowledge_split_rule(fact, condition, sizeof(condition),
+                              result, sizeof(result))) return;
+    Assertion in;
+    memset(&in, 0, sizeof(in));
+    if (strlen(condition) >= sizeof(in.subject) ||
+        strlen(result) >= sizeof(in.object)) return;
+    Assertion existing[4];
+    if (kg_assert_query_all(condition, "taught", result, -1,
+                            existing, 4) > 0) return;
+    strcpy(in.subject, condition);
+    strcpy(in.predicate, "taught");
+    strcpy(in.object, result);
+    in.category = ASSERT_TESTIMONIAL;
+    in.source_type = SRC_USER_TEACH;
+    strcpy(in.source_id, "teach");
+    strcpy(in.method, "teach");
+    in.episode_id = -1;
+    in.confidence = 0.5f;
+    in.status = ASSERT_PROPOSED;
+    in.supersedes_id = -1;
+    in.retracts_id = -1;
+    if (kg_assert_add(&in) < 0) {
+        fprintf(stderr, "[Knowledge] teach: canonical mirror failed for '%s'\n",
+                fact);
+    }
+}
+
 void knowledge_add(KnowledgeState* k, const char* fact, int source_module) {
     if (!k || !fact || k->fact_count >= MAX_FACTS) return;
 
@@ -227,6 +408,10 @@ void knowledge_add(KnowledgeState* k, const char* fact, int source_module) {
 
     safe_strcpy(k->facts[k->fact_count], fact, sizeof(k->facts[k->fact_count]));
     k->fact_count++;
+
+    if (source_module == KNOWLEDGE_SOURCE_TEACH) {
+        knowledge_mirror_teach_fact(fact);
+    }
 
     if (source_module >= 0 && k->observation_count < MAX_KNOWLEDGE_OBSERVATIONS) {
         k->observations[k->observation_count++] = source_module;

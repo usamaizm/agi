@@ -1,6 +1,7 @@
 #include "language.h"
 #include "io.h"
 #include "knowledge.h"
+#include "knowledge_graph.h"
 #include "model_provider.h"
 #include "semantic_web.h"
 #include "semantic.h"
@@ -58,40 +59,48 @@ static int language_equal_ignoring_case(const char* left, const char* right) {
     return *left == '\0' && *right == '\0';
 }
 
-static int language_apply_taught_rule(const char* input, char* output, size_t output_size) {
+int language_taught_rule_lookup(const char* input, char* output, size_t output_size) {
     KnowledgeState* knowledge = knowledge_module_state();
     if (!knowledge || !input || !output || output_size == 0) return 0;
 
-    for (int i = 0; i < knowledge->fact_count && i < MAX_FACTS; ++i) {
-        const char* fact = knowledge->facts[i];
-        const char* separator = strchr(fact, '=');
-        if (!separator) continue;
+    /* Canonical first: a taught assertion wins. ACCEPTED is tried
+     * before PROPOSED, so a promoted fact outranks a merely proposed
+     * one. teach: writes PROPOSED only (owner decision 2026-12-10),
+     * so the PROPOSED query is what makes a taught rule usable as a
+     * rule at all; the reasoning consult is a separate path and still
+     * counts ACCEPTED assertions only, so a taught fact is not
+     * accepted evidence until promoted. Exact, case-sensitive match —
+     * the canonical store is case-sensitive; the legacy list below is
+     * the case-insensitive fallback. */
+    Assertion found[8];
+    if (kg_assert_query_all(input, "taught", NULL, ASSERT_ACCEPTED,
+                            found, 8) > 0) {
+        safe_strcpy(output, found[0].object, output_size);
+        return 1;
+    }
+    if (kg_assert_query_all(input, "taught", NULL, ASSERT_PROPOSED,
+                            found, 8) > 0) {
+        safe_strcpy(output, found[0].object, output_size);
+        return 1;
+    }
 
+    for (int i = 0; i < knowledge->fact_count && i < MAX_FACTS; ++i) {
         char condition[128] = {0};
         char result[128] = {0};
-        size_t condition_length = (size_t)(separator - fact);
-        if (condition_length >= sizeof(condition)) continue;
-        memcpy(condition, fact, condition_length);
-        condition[condition_length] = '\0';
-        safe_strcpy(result, separator + 1, sizeof(result));
+        if (!knowledge_split_rule(knowledge->facts[i], condition,
+                                  sizeof(condition), result,
+                                  sizeof(result))) continue;
 
-        char* condition_start = condition;
-        while (*condition_start && isspace((unsigned char)*condition_start)) ++condition_start;
-        char* condition_end = condition_start + strlen(condition_start);
-        while (condition_end > condition_start && isspace((unsigned char)condition_end[-1])) {
-            *--condition_end = '\0';
-        }
-
-        char* result_start = result;
-        while (*result_start && isspace((unsigned char)*result_start)) ++result_start;
-        char* result_end = result_start + strlen(result_start);
-        while (result_end > result_start && isspace((unsigned char)result_end[-1])) {
-            *--result_end = '\0';
-        }
-
-        if (*condition_start && *result_start &&
-            language_equal_ignoring_case(input, condition_start)) {
-            safe_strcpy(output, result_start, output_size);
+        if (language_equal_ignoring_case(input, condition)) {
+            /* A canonical RETRACTED twin suppresses the legacy rule:
+             * the maintainer retracted it; the legacy list is only
+             * an export and must not resurrect it. */
+            Assertion retracted[4];
+            if (kg_assert_query_all(condition, "taught", result,
+                                    ASSERT_RETRACTED, retracted, 4) > 0) {
+                continue;
+            }
+            safe_strcpy(output, result, output_size);
             return 1;
         }
     }
@@ -158,7 +167,7 @@ void language_run(void* state) {
 
     const char* input = io->input;
     char response[512] = {0};
-    if (language_apply_taught_rule(input, response, sizeof(response))) {
+    if (language_taught_rule_lookup(input, response, sizeof(response))) {
         update_context(response);
         add_to_conversation(input, response);
         io_write(io, response);
