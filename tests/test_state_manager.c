@@ -33,6 +33,10 @@ static int save_learning_result;
 static int ltm_init_result;
 static int ltm_save_result;
 static int ltm_init_calls;
+static int ltm_reload_result;
+static int ltm_reload_calls;
+static int merge_calls;
+static int web_skipped_lines;
 static int cognition_load_calls;
 static int cognition_save_calls;
 static int load_calls[6];
@@ -53,8 +57,11 @@ int knowledge_graph_load_status(void) { return graph_load_status; }
 int knowledge_graph_reload(void) { ++graph_reload_calls; graph_load_status = 1; return 0; }
 int kg_save(const char *path) { (void)path; ++save_calls[7]; return graph_save_result; }
 
-int knowledge_load(KnowledgeState *state) {
-    (void)state; ++load_calls[0]; return load_knowledge_result;
+/* Stage D: reload merges instead of replacing (knowledge_load is no
+ * longer called by the state manager). The stub returns the merged
+ * count on success (>= 0) or -1, matching the real contract. */
+int knowledge_load_merge(KnowledgeState *state) {
+    (void)state; ++merge_calls; return load_knowledge_result;
 }
 int memory_load(MemoryState *state, const char *path) {
     (void)state; (void)path; ++load_calls[1]; return load_memory_result;
@@ -99,6 +106,10 @@ agi_status ltm_init(void) {
     ++ltm_init_calls;
     return (agi_status)ltm_init_result;
 }
+agi_status ltm_reload(void) {
+    ++ltm_reload_calls;
+    return (agi_status)ltm_reload_result;
+}
 agi_status ltm_save(void) {
     ++save_calls[6];
     return (agi_status)ltm_save_result;
@@ -107,6 +118,14 @@ agi_status ltm_save(void) {
 agi_status semantic_web_save(void) {
     ++save_calls[5];
     return (agi_status)save_semantic_result;
+}
+
+/* Stage D: the state manager records a warning when the web loader
+ * skipped lines. The stub reports the configured skip count. */
+semantic_web_load_report semantic_web_load_status(void) {
+    semantic_web_load_report report = {0};
+    report.skipped_lines = web_skipped_lines;
+    return report;
 }
 
 static void touch(const char *path) {
@@ -162,7 +181,7 @@ int main(void) {
 
     touch("cognition.dat");
     touch("knowledge.dat");
-    touch("semantic_web.dat"); /* saved after startup; no reload API */
+    touch("semantic_web.dat"); /* saved after startup; presence is reported at load */
     touch("memory.dat");
     touch("wm.dat");
     touch("episodes.dat");
@@ -184,10 +203,20 @@ int main(void) {
     assert((report.missing_mask & (STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM)) ==
            (STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM));
     assert(ltm_init_calls == 1);
+    assert(ltm_reload_calls == 1);
     assert(graph_reload_calls == 1);
-    assert(cognition_load_calls == 1 && load_calls[0] == 1 && load_calls[1] == 1 &&
+    assert(cognition_load_calls == 1 && merge_calls == 1 && load_calls[1] == 1 &&
            load_calls[2] == 1 && load_calls[3] == 1 && load_calls[4] == 1 &&
            load_calls[5] == 1);
+    /* Stage D: a clean web load reports no warnings. */
+    assert(report.warning_mask == 0);
+
+    /* Stage D: skipped web lines are a warning, not a failure. */
+    web_skipped_lines = 3;
+    assert(state_manager_reload(&state, &report) == 0);
+    assert((report.warning_mask & STATE_STORE_SEMANTIC_WEB) != 0);
+    assert(report.failed_mask == 0);
+    web_skipped_lines = 0;
 
     load_knowledge_result = -1;
     assert(state_manager_reload(&state, &report) == -1);
