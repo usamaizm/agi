@@ -9,7 +9,7 @@ SOURCES := $(AGI_SOURCES)
 OBJECT_DIR := build/obj
 OBJECTS := $(patsubst %.c,$(OBJECT_DIR)/%.o,$(SOURCES))
 DEPFILES := $(OBJECTS:.o=.d)
-TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_drive tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_integer tests/test_episodic_recall tests/test_bus_fabric tests/test_attention tests/test_app_cli tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_cognition_observation tests/test_harness tests/test_values tests/test_simulation_guards tests/test_interconnect tests/test_ucie_simulator tests/test_ucie_software_fabric tests/test_shared_memory tests/test_shared_memory_os
+TEST_BINS := tests/test_knowledge_graph tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_drive tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_integer tests/test_episodic_recall tests/test_bus_fabric tests/test_attention tests/test_app_cli tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_cognition_observation tests/test_harness tests/test_values tests/test_simulation_guards tests/test_interconnect tests/test_ucie_simulator tests/test_ucie_software_fabric tests/test_shared_memory tests/test_shared_memory_os tests/test_knowledge_assertions tests/test_knowledge_retrieval tests/test_reasoning_query tests/test_knowledge_persistence tests/test_semantic_web tests/test_inference
 TEST_SMOKE_BIN := tests/test_smoke
 
 .PHONY: all test clean check-source-manifest check-self-containment
@@ -34,6 +34,24 @@ test: check-source-manifest check-self-containment $(TEST_BINS) $(TEST_SMOKE_BIN
 
 tests/test_knowledge_graph: tests/test_knowledge_graph.c knowledge_graph.c knowledge_graph.h
 	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_knowledge_graph.c knowledge_graph.c -o $@
+
+tests/test_knowledge_assertions: tests/test_knowledge_assertions.c knowledge_graph.c knowledge_graph.h
+	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_knowledge_assertions.c knowledge_graph.c -o $@
+
+tests/test_knowledge_retrieval: tests/test_knowledge_retrieval.c reasoning.c reasoning.h knowledge_graph.c knowledge_graph.h memory.c memory.h module.c module.h context.c context.h
+	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_knowledge_retrieval.c reasoning.c knowledge_graph.c memory.c module.c context.c -o $@ $(LDLIBS)
+
+tests/test_reasoning_query: tests/test_reasoning_query.c reasoning.c reasoning.h knowledge_graph.c knowledge_graph.h module.h
+	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_reasoning_query.c reasoning.c knowledge_graph.c -o $@ $(LDLIBS)
+
+tests/test_knowledge_persistence: tests/test_knowledge_persistence.c knowledge_graph.c knowledge_graph.h semantic_web.c semantic_web.h
+	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_knowledge_persistence.c knowledge_graph.c semantic_web.c -o $@ $(LDLIBS)
+
+tests/test_semantic_web: tests/test_semantic_web.c semantic_web.c semantic_web.h ecc.c ecc.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_semantic_web.c semantic_web.c ecc.c -o $@ $(LDLIBS)
+
+tests/test_inference: tests/test_inference.c inference.c inference.h semantic_web.c semantic_web.h knowledge_graph.c knowledge_graph.h
+	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_inference.c inference.c semantic_web.c knowledge_graph.c -o $@ $(LDLIBS)
 
 tests/test_runtime: tests/test_runtime.c port.c clock.c module.c context.c port.h clock.h module.h context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_runtime.c port.c clock.c module.c context.c -o $@ $(LDLIBS)
@@ -80,11 +98,11 @@ tests/test_sensors: tests/test_sensors.c sensors.c sense.c clock.c port.c module
 tests/test_message_path: tests/test_message_path.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c kernel.h scheduler.h reactor.h timer.h clock.h module.h context.h port.h sensors.h sensor.h sense.h working_memory.h error.h router.h checked_alloc.h event_bus.h episodic_memory.h protocols.h accumulators.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_message_path.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c -o $@ $(LDLIBS)
 
-tests/test_harness: tests/test_harness.c harness.c harness.h cognition.c cognition.h observation.h attention.c attention.h counter_factual.c counter_factual.h curiosity.c curiosity.h semantic_web.c semantic_web.h memory.c memory.h bus.c interconnect.c interconnect_bus.c local_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_harness.c cognition.c attention.c counter_factual.c curiosity.c semantic_web.c memory.c harness.c bus.c interconnect.c interconnect_bus.c local_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c -o $@ $(LDLIBS)
+tests/test_harness: tests/test_harness.c harness.c harness.h cognition.c cognition.h observation.h attention.c attention.h counter_factual.c counter_factual.h curiosity.c curiosity.h semantic_web.c semantic_web.h memory.c memory.h bus.c interconnect.c interconnect_bus.c local_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c reasoning.c reasoning.h knowledge_graph.c knowledge_graph.h
+	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_harness.c cognition.c attention.c counter_factual.c curiosity.c semantic_web.c memory.c harness.c bus.c interconnect.c interconnect_bus.c local_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c reasoning.c knowledge_graph.c -o $@ $(LDLIBS)
 
-tests/test_cognition_observation: tests/test_cognition_observation.c cognition.c cognition.h observation.h attention.c attention.h counter_factual.c counter_factual.h curiosity.c curiosity.h semantic_web.c semantic_web.h memory.c memory.h harness.c harness.h bus.c interconnect.c interconnect_bus.c local_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c kernel.h scheduler.h reactor.h timer.h clock.h module.h context.h port.h sensors.h sensor.h sense.h working_memory.h error.h router.h event_bus.h episodic_memory.h protocols.h accumulators.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_cognition_observation.c cognition.c attention.c counter_factual.c curiosity.c semantic_web.c memory.c harness.c bus.c interconnect.c interconnect_bus.c local_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c -o $@ $(LDLIBS)
+tests/test_cognition_observation: tests/test_cognition_observation.c cognition.c cognition.h observation.h attention.c attention.h counter_factual.c counter_factual.h curiosity.c curiosity.h semantic_web.c semantic_web.h memory.c memory.h harness.c harness.h bus.c interconnect.c interconnect_bus.c local_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c reasoning.c reasoning.h knowledge_graph.c knowledge_graph.h kernel.h scheduler.h reactor.h timer.h clock.h module.h context.h port.h sensors.h sensor.h sense.h working_memory.h error.h router.h event_bus.h episodic_memory.h protocols.h accumulators.h
+	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_cognition_observation.c cognition.c attention.c counter_factual.c curiosity.c semantic_web.c memory.c harness.c bus.c interconnect.c interconnect_bus.c local_bus.c fabric.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c sensors.c sense.c working_memory.c router.c event_bus.c episodic_memory.c accumulators.c reasoning.c knowledge_graph.c -o $@ $(LDLIBS)
 
 
 tests/test_checked_alloc: tests/test_checked_alloc.c checked_alloc.h error.h
@@ -154,8 +172,8 @@ tests/test_bus_fabric: tests/test_bus_fabric.c bus.c interconnect.c interconnect
 tests/test_app_cli: tests/test_app_cli.c app_cli.c app_cli.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_app_cli.c app_cli.c -o $@
 
-tests/test_reasoning: tests/test_reasoning.c reasoning.c reasoning.h module.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_reasoning.c reasoning.c -o $@ $(LDLIBS)
+tests/test_reasoning: tests/test_reasoning.c reasoning.c reasoning.h knowledge_graph.c knowledge_graph.h module.h
+	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_reasoning.c reasoning.c knowledge_graph.c -o $@ $(LDLIBS)
 
 tests/test_attention: tests/test_attention.c attention.c attention.h module.c context.c module.h context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_attention.c attention.c module.c context.c -o $@ $(LDLIBS)
