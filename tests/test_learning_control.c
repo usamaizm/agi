@@ -53,6 +53,21 @@ int main(void) {
     assert(learning_add_experience(&state, (float*)positive, output, NAN) == -1);
     assert(learning_add_experience(&state, (float*)positive, output, 1.1f) == -1);
 
+    LearningState ring;
+    memset(&ring, 0, sizeof(ring));
+    float sample[8] = {0};
+    for (int i = 0; i < MAX_EXPERIENCES; i++) {
+        sample[0] = (float)i;
+        assert(learning_add_experience(&ring, sample, output, 0.5f) == 0);
+    }
+    sample[0] = 1000.0f;
+    assert(learning_add_experience(&ring, sample, output, 0.5f) == 0);
+    assert(ring.exp_count == MAX_EXPERIENCES);
+    assert(ring.experiences[0].input[0] == 1000.0f);
+    sample[0] = 1001.0f;
+    assert(learning_add_experience(&ring, sample, output, 0.5f) == 0);
+    assert(ring.experiences[1].input[0] == 1001.0f);
+
     puts("controlled learning tests passed");
     return 0;
 }
