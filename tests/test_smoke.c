@@ -136,6 +136,39 @@ static int run_session(const char *name, const char *launch_args, const char *sc
     return failures > 0;
 }
 
+
+static int run_cli_command(const char *name, const char *command,
+                           const char *expected, int expected_exit) {
+    FILE *pipe = popen(command, "r");
+    if (!pipe) {
+        fprintf(stderr, "FAIL [%s]: popen failed\\n", name);
+        return 1;
+    }
+
+    char output[16384];
+    size_t length = fread(output, 1, sizeof(output) - 1, pipe);
+    output[length] = '\\0';
+    int status = pclose(pipe);
+    int failures = 0;
+
+    if (!WIFEXITED(status) || WEXITSTATUS(status) != expected_exit) {
+        fprintf(stderr, "FAIL [%s]: expected exit %d, got status %d\\n",
+                name, expected_exit, status);
+        failures++;
+    }
+    if (expected && !strstr(output, expected)) {
+        fprintf(stderr, "FAIL [%s]: missing output: %s\\n", name, expected);
+        failures++;
+    }
+    if (failures == 0) {
+        printf("ok [%s]\\n", name);
+    } else {
+        fprintf(stderr, "--- output for [%s] ---\\n%s\\n--- end ---\\n",
+                name, output);
+    }
+    return failures;
+}
+
 int main(void) {
     if (access("./agi", X_OK) != 0) {
         fprintf(stderr, "FAIL: ./agi not found or not executable "
@@ -224,6 +257,25 @@ int main(void) {
     } else {
         printf("ok [retired-switches]\n");
     }
+
+
+    failures += run_cli_command("cli-version", "./agi --version",
+                                "Modular AGI 0.3.0", 0);
+    failures += run_cli_command("cli-status", "./agi status",
+                                "Runtime: not started", 0);
+    failures += run_cli_command("cli-modules-list", "./agi modules list",
+                                "cognition", 0);
+    failures += run_cli_command("cli-models-list", "./agi models list",
+                                "Active model provider: none", 0);
+    failures += run_cli_command("cli-config-show", "./agi config show",
+                                "AGI_SENSOR_INTERVAL_MS=1000", 0);
+    failures += run_cli_command("cli-integrations-list", "./agi integrations list",
+                                "No external integration manager", 0);
+    failures += run_cli_command("cli-doctor", "./agi doctor",
+                                "terminal interface is available", 0);
+    failures += run_cli_command("cli-doctor-invalid-config",
+                                "AGI_SENSOR_INTERVAL_MS=0 ./agi doctor",
+                                "must be a positive integer", 1);
 
     if (failures > 0) {
         fprintf(stderr, "smoke test: %d session(s) failed\n", failures);
