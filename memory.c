@@ -73,7 +73,8 @@ Module* memory_module(void) {
     return &m;
 }
 
-bool memory_store(MemoryState* mem, const char* content, MemoryType type, float importance) {
+static bool memory_store_impl(MemoryState* mem, const char* content, MemoryType type,
+                              float importance, int64_t assertion_id) {
     if (!mem || !content || content[0] == '\0' ||
         strlen(content) >= MAX_MEMORY_SIZE ||
         (type != MEMORY_STM && type != MEMORY_LTM) || !isfinite(importance) ||
@@ -101,6 +102,10 @@ bool memory_store(MemoryState* mem, const char* content, MemoryType type, float 
         item->type = type;
         item->importance = importance;
         item->timestamp = mem->current_time;
+        item->wall_time = time(NULL);
+        /* A re-store only changes the link when the caller passed a
+         * real assertion id; a plain re-store preserves it. */
+        if (assertion_id > 0) item->source_assertion_id = assertion_id;
         return true;
     }
 
@@ -114,12 +119,25 @@ bool memory_store(MemoryState* mem, const char* content, MemoryType type, float 
         item->timestamp = mem->current_time;
         item->access_count = 0;
         item->active = true;
+        item->wall_time = time(NULL);
+        item->source_assertion_id = assertion_id;
 
         if (type == MEMORY_STM) ++mem->stm_count;
         else ++mem->ltm_count;
         return true;
     }
     return false;
+}
+
+bool memory_store(MemoryState* mem, const char* content, MemoryType type, float importance) {
+    return memory_store_impl(mem, content, type, importance, -1);
+}
+
+bool memory_store_with_assertion(MemoryState* mem, const char* content,
+                                MemoryType type, float importance,
+                                int64_t assertion_id) {
+    if (assertion_id <= 0) return false;
+    return memory_store_impl(mem, content, type, importance, assertion_id);
 }
 
 MemoryItem* memory_retrieve(MemoryState* mem, const char* content) {
@@ -184,6 +202,23 @@ void memory_forget(MemoryState* mem, int index) {
         --mem->ltm_count;
     }
     memset(&mem->items[index], 0, sizeof(MemoryItem));
+}
+
+int memory_forget_by_assertion(MemoryState* mem, int64_t assertion_id) {
+    if (!mem || assertion_id <= 0) return 0;
+    int forgotten = 0;
+    for (int i = 0; i < MAX_MEMORIES; ++i) {
+        if (mem->items[i].active &&
+            mem->items[i].source_assertion_id == assertion_id) {
+            memory_forget(mem, i);
+            ++forgotten;
+        }
+    }
+    return forgotten;
+}
+
+void memory_retraction_forget(int64_t assertion_id) {
+    (void)memory_forget_by_assertion(&memory_state, assertion_id);
 }
 
 void memory_update_time(MemoryState* mem, uint32_t time_value) {
@@ -267,7 +302,8 @@ int memory_save(const MemoryState* mem, const char* filepath) {
         if (!memchr(item->content, '\0', sizeof(item->content))) return -1;
         if (!isfinite(item->importance) || item->importance < 0.0f ||
             item->importance > 1.0f || item->timestamp > mem->current_time ||
-            item->access_count < 0) return -1;
+            item->access_count < 0 || item->wall_time < 0 ||
+            item->source_assertion_id < -1) return -1;
         ++active_count;
     }
     if (stm_count != mem->stm_count || ltm_count != mem->ltm_count) return -1;
@@ -276,15 +312,16 @@ int memory_save(const MemoryState* mem, const char* filepath) {
     FILE* file = memory_open_temp(path, &temporary);
     if (!file) return -1;
 
-    int ok = fprintf(file, "AGI_MEMORY 1\n%u\n%d\n",
+    int ok = fprintf(file, "AGI_MEMORY 2\n%u\n%d\n",
                      mem->current_time, active_count) >= 0;
     for (int i = 0; ok && i < MAX_MEMORIES; ++i) {
         const MemoryItem* item = &mem->items[i];
         if (!item->active) continue;
         size_t length = strlen(item->content);
-        if (fprintf(file, "%d %.9g %u %d %zu\n", (int)item->type,
+        if (fprintf(file, "%d %.9g %u %d %zu %lld %lld\n", (int)item->type,
                     item->importance, item->timestamp, item->access_count,
-                    length) < 0 ||
+                    length, (long long)item->wall_time,
+                    (long long)item->source_assertion_id) < 0 ||
             fwrite(item->content, 1, length, file) != length ||
             fputc('\n', file) == EOF) ok = 0;
     }
@@ -306,12 +343,17 @@ int memory_load(MemoryState* mem, const char* filepath) {
     char header[32];
     unsigned long long current_time = 0;
     int item_count = 0;
-    int ok = fgets(header, sizeof(header), file) != NULL &&
-             strcmp(header, "AGI_MEMORY 1\n") == 0 &&
-             fscanf(file, "%llu", &current_time) == 1 &&
-             fscanf(file, "%d", &item_count) == 1 &&
-             current_time <= UINT32_MAX &&
-             item_count >= 0 && item_count <= MAX_MEMORIES;
+    int version = 0;
+    int ok = fgets(header, sizeof(header), file) != NULL;
+    if (ok) {
+        if (strcmp(header, "AGI_MEMORY 1\n") == 0) version = 1;
+        else if (strcmp(header, "AGI_MEMORY 2\n") == 0) version = 2;
+        else ok = 0;
+    }
+    ok = ok && fscanf(file, "%llu", &current_time) == 1 &&
+         fscanf(file, "%d", &item_count) == 1 &&
+         current_time <= UINT32_MAX &&
+         item_count >= 0 && item_count <= MAX_MEMORIES;
 
     int ch;
     if (ok) {
@@ -325,14 +367,29 @@ int memory_load(MemoryState* mem, const char* filepath) {
         unsigned long long timestamp = 0;
         int access_count = 0;
         size_t length = 0;
+        long long wall_time = 0;
+        long long source_assertion_id = -1;
 
-        if (fscanf(file, "%d %f %llu %d %zu", &type, &importance,
-                   &timestamp, &access_count, &length) != 5 ||
-            (ch = fgetc(file)) != '\n' ||
-            (type != MEMORY_STM && type != MEMORY_LTM) ||
-            !isfinite(importance) || importance < 0.0f || importance > 1.0f ||
-            timestamp > UINT32_MAX || access_count < 0 ||
-            length >= MAX_MEMORY_SIZE) {
+        if (version == 1) {
+            if (fscanf(file, "%d %f %llu %d %zu", &type, &importance,
+                       &timestamp, &access_count, &length) != 5 ||
+                (ch = fgetc(file)) != '\n' ||
+                (type != MEMORY_STM && type != MEMORY_LTM) ||
+                !isfinite(importance) || importance < 0.0f || importance > 1.0f ||
+                timestamp > UINT32_MAX || access_count < 0 ||
+                length >= MAX_MEMORY_SIZE) {
+                ok = 0;
+                break;
+            }
+        } else if (fscanf(file, "%d %f %llu %d %zu %lld %lld",
+                          &type, &importance, &timestamp, &access_count,
+                          &length, &wall_time, &source_assertion_id) != 7 ||
+                   (ch = fgetc(file)) != '\n' ||
+                   (type != MEMORY_STM && type != MEMORY_LTM) ||
+                   !isfinite(importance) || importance < 0.0f || importance > 1.0f ||
+                   timestamp > UINT32_MAX || access_count < 0 ||
+                   length >= MAX_MEMORY_SIZE || wall_time < 0 ||
+                   source_assertion_id < -1) {
             ok = 0;
             break;
         }
@@ -348,6 +405,8 @@ int memory_load(MemoryState* mem, const char* filepath) {
         item->importance = importance;
         item->timestamp = (uint32_t)timestamp;
         item->access_count = access_count;
+        item->wall_time = (time_t)wall_time;
+        item->source_assertion_id = (int64_t)source_assertion_id;
         item->active = true;
         if (item->type == MEMORY_STM) ++candidate.stm_count;
         else ++candidate.ltm_count;

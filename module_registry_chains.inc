@@ -57,6 +57,7 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "evolve") == 0) return evolve_module_state();
     if (strcmp(name, "metaprogramming") == 0) return metapgm_module_state();
     if (strcmp(name, "memory") == 0) return memory_module_state();
+    if (strcmp(name, "migration") == 0) return migration_module_state();
     if (strcmp(name, "recall") == 0) return recall_module_state();
     if (strcmp(name, "improve") == 0) return improve_module_state();
     if (strcmp(name, "consolidation") == 0) return consolidation_module_state();
@@ -335,6 +336,7 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "evolve") == 0) { Module* m = evolve_module(); module_init(m); return 0; }
     if (strcmp(name, "metaprogramming") == 0) { Module* m = metapgm_module(); module_init(m); return 0; }
     if (strcmp(name, "memory") == 0) { Module* m = memory_module(); module_init(m); return 0; }
+    if (strcmp(name, "migration") == 0) { Module* m = migration_module(); module_init(m); return 0; }
     if (strcmp(name, "recall") == 0) { Module* m = recall_module(); module_init(m); return 0; }
     if (strcmp(name, "improve") == 0) { Module* m = improve_module(); module_init(m); return 0; }
     if (strcmp(name, "consolidation") == 0) { Module* m = consolidation_module(); module_init(m); return 0; }
@@ -613,6 +615,7 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "evolve") == 0) { Module* m = evolve_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "metaprogramming") == 0) { Module* m = metapgm_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "memory") == 0) { Module* m = memory_module(); module_cleanup(m); return 0; }
+    if (strcmp(name, "migration") == 0) { Module* m = migration_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "recall") == 0) { Module* m = recall_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "improve") == 0) { Module* m = improve_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "consolidation") == 0) { Module* m = consolidation_module(); module_cleanup(m); return 0; }
