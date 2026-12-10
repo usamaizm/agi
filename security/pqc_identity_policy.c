@@ -211,15 +211,27 @@ int agi_pqc_identity_authorize_message_ex(
     uint32_t allowed_message_types,
     const char *local_tenant_id,
     const char *required_capability) {
+    size_t i;
     if (!peer || !message || !local_tenant_id || !required_capability ||
+        !memchr(peer->tenant_id, '\\0', sizeof(peer->tenant_id)) ||
+        !valid_id((const unsigned char *)peer->tenant_id,
+                  strlen(peer->tenant_id)) ||
         !valid_id((const unsigned char *)local_tenant_id,
                   strlen(local_tenant_id)) ||
         !valid_id((const unsigned char *)required_capability,
                   strlen(required_capability)) ||
         peer->capability_count == 0 ||
         peer->capability_count > AGI_PQC_IDENTITY_MAX_CAPABILITIES ||
-        strcmp(peer->tenant_id, local_tenant_id) != 0 ||
-        !contains_capability(peer, required_capability))
+        strcmp(peer->tenant_id, local_tenant_id) != 0)
+        return 0;
+    for (i = 0; i < peer->capability_count; ++i) {
+        if (!memchr(peer->capability_ids[i], '\\0',
+                    sizeof(peer->capability_ids[i])) ||
+            !valid_id((const unsigned char *)peer->capability_ids[i],
+                      strlen(peer->capability_ids[i])))
+            return 0;
+    }
+    if (!contains_capability(peer, required_capability))
         return 0;
     return agi_pqc_identity_authorize_message(
         peer, message, local_endpoint_ids, local_endpoint_count,
