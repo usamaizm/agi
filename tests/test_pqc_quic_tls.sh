@@ -35,10 +35,6 @@ policy = policy_any
 commonName = supplied
 EOF
 openssl ca -gencrl -config "$tmp_dir/ca.cnf" -out "$tmp_dir/pq.crl" -batch
-# Generate a correctly signed CRL with an immediate nextUpdate.
-openssl ca -gencrl -config "$tmp_dir/ca.cnf" -crldays 0 \
-    -out "$tmp_dir/expired.crl" -batch
-
 "$test_binary" "$tmp_dir/pq.crt" "$tmp_dir/pq.key" "$tmp_dir/pq.crt" \
     "$tmp_dir/classical.crt" "$tmp_dir/classical.key" "$tmp_dir/classical.crt" \
     "$tmp_dir/pq.crl" "$tmp_dir/expired.crl"
