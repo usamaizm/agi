@@ -3,6 +3,11 @@
 #include "persistence.h"
 #include "semantic_web.h"
 #include "long_term_memory.h"
+/* Milestone D (D2): the learning store stubs. */
+#include "learning.h"
+#include "learning_persistence.h"
+#include "curiosity.h"
+#include "metacognition.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -14,17 +19,24 @@ static MemoryState memory;
 static WorkingMemory working;
 static EpisodicMemoryState episodic;
 static CounterFactualState counterfactual;
+/* Milestone D (D2): the learning store's module states, reached
+ * through their singletons like the other stores. */
+static LearningState learning_state;
+static curiosity_state curiosity;
+static MetacognitionState metacognition;
 static int load_knowledge_result;
 static int load_memory_result;
+static int load_learning_result;
 static int save_episodic_result;
 static int save_semantic_result;
+static int save_learning_result;
 static int ltm_init_result;
 static int ltm_save_result;
 static int ltm_init_calls;
 static int cognition_load_calls;
 static int cognition_save_calls;
-static int load_calls[5];
-static int save_calls[8];
+static int load_calls[6];
+static int save_calls[9];
 static int graph_load_status;
 static int graph_reload_calls;
 static int graph_save_result;
@@ -55,6 +67,18 @@ int episodic_load(EpisodicMemoryState *state, const char *path) {
 }
 int counter_factual_load(CounterFactualState *state, const char *path) {
     (void)state; (void)path; ++load_calls[4]; return 0;
+}
+/* Milestone D (D2): the learning store. learning_load is the
+ * files[] entry after counterfactuals (index 5); learning_save is
+ * the results[] entry after the knowledge graph (index 8). */
+LearningState *learning_module_state(void) { return &learning_state; }
+curiosity_state *curiosity_get(void) { return &curiosity; }
+MetacognitionState *metacognition_module_state(void) { return &metacognition; }
+int learning_load(LearningState *l, curiosity_state *cs, MetacognitionState *m, const char *path) {
+    (void)l; (void)cs; (void)m; (void)path; ++load_calls[5]; return load_learning_result;
+}
+int learning_save(const LearningState *l, const curiosity_state *cs, const MetacognitionState *m, const char *path) {
+    (void)l; (void)cs; (void)m; (void)path; ++save_calls[8]; return save_learning_result;
 }
 int knowledge_save(KnowledgeState *state) {
     (void)state; ++save_calls[0]; return 0;
@@ -103,6 +127,7 @@ static void remove_snapshots(void) {
     remove("episodes.dat");
     remove("counterfactuals.dat");
     remove("knowledge_graph.dat");
+    remove("learning.dat");
 }
 
 int main(void) {
@@ -131,6 +156,9 @@ int main(void) {
              STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL)) ==
            (STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY |
             STATE_STORE_EPISODIC | STATE_STORE_COUNTERFACTUAL));
+    /* Milestone D (D2): a missing learning.dat is likewise
+     * expected on first startup, not a failure. */
+    assert((report.missing_mask & STATE_STORE_LEARNING) != 0);
 
     touch("cognition.dat");
     touch("knowledge.dat");
@@ -140,22 +168,26 @@ int main(void) {
     touch("episodes.dat");
     touch("counterfactuals.dat");
     touch("knowledge_graph.dat");
+    touch("learning.dat");
     load_memory_result = 0;
     assert(state_manager_reload(&state, &report) == 0);
     assert(report.failed_mask == 0);
     assert((report.loaded_mask &
             (STATE_STORE_COGNITION | STATE_STORE_KNOWLEDGE |
              STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY | STATE_STORE_EPISODIC |
-             STATE_STORE_COUNTERFACTUAL | STATE_STORE_KNOWLEDGE_GRAPH)) ==
+             STATE_STORE_COUNTERFACTUAL | STATE_STORE_KNOWLEDGE_GRAPH |
+             STATE_STORE_LEARNING)) ==
            (STATE_STORE_COGNITION | STATE_STORE_KNOWLEDGE |
             STATE_STORE_MEMORY | STATE_STORE_WORKING_MEMORY | STATE_STORE_EPISODIC |
-            STATE_STORE_COUNTERFACTUAL | STATE_STORE_KNOWLEDGE_GRAPH));
+            STATE_STORE_COUNTERFACTUAL | STATE_STORE_KNOWLEDGE_GRAPH |
+            STATE_STORE_LEARNING));
     assert((report.missing_mask & (STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM)) ==
            (STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM));
     assert(ltm_init_calls == 1);
     assert(graph_reload_calls == 1);
     assert(cognition_load_calls == 1 && load_calls[0] == 1 && load_calls[1] == 1 &&
-           load_calls[2] == 1 && load_calls[3] == 1 && load_calls[4] == 1);
+           load_calls[2] == 1 && load_calls[3] == 1 && load_calls[4] == 1 &&
+           load_calls[5] == 1);
 
     load_knowledge_result = -1;
     assert(state_manager_reload(&state, &report) == -1);
@@ -166,6 +198,14 @@ int main(void) {
     load_memory_result = -1;
     assert(state_manager_reload(&state, &report) == -1);
     assert(report.failed_mask == STATE_STORE_MEMORY);
+    load_memory_result = 0;
+
+    /* Milestone D (D2): a learning.dat load failure is reported
+     * the same way. */
+    load_learning_result = -1;
+    assert(state_manager_reload(&state, &report) == -1);
+    assert(report.failed_mask == STATE_STORE_LEARNING);
+    load_learning_result = 0;
 
     save_episodic_result = -1;
     assert(state_manager_save(&state, &report) == -1);
@@ -173,12 +213,22 @@ int main(void) {
     assert((report.saved_mask &
             (STATE_STORE_COGNITION | STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY |
              STATE_STORE_WORKING_MEMORY | STATE_STORE_COUNTERFACTUAL |
-             STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM | STATE_STORE_KNOWLEDGE_GRAPH)) ==
+             STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM | STATE_STORE_KNOWLEDGE_GRAPH |
+             STATE_STORE_LEARNING)) ==
            (STATE_STORE_COGNITION | STATE_STORE_KNOWLEDGE | STATE_STORE_MEMORY |
             STATE_STORE_WORKING_MEMORY | STATE_STORE_COUNTERFACTUAL |
-            STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM | STATE_STORE_KNOWLEDGE_GRAPH));
-    for (int i = 0; i < 8; ++i) assert(save_calls[i] == 1);
+            STATE_STORE_SEMANTIC_WEB | STATE_STORE_LTM | STATE_STORE_KNOWLEDGE_GRAPH |
+            STATE_STORE_LEARNING));
+    for (int i = 0; i < 9; ++i) assert(save_calls[i] == 1);
     assert(cognition_save_calls == 1);
+    save_episodic_result = 0;
+
+    /* Milestone D (D2): a learning.dat save failure is reported
+     * the same way. */
+    save_learning_result = -1;
+    assert(state_manager_save(&state, &report) == -1);
+    assert(report.failed_mask == STATE_STORE_LEARNING);
+    save_learning_result = 0;
 
     remove_snapshots();
     return 0;

@@ -1,8 +1,45 @@
 #include "cognition_persistence.h"
 
 #include <assert.h>
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+
+/* Milestone D (D1): the v1-acceptance check below rebuilds a v1
+ * file surgically from a v2 file, so it needs the snapshot header
+ * layout (20 bytes: magic 8, version u32 LE, length u32 LE,
+ * checksum u32 LE) and the FNV-1a checksum. The prediction
+ * counters sit at payload offsets 23596 (scored) and 23600
+ * (correct), right after prediction_accuracy; a v1 payload is
+ * the v2 payload with those 8 bytes removed (23,692 bytes). */
+#define COG_TEST_HEADER_LEN 20
+#define COG_TEST_V2_PAYLOAD_LEN 23700
+#define COG_TEST_V1_PAYLOAD_LEN 23692
+#define COG_TEST_COUNTER_OFF 23596
+
+static uint32_t test_get_u32(const unsigned char *p)
+{
+    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) |
+           ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
+}
+
+static void test_put_u32(unsigned char *p, uint32_t v)
+{
+    p[0] = (unsigned char)(v & 0xffu);
+    p[1] = (unsigned char)((v >> 8) & 0xffu);
+    p[2] = (unsigned char)((v >> 16) & 0xffu);
+    p[3] = (unsigned char)((v >> 24) & 0xffu);
+}
+
+static uint32_t test_fnv1a(const unsigned char *data, size_t len)
+{
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < len; i++) {
+        h ^= data[i];
+        h *= 16777619u;
+    }
+    return h;
+}
 
 int main(void) {
     Cognition source, restored, before;
@@ -12,6 +49,10 @@ int main(void) {
     source.prediction_accuracy = 0.91f;
     source.appreciation = 0.82f;
     source.cycles = 42;
+    /* Milestone D (D1): the prediction counters (the Milestone B
+     * gap — they reset on load before D1) round-trip in v2. */
+    source.predictions_scored = 7;
+    source.predictions_correct = 5;
     source.concept_count = 1;
     strcpy(source.concepts[0].name, "gravity");
     source.concepts[0].type = PERCEPT_OBJECT;
@@ -56,6 +97,45 @@ int main(void) {
     assert(restored.cycles == 42);
     assert(restored.profile_total_us == 123456);
     assert(restored.curiosity_level > 0.72f && restored.curiosity_level < 0.74f);
+    /* Milestone D (D1): the counters survive the round-trip. */
+    assert(restored.predictions_scored == 7);
+    assert(restored.predictions_correct == 5);
+
+    /* Milestone D (D1): a v1 file (no counter bytes) still loads,
+     * with the counters at 0. The v1 file is built surgically from
+     * the v2 file: remove the 8 counter bytes, set version 1, fix
+     * the length, and recompute the checksum. */
+    {
+        unsigned char v2[COG_TEST_HEADER_LEN + COG_TEST_V2_PAYLOAD_LEN];
+        FILE *rf = fopen("test-cognition.dat", "rb");
+        assert(rf != NULL);
+        assert(fread(v2, 1, sizeof v2, rf) == sizeof v2);
+        assert(fclose(rf) == 0);
+        assert(memcmp(v2, "AGICOGN1", 8) == 0);
+        assert(test_get_u32(v2 + 8) == 2);
+        assert(test_get_u32(v2 + 12) == COG_TEST_V2_PAYLOAD_LEN);
+        unsigned char v1[COG_TEST_HEADER_LEN + COG_TEST_V1_PAYLOAD_LEN];
+        memcpy(v1, v2, COG_TEST_HEADER_LEN);
+        test_put_u32(v1 + 8, 1);
+        test_put_u32(v1 + 12, COG_TEST_V1_PAYLOAD_LEN);
+        unsigned char *v1_payload = v1 + COG_TEST_HEADER_LEN;
+        memcpy(v1_payload, v2 + COG_TEST_HEADER_LEN, COG_TEST_COUNTER_OFF);
+        memcpy(v1_payload + COG_TEST_COUNTER_OFF,
+               v2 + COG_TEST_HEADER_LEN + COG_TEST_COUNTER_OFF + 8,
+               COG_TEST_V2_PAYLOAD_LEN - COG_TEST_COUNTER_OFF - 8);
+        test_put_u32(v1 + 16, test_fnv1a(v1_payload, COG_TEST_V1_PAYLOAD_LEN));
+        FILE *wf = fopen("test-cognition-v1.dat", "wb");
+        assert(wf != NULL);
+        assert(fwrite(v1, 1, sizeof v1, wf) == sizeof v1);
+        assert(fclose(wf) == 0);
+        memset(&restored, 0xA5, sizeof restored);
+        assert(cognition_load(&restored, "test-cognition-v1.dat") == 0);
+        assert(restored.predictions_scored == 0);
+        assert(restored.predictions_correct == 0);
+        assert(restored.cycles == 42);
+        assert(restored.curiosity_level > 0.72f && restored.curiosity_level < 0.74f);
+        remove("test-cognition-v1.dat");
+    }
 
     before = restored;
     FILE *f = fopen("test-cognition.dat", "r+b");

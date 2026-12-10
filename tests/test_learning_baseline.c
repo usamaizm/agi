@@ -1,0 +1,240 @@
+/* test_learning_baseline.c -- Milestone D, D0: learning baselines.
+ *
+ * Measures the held-out baselines that D1/D2 must beat, using the
+ * fixture corpus (tests/fixtures/learning_corpus.dat) and the
+ * pre-learning system. Every baseline is asserted as a deterministic
+ * value derived from the design (section 6.2); nothing here exercises
+ * the D1 router or the D2 pattern trainer -- those are the D1/D2
+ * acceptance tests' job. The test reads the corpus and checks the
+ * 50/50 train/heldout split holds for every family first.
+ *
+ * Expected baselines (design section 6.2, predicted by design
+ * analysis; this test is the first measurement of them):
+ *   PRED   held-out accuracy 0.5 (10/20): straightforward cases
+ *          predict correctly, competing cases predict the first-taught
+ *          consequent and are wrong.
+ *   RECALL recall_best returns -1 on an empty store.
+ *   SKILL  proficiency 0.0 for an unacquired skill.
+ *   FORGET no baseline is measurable before learning exists; recorded
+ *          as not applicable, not faked.
+ *   POISON bad feedback moves appreciation only; the relation strength
+ *          is unchanged (no strength update exists before D1).
+ *   Brier  -1.0 on an empty calibration ledger.
+ * The whole PRED measurement is run twice on fresh states and must
+ * repeat exactly.
+ */
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "attention.h"
+#include "calibration.h"
+#include "clock.h"
+#include "cognition.h"
+#include "context.h"
+#include "counter_factual.h"
+#include "curiosity.h"
+#include "episodic_memory.h"
+#include "event_bus.h"
+#include "learning.h"
+#include "memory.h"
+#include "module.h"
+#include "semantic_web.h"
+#include "working_memory.h"
+#include "tests/learning_fixture.h"
+
+static void init_cognition_side(void)
+{
+    cognition_init(cognition_module_state());
+    attention_init(attention_module_state());
+    working_memory_init(working_memory_module_state());
+    episodic_memory_init(episodic_memory_module_state());
+    event_bus_init(event_bus_module_state());
+    memory_init(memory_module_state());
+    counter_factual_init(counter_factual_module_state());
+    curiosity_init(curiosity_module_state());
+}
+
+static void teach_pred(Cognition *c, const LearningFixturePred *pr)
+{
+    char buf[128];
+    snprintf(buf, sizeof(buf), "%s causes %s", pr->antecedent, pr->first);
+    cognition_perceive(c, buf);
+    cognition_cycle(c);
+    if (pr->second[0]) {
+        snprintf(buf, sizeof(buf), "%s causes %s", pr->antecedent, pr->second);
+        cognition_perceive(c, buf);
+        cognition_cycle(c);
+    }
+}
+
+/* Parse "If <from> then <to>" into to_out. Returns 0 on success. */
+static int parse_prediction_consequent(const char *prediction, char *to_out, size_t to_size)
+{
+    char from[LEARNING_FIXTURE_WORD_LEN];
+    if (sscanf(prediction, "If %23s then %23s", from, to_out) != 2) return -1;
+    (void)to_size;
+    return 0;
+}
+
+/* Measure PRED accuracy for one split on a fresh cognition state.
+ * Returns the number correct; total_out receives the case count. */
+static int measure_pred_split(const LearningFixtureCorpus *corpus, int split, int *total_out)
+{
+    init_cognition_side();
+    Cognition *c = cognition_module_state();
+    int correct = 0;
+    int total = 0;
+    for (int i = 0; i < corpus->pred_count; i++) {
+        const LearningFixturePred *pr = &corpus->pred[i];
+        if (pr->split != split) continue;
+        total++;
+        teach_pred(c, pr);
+        char predicted_to[LEARNING_FIXTURE_WORD_LEN];
+        assert(c->prediction_pending);
+        assert(parse_prediction_consequent(c->last_prediction, predicted_to,
+                                           sizeof(predicted_to)) == 0);
+        int occurred = strcmp(predicted_to, pr->expected) == 0;
+        if (occurred) correct++;
+        /* Score directly (not through the D1 router): the baseline is
+         * what the pre-learning system could do. */
+        cognition_record_prediction_outcome(c, c->last_prediction, occurred);
+        assert(!c->prediction_pending);
+    }
+    *total_out = total;
+    return correct;
+}
+
+int main(void)
+{
+    LearningFixtureCorpus corpus;
+    assert(learning_fixture_load("tests/fixtures/learning_corpus.dat", &corpus) == 0);
+
+    /* The 50/50 split holds for every family. */
+    assert(learning_fixture_count_split(&corpus, 'P', 0) ==
+           learning_fixture_count_split(&corpus, 'P', 1));
+    assert(learning_fixture_count_split(&corpus, 'P', 0) == 20);
+    assert(learning_fixture_count_split(&corpus, 'S', 0) ==
+           learning_fixture_count_split(&corpus, 'S', 1));
+    assert(learning_fixture_count_split(&corpus, 'F', 0) ==
+           learning_fixture_count_split(&corpus, 'F', 1));
+    assert(learning_fixture_count_split(&corpus, 'O', 0) ==
+           learning_fixture_count_split(&corpus, 'O', 1));
+    int recall_seeds_train = 0, recall_seeds_heldout = 0;
+    int recall_queries_train = 0, recall_queries_heldout = 0;
+    for (int i = 0; i < corpus.recall_count; i++) {
+        if (corpus.recall[i].is_query) {
+            if (corpus.recall[i].split == 0) recall_queries_train++;
+            else recall_queries_heldout++;
+        } else {
+            if (corpus.recall[i].split == 0) recall_seeds_train++;
+            else recall_seeds_heldout++;
+        }
+    }
+    assert(recall_seeds_train == 3 && recall_seeds_heldout == 3);
+    assert(recall_queries_train == 1 && recall_queries_heldout == 1);
+
+    /* PRED baseline: held-out accuracy 0.5, train accuracy 0.5. */
+    int train_total = 0, heldout_total = 0;
+    int train_correct = measure_pred_split(&corpus, 0, &train_total);
+    int heldout_correct = measure_pred_split(&corpus, 1, &heldout_total);
+    assert(train_total == 20 && heldout_total == 20);
+    assert(train_correct == 10);
+    assert(heldout_correct == 10);
+    printf("PRED baseline: train %d/%d heldout %d/%d\n",
+           train_correct, train_total, heldout_correct, heldout_total);
+
+    /* PRED repeatability: the same measurement on fresh states repeats. */
+    int train_total2 = 0, heldout_total2 = 0;
+    int train_correct2 = measure_pred_split(&corpus, 0, &train_total2);
+    int heldout_correct2 = measure_pred_split(&corpus, 1, &heldout_total2);
+    assert(train_correct2 == train_correct && train_total2 == train_total);
+    assert(heldout_correct2 == heldout_correct && heldout_total2 == heldout_total);
+    printf("PRED baseline repeats exactly across two runs\n");
+
+    /* RECALL baseline: an empty store recalls nothing. */
+    {
+        LearningState *l = learning_module_state();
+        learning_init(l);
+        float out[8] = {0};
+        assert(learning_recall_best(l, corpus.recall[3].in, out) == -1);
+        printf("RECALL baseline: recall_best on empty store returns -1\n");
+    }
+
+    /* SKILL baseline: an unacquired skill has proficiency 0.0. */
+    {
+        LearningState *l = learning_module_state();
+        learning_init(l);
+        for (int i = 0; i < corpus.skill_count; i++) {
+            assert(learning_get_skill_proficiency(l, corpus.skill[i].name) == 0.0f);
+        }
+        printf("SKILL baseline: unacquired skills at proficiency 0.0\n");
+    }
+
+    /* FORGET baseline: no baseline is measurable before learning exists.
+     * Recorded as not applicable, not faked. */
+    printf("FORGET baseline: n/a (no learning before D1/D2)\n");
+
+    /* POISON baseline: bad feedback moves appreciation only; the
+     * relation strength is unchanged (no strength update exists
+     * before D1). */
+    {
+        init_cognition_side();
+        Cognition *c = cognition_module_state();
+        const LearningFixturePoison *po = &corpus.poison[0];
+        char buf[128];
+        snprintf(buf, sizeof(buf), "%s causes %s", po->antecedent, po->consequent);
+        cognition_perceive(c, buf);
+        cognition_cycle(c);
+        assert(c->prediction_pending);
+        for (int i = 0; i < po->correct_scores; i++) {
+            cognition_record_prediction_outcome(c, c->last_prediction, 1);
+            /* Re-present the antecedent to predict again. */
+            cognition_perceive(c, po->antecedent);
+            cognition_cycle(c);
+        }
+        float strength_before = -1.0f;
+        for (int i = 0; i < c->relation_count; i++) {
+            if (strcmp(c->relations[i].from, po->antecedent) == 0 &&
+                strcmp(c->relations[i].to, po->consequent) == 0) {
+                strength_before = c->relations[i].strength;
+            }
+        }
+        assert(strength_before == 0.5f);
+        /* Appreciation starts at 0.5, where "bad" can move it, but
+         * seed it with two "good" ratings first so the decrease is
+         * unambiguous (0.5 -> 0.7 -> 0.6). */
+        cognition_handle_user_feedback(c, "feedback: good");
+        cognition_handle_user_feedback(c, "feedback: good");
+        float appreciation_before = cognition_get_appreciation(c);
+        assert(appreciation_before == 0.7f);
+        cognition_handle_user_feedback(c, "feedback: bad");
+        float appreciation_after = cognition_get_appreciation(c);
+        assert(appreciation_after < appreciation_before);
+        float strength_after = -1.0f;
+        for (int i = 0; i < c->relation_count; i++) {
+            if (strcmp(c->relations[i].from, po->antecedent) == 0 &&
+                strcmp(c->relations[i].to, po->consequent) == 0) {
+                strength_after = c->relations[i].strength;
+            }
+        }
+        assert(strength_after == strength_before);
+        printf("POISON baseline: strength %.2f unchanged by bad feedback; "
+               "appreciation %.2f -> %.2f\n",
+               strength_before, appreciation_before, appreciation_after);
+    }
+
+    /* Brier baseline: -1.0 on an empty calibration ledger. The
+     * calibration API reads the module's own state (no argument);
+     * initialise it explicitly here. */
+    {
+        calibration_init(calibration_module_state());
+        assert(calibration_brier() == -1.0f);
+        assert(calibration_count() == 0);
+        printf("Brier baseline: -1.0 on an empty ledger\n");
+    }
+
+    printf("test_learning_baseline: OK\n");
+    return 0;
+}
