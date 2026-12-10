@@ -16,7 +16,7 @@ typedef struct {
     uint16_t port;
     int address_family;
     uint32_t address_length;
-    uint8_t address[128];
+    union { uint64_t alignment; uint8_t bytes[128]; } address;
 } AgiUdpPeer;
 
 typedef struct {
