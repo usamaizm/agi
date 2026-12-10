@@ -74,6 +74,12 @@ static int run_server(const char *port, const char *chain,
 
     agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_active_streams(connection) == 0);
+    assert(agi_pqc_quic_listener_begin_drain(listener) == 1);
+    assert(agi_pqc_quic_listener_is_draining(listener) == 1);
+    assert(agi_pqc_quic_listener_accept(listener) == NULL);
+    /* Draining stops new admissions but keeps accepted sessions accounted
+     * for until their owners close them. */
+    assert(agi_pqc_quic_listener_active_connections(listener) == 1);
     agi_pqc_quic_connection_close(connection);
     assert(agi_pqc_quic_listener_active_connections(listener) == 0);
     agi_pqc_quic_listener_close(listener);
