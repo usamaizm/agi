@@ -5,7 +5,7 @@
 #include <time.h>
 #include <stdbool.h>
 
-#define AGI_VERSION "0.1.0"
+#define AGI_VERSION "0.3.0"
 #define AGI_NAME "Modular AGI"
 
 typedef struct {
