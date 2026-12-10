@@ -213,7 +213,7 @@ int agi_pqc_identity_authorize_message_ex(
     const char *required_capability) {
     size_t i;
     if (!peer || !message || !local_tenant_id || !required_capability ||
-        !memchr(peer->tenant_id, '\\0', sizeof(peer->tenant_id)) ||
+        !memchr(peer->tenant_id, '\0', sizeof(peer->tenant_id)) ||
         !valid_id((const unsigned char *)peer->tenant_id,
                   strlen(peer->tenant_id)) ||
         !valid_id((const unsigned char *)local_tenant_id,
@@ -225,7 +225,7 @@ int agi_pqc_identity_authorize_message_ex(
         strcmp(peer->tenant_id, local_tenant_id) != 0)
         return 0;
     for (i = 0; i < peer->capability_count; ++i) {
-        if (!memchr(peer->capability_ids[i], '\\0',
+        if (!memchr(peer->capability_ids[i], '\0',
                     sizeof(peer->capability_ids[i])) ||
             !valid_id((const unsigned char *)peer->capability_ids[i],
                       strlen(peer->capability_ids[i])))
