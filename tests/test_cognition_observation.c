@@ -315,16 +315,16 @@ int main(void) {
     assert(cognition_observation_dropped("no_such_source") == -1);
 
     /* A negative reading takes the 0.1f branch, not the squash. */
-    Observation neg = make_obs("m_neg", 9, 1, 1000, -5.0f, 1.0f);
+    Observation neg = make_obs("m_probe", 7, 5, 4000, -5.0f, 1.0f);
     memcpy(msg.data, &neg, sizeof(neg));
     assert(cognition_handle_message(&msg) == 0);
-    assert(float_eq(find_concept(c, "m_neg")->activation, 0.1f));
+    assert(float_eq(find_concept(c, "m_probe")->activation, 0.1f));
 
     /* Spotlight edge (inherited text-path rule): a very small reading
      * has novelty ~0.98, so its salience clears the 0.5 spotlight
      * threshold and the concept gains the usual +0.15. Pinned here so
      * the behavior is explicit, not accidental. */
-    Observation tiny = make_obs("m_tiny", 10, 1, 1000, 0.02f, 1.0f);
+    Observation tiny = make_obs("m_probe", 7, 6, 5000, 0.02f, 1.0f);
     memcpy(msg.data, &tiny, sizeof(tiny));
     assert(cognition_handle_message(&msg) == 0);
     assert(float_eq(find_concept(c, "m_tiny")->activation,
@@ -336,7 +336,7 @@ int main(void) {
     attention_init(attention_module_state());
     cognition_perceive(c, "m_probe causes alert");
     assert(c->relation_count == 1);
-    Observation pred = make_obs("m_probe", 7, 5, 4000, 3.0f, 1.0f);
+    Observation pred = make_obs("m_probe", 7, 7, 6000, 3.0f, 1.0f);
     memcpy(msg.data, &pred, sizeof(pred));
     assert(cognition_handle_message(&msg) == 0);
     cognition_run(c);
@@ -352,7 +352,7 @@ int main(void) {
     cognition_init(c);
     attention_init(attention_module_state());
     cognition_perceive(c, "gyro causes drift");
-    Observation nopred = make_obs("m_probe", 7, 6, 5000, 3.0f, 1.0f);
+    Observation nopred = make_obs("m_probe", 7, 8, 7000, 3.0f, 1.0f);
     memcpy(msg.data, &nopred, sizeof(nopred));
     assert(cognition_handle_message(&msg) == 0);
     cognition_run(c);
@@ -424,34 +424,6 @@ int main(void) {
      * each send one typed observation; one cycle consumes the drain. */
     stub_reading = 3.0f;
     fire_sensor_timer();
-    fprintf(stderr, "DEBUG: perception delta=%d cycles delta=%d sensor_count=%d\\n",
-            c->perceptions - perc_before, c->cycles - cycles_before,
-            sensors_module_state()->count);
-    for (int di = 0; di < sensors_module_state()->count; ++di) {
-        const Sensor* ds = &sensors_module_state()->sensors[di];
-        fprintf(stderr, "DEBUG: sensor[%d]=%s id=%d value=%g updated=%lld dedup_dropped=%d\\n",
-                di, ds->name, ds->id, (double)ds->value,
-                (long long)ds->last_updated,
-                cognition_observation_dropped(ds->name));
-    }
-    int debug_cog_port = kernel_get_port("cognition");
-    fprintf(stderr, "DEBUG: cognition port drops=%ld\\n",
-            port_dropped(get_port_manager(), debug_cog_port));
-    fprintf(stderr, "DEBUG: cognition port available=%d\\n",
-            port_available(get_port_manager(), debug_cog_port));
-    Message debug_pending;
-    if (port_peek(get_port_manager(), debug_cog_port, &debug_pending) == 0) {
-        Observation debug_obs;
-        memset(&debug_obs, 0, sizeof(debug_obs));
-        if (debug_pending.size == sizeof(debug_obs)) {
-            memcpy(&debug_obs, debug_pending.data, sizeof(debug_obs));
-            fprintf(stderr, "DEBUG: pending source=%s seq=%u measured=%lld id=%d modality=%d value=%g precision=%g\\n",
-                    debug_obs.source, debug_obs.seq,
-                    (long long)debug_obs.measured_ms, debug_obs.sensor_id,
-                    (int)debug_obs.modality, (double)debug_obs.value,
-                    (double)debug_obs.precision);
-        }
-    }
     assert(c->perceptions == perc_before + 4);
     assert(c->cycles == cycles_before + 1);
     concept = find_concept(c, "e2e_probe");
