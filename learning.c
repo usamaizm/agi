@@ -48,7 +48,7 @@ void learning_cleanup(void* state) {
 
 int learning_add_experience(LearningState* l, float* input, float* output, float reward) {
     if (!l || !input || !output || !isfinite(reward) ||
-        reward < 0.0f || reward > 1.0f ||
+        reward < -1.0f || reward > 1.0f ||
         l->exp_count < 0 || l->exp_count > MAX_EXPERIENCES ||
         l->exp_index < 0 || l->exp_index >= MAX_EXPERIENCES ||
         l->total_learnings < 0 || l->total_learnings == INT_MAX ||
