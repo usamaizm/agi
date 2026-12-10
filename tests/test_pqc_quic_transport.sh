@@ -131,6 +131,28 @@ fi
 wait "$server_pid"
 server_pid=
 
+# OpenSSL must reject an otherwise valid peer when the configured CRL has
+# expired. The server callback records the specific verification error.
+openssl ca -gencrl -batch -config "$tmp_dir/ca.cnf" -crldays 0 \
+    -out "$tmp_dir/expired.crl"
+sleep 2
+"$binary" expired-crl-server "$port" "$tmp_dir/server-chain.pem" \
+    "$tmp_dir/server.key" "$tmp_dir/ca.crt" "$tmp_dir/expired.crl" \
+    >"$tmp_dir/expired-crl-server.log" 2>&1 &
+server_pid=$!
+sleep 1
+if ! kill -0 "$server_pid" 2>/dev/null; then
+    cat "$tmp_dir/expired-crl-server.log" >&2
+    exit 1
+fi
+if ! timeout 30s "$binary" revoked-client "$port" "$tmp_dir/client-chain.pem" \
+    "$tmp_dir/client.key" "$tmp_dir/ca.crt" "$tmp_dir/expired.crl"; then
+    cat "$tmp_dir/expired-crl-server.log" >&2
+    exit 1
+fi
+wait "$server_pid"
+server_pid=
+
 # A client restricted to classical X25519 must not negotiate with the
 # production server's X25519MLKEM768-only policy.
 "$binary" reject-server "$port" "$tmp_dir/server-chain.pem" \
@@ -181,4 +203,4 @@ if ! timeout 30s "$binary" classical-signature-client "$port" \
 fi
 wait "$server_pid"
 server_pid=
-printf '%s\n' "test_pqc_quic_transport: PQ exchange, revoked-leaf rejection, and classical downgrade rejection OK"
+printf '%s\n' "test_pqc_quic_transport: PQ exchange, revoked-leaf rejection, expired-CRL rejection, and classical downgrade rejection OK"
