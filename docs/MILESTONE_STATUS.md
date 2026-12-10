@@ -90,7 +90,7 @@
 - [x] Explicit supervised binary-pattern update with finite/range validation and bounded weights/bias.
 - [x] Caller-owned parameter checkpoint and explicit restore.
 - [x] Paired baseline/candidate evaluation with a per-case non-regression gate.
-- [x] Learning module ticks no longer decay rewards or emit control actions.
+- [x] Learning module ticks no longer decay rewards or emit control actions; practice counts do not imply skill mastery.
 - [ ] Provenance-bearing prediction/action/outcome attribution and durable learning records.
 - [ ] Held-out task suite, replay, drift/poisoned-feedback evaluation, and statistically supported improvement.
 - [ ] Independent review and owner acceptance.
