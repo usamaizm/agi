@@ -259,6 +259,8 @@ int learning_checkpoint_pattern(const LearningState* l, int pattern_index,
             p->weights[i] > 1.0f) return -1;
     memcpy(checkpoint->weights, p->weights, sizeof(checkpoint->weights));
     checkpoint->bias = p->bias;
+    checkpoint->accuracy = p->accuracy;
+    checkpoint->sample_count = p->sample_count;
     checkpoint->pattern_index = pattern_index;
     checkpoint->valid = true;
     return 0;
@@ -271,7 +273,9 @@ int learning_restore_pattern(LearningState* l,
         checkpoint->pattern_index < 0 ||
         checkpoint->pattern_index >= l->pattern_count ||
         !isfinite(checkpoint->bias) || checkpoint->bias < -1.0f ||
-        checkpoint->bias > 1.0f) return -1;
+        checkpoint->bias > 1.0f || !isfinite(checkpoint->accuracy) ||
+        checkpoint->accuracy < 0.0f || checkpoint->accuracy > 1.0f ||
+        checkpoint->sample_count < 0) return -1;
     for (int i = 0; i < 8; i++)
         if (!isfinite(checkpoint->weights[i]) ||
             checkpoint->weights[i] < -1.0f || checkpoint->weights[i] > 1.0f)
@@ -280,6 +284,8 @@ int learning_restore_pattern(LearningState* l,
     if (!p->active) return -1;
     memcpy(p->weights, checkpoint->weights, sizeof(p->weights));
     p->bias = checkpoint->bias;
+    p->accuracy = checkpoint->accuracy;
+    p->sample_count = checkpoint->sample_count;
     return 0;
 }
 
