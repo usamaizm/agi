@@ -38,9 +38,10 @@ static int run_server(const char *port, const char *chain,
     assert(strcmp(request.target, "node.server.core") == 0);
     assert(request.payload_size == 4);
     assert(memcmp(payload, "ping", 4) == 0);
-    assert(agi_pqc_identity_authorize_message(
+    assert(agi_pqc_identity_authorize_message_ex(
         &peer_identity, &request, local_endpoints, 1,
-        AGI_PQC_MESSAGE_TYPE_BIT(MSG_REQUEST)) == 1);
+        AGI_PQC_MESSAGE_TYPE_BIT(MSG_REQUEST),
+        "tenant.alpha", "message.invoke") == 1);
 
     memset(&response, 0, sizeof(response));
     response.message_type = MSG_RESPONSE;
@@ -98,7 +99,8 @@ static int run_client(const char *port, const char *chain,
     assert(memcmp(payload, "pong", 4) == 0);
     assert(agi_pqc_identity_authorize_message(
         &peer_identity, &response, local_endpoints, 1,
-        AGI_PQC_MESSAGE_TYPE_BIT(MSG_RESPONSE)) == 1);
+        AGI_PQC_MESSAGE_TYPE_BIT(MSG_RESPONSE),
+        "tenant.alpha", "message.reply") == 1);
 
     agi_pqc_quic_stream_close(stream);
     agi_pqc_quic_connection_close(connection);
