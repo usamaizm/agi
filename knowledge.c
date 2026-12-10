@@ -371,18 +371,18 @@ void knowledge_cleanup(void* state) {
  * mirror is reported on stderr and never breaks the legacy add; an
  * identical non-retracted taught assertion already present means the
  * mirror is skipped, so a fact is never mirrored twice. */
-static void knowledge_mirror_teach_fact(const char* fact) {
+static int knowledge_mirror_teach_fact(const char* fact) {
     char condition[128] = {0};
     char result[128] = {0};
     if (!knowledge_split_rule(fact, condition, sizeof(condition),
-                              result, sizeof(result))) return;
+                              result, sizeof(result))) return 0;
     Assertion in;
     memset(&in, 0, sizeof(in));
     if (strlen(condition) >= sizeof(in.subject) ||
-        strlen(result) >= sizeof(in.object)) return;
+        strlen(result) >= sizeof(in.object)) return -1;
     Assertion existing[4];
     if (kg_assert_query_all(condition, "taught", result, -1,
-                            existing, 4) > 0) return;
+                            existing, 4) > 0) return 0;
     strcpy(in.subject, condition);
     strcpy(in.predicate, "taught");
     strcpy(in.object, result);
@@ -398,19 +398,23 @@ static void knowledge_mirror_teach_fact(const char* fact) {
     if (kg_assert_add(&in) < 0) {
         fprintf(stderr, "[Knowledge] teach: canonical mirror failed for '%s'\n",
                 fact);
+        return -1;
     }
+    return 1;
 }
 
-void knowledge_add(KnowledgeState* k, const char* fact, int source_module) {
-    if (!k || !fact || k->fact_count >= MAX_FACTS) return;
+int knowledge_add(KnowledgeState* k, const char* fact, int source_module) {
+    if (!k || !fact) return -1;
+    if (k->fact_count >= MAX_FACTS) return -1;
 
-    if (knowledge_query(k, fact)) return;
+    if (knowledge_query(k, fact)) return 0;
 
     safe_strcpy(k->facts[k->fact_count], fact, sizeof(k->facts[k->fact_count]));
     k->fact_count++;
 
+    int mirror_result = 1;
     if (source_module == KNOWLEDGE_SOURCE_TEACH) {
-        knowledge_mirror_teach_fact(fact);
+        mirror_result = knowledge_mirror_teach_fact(fact);
     }
 
     if (source_module >= 0 && k->observation_count < MAX_KNOWLEDGE_OBSERVATIONS) {
@@ -420,6 +424,7 @@ void knowledge_add(KnowledgeState* k, const char* fact, int source_module) {
     if (k->fact_count % 10 == 0) {
         knowledge_save(k);
     }
+    return mirror_result == 0 ? 1 : mirror_result;
 }
 
 bool knowledge_query(KnowledgeState* k, const char* fact) {
