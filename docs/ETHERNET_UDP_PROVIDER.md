@@ -18,8 +18,9 @@ Status: **initial transport implementation**. This page describes the code curre
 
 - No automatic peer discovery or endpoint directory; peers are configured explicitly.
 - UDP is best-effort. The initial provider does not implement acknowledgements, retransmission, ordering, deduplication, or delivery completion.
-- The generic receive callback is the dispatch boundary. This first increment does not start a managed receiver thread or automatically inject remote messages into every cognitive module.
-- No authentication, encryption, authorization, replay protection, or key management.
+- `agi_udp_transport_poll_kernel()` can now inject a received message into a named local module mailbox after mandatory authentication and authorization callbacks succeed. The queued `Message` retains `is_remote`, the remote endpoint ID, and the authenticated principal; remote senders use the reserved `from_port == -2` value and are never impersonated as a local module or the system endpoint.
+- The host application must provide the cryptographic authentication callback and the authorization policy. The verifier must cryptographically bind the claimed source endpoint to the authenticated principal (for example through DTLS or a vetted HMAC implementation). The transport fails closed when either callback is absent. CRC-32 remains corruption detection only; no built-in cryptography, replay protection, key management, or peer discovery is included.
+- No managed receiver thread or automatic application-startup lifecycle is included; the embedding runtime owns polling and shutdown.
 - No congestion-control policy beyond OS UDP behavior and caller-managed polling/queues.
 - No zero-copy, DMA, RDMA, RoCEv2, TCP, or QUIC path.
 - No measured 400/800 GbE or 1.6 TbE performance claim. The current 1,200-byte datagram cap is a conservative initial software transport choice, not a high-throughput tuning result.
@@ -48,7 +49,7 @@ Integers use network byte order. CRC-32 covers the complete header with the chec
 
 ## Minimal provider setup
 
-The embedding runtime initializes a transport, adds explicit peer routes before starting it, binds a UDP socket, and registers the provider. The runtime must run a receive loop and dispatch validated messages through an application-owned callback.
+The embedding runtime initializes a transport, adds explicit peer routes before starting it, binds a UDP socket, and registers the provider. For module delivery, it must install both security callbacks with `agi_udp_transport_set_security()` and call `agi_udp_transport_poll_kernel()`. The generic callback API remains available for non-kernel consumers.
 
 ```c
 AgiUdpTransport transport;
@@ -79,4 +80,15 @@ The example address is documentation-only. Deployments must supply their own add
 - `python3 tests/test_ethernet_udp_process.py` starts separate sender and receiver processes and verifies message dispatch to the receiver callback.
 - `make test` includes both checks.
 
-The next required increments are explicit receive-to-module dispatch, remote source identity preservation, reliable delivery classes, authenticated peers, discovery, congestion/backpressure policy, and workload benchmarks. RDMA and hardware transports remain optional later phases.
+The next required increments are a maintained cryptographic authentication provider (or DTLS integration), replay protection, reliable delivery classes, endpoint discovery, congestion/backpressure policy, and workload benchmarks. RDMA and hardware transports remain optional later phases.
+
+## Authenticated module ingress
+
+`agi_udp_transport_poll_kernel()` is the guarded receive-to-module path. Both callbacks are mandatory:
+
+- `AgiUdpAuthenticate` validates the datagram's cryptographic peer proof and returns a principal. It must verify that the authenticated principal is entitled to assert the `message->source` endpoint ID; trusting that string alone is not authentication.
+- `AgiUdpAuthorize` applies the principal/source/target/message-type policy. A non-`1` result rejects the packet.
+
+Only after both callbacks accept does AGI enqueue the payload. Messages larger than the local mailbox payload limit are rejected rather than truncated. The kernel mailbox's `Message` records `is_remote`, `remote_source`, and `remote_principal`; local module handlers can distinguish remote messages without trusting `from_port` as a remote identity. The remote source is not represented as a local port and is never converted to the `system` sender.
+
+This is a fail-closed integration seam, not a cryptographic implementation. Production deployments must install a verifier backed by a vetted cryptographic protocol/library, protect key material, and add replay protection. Do not configure permissive callbacks on an untrusted network.
