@@ -62,6 +62,42 @@ int main(void) {
     assert(state.adv_conclusion_count == 2);
     assert(state.adv_conclusions[1].source_hypothesis == &state.hypotheses[h1]);
 
+    /* Milestone C extension: contradiction-pair fixture exercising the
+     * contradiction >= 0.2 boundary (design §11.2). The verify rule is
+     * support >= 0.8, support > contradiction, contradiction < 0.2. */
+    int h2 = reasoning_add_hypothesis(&state, "oak is a tree", 0.5f);
+    assert(h2 == 2);
+    assert(reasoning_add_evidence_for_hypothesis(
+        &state, h2, "field guide entry", 0.9f, true) == 6);
+    assert(reasoning_add_evidence_for_hypothesis(
+        &state, h2, "one dissenting report", 0.15f, false) == 7);
+    /* 0.15 < 0.2: still verified. */
+    assert(reasoning_verify_hypothesis(&state, h2) == 0);
+    assert(state.hypotheses[h2].verified);
+    assert(state.hypotheses[h2].support_count == 1);
+    assert(state.hypotheses[h2].contradiction_count == 1);
+    assert(reasoning_deduct(&state, h2) == 0);
+    assert(state.adv_conclusions[2].source_hypothesis ==
+           &state.hypotheses[h2]);
+    /* One more contradicting report brings the total to 0.20, which is
+     * NOT below the 0.2 ceiling: the hypothesis stops verifying. */
+    assert(reasoning_add_evidence_for_hypothesis(
+        &state, h2, "second dissenting report", 0.05f, false) == 8);
+    assert(reasoning_verify_hypothesis(&state, h2) == -1);
+    assert(!state.hypotheses[h2].verified);
+    assert(state.hypotheses[h2].contradiction_count == 2);
+    assert(reasoning_deduct(&state, h2) == -1);
+    /* The boundary is exact: a contradiction total just under 0.2
+     * verifies, at 0.2 it does not. */
+    int h3 = reasoning_add_hypothesis(&state, "birch is a tree", 0.5f);
+    assert(h3 == 3);
+    assert(reasoning_add_evidence_for_hypothesis(
+        &state, h3, "field guide entry", 0.9f, true) == 9);
+    assert(reasoning_add_evidence_for_hypothesis(
+        &state, h3, "dissent just under the ceiling", 0.19f, false) == 10);
+    assert(reasoning_verify_hypothesis(&state, h3) == 0);
+    assert(state.hypotheses[h3].verified);
+
     assert(reasoning_add_evidence(&state, "bad nan", NAN) == -1);
     assert(reasoning_add_evidence(&state, "bad negative", -0.1f) == -1);
     assert(reasoning_add_evidence(&state, "bad high", 1.1f) == -1);

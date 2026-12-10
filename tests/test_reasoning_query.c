@@ -1,0 +1,239 @@
+/* tests/test_reasoning_query.c — reasoning_consult_query (Milestone C,
+ * design §7.2, §11.1).
+ *
+ * Covers: supporting evidence assembled, contradicting evidence attached
+ * (supports=-1), verify verdict matches fixture ground truth, verified ->
+ * AdvancedConclusion with source_hypothesis set, premise ids resolve via
+ * kg_assert_get. Negatives: no matching assertions -> not verified, no
+ * conclusion; only contradicting evidence -> not verified.
+ */
+#include "knowledge_graph.h"
+#include "reasoning.h"
+
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
+/* reasoning_module() needs this contract symbol; the unit test exercises
+ * the state-level API and deliberately does not initialize a runtime
+ * module. */
+void module_create(Module *module, const char *name, void *state,
+                   ModuleInit init, ModuleRun run, ModuleCleanup cleanup) {
+    (void)module;
+    (void)name;
+    (void)state;
+    (void)init;
+    (void)run;
+    (void)cleanup;
+}
+
+static Assertion mk(const char *s, const char *p, const char *o, float conf) {
+    Assertion a;
+    memset(&a, 0, sizeof(a));
+    strcpy(a.subject, s);
+    strcpy(a.predicate, p);
+    strcpy(a.object, o);
+    a.category = ASSERT_INTERPRETIVE;
+    a.source_type = SRC_TEXT_PARSE;
+    strcpy(a.source_id, "reasoning-fixture");
+    strcpy(a.method, "fixture");
+    a.episode_id = -1;
+    a.confidence = conf;
+    a.status = ASSERT_ACCEPTED;
+    a.supersedes_id = -1;
+    a.retracts_id = -1;
+    a.premise_count = 0;
+    return a;
+}
+
+static int64_t add(Assertion a) {
+    int64_t id = kg_assert_add(&a);
+    assert(id > 0);
+    return id;
+}
+
+static void test_verified_consult(void) {
+    assert(kg_init() == 0);
+    ReasoningState r;
+    reasoning_init(&r);
+
+    /* Clean supporting case: one assertion, confidence 0.95, no conflict. */
+    int64_t dog_id = add(mk("dog", "is_a", "mammal", 0.95f));
+
+    ReasoningAnswer ans;
+    assert(reasoning_consult_query(&r, "dog", "is_a", "mammal", &ans) == 0);
+    assert(ans.verified == 1);
+    assert(ans.conclusion_index >= 0);
+    assert(fabsf(ans.support - 0.95f) < 0.0001f);
+    assert(ans.contradiction == 0.0f);
+    assert(ans.premise_count == 1);
+    assert(ans.premise_ids[0] == (uint64_t)dog_id);
+
+    /* The conclusion is recorded with its source hypothesis set. */
+    const AdvancedConclusion *concl =
+        &r.adv_conclusions[ans.conclusion_index];
+    assert(concl->source_hypothesis != NULL);
+    assert(strcmp(concl->statement, "dog is_a mammal") == 0);
+    assert(concl->source_hypothesis == &r.hypotheses[0]);
+    assert(r.hypotheses[0].verified);
+    assert(r.hypotheses[0].support_count == 1);
+    assert(r.hypotheses[0].contradiction_count == 0);
+
+    /* Every premise id resolves to a stored assertion. */
+    Assertion prem;
+    assert(kg_assert_get(ans.premise_ids[0], &prem) == 0);
+    assert(strcmp(prem.subject, "dog") == 0);
+    assert(prem.confidence == 0.95f);
+
+    printf("[reasoning-query] verified consult: support %.2f, conclusion "
+           "idx %d, source_hypothesis set, premise resolves\n",
+           (double)ans.support, ans.conclusion_index);
+    kg_cleanup();
+}
+
+static void test_functional_contradiction(void) {
+    assert(kg_init() == 0);
+    ReasoningState r;
+    reasoning_init(&r);
+
+    /* Functional conflict: oak is_a tree (0.95) vs oak is_a shrub (0.7).
+     * Both become DISPUTED at add time; the consult attaches the shrub
+     * as supports=-1 evidence and the claim does not verify. */
+    int64_t tree_id = add(mk("oak", "is_a", "tree", 0.95f));
+    int64_t shrub_id = add(mk("oak", "is_a", "shrub", 0.7f));
+    assert(kg_dispute_count() == 1);
+
+    int before = r.hypothesis_count;
+    ReasoningAnswer ans;
+    assert(reasoning_consult_query(&r, "oak", "is_a", "tree", &ans) == 0);
+    assert(ans.verified == 0);
+    assert(ans.conclusion_index == -1);
+    assert(fabsf(ans.support - 0.95f) < 0.0001f);
+    assert(fabsf(ans.contradiction - 0.7f) < 0.0001f);
+    assert(ans.premise_count == 1);
+    assert(ans.premise_ids[0] == (uint64_t)tree_id);
+
+    /* The hypothesis itself records the contradicting evidence. */
+    const ReasoningHypothesis *h = &r.hypotheses[before];
+    assert(h->support_count == 1);
+    assert(h->contradiction_count == 1);
+    assert(!h->verified);
+    /* The contradicting premise is a real stored assertion. */
+    Assertion prem;
+    assert(kg_assert_get((uint64_t)shrub_id, &prem) == 0);
+    assert(prem.status == ASSERT_DISPUTED);
+
+    /* The twin claim does not verify either (support 0.7 < 0.8). */
+    assert(reasoning_consult_query(&r, "oak", "is_a", "shrub", &ans) == 0);
+    assert(ans.verified == 0);
+    assert(ans.conclusion_index == -1);
+
+    printf("[reasoning-query] functional contradiction: support %.2f vs "
+           "contradiction %.2f -> not verified, no conclusion\n",
+           0.95, 0.7);
+    kg_cleanup();
+}
+
+static void test_polarity_contradiction(void) {
+    assert(kg_init() == 0);
+    ReasoningState r;
+    reasoning_init(&r);
+
+    /* Strong polarity twin (0.85) blocks verification. */
+    add(mk("iron", "property", "magnetic", 0.9f));
+    add(mk("iron", "NOT property", "magnetic", 0.85f));
+    ReasoningAnswer ans;
+    assert(reasoning_consult_query(&r, "iron", "property", "magnetic",
+                                   &ans) == 0);
+    assert(ans.verified == 0);
+    assert(ans.conclusion_index == -1);
+    assert(fabsf(ans.support - 0.9f) < 0.0001f);
+    assert(fabsf(ans.contradiction - 0.85f) < 0.0001f);
+
+    /* Weak polarity twin (0.1, below the 0.2 ceiling) does not block it. */
+    add(mk("rain", "causes", "wet-ground", 0.9f));
+    add(mk("rain", "NOT causes", "wet-ground", 0.1f));
+    assert(reasoning_consult_query(&r, "rain", "causes", "wet-ground",
+                                   &ans) == 0);
+    assert(ans.verified == 1);
+    assert(ans.conclusion_index >= 0);
+    assert(fabsf(ans.contradiction - 0.1f) < 0.0001f);
+    assert(r.adv_conclusions[ans.conclusion_index].source_hypothesis !=
+           NULL);
+
+    printf("[reasoning-query] polarity: strong twin (0.85) blocks, weak "
+           "twin (0.10) does not\n");
+    kg_cleanup();
+}
+
+static void test_negatives(void) {
+    assert(kg_init() == 0);
+    ReasoningState r;
+    reasoning_init(&r);
+
+    /* No matching assertions -> not verified, no conclusion, no premises. */
+    ReasoningAnswer ans;
+    assert(reasoning_consult_query(&r, "unicorn", "is_a", "horse", &ans) ==
+           0);
+    assert(ans.verified == 0);
+    assert(ans.conclusion_index == -1);
+    assert(ans.premise_count == 0);
+    assert(ans.support == 0.0f);
+    assert(ans.contradiction == 0.0f);
+    assert(r.adv_conclusion_count == 0);
+
+    /* Only contradicting evidence: a negated twin with no affirmative
+     * assertion. Support is 0, so verify requires support_count > 0 and
+     * the claim is not verified. */
+    add(mk("sun", "NOT rises-in", "east", 0.9f));
+    assert(reasoning_consult_query(&r, "sun", "rises-in", "east", &ans) ==
+           0);
+    assert(ans.verified == 0);
+    assert(ans.conclusion_index == -1);
+    assert(ans.premise_count == 0);
+    assert(ans.support == 0.0f);
+    assert(fabsf(ans.contradiction - 0.9f) < 0.0001f);
+    assert(r.adv_conclusion_count == 0);
+
+    /* A retracted assertion does not support a claim: retract the only
+     * evidence and the consult stops verifying. */
+    int64_t fire_id = add(mk("fire", "causes", "smoke", 0.9f));
+    assert(reasoning_consult_query(&r, "fire", "causes", "smoke", &ans) ==
+           0);
+    assert(ans.verified == 1);
+    assert(kg_assert_retract((uint64_t)fire_id, "test retraction") == 0);
+    assert(reasoning_consult_query(&r, "fire", "causes", "smoke", &ans) ==
+           0);
+    assert(ans.verified == 0);
+    assert(ans.conclusion_index == -1);
+    assert(ans.premise_count == 0);
+
+    /* Bad input is rejected without touching reasoning state. */
+    int hyps_before = r.hypothesis_count;
+    assert(reasoning_consult_query(NULL, "a", "b", "c", &ans) == -1);
+    assert(reasoning_consult_query(&r, NULL, "b", "c", &ans) == -1);
+    assert(reasoning_consult_query(&r, "a", NULL, "c", &ans) == -1);
+    assert(reasoning_consult_query(&r, "a", "b", NULL, &ans) == -1);
+    assert(reasoning_consult_query(&r, "", "b", "c", &ans) == -1);
+    assert(reasoning_consult_query(&r, "a", "b", "", &ans) == -1);
+    assert(reasoning_consult_query(&r, "a", "b", "c", NULL) == -1);
+    char long_subject[80];
+    memset(long_subject, 'x', sizeof(long_subject) - 1);
+    long_subject[sizeof(long_subject) - 1] = '\0';
+    assert(reasoning_consult_query(&r, long_subject, "b", "c", &ans) == -1);
+    assert(r.hypothesis_count == hyps_before);
+
+    printf("[reasoning-query] negatives: no match / only-contradiction / "
+           "retracted-evidence all not verified; bad input rejected\n");
+    kg_cleanup();
+}
+
+int main(void) {
+    test_verified_consult();
+    test_functional_contradiction();
+    test_polarity_contradiction();
+    test_negatives();
+    printf("test_reasoning_query: PASS\n");
+    return 0;
+}
