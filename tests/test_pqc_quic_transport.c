@@ -143,6 +143,20 @@ static int run_reject_server(const char *port, const char *chain,
     return 0;
 }
 
+static int run_revoked_client(const char *port, const char *chain,
+                              const char *key, const char *trust,
+                              const char *crl) {
+    SSL_CTX *ctx = load_context(0, chain, key, trust, crl);
+    SSL *connection = agi_pqc_quic_client_connect(
+        ctx, "127.0.0.1", port, "agi-server.test");
+    /* The server's certificate-verification result is authoritative: a
+     * TLS 1.3 client may return before the peer's rejection alert arrives. */
+    if (connection != NULL)
+        agi_pqc_quic_connection_close(connection);
+    SSL_CTX_free(ctx);
+    return 0;
+}
+
 static int run_classical_signature_client(const char *port,
                                            const char *chain,
                                            const char *key,
@@ -217,6 +231,8 @@ int main(int argc, char **argv) {
         return run_reject_server(argv[2], argv[3], argv[4], argv[5], argv[6]);
     if (argc == 7 && strcmp(argv[1], "classical-client") == 0)
         return run_classical_client(argv[2], argv[3], argv[4], argv[5], argv[6]);
+    if (argc == 7 && strcmp(argv[1], "revoked-client") == 0)
+        return run_revoked_client(argv[2], argv[3], argv[4], argv[5], argv[6]);
     if (argc == 7 && strcmp(argv[1], "classical-signature-client") == 0)
         return run_classical_signature_client(argv[2], argv[3], argv[4],
                                               argv[5], argv[6]);
