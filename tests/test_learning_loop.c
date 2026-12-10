@@ -124,15 +124,11 @@ int main(void)
         printf("A: strength moves exactly +-0.05 per scored outcome\n");
     }
 
-    /* --- B: bounds hold at 0.05 and 1.0. The 0.1 floor bounds the
-     * lower end through scoring: eight scored wrong outcomes drive
-     * the strength from 0.5 to 0.09999996... in binary float — below
-     * the floor — so a ninth prediction is never created and a
-     * ninth wrong cannot be scored. The decimal story (nine wrongs
-     * -> 0.05) does not survive float accumulation; what the floor
-     * guarantees is that scoring stops at the floor, and the
-     * strength therefore never reaches 0.0 through the router; the
-     * [0,1] clamp's lower bound is defensive only. --- */
+    /* --- B: the 0.1 eligibility floor is stable under repeated
+     * decimal updates. Eight wrong outcomes land exactly on 0.1;
+     * that boundary remains eligible for one final prediction. The
+     * ninth wrong outcome moves to 0.05, below the floor, and further
+     * predictions are suppressed. --- */
     {
         init_all();
         teach(c, "rain", "wet");
@@ -141,8 +137,11 @@ int main(void)
             assert(c->prediction_pending);
             assert(feed(c, "not wet") == 1);
         }
-        assert(relation_strength(c, "rain", "wet") < 0.1f);
-        assert(relation_strength(c, "rain", "wet") > 0.0f);
+        assert(relation_strength(c, "rain", "wet") == 0.1f);
+        assert(feed(c, "rain") == 0);
+        assert(c->prediction_pending);
+        assert(feed(c, "not wet") == 1);
+        assert(relation_strength(c, "rain", "wet") == 0.05f);
         /* Below the floor: no new prediction is created. */
         cognition_perceive(c, "rain");
         cognition_cycle(c);
