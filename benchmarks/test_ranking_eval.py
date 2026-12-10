@@ -41,7 +41,6 @@ def fixture():
             {
                 "query_id": "held-1",
                 "contradictory_assertion_ids": ["a", "b"],
-                "surfaced_assertion_ids": ["a"],
             }
         ],
     }
