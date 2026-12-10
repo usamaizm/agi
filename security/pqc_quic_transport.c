@@ -4,6 +4,7 @@
 #include <openssl/err.h>
 #include <stdio.h>
 #include <openssl/quic.h>
+#include <openssl/bio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -104,28 +105,79 @@ void agi_pqc_quic_listener_close(AgiPqcQuicListener *listener) {
     free(listener);
 }
 
+static BIO_ADDR *connected_peer_bio_addr(int fd) {
+    struct sockaddr_storage address;
+    socklen_t length = (socklen_t)sizeof(address);
+    BIO_ADDR *peer;
+    if (getpeername(fd, (struct sockaddr *)&address, &length) != 0)
+        return NULL;
+    peer = BIO_ADDR_new();
+    if (!peer) return NULL;
+    if (address.ss_family == AF_INET) {
+        const struct sockaddr_in *v4 = (const struct sockaddr_in *)&address;
+        if (!BIO_ADDR_rawmake(peer, AF_INET, &v4->sin_addr,
+                              sizeof(v4->sin_addr), v4->sin_port)) {
+            BIO_ADDR_free(peer);
+            return NULL;
+        }
+    } else if (address.ss_family == AF_INET6) {
+        const struct sockaddr_in6 *v6 = (const struct sockaddr_in6 *)&address;
+        if (v6->sin6_scope_id != 0 ||
+            !BIO_ADDR_rawmake(peer, AF_INET6, &v6->sin6_addr,
+                              sizeof(v6->sin6_addr), v6->sin6_port)) {
+            BIO_ADDR_free(peer);
+            return NULL;
+        }
+    } else {
+        BIO_ADDR_free(peer);
+        return NULL;
+    }
+    return peer;
+}
+
 SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
                                 const char *service, const char *peer_name) {
     SSL *connection;
+    BIO_ADDR *peer_addr = NULL;
     int fd;
     if (!ctx || !host || !host[0] || !service || !service[0] ||
         !peer_name || !peer_name[0] || !agi_pqc_quic_tls_supported())
         return NULL;
     fd = make_udp_socket(host, service, 0);
     if (fd < 0) return NULL;
+    peer_addr = connected_peer_bio_addr(fd);
+    if (!peer_addr) {
+        close(fd);
+        return NULL;
+    }
     connection = SSL_new(ctx);
     if (!connection) {
+        BIO_ADDR_free(peer_addr);
         close(fd);
         return NULL;
     }
     if (SSL_set_fd(connection, fd) != 1 ||
+        SSL_set1_initial_peer_addr(connection, peer_addr) != 1 ||
         SSL_set_blocking_mode(connection, 1) != 1 ||
         SSL_set_default_stream_mode(connection, SSL_DEFAULT_STREAM_MODE_NONE) != 1 ||
         !agi_pqc_quic_tls_set_client_alpn(connection) ||
-        !agi_pqc_quic_tls_set_peer_name(connection, peer_name) ||
-        SSL_connect(connection) != 1 ||
-        !agi_pqc_quic_tls_verify_peer(connection)) {
-        fprintf(stderr, "AGI QUIC client handshake/profile failed\\n");
+        !agi_pqc_quic_tls_set_peer_name(connection, peer_name)) {
+        fprintf(stderr, "AGI QUIC client setup failed\\n");
+        ERR_print_errors_fp(stderr);
+        BIO_ADDR_free(peer_addr);
+        SSL_free(connection);
+        return NULL;
+    }
+    BIO_ADDR_free(peer_addr);
+    if (SSL_connect(connection) != 1) {
+        fprintf(stderr, "AGI QUIC SSL_connect failed (SSL_get_error=%d, verify=%ld)\\n",
+                SSL_get_error(connection, -1), SSL_get_verify_result(connection));
+        ERR_print_errors_fp(stderr);
+        SSL_free(connection);
+        return NULL;
+    }
+    if (!agi_pqc_quic_tls_verify_peer(connection)) {
+        fprintf(stderr, "AGI QUIC negotiated profile verification failed\\n");
         ERR_print_errors_fp(stderr);
         SSL_free(connection);
         return NULL;
