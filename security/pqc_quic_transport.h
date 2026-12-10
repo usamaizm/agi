@@ -1,0 +1,45 @@
+#ifndef AGI_PQC_QUIC_TRANSPORT_H
+#define AGI_PQC_QUIC_TRANSPORT_H
+
+#include "interconnect_wire.h"
+#include <openssl/ssl.h>
+#include <stddef.h>
+#include <stdint.h>
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+typedef struct AgiPqcQuicListener AgiPqcQuicListener;
+
+/* POSIX transport slice. OpenSSL owns the UDP socket after SSL_set_fd().
+ * Windows remains fail-closed until its socket lifecycle has its own CI. */
+AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *server_ctx,
+                                                const char *bind_host,
+                                                const char *service);
+SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener);
+void agi_pqc_quic_listener_close(AgiPqcQuicListener *listener);
+
+SSL *agi_pqc_quic_client_connect(SSL_CTX *client_ctx,
+                                  const char *host,
+                                  const char *service,
+                                  const char *peer_dns_name);
+void agi_pqc_quic_connection_close(SSL *connection);
+
+/* Each message occupies one bidirectional QUIC stream. The stream carries a
+ * 32-bit network-order envelope length followed by the AGI wire envelope.
+ * QUIC supplies reliable ordered delivery and authenticated encryption. */
+SSL *agi_pqc_quic_stream_open(SSL *connection);
+SSL *agi_pqc_quic_stream_accept(SSL *connection);
+agi_status agi_pqc_quic_stream_send(SSL *stream,
+                                    const AgiWireMessage *message);
+agi_status agi_pqc_quic_stream_receive(SSL *stream,
+                                       AgiWireMessage *message,
+                                       void *payload_buffer,
+                                       size_t payload_capacity);
+void agi_pqc_quic_stream_close(SSL *stream);
+
+#ifdef __cplusplus
+}
+#endif
+#endif
