@@ -26,7 +26,6 @@ def validate_dataset(dataset):
     queries = dataset.get("queries")
     _require(isinstance(queries, list) and queries, "queries must be a non-empty array")
     seen = set()
-    query_by_id = {}
     for index, query in enumerate(queries):
         prefix = "queries[%d]" % index
         _require(isinstance(query, dict), prefix + " must be an object")
@@ -34,7 +33,6 @@ def validate_dataset(dataset):
         _require(isinstance(query_id, str) and query_id.strip(), prefix + ".query_id is required")
         _require(query_id not in seen, "duplicate query_id: " + query_id)
         seen.add(query_id)
-        query_by_id[query_id] = query
         _require(isinstance(query.get("family"), str) and query["family"].strip(),
                  prefix + ".family is required")
         _require(query.get("split") in ("train", "development", "held_out"),
@@ -140,7 +138,7 @@ def evaluate(dataset):
         coverage = sum(
             len(
                 set(case["contradictory_assertion_ids"])
-                & {item["assertion_id"] for item in dataset["_query_by_id"][case["query_id"]]["retrieved"]}
+                & {item["assertion_id"] for item in query_by_id[case["query_id"]]["retrieved"]}
             )
             / float(len(case["contradictory_assertion_ids"]))
             for case in contradiction_cases
