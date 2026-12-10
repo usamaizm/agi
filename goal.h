@@ -2,7 +2,6 @@
 #define GOAL_H
 
 #include "module.h"
-#include "ai.h"
 #include <time.h>
 
 #define MAX_GOALS 16
@@ -12,6 +11,14 @@
 #define GOAL_REASON_BETTER 3
 #define GOAL_OPTIMIZE_SELF 4
 
+typedef enum {
+    GOAL_PENDING = 0,
+    GOAL_ACTIVE,
+    GOAL_COMPLETED,
+    GOAL_FAILED,
+    GOAL_CANCELLED
+} GoalStatus;
+
 typedef struct {
     int id;
     char description[64];
@@ -20,6 +27,7 @@ typedef struct {
     int subgoals[MAX_SUBGOALS];
     int subgoal_count;
     int completed;
+    GoalStatus status;
     time_t created_at;
     time_t last_check;
 } Goal;
@@ -41,7 +49,12 @@ void goal_cleanup(void* state);
 void goal_set_target(GoalState* g, float target);
 float goal_progress(GoalState* g, float current);
 
+int goal_create(GoalState* g, int id, const char* desc, float priority);
 void goal_add(GoalState* g, int id, const char* desc, float priority);
+int goal_activate(GoalState* g, int id);
+int goal_complete(GoalState* g, int id);
+int goal_fail(GoalState* g, int id);
+int goal_cancel(GoalState* g, int id);
 void goal_update(GoalState* g, int id, float progress);
 void goal_check_and_advance(GoalState* g);
 void goal_self_improve(GoalState* g);
