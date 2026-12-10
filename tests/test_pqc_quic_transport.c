@@ -20,28 +20,35 @@ static int run_server(const char *port, const char *chain,
         agi_pqc_quic_listener_open(ctx, "127.0.0.1", port);
     SSL *connection, *stream;
     AgiWireMessage request, response;
+    AgiPqcPeerIdentity peer_identity;
+    const char *local_endpoints[] = { "node.server.core" };
     unsigned char payload[128];
     static const char pong[] = "pong";
     assert(listener != NULL);
     connection = agi_pqc_quic_listener_accept(listener);
     assert(connection != NULL);
+    assert(agi_pqc_quic_connection_identity(connection, &peer_identity) == 1);
+    assert(strcmp(peer_identity.node_id, "node.client") == 0);
     stream = agi_pqc_quic_stream_accept(connection);
     assert(stream != NULL);
     assert(agi_pqc_quic_stream_receive(stream, &request, payload,
                                        sizeof(payload)) == AGI_OK);
     assert(request.message_type == MSG_REQUEST);
-    assert(strcmp(request.source, "node.client") == 0);
-    assert(strcmp(request.target, "node.server") == 0);
+    assert(strcmp(request.source, "node.client.memory") == 0);
+    assert(strcmp(request.target, "node.server.core") == 0);
     assert(request.payload_size == 4);
     assert(memcmp(payload, "ping", 4) == 0);
+    assert(agi_pqc_identity_authorize_message(
+        &peer_identity, &request, local_endpoints, 1,
+        AGI_PQC_MESSAGE_TYPE_BIT(MSG_REQUEST)) == 1);
 
     memset(&response, 0, sizeof(response));
     response.message_type = MSG_RESPONSE;
     response.delivery_class = AGI_DELIVERY_RELIABLE;
     response.sequence = request.sequence;
     response.correlation_id = request.correlation_id;
-    strcpy(response.source, "node.server");
-    strcpy(response.target, "node.client");
+    strcpy(response.source, "node.server.core");
+    strcpy(response.target, "node.client.memory");
     response.payload = pong;
     response.payload_size = sizeof(pong) - 1;
     assert(agi_pqc_quic_stream_send(stream, &response) == AGI_OK);
@@ -60,9 +67,13 @@ static int run_client(const char *port, const char *chain,
         ctx, "127.0.0.1", port, "agi-server.test");
     SSL *stream;
     AgiWireMessage request, response;
+    AgiPqcPeerIdentity peer_identity;
+    const char *local_endpoints[] = { "node.client.memory" };
     unsigned char payload[128];
     static const char ping[] = "ping";
     assert(connection != NULL);
+    assert(agi_pqc_quic_connection_identity(connection, &peer_identity) == 1);
+    assert(strcmp(peer_identity.node_id, "node.server") == 0);
     stream = agi_pqc_quic_stream_open(connection);
     assert(stream != NULL);
 
@@ -71,8 +82,8 @@ static int run_client(const char *port, const char *chain,
     request.delivery_class = AGI_DELIVERY_RELIABLE;
     request.sequence = 41;
     request.correlation_id = 9001;
-    strcpy(request.source, "node.client");
-    strcpy(request.target, "node.server");
+    strcpy(request.source, "node.client.memory");
+    strcpy(request.target, "node.server.core");
     request.payload = ping;
     request.payload_size = sizeof(ping) - 1;
     assert(agi_pqc_quic_stream_send(stream, &request) == AGI_OK);
@@ -81,10 +92,13 @@ static int run_client(const char *port, const char *chain,
     assert(response.message_type == MSG_RESPONSE);
     assert(response.sequence == request.sequence);
     assert(response.correlation_id == request.correlation_id);
-    assert(strcmp(response.source, "node.server") == 0);
-    assert(strcmp(response.target, "node.client") == 0);
+    assert(strcmp(response.source, "node.server.core") == 0);
+    assert(strcmp(response.target, "node.client.memory") == 0);
     assert(response.payload_size == 4);
     assert(memcmp(payload, "pong", 4) == 0);
+    assert(agi_pqc_identity_authorize_message(
+        &peer_identity, &response, local_endpoints, 1,
+        AGI_PQC_MESSAGE_TYPE_BIT(MSG_RESPONSE)) == 1);
 
     agi_pqc_quic_stream_close(stream);
     agi_pqc_quic_connection_close(connection);
