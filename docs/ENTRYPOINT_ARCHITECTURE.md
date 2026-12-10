@@ -18,7 +18,7 @@ an incremental foundation, not a claim that every planned interface exists.
 | `agi run --mode terminal` | Explicitly start the terminal interface |
 | `agi run --mode reactor` | Run the event-driven reactor without a prompt |
 | `agi run --mode autonomous` | Run the autonomous demonstration interaction |
-| `agi help [command]` | Print root or command-specific help |
+| `agi help [command [subcommand]]` | Print root or command-specific help |
 | `agi version` | Print the application version |
 | `agi status` / `agi doctor` | Read-only status and capability diagnostics |
 | `agi modules list` | List module identifiers compiled into this build |
