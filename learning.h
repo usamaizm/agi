@@ -21,7 +21,7 @@ typedef struct {
 typedef struct {
     float weights[8];
     float bias;
-    float accuracy;
+    float accuracy; /* In-sample running correctness; not held-out accuracy. */
     int sample_count;
     bool active;
 } LearningPattern;
@@ -60,7 +60,7 @@ typedef struct {
     float reinforcement_strength;
     int total_learnings;
     int successful_learnings;
-    float overall_accuracy;
+    float overall_accuracy; /* Legacy fraction of rewards > 0.5; not task accuracy. */
 } LearningState;
 
 void learning_init(void* state);
