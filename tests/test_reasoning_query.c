@@ -140,9 +140,16 @@ static void test_polarity_contradiction(void) {
     ReasoningState r;
     reasoning_init(&r);
 
-    /* Strong polarity twin (0.85) blocks verification. */
-    add(mk("iron", "property", "magnetic", 0.9f));
+    /* Strong polarity twin (0.85) blocks verification. Add-time
+     * detection marks both twins DISPUTED, and the consult only counts
+     * ACCEPTED assertions as support, so the affirmed claim is restored
+     * to ACCEPTED: this test is about a live contradiction blocking an
+     * otherwise-verified claim, not about a disputed claim verifying.
+     * The NOT twin stays DISPUTED. */
+    int64_t iron_id = add(mk("iron", "property", "magnetic", 0.9f));
     add(mk("iron", "NOT property", "magnetic", 0.85f));
+    assert(kg_assert_set_status((uint64_t)iron_id, ASSERT_ACCEPTED,
+                                "fixture: affirmed claim stands") == 0);
     ReasoningAnswer ans;
     assert(reasoning_consult_query(&r, "iron", "property", "magnetic",
                                    &ans) == 0);
@@ -152,8 +159,10 @@ static void test_polarity_contradiction(void) {
     assert(fabsf(ans.contradiction - 0.85f) < 0.0001f);
 
     /* Weak polarity twin (0.1, below the 0.2 ceiling) does not block it. */
-    add(mk("rain", "causes", "wet-ground", 0.9f));
+    int64_t rain_id = add(mk("rain", "causes", "wet-ground", 0.9f));
     add(mk("rain", "NOT causes", "wet-ground", 0.1f));
+    assert(kg_assert_set_status((uint64_t)rain_id, ASSERT_ACCEPTED,
+                                "fixture: affirmed claim stands") == 0);
     assert(reasoning_consult_query(&r, "rain", "causes", "wet-ground",
                                    &ans) == 0);
     assert(ans.verified == 1);
@@ -231,6 +240,39 @@ static void test_unaccepted_assertions_never_verify(void) {
     assert(fabsf(ans.contradiction - 1.0f) < 0.0001f);
     assert(ans.premise_count == 0);
     assert(ans.conclusion_index == -1);
+    kg_cleanup();
+}
+
+static void test_consult_survives_repeated_queries(void) {
+    assert(kg_init() == 0);
+    ReasoningState r;
+    reasoning_init(&r);
+
+    /* Finding (9): 20 distinct claims, each backed by one ACCEPTED
+     * assertion at 0.95. Every consult must verify, even past the
+     * 16-hypothesis and 8-conclusion caps: the adds evict the oldest
+     * entries instead of failing. */
+    char subject[32];
+    for (int i = 0; i < 20; i++) {
+        snprintf(subject, sizeof(subject), "item%d", i);
+        add(mk(subject, "is_a", "thing", 0.95f));
+    }
+    ReasoningAnswer ans;
+    for (int i = 0; i < 20; i++) {
+        snprintf(subject, sizeof(subject), "item%d", i);
+        assert(reasoning_consult_query(&r, subject, "is_a", "thing", &ans) == 0);
+        assert(ans.verified == 1);
+        assert(ans.conclusion_index >= 0);
+        assert(ans.premise_count == 1);
+    }
+    /* Bounded retention: the arrays never exceed their caps, and the
+     * saturated ones hold exactly the cap (oldest evicted, not leaked). */
+    assert(r.hypothesis_count == MAX_HYPOTHESES);
+    assert(r.adv_conclusion_count == MAX_ADVANCED_CONCLUSIONS);
+    assert(r.evidence_count == 20);
+
+    printf("[reasoning-query] 20 sequential consults: all verified, "
+           "conclusion recorded, arrays bounded\n");
     kg_cleanup();
 }
 
@@ -325,6 +367,7 @@ int main(void) {
     test_polarity_contradiction();
     test_repeated_source_is_not_independent();
     test_unaccepted_assertions_never_verify();
+    test_consult_survives_repeated_queries();
     test_overlong_claim_is_rejected();
     test_negatives();
     printf("test_reasoning_query: PASS\n");
