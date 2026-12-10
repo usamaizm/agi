@@ -1,0 +1,213 @@
+#include "ethernet_udp.h"
+
+#include <stdio.h>
+#include <string.h>
+#include <stdlib.h>
+#ifdef _WIN32
+#include <winsock2.h>
+#include <ws2tcpip.h>
+typedef SOCKET agi_socket_t;
+#define AGI_INVALID_SOCKET INVALID_SOCKET
+#define agi_close_socket closesocket
+#else
+#include <sys/types.h>
+#include <sys/socket.h>
+#include <sys/select.h>
+#include <netdb.h>
+#include <unistd.h>
+#include <errno.h>
+typedef int agi_socket_t;
+#define AGI_INVALID_SOCKET (-1)
+#define agi_close_socket close
+#endif
+
+static agi_socket_t socket_value(const AgiUdpTransport *t) {
+    return (agi_socket_t)t->socket_handle;
+}
+agi_status agi_udp_transport_init(AgiUdpTransport *t) {
+    if (!t) return AGI_ERR_INVALID;
+    memset(t, 0, sizeof(*t));
+    t->socket_handle = (intptr_t)AGI_INVALID_SOCKET;
+    return AGI_OK;
+}
+agi_status agi_udp_transport_add_peer(AgiUdpTransport *t, const char *id,
+                                       const char *host, uint16_t port) {
+    size_t i, idn, hn;
+    if (!t || !id || !id[0] || !host || !host[0] || !port ||
+        t->started) return AGI_ERR_INVALID;
+    idn = strlen(id); hn = strlen(host);
+    if (idn >= AGI_WIRE_ENDPOINT_ID_SIZE || hn >= AGI_UDP_HOST_MAX)
+        return AGI_ERR_INVALID;
+    for (i = 0; i < t->peer_count; ++i)
+        if (strcmp(t->peers[i].endpoint_id, id) == 0) return AGI_ERR_STATE;
+    if (t->peer_count >= AGI_UDP_MAX_PEERS) return AGI_ERR_FULL;
+    memcpy(t->peers[t->peer_count].endpoint_id, id, idn + 1);
+    memcpy(t->peers[t->peer_count].host, host, hn + 1);
+    t->peers[t->peer_count].port = port;
+    ++t->peer_count;
+    return AGI_OK;
+}
+agi_status agi_udp_transport_start(AgiUdpTransport *t,
+                                   const char *bind_host, uint16_t port) {
+    struct addrinfo hints, *addresses = NULL, *it;
+    char service[8];
+    int rc;
+    if (!t || t->started) return AGI_ERR_INVALID;
+#ifdef _WIN32
+    {
+        WSADATA data;
+        if (WSAStartup(MAKEWORD(2, 2), &data) != 0) return AGI_ERR_IO;
+        t->network_initialized = 1;
+    }
+#endif
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_DGRAM;
+    hints.ai_protocol = IPPROTO_UDP;
+    hints.ai_flags = AI_PASSIVE;
+    (void)snprintf(service, sizeof(service), "%u", (unsigned)port);
+    rc = getaddrinfo((bind_host && bind_host[0]) ? bind_host : NULL,
+                     service, &hints, &addresses);
+    if (rc != 0) goto fail;
+    for (it = addresses; it; it = it->ai_next) {
+        agi_socket_t s = socket(it->ai_family, it->ai_socktype, it->ai_protocol);
+        if (s == AGI_INVALID_SOCKET) continue;
+        if (it->ai_family == AF_INET6) {
+            int off = 0;
+            (void)setsockopt(s, IPPROTO_IPV6, IPV6_V6ONLY,
+#ifdef _WIN32
+                             (const char *)&off,
+#else
+                             &off,
+#endif
+                             (int)sizeof(off));
+        }
+        if (bind(s, it->ai_addr, (int)it->ai_addrlen) == 0) {
+            struct sockaddr_storage local;
+            socklen_t local_len = (socklen_t)sizeof(local);
+            if (getsockname(s, (struct sockaddr *)&local, &local_len) == 0) {
+                t->bound_port = local.ss_family == AF_INET
+                    ? ntohs(((struct sockaddr_in *)&local)->sin_port)
+                    : ntohs(((struct sockaddr_in6 *)&local)->sin6_port);
+            }
+            t->socket_handle = (intptr_t)s;
+            t->address_family = it->ai_family;
+            t->started = 1;
+            break;
+        }
+        agi_close_socket(s);
+    }
+    freeaddrinfo(addresses);
+    if (!t->started) goto fail;
+    return AGI_OK;
+fail:
+    if (addresses) freeaddrinfo(addresses);
+#ifdef _WIN32
+    if (t->network_initialized) { WSACleanup(); t->network_initialized = 0; }
+#endif
+    return AGI_ERR_IO;
+}
+void agi_udp_transport_stop(AgiUdpTransport *t) {
+    if (!t) return;
+    if (t->started) agi_close_socket(socket_value(t));
+    t->socket_handle = (intptr_t)AGI_INVALID_SOCKET;
+    t->started = 0;
+    t->bound_port = 0;
+#ifdef _WIN32
+    if (t->network_initialized) { WSACleanup(); t->network_initialized = 0; }
+#endif
+}
+uint16_t agi_udp_transport_bound_port(const AgiUdpTransport *t) {
+    return t && t->started ? t->bound_port : 0;
+}
+agi_status agi_udp_transport_send(void *context, const char *source,
+                                  const char *target, const void *payload,
+                                  size_t payload_size, MessageType type,
+                                  uint64_t correlation_id) {
+    AgiUdpTransport *t = (AgiUdpTransport *)context;
+    struct addrinfo hints, *addresses = NULL, *it;
+    AgiWireMessage message;
+    uint8_t packet[AGI_WIRE_MAX_DATAGRAM];
+    size_t packet_size, i;
+    int sent = -1, rc;
+    char service[8];
+    if (!t || !t->started || !source || !target ||
+        (payload_size && !payload) || payload_size > AGI_WIRE_MAX_PAYLOAD)
+        return AGI_ERR_INVALID;
+    for (i = 0; i < t->peer_count; ++i)
+        if (strcmp(t->peers[i].endpoint_id, target) == 0) break;
+    if (i == t->peer_count) return AGI_ERR_NOT_FOUND;
+    memset(&message, 0, sizeof(message));
+    message.message_type = type;
+    message.delivery_class = AGI_DELIVERY_BEST_EFFORT;
+    message.correlation_id = correlation_id;
+    if (strlen(source) >= sizeof(message.source)) return AGI_ERR_INVALID;
+    if (strlen(target) >= sizeof(message.target)) return AGI_ERR_INVALID;
+    strcpy(message.source, source);
+    strcpy(message.target, target);
+    message.payload = payload;
+    message.payload_size = payload_size;
+    if (agi_wire_encode(&message, packet, sizeof(packet), &packet_size) != AGI_OK)
+        return AGI_ERR_INVALID;
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = t->address_family;
+    hints.ai_socktype = SOCK_DGRAM;
+    hints.ai_protocol = IPPROTO_UDP;
+    (void)snprintf(service, sizeof(service), "%u", (unsigned)t->peers[i].port);
+    rc = getaddrinfo(t->peers[i].host, service, &hints, &addresses);
+    if (rc != 0) return AGI_ERR_NOT_FOUND;
+    for (it = addresses; it; it = it->ai_next) {
+        sent = (int)sendto(socket_value(t), (const char *)packet,
+                           (int)packet_size, 0, it->ai_addr,
+                           (int)it->ai_addrlen);
+        if (sent >= 0) break;
+    }
+    freeaddrinfo(addresses);
+    return sent == (int)packet_size ? AGI_OK : AGI_ERR_IO;
+}
+agi_status agi_udp_transport_poll(AgiUdpTransport *t, long timeout_ms,
+                                  AgiUdpMessageHandler handler, void *ctx) {
+    fd_set readfds;
+    struct timeval timeout, *timeout_ptr = NULL;
+    uint8_t packet[AGI_WIRE_MAX_DATAGRAM];
+    int ready, received;
+    AgiWireMessage message;
+    if (!t || !t->started || !handler || timeout_ms < -1)
+        return AGI_ERR_INVALID;
+    FD_ZERO(&readfds);
+    FD_SET(socket_value(t), &readfds);
+    if (timeout_ms >= 0) {
+        timeout.tv_sec = (long)(timeout_ms / 1000);
+        timeout.tv_usec = (long)((timeout_ms % 1000) * 1000);
+        timeout_ptr = &timeout;
+    }
+#ifdef _WIN32
+    ready = select(0, &readfds, NULL, NULL, timeout_ptr);
+#else
+    ready = select((int)socket_value(t) + 1, &readfds, NULL, NULL, timeout_ptr);
+#endif
+    if (ready == 0) return AGI_ERR_NOT_FOUND;
+    if (ready < 0) return AGI_ERR_IO;
+    received = (int)recvfrom(socket_value(t), (char *)packet,
+                             (int)sizeof(packet), 0, NULL, NULL);
+    if (received <= 0) return AGI_ERR_IO;
+    if (agi_wire_decode(packet, (size_t)received, &message) != AGI_OK)
+        return AGI_ERR_IO;
+    handler(ctx, &message);
+    return AGI_OK;
+}
+agi_status agi_udp_transport_register_provider(AgiUdpTransport *t,
+                                                const char *name,
+                                                int priority) {
+    InterconnectCapabilities caps;
+    agi_status status;
+    if (!t || !t->started || !name) return AGI_ERR_STATE;
+    memset(&caps, 0, sizeof(caps));
+    caps.flags = INTERCONNECT_CAP_MESSAGES | INTERCONNECT_CAP_REMOTE;
+    caps.protocol_revision = AGI_WIRE_VERSION;
+    caps.max_payload_bytes = AGI_WIRE_MAX_PAYLOAD;
+    status = interconnect_register_provider(name, INTERCONNECT_TRANSPORT_ETHERNET,
+                                             priority, caps,
+                                             agi_udp_transport_send, t);
+    return status;
+}
