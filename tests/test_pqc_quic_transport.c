@@ -126,11 +126,11 @@ static int run_classical_signature_client(const char *port,
     assert(SSL_CTX_load_verify_locations(ctx, trust, NULL) == 1);
     connection = agi_pqc_quic_client_connect(
         ctx, "127.0.0.1", port, "agi-server.test");
-    if (connection != NULL) {
+    /* A TLS 1.3 client can finish its side of the handshake before the
+     * server processes the client Certificate message/alert. The server
+     * process is the authority for this negative case; it must reject. */
+    if (connection != NULL)
         agi_pqc_quic_connection_close(connection);
-        SSL_CTX_free(ctx);
-        return 1;
-    }
     SSL_CTX_free(ctx);
     return 0;
 }
