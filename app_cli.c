@@ -257,7 +257,7 @@ void app_cli_print_help(FILE *stream, const char *executable,
     }
     fprintf(stream,
             "\n"
-            "  help [command]        Show command help.\n"
+            "  help [command [subcommand]]  Show command help.\n"
             "  --help, -h            Show this help.\n"
             "  --version, -V         Print the application version.\n\n"
             "Examples:\n"
