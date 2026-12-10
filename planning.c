@@ -24,6 +24,7 @@ int planning_create(const char* target_word) {
     safe_strcpy(state.plans[idx].target_word, target_word, sizeof(state.plans[idx].target_word));
     state.plans[idx].step_count = 0;
     state.plans[idx].current_step = 0;
+    state.plans[idx].step_offered = 0;
     state.plans[idx].active = 1;
     state.plans[idx].priority = 0.5f;
     state.plans[idx].status = PLAN_ACTIVE;
@@ -80,6 +81,7 @@ int planning_next_action(char* output, int output_size) {
         const char* step = plan->steps[plan->current_step];
         if (strlen(step) >= (size_t)output_size) return -1;
         safe_strcpy(output, step, (size_t)output_size);
+        plan->step_offered = 1;
         /* Merely presenting a proposal never advances execution state. */
         return p;
     }
@@ -99,9 +101,10 @@ void planning_mark_complete(int plan_idx) {
 int planning_mark_step_result(int plan_idx, bool succeeded) {
     if (plan_idx < 0 || plan_idx >= state.plan_count) return -1;
     learning_plan* plan = &state.plans[plan_idx];
-    if (!plan->active || plan->status != PLAN_ACTIVE ||
+    if (!plan->active || plan->status != PLAN_ACTIVE || !plan->step_offered ||
         plan->current_step < 0 || plan->current_step >= plan->step_count)
         return -1;
+    plan->step_offered = 0;
     if (!succeeded) {
         plan->active = 0;
         plan->status = PLAN_FAILED;
@@ -120,6 +123,7 @@ int planning_cancel(int plan_idx) {
     if (plan_idx < 0 || plan_idx >= state.plan_count) return -1;
     learning_plan* plan = &state.plans[plan_idx];
     if (!plan->active || plan->status != PLAN_ACTIVE) return -1;
+    plan->step_offered = 0;
     plan->active = 0;
     plan->status = PLAN_CANCELLED;
     return 0;
