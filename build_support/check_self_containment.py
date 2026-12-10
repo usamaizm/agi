@@ -62,7 +62,7 @@ FUNCTIONS = {
 
 
 def function_body(source, name):
-    match = re.search(r"\\b" + re.escape(name) + r"\\s*\\([^;{}]*\\)\\s*\\{", source)
+    match = re.search(r"\b" + re.escape(name) + r"\s*\([^;{}]*\)\s*\{", source)
     if not match:
         raise ValueError(f"function {name} not found")
     start = match.end()
@@ -89,7 +89,7 @@ def main():
                 continue
             if f"return {status};" not in body:
                 failures.append(f"{filename}:{name} must return {status}")
-            if re.search(r"\\breturn\\s+0\\s*;", body):
+            if re.search(r"\breturn\s+0\s*;", body):
                 failures.append(f"{filename}:{name} must not report success")
     # Logging and metadata callbacks are observational. Presence/counts of
     # stored diagnostics, metrics, snapshots, or inventory entries are not
@@ -109,7 +109,7 @@ def main():
         except ValueError as error:
             failures.append(f"{filename}: {error}")
             continue
-        if re.search(r"\\b(?:context_add_reward|emit_action|rand)\\s*\\(", body) or "ACTION_REWARD" in body:
+        if re.search(r"\b(?:context_add_reward|emit_action|rand)\s*\(", body) or "ACTION_REWARD" in body:
             failures.append(f"{filename}:{function} must not synthesize reward from observational state")
 
     registry = (ROOT / "module_registry.c").read_text(encoding="utf-8")
