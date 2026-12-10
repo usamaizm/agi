@@ -1,4 +1,5 @@
 #include "pqc_quic_transport.h"
+#include "pqc_quic_tls.h"
 
 #include <openssl/err.h>
 #include <openssl/quic.h>
@@ -129,7 +130,6 @@ SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
 
 void agi_pqc_quic_connection_close(SSL *connection) {
     if (!connection) return;
-    (void)SSL_shutdown(connection);
     SSL_free(connection);
 }
 
