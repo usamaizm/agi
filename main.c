@@ -17,6 +17,7 @@
 #include <ctype.h>
 #include "agi.h"
 #include "app_cli.h"
+#include "knowledge_graph.h"
 
 #define AGI_KERNEL_VERSION "0.3.0"
 #include "kernel.h"
@@ -146,9 +147,38 @@ static void run_interactive(void) {
                 *fact_end = '\0';
 
                 KnowledgeState* k = knowledge_module_state();
-                if (k && *fact && strchr(fact, '=')) {
-                    knowledge_add(k, fact, 99);
-                    printf("[AGI] I will remember the complete rule: %s\n", fact);
+                char *equals = strchr(fact, '=');
+                if (k && *fact && equals && !strchr(equals + 1, '=')) {
+                    char legacy_fact[128];
+                    safe_strcpy(legacy_fact, fact, sizeof(legacy_fact));
+
+                    char *condition_end = equals;
+                    while (condition_end > fact &&
+                           isspace((unsigned char)condition_end[-1])) {
+                        --condition_end;
+                    }
+                    *condition_end = '\0';
+
+                    char *result = equals + 1;
+                    while (*result && isspace((unsigned char)*result)) ++result;
+                    char *result_end = result + strlen(result);
+                    while (result_end > result &&
+                           isspace((unsigned char)result_end[-1])) {
+                        --result_end;
+                    }
+                    *result_end = '\0';
+
+                    int64_t assertion_id = kg_assert_add_taught_rule(fact, result);
+                    if (assertion_id > 0) {
+                        /* Keep the old flat store as a compatibility mirror;
+                         * the typed assertion graph is now the canonical record. */
+                        knowledge_add(k, legacy_fact, 99);
+                        printf("[AGI] Stored taught rule #%lld: %s implies %s\n",
+                               (long long)assertion_id, fact, result);
+                    } else {
+                        printf("[AGI] Could not store rule: condition/result must be "
+                               "1-63 characters and the knowledge store must have capacity.\n");
+                    }
                 } else {
                     printf("[AGI] Usage: teach: <condition> = <result>\n");
                 }
