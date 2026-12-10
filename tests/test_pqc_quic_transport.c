@@ -190,8 +190,25 @@ static int run_classical_client(const char *port, const char *chain,
     return 0;
 }
 
+static int run_no_crl_policy(const char *port, const char *chain,
+                                 const char *key, const char *trust) {
+    SSL_CTX *server = agi_pqc_quic_tls_context_new(1);
+    SSL_CTX *client = agi_pqc_quic_tls_context_new(0);
+    assert(server != NULL && client != NULL);
+    assert(agi_pqc_quic_tls_load_identity(server, chain, key, trust) == 1);
+    assert(agi_pqc_quic_tls_load_identity(client, chain, key, trust) == 1);
+    assert(agi_pqc_quic_listener_open(server, "127.0.0.1", port) == NULL);
+    assert(agi_pqc_quic_client_connect(
+        client, "127.0.0.1", port, "agi-server.test") == NULL);
+    SSL_CTX_free(server);
+    SSL_CTX_free(client);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     assert(agi_pqc_quic_tls_supported());
+    if (argc == 6 && strcmp(argv[1], "no-crl") == 0)
+        return run_no_crl_policy(argv[2], argv[3], argv[4], argv[5]);
     if (argc == 7 && strcmp(argv[1], "server") == 0)
         return run_server(argv[2], argv[3], argv[4], argv[5], argv[6]);
     if (argc == 7 && strcmp(argv[1], "client") == 0)
