@@ -3,6 +3,7 @@
 #include <openssl/crypto.h>
 #include <openssl/evp.h>
 #include <openssl/ssl.h>
+#include <openssl/quic.h>
 #include <openssl/x509.h>
 #include <string.h>
 
