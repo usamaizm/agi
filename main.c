@@ -540,7 +540,8 @@ static int execute_cli_command(const AppCliRequest* request,
 
 static void install_signal_handlers(void) {
 #ifdef _WIN32
-    install_signal_handlers();
+    signal(SIGINT, sigint_handler);
+    signal(SIGTERM, sigint_handler);
 #else
     struct sigaction action;
     memset(&action, 0, sizeof(action));
@@ -586,8 +587,7 @@ int main(int argc, char* argv[]) {
     printf("[Cognition] perceiving, learning, reasoning, planning\n");
 
     srand((unsigned)time(NULL));
-    signal(SIGINT, sigint_handler);
-    signal(SIGTERM, sigint_handler);
+    install_signal_handlers();
 
     int result = 0;
     if (mode == APP_RUNTIME_AUTONOMOUS) {
