@@ -6,7 +6,7 @@
 #ifdef _WIN32
 #include <winsock2.h>
 #include <ws2tcpip.h>
-typedef int socklen_t;
+typedef int agi_socklen_t;
 typedef SOCKET agi_socket_t;
 #define AGI_INVALID_SOCKET INVALID_SOCKET
 #define agi_close_socket closesocket
@@ -14,9 +14,11 @@ typedef SOCKET agi_socket_t;
 #include <sys/types.h>
 #include <sys/socket.h>
 #include <sys/select.h>
+#include <netinet/in.h>
 #include <netdb.h>
 #include <unistd.h>
 #include <errno.h>
+typedef socklen_t agi_socklen_t;
 typedef int agi_socket_t;
 #define AGI_INVALID_SOCKET (-1)
 #define agi_close_socket close
@@ -85,7 +87,7 @@ agi_status agi_udp_transport_start(AgiUdpTransport *t,
         }
         if (bind(s, it->ai_addr, (int)it->ai_addrlen) == 0) {
             struct sockaddr_storage local;
-            socklen_t local_len = (socklen_t)sizeof(local);
+            agi_socklen_t local_len = (agi_socklen_t)sizeof(local);
             if (getsockname(s, (struct sockaddr *)&local, &local_len) == 0) {
                 t->bound_port = local.ss_family == AF_INET
                     ? ntohs(((struct sockaddr_in *)&local)->sin_port)
