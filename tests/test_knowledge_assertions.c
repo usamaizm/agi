@@ -491,7 +491,8 @@ static void test_v1_migration(void) {
     assert(got.category == ASSERT_TESTIMONIAL);
     assert(got.confidence == 0.5f);
     /* Owner decision 2026-12-10: all legacy imports enter as PROPOSED,
-     * including v1-triple upgrades (was ACCEPTED before the decision). */
+     * including v1-triple upgrades — no legacy format or historical
+     * presence confers ACCEPTED. */
     assert(got.status == ASSERT_PROPOSED);
     assert(strcmp(got.source_id, "legacy") == 0);
     assert(kg_assert_query_all("fire", "causes", "smoke", -1, out, 4) == 1);
