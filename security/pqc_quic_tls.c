@@ -5,6 +5,7 @@
 #include <openssl/ssl.h>
 #include <openssl/quic.h>
 #include <openssl/x509.h>
+#include <openssl/objects.h>
 #include <string.h>
 
 static const unsigned char agi_alpn_wire[] = {
@@ -23,23 +24,27 @@ int agi_pqc_quic_tls_supported(void) {
 static int select_agi_alpn(SSL *ssl, const unsigned char **out,
                            unsigned char *outlen, const unsigned char *in,
                            unsigned int inlen, void *arg) {
-    unsigned char *selected = NULL;
-    unsigned char selected_len = 0;
-    int result;
+    unsigned int offset = 0;
     (void)ssl;
     (void)arg;
-    result = SSL_select_next_proto(&selected, &selected_len,
-                                  agi_alpn_wire, sizeof(agi_alpn_wire),
-                                  in, inlen);
-    if (result != OPENSSL_NPN_NEGOTIATED) return SSL_TLSEXT_ERR_ALERT_FATAL;
-    *out = selected;
-    *outlen = selected_len;
-    return SSL_TLSEXT_ERR_OK;
+    while (offset < inlen) {
+        unsigned int length = in[offset++];
+        if (length == 0 || length > inlen - offset)
+            return SSL_TLSEXT_ERR_ALERT_FATAL;
+        if (length == sizeof(AGI_PQC_QUIC_ALPN) - 1 &&
+            memcmp(in + offset, AGI_PQC_QUIC_ALPN, length) == 0) {
+            *out = agi_alpn_wire + 1;
+            *outlen = (unsigned char)length;
+            return SSL_TLSEXT_ERR_OK;
+        }
+        offset += length;
+    }
+    return SSL_TLSEXT_ERR_ALERT_FATAL;
 }
 
 int agi_pqc_quic_tls_context_configure(SSL_CTX *ctx, int server) {
     int verify_mode;
-    if (!ctx || !agi_pqc_quic_tls_supported()) return 0;
+    if (!ctx || (server != 0 && server != 1) || !agi_pqc_quic_tls_supported()) return 0;
 
     /* These singleton allow-lists intentionally make classical-only
      * negotiation impossible. Do not add compatibility fallbacks here. */
@@ -57,6 +62,7 @@ int agi_pqc_quic_tls_context_configure(SSL_CTX *ctx, int server) {
      * this additionally prevents PSK-only handshakes bypassing fresh KEX. */
     SSL_CTX_set_options(ctx, SSL_OP_NO_TICKET);
     SSL_CTX_set_session_cache_mode(ctx, SSL_SESS_CACHE_OFF);
+    if (SSL_CTX_set_num_tickets(ctx, 0) != 1) return 0;
 
     verify_mode = SSL_VERIFY_PEER;
     if (server) verify_mode |= SSL_VERIFY_FAIL_IF_NO_PEER_CERT;
@@ -83,15 +89,66 @@ SSL_CTX *agi_pqc_quic_tls_context_new(int server) {
     return ctx;
 }
 
+int agi_pqc_quic_tls_load_identity(SSL_CTX *ctx, const char *chain_file,
+                                   const char *private_key_file,
+                                   const char *trust_bundle_file) {
+    X509 *certificate;
+    const EVP_PKEY *public_key, *private_key;
+    if (!ctx || !chain_file || !chain_file[0] ||
+        !private_key_file || !private_key_file[0] ||
+        !trust_bundle_file || !trust_bundle_file[0] ||
+        !agi_pqc_quic_tls_supported())
+        return 0;
+    if (SSL_CTX_use_certificate_chain_file(ctx, chain_file) != 1 ||
+        SSL_CTX_use_PrivateKey_file(ctx, private_key_file, SSL_FILETYPE_PEM) != 1 ||
+        SSL_CTX_check_private_key(ctx) != 1 ||
+        SSL_CTX_load_verify_locations(ctx, trust_bundle_file, NULL) != 1)
+        return 0;
+    certificate = SSL_CTX_get0_certificate(ctx);
+    private_key = SSL_CTX_get0_privatekey(ctx);
+    if (!certificate || !private_key) return 0;
+    public_key = X509_get0_pubkey(certificate);
+    return public_key &&
+           EVP_PKEY_is_a(public_key, "ML-DSA-65") == 1 &&
+           EVP_PKEY_is_a(private_key, "ML-DSA-65") == 1;
+}
+
 int agi_pqc_quic_tls_set_client_alpn(SSL *ssl) {
     if (!ssl || !agi_pqc_quic_tls_supported()) return 0;
     return SSL_set_alpn_protos(ssl, agi_alpn_wire,
                                (unsigned int)sizeof(agi_alpn_wire)) == 0;
 }
 
+int agi_pqc_quic_tls_set_peer_name(SSL *ssl, const char *peer_name) {
+    if (!ssl || !peer_name || !peer_name[0] ||
+        !agi_pqc_quic_tls_supported())
+        return 0;
+    return SSL_set_tlsext_host_name(ssl, peer_name) == 1 &&
+           SSL_set1_host(ssl, peer_name) == 1;
+}
+
+static int is_mldsa65_certificate(const X509 *certificate) {
+    const EVP_PKEY *public_key;
+    const ASN1_BIT_STRING *signature = NULL;
+    const X509_ALGOR *algorithm = NULL;
+    const ASN1_OBJECT *algorithm_oid = NULL;
+    char oid[80];
+    if (!certificate) return 0;
+    public_key = X509_get0_pubkey(certificate);
+    X509_get0_signature(&signature, &algorithm, certificate);
+    if (!public_key || !algorithm ||
+        EVP_PKEY_is_a(public_key, "ML-DSA-65") != 1)
+        return 0;
+    X509_ALGOR_get0(&algorithm_oid, NULL, NULL, algorithm);
+    if (!algorithm_oid || OBJ_obj2txt(oid, sizeof(oid), algorithm_oid, 1) <= 0)
+        return 0;
+    return strcmp(oid, "2.16.840.1.101.3.4.3.18") == 0;
+}
+
 int agi_pqc_quic_tls_verify_peer(SSL *ssl) {
     X509 *peer = NULL;
-    EVP_PKEY *key = NULL;
+    STACK_OF(X509) *verified_chain = NULL;
+    int chain_index;
     const SSL_CIPHER *cipher;
     const char *group, *signature, *version;
     const unsigned char *alpn = NULL;
@@ -118,12 +175,16 @@ int agi_pqc_quic_tls_verify_peer(SSL *ssl) {
 
     peer = SSL_get1_peer_certificate(ssl);
     if (!peer) goto done;
-    key = X509_get_pubkey(peer);
-    if (!key || EVP_PKEY_is_a(key, "ML-DSA-65") != 1) goto done;
+    if (!is_mldsa65_certificate(peer)) goto done;
+    verified_chain = SSL_get0_verified_chain(ssl);
+    if (!verified_chain || sk_X509_num(verified_chain) < 1) goto done;
+    for (chain_index = 0; chain_index < sk_X509_num(verified_chain); ++chain_index) {
+        if (!is_mldsa65_certificate(sk_X509_value(verified_chain, chain_index)))
+            goto done;
+    }
     ok = 1;
 
 done:
-    EVP_PKEY_free(key);
     X509_free(peer);
     return ok;
 }
