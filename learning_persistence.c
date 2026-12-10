@@ -4,7 +4,11 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#ifdef _WIN32
+#include <io.h>
+#else
 #include <unistd.h>
+#endif
 
 #define LEARNING_TAG_STATE 1u
 #define LEARNING_TAG_CURIOSITY 2u
@@ -304,7 +308,13 @@ int learning_save(const LearningState* l, const curiosity_state* curiosity,
     int ok = 0;
     if (fwrite(header, 1, LEARNING_HEADER_LEN, f) == LEARNING_HEADER_LEN &&
         fwrite(payload, 1, payload_len, f) == payload_len) {
+        /* Windows has no fsync/fileno: _commit(_fileno()) is the
+         * repo's established equivalent (knowledge_graph.c kg_save). */
+#ifdef _WIN32
+        if (fflush(f) == 0 && _commit(_fileno(f)) == 0) ok = 1;
+#else
         if (fflush(f) == 0 && fsync(fileno(f)) == 0) ok = 1;
+#endif
     }
     if (fclose(f) != 0) ok = 0;
     free(payload);
