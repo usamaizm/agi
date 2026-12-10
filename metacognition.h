@@ -68,6 +68,12 @@ void metacognition_cleanup(void* state);
 
 void metacognition_observe_prediction(long prediction_id, float confidence, const char* source_module);
 void metacognition_observe_outcome(long prediction_id, int correct);
+/* Milestone D: true when the prediction id is currently open (not
+ * expired, scored, or never observed). The outcome router uses it
+ * to detect a prediction that expired from the open table: an
+ * expired pending prediction must never be scored, and its pending
+ * slot must be freed or prediction creation wedges. */
+bool metacognition_prediction_open(long prediction_id);
 bool metacognition_should_abstain(const char* query_kind, float confidence, char* reason_out, size_t reason_max);
 void metacognition_set_abstain_threshold(float threshold);
 void metacognition_record_impasse(const char* raw_input);

@@ -23,12 +23,12 @@ void episodic_memory_init(void* state_ptr) {
 
 void episodic_memory_run(void* state_ptr) {
     EpisodicMemoryState* em = (EpisodicMemoryState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!em || !ctx) return;
+    if (!em) return;
 
-    if (em->episode_count > 0 && rand() % 100 < 10) {
-        emit_action(ctx, ACTION_REWARD, 0.02f, 0);
-    }
+    /* Milestone D (DQ2): the 10% random +0.02 reward formerly
+     * emitted here is removed. A scalar reward that is not a scored
+     * outcome is theater; nothing in this module scores an outcome,
+     * so it emits no reward at all now. */
 
     if (em->episode_count > 0 && (time(NULL) - em->last_consolidation) > CONSOLIDATION_INTERVAL) {
         episodic_memory_consolidate(em);

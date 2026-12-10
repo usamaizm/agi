@@ -13,7 +13,15 @@
 #include <unistd.h>
 #endif
 
-#define COG_SNAPSHOT_VERSION 1u
+/* Milestone D: version 2 adds the prediction counters
+ * (predictions_scored, predictions_correct) right after
+ * prediction_accuracy. The v2 loader still accepts v1 files: a v1
+ * file has no counter bytes, so the counters load as 0 (the
+ * Milestone B gap this fixes — counters reset on load before D1).
+ * A v1 file is never rewritten as v2 on load; it becomes v2 only
+ * on the next save. */
+#define COG_SNAPSHOT_VERSION 2u
+#define COG_SNAPSHOT_VERSION_MIN 1u
 #define COG_SNAPSHOT_LIMIT 32768u
 
 typedef struct { unsigned char *p; size_t n; size_t at; int bad; } Writer;
@@ -75,6 +83,7 @@ static void encode(Writer *w,const Cognition *c) {
     for(int i=0;i<MAX_BEHAVIORS;i++){S(c->behaviors[i].action);F(c->behaviors[i].utility);I(c->behaviors[i].times_used);I(c->behaviors[i].times_succeeded);}
     F(c->curiosity_level);F(c->learning_rate);L(c->last_update);
     S(c->last_observation);S(c->last_prediction);F(c->prediction_accuracy);
+    I(c->predictions_scored);I(c->predictions_correct);
     I(c->cycles);F(c->appreciation);
     L(c->profile_perceive_us);L(c->profile_learn_us);L(c->profile_wm_us);
     L(c->profile_episodic_us);L(c->profile_curiosity_us);L(c->profile_reason_us);
@@ -85,7 +94,7 @@ static void encode(Writer *w,const Cognition *c) {
 #undef F
 #undef S
 }
-static void decode(Reader *r,Cognition *c) {
+static void decode(Reader *r,Cognition *c,uint32_t version) {
 #define I(x) (x)=(int32_t)get_u32(r)
 #define L(x) (x)=(long)get_i64(r)
 #define F(x) (x)=get_float(r)
@@ -104,6 +113,14 @@ static void decode(Reader *r,Cognition *c) {
     for(int i=0;i<MAX_BEHAVIORS;i++){S(c->behaviors[i].action);F(c->behaviors[i].utility);I(c->behaviors[i].times_used);I(c->behaviors[i].times_succeeded);}
     F(c->curiosity_level);F(c->learning_rate);L(c->last_update);
     S(c->last_observation);S(c->last_prediction);F(c->prediction_accuracy);
+    if (version >= 2) {
+        I(c->predictions_scored);I(c->predictions_correct);
+    } else {
+        /* v1 files carry no counters (Milestone B gap): they load
+         * as 0 rather than failing the load. */
+        c->predictions_scored = 0;
+        c->predictions_correct = 0;
+    }
     I(c->cycles);F(c->appreciation);
     L(c->profile_perceive_us);L(c->profile_learn_us);L(c->profile_wm_us);
     L(c->profile_episodic_us);L(c->profile_curiosity_us);L(c->profile_reason_us);
@@ -121,6 +138,8 @@ static int valid(Cognition *c) {
        c->goal_count<0||c->goal_count>MAX_PLANS||
        c->plan_count<0||c->plan_count>MAX_PLANS||
        c->behavior_count<0||c->behavior_count>MAX_BEHAVIORS) return 0;
+    if(c->predictions_scored<0||c->predictions_correct<0||
+       c->predictions_correct>c->predictions_scored) return 0;
     for(int i=0;i<MAX_CONCEPTS;i++) if(c->concepts[i].type<PERCEPT_OBJECT||c->concepts[i].type>PERCEPT_SELF||!isfinite(c->concepts[i].activation)) return 0;
     for(int i=0;i<MAX_RELATIONS;i++) if(!isfinite(c->relations[i].strength)) return 0;
     for(int i=0;i<MAX_HYPOS;i++) if(!isfinite(c->hypotheses[i].confidence)) return 0;
@@ -174,13 +193,13 @@ int cognition_load(Cognition *c,const char *path) {
     int ok=fread(header,1,sizeof header,f)==sizeof header;
     Reader h={header,sizeof header,0,0}; get_bytes(&h,magic,8);
     uint32_t version=get_u32(&h),length=get_u32(&h),sum=get_u32(&h);
-    if(!ok||memcmp(magic,"AGICOGN1",8)!=0||version!=COG_SNAPSHOT_VERSION||length>sizeof payload) ok=0;
+    if(!ok||memcmp(magic,"AGICOGN1",8)!=0||version<COG_SNAPSHOT_VERSION_MIN||version>COG_SNAPSHOT_VERSION||length>sizeof payload) ok=0;
     if(ok && fread(payload,1,length,f)!=length) ok=0;
     if(ok && fgetc(f)!=EOF) ok=0;
     if(fclose(f)!=0) ok=0;
     if(!ok||checksum(payload,length)!=sum) return -1;
     Cognition candidate; memset(&candidate,0,sizeof candidate);
-    Reader r={payload,length,0,0}; decode(&r,&candidate); force_terminators(&candidate);
+    Reader r={payload,length,0,0}; decode(&r,&candidate,version); force_terminators(&candidate);
     if(r.bad||r.at!=length||!valid(&candidate)) return -1;
     *c=candidate; return 0;
 }

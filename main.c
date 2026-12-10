@@ -38,6 +38,7 @@
 #include "episodic_memory.h"
 #include "counter_factual.h"
 #include "curiosity.h"
+#include "learning.h"
 #include "tests.h"
 #include "test.h"
 #include "state_manager.h"
@@ -121,6 +122,7 @@ static void run_interactive(void) {
                 printf("       tom            - Show theory of mind state\n");
                 printf("       profile        - Show cognition cycle profiling\n");
                 printf("       learn <file>   - Autonomous learning from file\n");
+                printf("       skill: <name>  - Acquire a skill (improves only via scored outcomes)\n");
                 printf("       feedback: good|bad - Record explicit feedback\n");
                 continue;
             }
@@ -440,6 +442,37 @@ static void run_interactive(void) {
                 continue;
             }
 
+            /* Milestone D (D2): acquire a named skill. A skill starts
+             * at proficiency 0.1 and improves only when a scored
+             * prediction outcome names it (the router practices the
+             * consequent's skill on a correct score); unscored cycles
+             * never move it. The name is truncated to the 23
+             * characters learning_acquire_skill stores, so the
+             * existence check and the acquire see the same name. */
+            if (strncmp(io->input, "skill: ", 7) == 0) {
+                const char* raw = io->input + 7;
+                while (*raw && isspace((unsigned char)*raw)) ++raw;
+                char name[24];
+                strncpy(name, raw, 23);
+                name[23] = '\0';
+                char* end = name + strlen(name);
+                while (end > name && isspace((unsigned char)end[-1])) --end;
+                *end = '\0';
+                LearningState* l = learning_module_state();
+                if (!l || !*name) {
+                    printf("[AGI] Usage: skill: <name> - Acquire a skill to practice\n");
+                } else if (learning_get_skill_proficiency(l, name) > 0.0f) {
+                    printf("[AGI] Skill '%s' already exists (proficiency %.0f%%).\n",
+                           name, learning_get_skill_proficiency(l, name) * 100);
+                } else if (learning_acquire_skill(l, name) == 0) {
+                    printf("[AGI] Acquired skill '%s' at proficiency 10%%. It improves only when scored outcomes name it.\n",
+                           name);
+                } else {
+                    printf("[AGI] Could not acquire skill '%s' (the skill table is full).\n", name);
+                }
+                continue;
+            }
+
             io->input_ready = 1;
             language_run(lang);
 
@@ -447,6 +480,11 @@ static void run_interactive(void) {
             meta_tick();
 
             cognition_perceive(cog, io->input);
+            /* Milestone D (D1): score any pending prediction against
+             * this input before the cycle runs. The router is
+             * deterministic and never fatal; a failure in a later
+             * step is counted, not raised. */
+            cognition_process_outcome(cog, io->input);
             cognition_cycle(cog);
 
             static char response[128];

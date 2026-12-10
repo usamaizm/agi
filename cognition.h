@@ -29,6 +29,12 @@
 #endif
 #define MAX_BEHAVIORS 32
 
+/* Milestone D (DQ3): a causal relation below this strength is not
+ * eligible to predict. A scored incorrect outcome can drive a
+ * relation to 0.0, at which point it stops predicting until a
+ * scored outcome lifts it back. */
+#define COGNITION_PREDICTION_FLOOR 0.1f
+
 typedef enum {
     PERCEPT_OBJECT,
     PERCEPT_EVENT,
@@ -166,6 +172,14 @@ const char* cognition_get_prediction(Cognition* c);
 float cognition_get_accuracy(Cognition* c);
 void cognition_record_prediction_outcome(Cognition* c, const char* prediction,
                                          bool occurred);
+/* Milestone D: the terminal outcome router (design §4.7). Scores a
+ * pending prediction from the user's input and applies the
+ * credit-assignment rules. Returns 1 when an outcome was scored, 0
+ * when no outcome was scored, -1 on invalid arguments. Deterministic.
+ * cognition_outcome_failures counts post-score steps that failed
+ * (counted, never fatal, never rolls back the score). */
+int cognition_process_outcome(Cognition* c, const char* input);
+long cognition_outcome_failures(void);
 
 void cognition_process_with_attention(Cognition* c, const char* input);
 void cognition_update_working_memory(Cognition* c);

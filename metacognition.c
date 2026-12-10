@@ -70,6 +70,14 @@ void metacognition_observe_outcome(long prediction_id, int correct) {
     state.orphan_outcomes++;   /* confidence unknown: counted, not recorded */
 }
 
+bool metacognition_prediction_open(long prediction_id) {
+    for (int i = 0; i < METACOGNITION_MAX_OPEN; i++) {
+        OpenPrediction* p = &state.open[i];
+        if (p->active && p->prediction_id == prediction_id) return true;
+    }
+    return false;
+}
+
 bool metacognition_should_abstain(const char* query_kind, float confidence, char* reason_out, size_t reason_max) {
     if (query_kind) {
         long samples = calibration_count_for(query_kind);
