@@ -90,7 +90,7 @@ jobs:
           for /f "tokens=*" %%I in ('"%VSWHERE%" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath') do set "VSROOT=%%I"
           call "%VSROOT%\VC\Auxiliary\Build\vcvars64.bat"
           if errorlevel 1 exit /b 1
-          cl /nologo /std:c11 /O2 /D_CRT_SECURE_NO_WARNINGS /W3 /I. tests\test_ethernet_udp.c ethernet_udp.c interconnect_wire.c interconnect.c /Fe:ethernet_udp_test.exe ws2_32.lib
+          cl /nologo /std:c11 /O2 /D_CRT_SECURE_NO_WARNINGS /W3 /I. tests\test_ethernet_udp.c ethernet_udp.c interconnect_wire.c interconnect.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c /Fe:ethernet_udp_test.exe ws2_32.lib
           if errorlevel 1 exit /b 1
           ethernet_udp_test.exe
       - name: Run OS-backed shared-memory contract test with MSVC
