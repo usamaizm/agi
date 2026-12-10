@@ -15,6 +15,12 @@ The long-lived connectivity backbone targets four complementary standards:
 
 These are not four serial layers. UCIe can carry supported PCIe or CXL protocols; PCIe provides conventional device connectivity; Ethernet is the scale-out network path. Runtime providers advertise what they actually implement.
 
+## Ethernet as the universal system-level network foundation
+
+AGI's chosen direction is Ethernet plus IP for system-level communication between processes, hosts, boards, and AGI systems. The detailed wire-format, endpoint-addressing, delivery-class, RDMA boundary, security, and implementation contract is maintained in [Ethernet transport contract](ETHERNET_TRANSPORT.md). This is an architecture decision; it does not imply that a production Ethernet socket or RDMA provider is already implemented.
+
+Ethernet is the network foundation, not a replacement for UCIe die-to-die links, PCIe device I/O, or CXL coherent-memory/device protocols. All providers must expose the same logical AGI endpoint contract. MAC addresses are link-local interface identifiers; AGI endpoint IDs are stable logical identities, while IP addresses and transport ports locate reachable services.
+
 ## Capability-driven provider model
 
 `interconnect.h/.c` retains the original path registry for source compatibility and adds a generic provider registry:
