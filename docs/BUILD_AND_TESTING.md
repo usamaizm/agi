@@ -79,7 +79,7 @@ The workflow in `.github/workflows/ci.yml` currently defines seven jobs. Its Ubu
 
 1. **build-and-test (Ubuntu):** validates JSON schemas and representative records, tests the MSVC incremental-build planner, builds the application, exercises interactive behavior and persistence, runs `make test`, and cleans generated files.
 2. **sanitizers (Ubuntu):** runs the component suite with AddressSanitizer and UndefinedBehaviorSanitizer.
-3. **windows-msvc (Windows):** runs `build.bat`, including source/generated-file validation and the actual incremental MSVC compile/link path.
+3. **windows-msvc (Windows):** runs `build.bat`, including source/generated-file validation and the actual incremental MSVC compile/link path, and compiles and runs the OS-backed shared-memory contract test (`tests/test_shared_memory_os.c`).
 4. **offline-core (Ubuntu):** performs a clean build and full default test suite inside a network-disabled Linux network namespace.
 5. **focused-message-path (Ubuntu):** builds, runs, and sanitizes the working-memory/episodic message-path integration test.
 6. **evaluation-runner (Ubuntu):** tests the deterministic evaluation runner and its schemas.
@@ -88,6 +88,12 @@ The workflow in `.github/workflows/ci.yml` currently defines seven jobs. Its Ubu
 These jobs establish only their listed checks; they do not prove that every experimental module is behaviorally complete.
 
 A green workflow means these jobs passed for that revision. It does not prove that all registered modules work, that optional model integrations are configured, or that research-level capabilities have been achieved.
+
+### Workflow maintenance notes
+
+- **2026-12-09 (PR #108):** `.github/dependabot.yml` added (weekly GitHub Actions updates, at most 5 open PRs); `actions/checkout` bumped v4→v7 and `actions/setup-python` v5→v7 with Python pinned to 3.12 in the build-and-test and evaluation-runner jobs; a top-level `permissions: contents: read` was added to the workflow.
+- **2026-12-09 (PR #110):** the build-and-test job's legacy `./agi -i` / `./agi -a` invocations were replaced with `./agi --mode terminal` / `./agi --mode autonomous` when those switches were retired.
+- These are factual records of changes that landed; separate maintainer ratification of workflow changes is pending.
 
 ## Source and generated-file maintenance
 

@@ -15,14 +15,31 @@ green at commit time).
 > implementation snapshot. The dated findings below are retained as historical
 > evidence and must not be repeated as current facts without re-verification.
 
+> **Current-state corrections (2026-12-09, main `67565f8`, verified against
+> source):** the headline numbers below are superseded — 269 of 273 modules
+> on `dummy_handler` (not 284 of 286); one unified `Cognition` singleton,
+> AGICore retired from runtime (not three diverging instances); 70 files emit
+> reward signal (not 81) and the three fabricated diagnostics are
+> neutralized; 44 test binaries + smoke (not 17); the `agi_status`
+> convention is in 27 files (not 16); cognition and the knowledge graph both
+> persist — PR #34 merged, `kg_save` runs on every shutdown save; the
+> sensors→working_memory path now runs in production in reactor mode — a
+> periodic timer (1000 ms default, `AGI_SENSOR_INTERVAL_MS` override)
+> delivers sensor samples to working memory (Milestone A, PR #113 merged as
+> `67565f8`); cognition is not driven by it; Windows CI now compiles and runs
+> `tests/test_shared_memory_os.c` with MSVC (not "builds but runs no tests");
+> the 162 dead-or-dummy figure is the Dec 5 module-review count, never
+> re-audited.
+
 
 **Relationship to [ASSESSMENT.md](../ASSESSMENT.md).** The root file is the
 historical static audit of `main` at `3eda5f3` (2026-12-06). This document
-records the post-run assessment and is the canonical location for subsequent
-project-wide status updates. Keep the root file as a frozen historical
-snapshot; do not maintain two live assessment documents. This assessment is
-also revision-scoped: its dated findings must be re-verified before being
-repeated as current facts.
+records the post-run assessment. It is retained as a frozen Dec 6 snapshot
+and is no longer updated in place; for current status see the
+[system map](../SYSTEM_MAP.md) and the open issues. Keep the root file as a
+frozen historical snapshot; do not maintain two live assessment documents.
+This assessment is also revision-scoped: its dated findings must be
+re-verified before being repeated as current facts.
 
 
 ## 1. Headline verdict

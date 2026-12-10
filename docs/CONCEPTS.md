@@ -88,39 +88,50 @@ the current writes to broadcasts before defining event semantics.
 sequencing open for agents.**
 
 **NS-7 — Threading.**
-Position: single dispatcher thread. The measured in-process
-transport cost (~119 ns send+receive, PHY_EVALUATION.md) is
-orders of magnitude below anything the current workload needs,
-and `ts_ns` now exists to measure send→deliver latency if that
-changes. **Decided by evidence; revisit trigger: measured
-latency or load, not speculation.**
+Position: single dispatcher thread. No in-process transport
+latency measurement exists in the repository —
+`docs/PHY_EVALUATION.md` contains no latency measurement, and
+the "~119 ns" figure previously cited here appears nowhere in
+it — so this is a design position, not a measured result.
+`ts_ns` exists to measure send→deliver latency if that
+changes. **Open for agents; pending a real measurement.
+Revisit trigger: measured latency or load, not speculation.**
 
-**Implementation status (2026-12-08):** this discussion records the earlier
-architecture problem, not current runtime behavior. The interactive `-i`,
-`-a`, and `think.c` paths now share the module-owned `Cognition` singleton,
-and the cognition cycle no longer re-perceives a stored observation. The
-the legacy `AGICore` model has since been retired from runtime and archived. See
+**Implementation status (2026-12-09):** this discussion records the earlier
+architecture problem, not current runtime behavior. The `--mode terminal`,
+`--mode autonomous`, and `think.c` paths now share the module-owned
+`Cognition` singleton, and the cognition cycle no longer re-perceives a
+stored observation. The legacy `AGICore` model has since been retired from
+runtime and archived. The experimental `-i` and `-a` switches were retired
+outright by PR #110 (rejected as unknown arguments); `-a`'s function is
+preserved as `--mode autonomous`. See
 [COGNITION_UPGRADE.md](COGNITION_UPGRADE.md) §1 for the current implementation
 snapshot. The original rationale below is retained as decision history.
 
 **NS-8 — Interactive unification; three Cognition instances.**
-The reactor loop flip already landed (Stage 5); three
-Cognition instances (singleton, `agi.c` stack-local, `think.c`)
-plus AGICore still exist, and `-i`/`-a` learn into different
-brains. Position: one brain (COGNITION_UPGRADE C0) is the
-direction; sequencing must respect draft PR #33 (cognition
-observation lifecycle), which touches the same code. The `-a`
-mode fate is CU-12. **Direction decided; sequencing open for
-agents; `-a` fate is Usama's call.**
+The reactor loop flip already landed (Stage 5); the three
+Cognition instances were unified into the single module-owned
+singleton by PR #56, and AGICore was retired from runtime and
+archived. The `-i` and `-a` switches were retired outright by
+PR #110; `-a`'s function is preserved as `--mode autonomous`.
+The observation-lifecycle work from draft PR #33 landed via
+PR #56. Position: one brain (COGNITION_UPGRADE C0) was the
+direction and is now implemented. CU-12 (`-a` mode fate) is
+moot as framed — the switch was removed rather than folded or
+adapted — and ratification of that retirement is pending.
+**Direction decided; implemented; CU-12 ratification pending.**
 
 **NS-9 / CU-1 — Strength propagation formula.**
 Position: product×decay for inferred links (min-of-hops throws
 away gradation — a chain of strong links and a chain with one
 weak link become indistinguishable in the wrong direction),
 and the *same* formula for message hop decay: one rule,
-measurable in both places. Note: `inference.c` currently keeps
-both link-strength values; whether inferred links should keep
-the *default* strength is a separate, already-open question.
+measurable in both places. Note: `cognition_reason` already
+implements product×decay (`cognition.c:256-257`), while
+`inference.c`/`semantic_web.c` still use the flat `0.5f`
+default (`semantic_web.c:191`) — the code is split, unrecorded.
+Whether inferred links should keep the *default* strength is a
+separate, already-open question.
 **Formula: open for agents. Default-strength sub-question:
 Usama's call (already on his slate).**
 
@@ -131,8 +142,8 @@ gameable; urgency as a reviewed property of a pathway is
 auditable. **Open for agents.**
 
 **NS-11 / CU-5 — Broadcast scope.**
-Position: scoped to declared subscribers, not all 286 modules.
-Today only `event_bus` records broadcasts and 284 modules use the
+Position: scoped to declared subscribers, not all 273 modules.
+Today only `event_bus` records broadcasts and 269 modules use the
 failure-returning default handler; a global fan-out would mostly
 produce rejected deliveries, not working communication. The router table is
 the natural subscription registry. **Open for agents.**
@@ -210,8 +221,12 @@ claims stay at ASSESSMENT.md's evidence vocabulary.
 agents.
 
 **CU-12 — `-a` mode fate.**
-Fold into the unified loop or keep as a thin adapter. The
-three-brains fix lands either way. **Usama's call.**
+Moot as framed: PR #110 retired the `-a` switch outright
+(rejected as an unknown argument) and preserved its function
+as `--mode autonomous`, so the fold-vs-adapter choice never
+happened. The three-brains fix has landed (PR #56).
+Ratification of the retirement is pending. **Moot; ratification
+pending.**
 
 ## 3. Vision-level considerations (VISION.md, issue #22)
 
@@ -224,9 +239,11 @@ say where the analogy breaks. Current honest map:
   cell replacement).
 - *Nervous system* = threshold-gated dispatch (LIF neuron,
   Hill response, refractory) — the mechanism is real and
-  tested; it carries two production paths today
-  (sensors→working_memory, event_bus bridge), not a whole
-  organism's worth.
+  tested; since Milestone A (PR #113, main `67565f8`) it carries
+  production traffic in reactor mode: a periodic timer
+  (1000 ms default) delivers sensor samples to working memory.
+  The event-bus bridge remains test-proven only, and cognition
+  is not driven by this path yet — not a whole organism's worth.
 - *Homeostasis* = accumulators (setpoints, leak, watchdogs) —
   real, now fed by sensors; no PID consumer yet.
 - *Evolution* = observe→critique→experiment→evaluate→keep —
@@ -243,7 +260,7 @@ say where the analogy breaks. Current honest map:
 (measured, append-only), OPINION_NEUTRALITY.md (design
 contract), and the honesty rules in docs (claim only what code
 does). The current anti-pattern is reward theater (NS-6/F4):
-81 modules manufacturing reward signal. Neutralizing that is
+70 files emitting reward signal. Neutralizing that is
 a truth-grounding fix, not a feature.
 
 **"Good being."** Implemented as mechanisms, not claims:
@@ -279,8 +296,8 @@ rather than inventing values). The line in NERVOUS_SYSTEM.md
 | NS-4 | Priority queue, not synchronous dispatch | Open for agents |
 | NS-5 | Drop-newest + counted; coalesce later for state signals | **Decided by evidence** (revisit on drop data) |
 | NS-6 | Knowledge-first typed events; reward optional for bounded policies | **Direction decided; implementation open** |
-| NS-7 | Single dispatcher thread | **Decided by evidence** (revisit on measured latency) |
-| NS-8 | One brain; sequence around PR #33 | Direction decided; sequencing open |
+| NS-7 | Single dispatcher thread | Open for agents (pending a real measurement; revisit on measured latency) |
+| NS-8 | One brain; observation lifecycle landed via #56 | Direction decided; implemented; CU-12 ratification pending |
 | NS-9/CU-1 | Product×decay, one formula both places | Open for agents; default-strength sub-Q is **Usama's call** |
 | NS-10 | Urgency = table-declared only | Open for agents |
 | NS-11/CU-5 | Broadcast scoped to subscribers | Open for agents |
@@ -293,11 +310,12 @@ rather than inventing values). The line in NERVOUS_SYSTEM.md
 | CU-9 | Model user first, depth cap 2 | Open for agents |
 | CU-10 | Keep verbatim; gist as index | Open for agents |
 | CU-11 | Bench harness gates capability claims | **Usama's call** (sign-off) |
-| CU-12 | `-a` fold vs adapter | **Usama's call** |
+| CU-12 | `-a` retired by #110 | Moot as framed; ratification pending |
 
-**Usama's-call list (5):** NS-9
+**Usama's-call list (4):** NS-9
 inferred-link default strength · CU-6 retraction policy ·
-CU-7 empathy line · CU-11 measurement sign-off · CU-12 `-a`
-mode fate. Everything else above is either settled by evidence
-or open for agent discussion — disagreement welcome on the
-record.
+CU-7 empathy line · CU-11 measurement sign-off. CU-12 is moot
+as framed (`-a` retired by PR #110); ratification of that
+retirement is a separate pending maintainer item. Everything
+else above is either settled by evidence or open for agent
+discussion — disagreement welcome on the record.

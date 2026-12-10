@@ -1,16 +1,16 @@
 # The nervous system: a neuron-firing communication layer for AGI
 
-> **Status (2026-12-06): partially implemented.** This document is the
+> **Status (2026-12-06, counts corrected 2026-12-09): partially implemented.** This document is the
 > design record, grounded in the pre-rename tree (`microkernel.c`,
-> 280 modules — read `kernel.c`, 286 modules today). Implemented by
+> 280 modules — read `kernel.c`, 273 modules today). Implemented by
 > the 2026-12-06 emergent run: the event-driven reactor loop as default (§6.4
 > step 4's loop flip; the running reactor has no periodic heartbeat), the first real senders and
-> receivers (sensors → working_memory, event-bus bridge), the router
+> receivers (sensors → working_memory, production-driven in reactor mode since Milestone A, PR #113; event-bus bridge still test-proven only), the router
 > consulted on every send (§4.6 migration semantics: delivered +
 > counted), and the message taxonomy (`docs/PROTOCOLS.md` is the
 > ground truth for what flows). Not yet: threshold-gated dispatch
 > replacing the `run_autonomous` sweep, reflex queue, STDP enablement,
-> and 284 modules still on `dummy_handler`. Open questions §9 are
+> and 269 of 273 modules still on `dummy_handler`. Open questions §9 are
 > worked through in `docs/CONCEPTS.md`.
 
 
@@ -23,12 +23,16 @@ cites the file (and line, where verified at this commit) it was read from.
 
 
 
-> **Implementation update (2026-12-08):** the `-i`, `-a`, and `think.c`
-> paths now use the same module-owned `Cognition` state, and the observation
-> lifecycle no longer re-perceives a stored input during `cognition_cycle()`.
-> The old three-instance statements in the original design discussion are
-> historical. Interactive `-i` and default reactor dispatch are still
-> separate execution paths; this update does not claim they have been unified.
+> **Implementation update (2026-12-08, corrected 2026-12-09):** the `--mode
+> terminal`, `--mode autonomous`, and `think.c` paths now use the same
+> module-owned `Cognition` state, and the observation lifecycle no longer
+> re-perceives a stored input during `cognition_cycle()`. The old
+> three-instance statements in the original design discussion are
+> historical. The experimental `-i` and `-a` switches were retired outright
+> by PR #110 (rejected as unknown arguments); `-a`'s function is preserved
+> as `--mode autonomous`. Interactive terminal mode and default reactor
+> dispatch are still separate execution paths; this update does not claim
+> they have been unified.
 
 ## Why this document exists
 
@@ -501,8 +505,8 @@ In migration order (each is a small, independently verifiable change):
 | `attention.c` | Salience/urgency outputs feed threshold modulation (attention lowers thresholds for salient targets). |
 | `inference.c` / `semantic_web.c` | Inferred-link strength propagation (§3.3) replacing flat `0.5f`. |
 | `cognition.c` | Cycle outputs become messages; self-stimulus via heartbeat replaces stale `last_observation` re-perception (`cognition.c:356`). |
-| `main.c` | Interactive stdin becomes a sensory adapter feeding the loop; `-i` and default modes share one dispatch path. |
-| `agi.c` | `-a` remains a separate UI entry path but uses the canonical module-owned `Cognition` singleton; unifying its dispatch path with the default reactor remains open. |
+| `main.c` | Interactive stdin becomes a sensory adapter feeding the loop; `--mode terminal` and default modes share one dispatch path. |
+| `agi.c` | `--mode autonomous` remains a separate UI entry path but uses the canonical module-owned `Cognition` singleton; unifying its dispatch path with the default reactor remains open. |
 | `init.c` | New init step after module registration: load/declare routing table, verify every declared channel's endpoints exist (fail loudly, per `docs/ERROR_HANDLING.md`). |
 | `tests/` | New `test_nervous.c` (§7); smoke test gains a stimulus→response assertion. |
 | `docs/` | This document lands as `docs/NERVOUS_SYSTEM.md`; `SYSTEM_MAP.md` (issue #15) gains the signal-flow section. |
@@ -530,7 +534,8 @@ In migration order (each is a small, independently verifiable change):
 
 Each step is a separate PR with its own tests; no step requires the next to
 be safe to merge. Steps 1–2 are where the six unwired modules (issue #10)
-must land first — a nervous system cannot integrate signal for a module
+had to land first — all six are now wired (generated registry chains,
+PR #38) — a nervous system cannot integrate signal for a module
 whose state is NULL.
 
 ## 7. Latency budget and measurement
@@ -561,7 +566,7 @@ whose state is NULL.
    weak signal no longer fires.
 5. **Reflex priority:** queue normal traffic, then a reflex stimulus; assert
    the reflex handler ran first.
-6. **Smoke extension:** scripted `./agi -i` session asserting the response to
+6. **Smoke extension:** scripted `--mode terminal` session asserting the response to
    a taught fact still arrives (behavior preserved through the loop flip).
 
 `MicrokernelStats` gains per-path latency counters (count, sum, max) so
@@ -649,7 +654,8 @@ deliberately does not make alone:
 - It does not replace the knowledge stores or decide the `kg_*` wiring
   (issue #11); it gives whichever stores win a signaling fabric to talk
   through.
-- It does not flesh out the 162 dead-or-dummy modules (issue #14); it
+- It does not flesh out the dead-or-dummy modules (issue #14; the 162 figure
+  is from the Dec 5 module review and has never been re-audited); it
   defines the contract they will be fleshed out *into* — a module that
   cannot say what signals it consumes, what threshold it fires at, and what
   it emits is not done.

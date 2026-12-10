@@ -1,13 +1,13 @@
 # Cognition upgrade design — a thinking system for agi
 
-> **Implementation snapshot (2026-12-08):** the observation lifecycle and shared
+> **Implementation snapshot (2026-12-09, main `15a8ee3`):** the observation lifecycle and shared
 > `Cognition` singleton described below are implemented in the current source.
 > The broader architecture remains a research design, not an implemented
 > system. This document separates current behavior (§1) from target design and
 > remaining work (§§2–4). Check the source and focused tests when updating it.
 
 
-**Status:** architectural blueprint, drafted 2026-12-05 and updated with implementation evidence through 2026-12-08. The current-code section is a snapshot, not a guarantee that every described mechanism is supported. A first implementation slice makes attention selection deterministic, ranks memory retrieval, and requires explicit recorded inferences before reasoning promotes conclusions. The broader architecture remains a target design. Every current-code claim should be checked against source and tests; every research claim should cite a source.
+**Status:** architectural blueprint, drafted 2026-12-05 and updated with implementation evidence through 2026-12-09. The current-code section is a snapshot, not a guarantee that every described mechanism is supported. A first implementation slice makes attention selection deterministic, ranks memory retrieval, and requires explicit recorded inferences before reasoning promotes conclusions. The broader architecture remains a target design. Every current-code claim should be checked against source and tests; every research claim should cite a source.
 
 **Vision constraints (maintainer, 2026-12-05):** a cellular, evolving, self-improving system; values: based on truth, neutral, empathetic, sympathetic, responsive, active — "a good being." The repo's own boundary rule applies throughout (`AGENTS.md`): do not call behavior learning, autonomy, or self-improvement without measurable evidence. This design therefore ships its measurement harness *with* the mechanisms, not after them.
 
@@ -22,9 +22,11 @@
 There is **one `Cognition` allocation**: `static Cognition cognition_state` in
 `cognition.c`, exposed through `cognition_module_state()`.
 
-- Interactive `-i` mode (`main.c`) obtains this singleton.
-- The separate `-a` entry path (`agi.c`) obtains the same singleton; it is a
-  distinct user-interface path, not a second cognition state.
+- Terminal mode (`--mode terminal`, `main.c`) obtains this singleton.
+- The autonomous entry path (`--mode autonomous`, `agi.c`) obtains the same
+  singleton; it is a distinct user-interface path, not a second cognition
+  state. (The experimental `-i` and `-a` switches were retired by PR #110;
+  they are rejected as unknown arguments.)
 - `think.c` stores a pointer returned by `cognition_module_state()` during
   `think_init`; it does not allocate another `Cognition` object.
 - `cognition_run` also receives the module-owned state through the registry.
@@ -36,9 +38,14 @@ application caller; the other model APIs were unused. The old `beliefs` and
 observed relations, curiosity, and feedback response from the canonical
 `Cognition` singleton. No parallel core state is initialized.
 
-**Cognition persistence remains incomplete:** the application save path does
-not yet persist the full `Cognition` state. Consult `docs/PERSISTENCE.md` for
-the current store-by-store behavior.
+**Cognition is persisted:** `cognition_save`/`cognition_load` run on every
+shutdown save and startup load through the state-manager coordinator
+(`state_manager.c:216,136`). The snapshot is versioned and checksummed and
+covers plans, behaviors, curiosity/learning-rate, and profile timings; only
+five bookkeeping fields are omitted (`perceptions`, `observation_pending`,
+`predictions_scored`, `predictions_correct`, `prediction_pending`,
+`cognition.h:113-119`). Consult `docs/PERSISTENCE.md` for the current
+store-by-store behavior.
 
 ### 1.2 Observation lifecycle and cognition cycle
 
@@ -49,44 +56,58 @@ learning, working-memory, episodic, curiosity, reasoning, goal, planning, and
 action stages. It does **not** call `cognition_perceive()` again. The module
 run callback starts a cycle only when an observation is pending.
 
-The `-i`, `-a`, and `think.c` entry paths each explicitly perceive an input and
-then run a cycle against the shared singleton. This removes the old
-same-observation double-perception defect; it does not mean that the broader
-cognitive pipeline is complete. Remaining gaps include:
+The `--mode terminal`, `--mode autonomous`, and `think.c` entry paths each
+explicitly perceive an input and then run a cycle against the shared
+singleton. (The `-i`/`-a` switches were retired by PR #110.) This removes
+the old same-observation double-perception defect; it does not mean that the
+broader cognitive pipeline is complete. Remaining gaps include:
 - **Perception is two sscanf patterns.** `cognition_perceive` (`cognition.c:187ff`) recognizes exactly "X causes Y" and "X is Y" (single tokens each). Everything else is tokenized for attention novelty and otherwise ignored. Concepts cap at 128, relations at 96 (`cognition.h:13-14`), with silent drops when full.
-- **Learning is unconditional +0.05.** `cognition_learn` strengthens any relation observed >2 times and any hypothesis with more support than contradiction — but nothing ever increments `contradicting`, and hypotheses are never tested (the `tested` field is set 0 and never read). Confidence only ever rises. **There is no mechanism by which the system can be wrong.**
-- **Reasoning is transitive closure over "causal" strings** (`cognition_reason`), capped at 3 inferences, plus a random "If H then \<last observation\>" hypothesis generator and a 15%-chance episodic replay that adds recalled text as a concept. `prediction_accuracy` (`cognition_act`) is scored by checking whether the *current* observation string contains the predicted effect word — a self-referential score, not a prediction test.
+- **Learning no longer strengthens without evidence.** `cognition_learn`
+  registers a deterministic exploration candidate for the most-activated
+  concept and explicitly does not treat repeated cycles as independent
+  evidence — relation strength and hypothesis confidence do not rise merely
+  because time passed. Hypotheses start with a neutral 0.5 prior
+  (`untested`, `contradicting` 0). What is still missing is a prediction
+  registry that tests hypotheses against recorded outcomes (see §4 C4.3).
+- **Reasoning is transitive closure over "causal" strings** (`cognition_reason`), capped at 3 inferences, with inferred strength = product of hop strengths × 0.9 decay. The random hypothesis generator and episodic replay are gone. `prediction_accuracy` starts at −1 (uncalibrated) and is scored only when `cognition_record_prediction_outcome()` receives an explicit outcome — user sentiment words and the current observation are not treated as prediction evaluation. That scoring has no production callers yet, so production accuracy stays −1.
 - **Goals and plans are three hardcoded strings.** `cognition_goal` inserts "Understand cause-effect patterns", then "Predict outcomes accurately", then "Explore and discover new patterns" by count thresholds — never completed, never replaced. `cognition_plan` creates exactly one 2-step plan and never advances it. The `Behavior` table (utility, times_used, times_succeeded) is defined and never used.
-- **Randomness stands in for selection.** Curiosity explores a `rand()` concept; `cognition_act` predicts from a `rand()` relation; theory-of-mind beliefs are assigned to random agents about random concepts. `appreciation` — the closest thing to affect — is a scalar nudged by the words "good"/"bad" in user input (`cognition_handle_user_feedback`) and by its own accuracy score.
+- **Randomness no longer stands in for selection in cognition.** `cognition.c`
+  contains no `rand()` calls (verified 2026-12-09). Curiosity registers a
+  deterministic candidate; `cognition_act` predicts from the strongest causal
+  relation whose antecedent is present in the last observation; theory-of-mind
+  beliefs are no longer fabricated by assigning random beliefs to random
+  agents. `appreciation` — the closest thing to affect — is a scalar nudged
+  only by explicit `feedback: good` / `feedback: bad` input
+  (`cognition_handle_user_feedback`).
 
 ### 1.3 The satellites: real mechanisms, disconnected stores
 
 - **`working_memory.c`** — a genuine Baddeley-shaped store: chunks with activation/decay/rehearsal, phonological loop, visuospatial sketchpad, episodic buffer, central-executive load estimate. But rehearsal boosts *every* chunk equally (no selection), and cognition dumps every concept with activation >0.4 into it every cycle. It is a buffer, not a workspace: nothing reads chunks back to decide anything except one `wm_get_most_active` call.
-- **`attention.c`** — salience = 0.3·novelty + 0.4·relevance + 0.3·urgency, spotlight threshold 0.5, top-down/bottom-up modes, inhibition of non-focused items. The most honest module in the set. But its output only bumps concept activation by +0.15; the spotlight does not gate perception, memory writes, or reasoning. Focus shifts are 10% random.
+- **`attention.c`** — salience = 0.3·novelty + 0.4·relevance + 0.3·urgency, spotlight threshold 0.5, top-down/bottom-up modes, inhibition of non-focused items. The most honest module in the set. But its output only bumps concept activation by +0.15; the spotlight does not gate perception, memory writes, or reasoning. Focus shifts are evidence-driven and deterministic, never random (`attention.c:56`).
 - **`episodic_memory.c`** — timestamped episodes with significance decay (×0.98/run), recall boost, substring-similarity recall, temporal clustering, and consolidation/forget passes. Similarity and temporal-cluster recall now return stable public episode IDs, not mutable array positions; compaction regression coverage verifies IDs still resolve to the intended episode.
-- **`reasoning.c`** — a second, separate reasoning system (thoughts/inferences/conclusions/chains + "advanced" deduct/induce/abduce/analogize/causal). Its conclusions are hardcoded ("knowledge_exists → learning_is_working") and its "verification" sums evidence weights without linking evidence to claims. It shares no state with `cognition_reason`. Two reasoning systems, neither aware of the other.
+- **`reasoning.c`** — a second, separate reasoning system (thoughts/inferences/conclusions/chains + "advanced" deduct/induce/abduce/analogize/causal). Its conclusions are now created only from a recorded inference above the configured threshold; evidence is explicitly linked to one hypothesis as supporting or contradicting, and verification recomputes support and contradiction counts, so new counter-evidence can revoke a previously verified hypothesis. It shares no state with `cognition_reason`. Two reasoning systems, neither aware of the other.
 - **`inference.c`** — real graph inference (transitive closure, symmetry, categorization) over `semantic_web` typed links — but inferred links always get `semantic_web_link`'s default strength 0.5; the two hop strengths are never read (open design question, 2026-12-05). Runs on its own tick, unconnected to the cognition cycle.
 - **`knowledge.c`** — the taught-fact store (`knowledge.dat`, line-per-fact, no provenance, no confidence). What `teach:` writes and `know` reads — and **invisible to cognition**: a taught fact never becomes a concept or relation; a cognition relation is invisible to chat generation (system analysis §1.2: one utterance fans out to four unconnected stores).
 - **`semantic_web.c`** — 2048-node word graph with typed edges, definitions, familiarity; the actual substrate of chat generation (`language.c` cascade). The de facto long-term semantic memory — while cognition's concept/relation store duplicates a poorer version of it in parallel.
-- **`counterfactual.c`** — template "What if X was different?" scenarios with random confidence (0.3 + rand·0.4); "useful" is asserted whenever prediction_accuracy > 0.6, not measured.
-- **`theory_of_mind.c`** — per-agent belief/goal lists with confidence decay and second-order belief construction as string concatenation. Structurally real; fed exclusively by cognition's random belief assignment. No agent ever interacts, so the beliefs are about nobody.
+- **`counter_factual.c`** — template "What if X was different?" scenarios with random confidence (0.3 + rand·0.4). Usefulness is tracked as a utility ratio of explicitly marked scenarios (`counter_factual_mark_useful`), not asserted from prediction accuracy.
+- **`theory_of_mind.c`** — per-agent belief/goal lists with confidence decay and second-order belief construction as string concatenation. Structurally real; no longer fed by fabricated random beliefs. No agent ever interacts, so the beliefs are about nobody.
 - **`world_model.c`** — entity/relation store whose run function randomly decays a random entity's confidence 15% of the time. Nobody writes entities from perception; nobody reads them for decisions.
 - **`planning.c`** — generates "Ask what X means / Ask for definition of X" step lists from semantic_web gaps. A question generator, not a planner: no goal decomposition, no execution, no outcome tracking. Unconnected to `cognition_plan`'s separate hardcoded plan.
-- **`language.c`** — the response cascade (taught rule → model provider → semantic web → semantics → fallback). The only place "thinking" visibly reaches the user; cognition's contribution is a fallback random prediction/goal/relation string in `main.c`.
+- **`language.c`** — the response cascade (taught rule → model provider → semantic web → semantics → fallback). The only place "thinking" visibly reaches the user; cognition's contribution is a fallback prediction/goal string in `main.c` (`cognition_get_prediction`, `cognition_get_goal`).
 
-### 1.4 The tested core nobody calls
+### 1.4 The tested core, now in the application path
 
-`knowledge_graph.c` (`kg_*`) is a clean triple store: dynamic array, escaped TSV persistence with format header (`# AGI-KG 1`), transactional load (rolls back on malformed input), caller-owns-result query. It is the best-tested code in the repo (`tests/test_knowledge_graph.c`) and has **zero production callers**. It has no provenance, confidence, or timestamp on triples yet — but its persistence discipline (escape, validate, roll back) is exactly what the other 11 stores lack.
+`knowledge_graph.c` (`kg_*`) is a clean triple store: dynamic array, escaped TSV persistence with format header (`# AGI-KG 1`), transactional load (rolls back on malformed input), caller-owns-result query. It is the best-tested code in the repo (`tests/test_knowledge_graph.c`) and is now in the application path: `kg_load` runs at startup (`knowledge_graph.c:386`) and `kg_save` on every shutdown save (`state_manager.c:224`). Its `kg_add`/`kg_query` functions are still dead in production in the strong sense — the only non-test callers are `code_generation.c:228,243`, and `code_generation` has no production callers. It has no provenance, confidence, or timestamp on triples yet — but its persistence discipline (escape, validate, roll back) is exactly what the other 8 stores lack.
 
 ### 1.5 The honest gaps, summarized
 
-1. Three (four) brains, one satellite set; cognition state never persisted.
-2. Perception = two pattern matches over a stale string, perceived twice per line in `-i`.
-3. No way to be wrong: confidence only rises; hypotheses never tested; prediction scored against the present, not the future.
+1. One unified Cognition singleton; cognition state persisted on every shutdown save (only five bookkeeping fields omitted).
+2. Perception = two pattern matches over the current observation, perceived once per line (double-perception fixed by PR #56; `-i` retired by PR #110).
+3. Confidence no longer rises without evidence: hypotheses start with neutral priors and are not strengthened by repetition; predictions are scored only on an explicit recorded outcome — though that scoring has no production callers yet, so production accuracy stays uncalibrated.
 4. Four unconnected knowledge stores (cognition relations, knowledge facts, semantic_web, kg triples) + world_model as a fifth; nothing crosses between them.
 5. Attention computes salience that gates nothing; working memory buffers what nothing reads.
 6. Goals/plans/behaviors are decorative strings; the Behavior utility table is dead.
-7. `rand()` substitutes for policy in curiosity, prediction, ToM, focus shifts.
+7. `rand()` no longer substitutes for policy in cognition (zero `rand()` calls in `cognition.c`); curiosity, prediction, and ToM are deterministic. Random confidence remains in `counter_factual.c` (see §1.3).
 8. Names overclaim (AGENTS.md's own rule): "reasoning", "planning", "theory of mind", "world model" describe intentions, not mechanisms — and there is no measurement harness for cognition quality at all.
 
 ---
@@ -135,7 +156,8 @@ Full notes with sources: `research-cog-architectures.md` and `research-memory-af
 ### 3.1 Principles
 
 1. **One brain.** A single `Cognition` instance is owned by the cognition module. The
-`-a` REPL and `think.c` are adapters over that singleton. The legacy
+`--mode autonomous` REPL and `think.c` are adapters over that singleton. (The
+`-a` switch was retired by PR #110; its function is `--mode autonomous`.) The legacy
 `AGICore` model is archived; future belief and drive work must use typed,
 evidence-backed knowledge and measured affect. No module reaches into another's
 state via `*_module_state()` — signals only (per the nervous-system design).
@@ -300,6 +322,7 @@ Sequencing constraints: the nervous-system migration runs **handlers/senders →
 ### Phase 4 — Reasoning that can be wrong (with threshold gating → event loop)
 
 **PR C4.1 — Strength propagation in inference.** `inference.c` transitive closure computes inferred strength = product of hop strengths × decay; symmetry/categorization likewise record provenance `inferred:<rule>`.
+Status (2026-12-09): partially implemented — `cognition_reason` already computes inferred strength as product of hop strengths × 0.9 decay (`cognition.c:256-257`); `inference.c`/`semantic_web.c` still assign the flat `0.5f` default (`semantic_web.c:191`). The inference-side change remains open.
 - Exit: a 2-hop inference's strength equals the formula (asserted numerically); no inferred triple has default 0.5 unless the formula yields it.
 - Tests: `tests/test_inference_strength.c`.
 
@@ -349,14 +372,14 @@ Sequencing constraints: the nervous-system migration runs **handlers/senders →
 2. **Confidence semantics:** is `confidence` a probability (calibration-scored, Brier) or a strength (activation-like)? This design assumes probability for beliefs/predictions and strength for associative links — two different numbers on the same triple. Acceptable, or unify?
 3. **Focus capacity:** hard 4 (Cowan) or tunable to 7 with rehearsal (Miller)? Who may tune it — config only, or runtime-adaptable by load?
 4. **Deliberation budget:** fixed step budget for the slow path, or scaled by affect/arousal and conflict level? What happens on budget exhaustion mid-substate — best-so-far answer, abstain, or ask?
-5. **Broadcast scope:** does the global-workspace broadcast go to all 280 modules or only cognitive subscribers? (Nervous-system open question 11.)
+5. **Broadcast scope:** does the global-workspace broadcast go to all 273 modules or only cognitive subscribers? (Nervous-system open question 11.)
 6. **Retraction policy:** when a taught fact is contradicted by perception, which wins by default — and may the system ever retract a *taught* triple without asking the user? (Truth-grounding vs the user's authority over their own teaching.)
 7. **Empathy boundaries:** the maintainer wants empathy/sympathy as values. Where is the line between perspective-taking (reporting a simulated appraisal with uncertainty) and the system claiming feelings of its own? This design never lets simulated affect merge into own affect state — is that the right line?
 8. **Affect in decisions:** may `affect_value` ever override `expected_value` in operator selection (somatic-marker style), or only break ties? Logged either way — but which?
 9. **ToM scope:** model only the user, or any agent the system interacts with (other agents on the repo, future network peers)? Recursion depth cap 2 (proposed) acceptable?
 10. **Consolidation aggressiveness:** gist extraction decays verbatim episodes. How much verbatim retention is required for truth-grounding audits — keep all episodes forever (disk-cheap) with gist as an index, or genuinely forget?
 11. **Measurement bar:** which task families go in the bench harness first, and what trials-to-criterion counts as "learning" for the capability ledger's first rows? Who signs off that a capability claim may be made — maintainer only, or any agent with a green bench run?
-12. **`-a` mode fate:** fold into the unified loop (proposed in C0.3) or keep as a thin adapter? (Nervous-system open question 8.) The three-brains fix lands either way; the REPL's separate command set is the question.
+12. **`-a` mode fate:** moot as framed — PR #110 retired the `-a` switch outright (rejected as an unknown argument) and preserved its function as `--mode autonomous`, so the fold-vs-adapter choice never happened. The three-brains fix has landed (PR #56). Ratification of the retirement is pending.
 
 ---
 
@@ -399,6 +422,6 @@ The following corrections are implemented in `upgrade/cognitive-core-foundations
 
 - The goal and plan tables still contain a small hardcoded starter objective and a static two-step plan. They need goal lifecycle, success criteria, dependency tracking, plan execution, and explicit completion/failure feedback.
 - Prediction scoring currently supports one pending prediction at a time and has no persistent provenance or evaluation horizon. A multi-prediction registry with source independence and calibrated scoring is still required.
-- The interactive, `-a`, and `think.c` paths share the canonical cognition singleton. The duplicate `AGICore` state is retired from runtime and preserved only as research history.
+- The `--mode terminal`, `--mode autonomous`, and `think.c` paths share the canonical cognition singleton. (The `-i`/`-a` switches were retired by PR #110.) The duplicate `AGICore` state is retired from runtime and preserved only as research history.
 - The theory-of-mind module needs evidence-backed belief updates before it is reconnected to cognition.
 - Self-improvement remains a design goal, not an enabled runtime capability. It must operate on isolated candidate versions, run reproducible benchmarks and safety tests, and support rollback before any candidate can replace live code.
