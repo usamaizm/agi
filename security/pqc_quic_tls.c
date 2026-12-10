@@ -48,9 +48,9 @@ int agi_pqc_quic_tls_context_configure(SSL_CTX *ctx, int server) {
 
     /* These singleton allow-lists intentionally make classical-only
      * negotiation impossible. Do not add compatibility fallbacks here. */
-    if (SSL_CTX_set_min_proto_version(ctx, TLS1_3_VERSION) != 1 ||
-        SSL_CTX_set_max_proto_version(ctx, TLS1_3_VERSION) != 1 ||
-        SSL_CTX_set1_groups_list(ctx, AGI_PQC_QUIC_GROUP) != 1 ||
+    /* QUIC's TLS integration is TLS 1.3-only by protocol; OpenSSL documents
+     * min/max version controls as ignored for QUIC contexts. */
+    if (SSL_CTX_set1_groups_list(ctx, AGI_PQC_QUIC_GROUP) != 1 ||
         SSL_CTX_set1_sigalgs_list(ctx, AGI_PQC_QUIC_SIGNATURE) != 1 ||
         SSL_CTX_set1_client_sigalgs_list(ctx, AGI_PQC_QUIC_SIGNATURE) != 1 ||
         SSL_CTX_set_ciphersuites(ctx, AGI_PQC_QUIC_CIPHER) != 1 ||
