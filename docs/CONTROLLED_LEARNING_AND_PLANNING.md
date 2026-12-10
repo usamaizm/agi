@@ -16,7 +16,7 @@ A learning update requires an explicit supervised target supplied by a caller. A
 
 ### Update boundary
 
-- Training is explicit; module ticks never train, decay, or emit control actions.
+- Training is explicit; module ticks never train, decay, or emit control actions. Skill practice increments an audit counter only and does not infer proficiency or mastery.
 - The learning rate is finite and bounded; weights and bias are clamped to [-1,1].
 - Invalid/non-finite input, target, or rate is rejected without changing model state.
 - A checkpoint captures the exact pattern parameters and can restore them; checkpoint restore is explicit.
