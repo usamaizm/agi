@@ -70,11 +70,21 @@ int main(void) {
     assert(planning_get()->plans[cancelled].status == PLAN_CANCELLED);
     assert(planning_cancel(cancelled) == -1);
 
-    int completed = planning_create("another");
-    assert(completed == 3);
-    planning_mark_complete(completed);
-    planning_mark_complete(completed);
-    assert(planning_get()->plans[completed].status == PLAN_COMPLETED);
+    int incomplete = planning_create("another");
+    assert(incomplete == 3);
+    /* Legacy completion API cannot bypass the explicit step-result gate. */
+    planning_mark_complete(incomplete);
+    planning_mark_complete(incomplete);
+    assert(planning_get()->plans[incomplete].status == PLAN_ACTIVE);
+    assert(planning_get()->plans[incomplete].active);
+    assert(planning_get()->plans[incomplete].current_step == 0);
+    assert(planning_get()->plans_completed == 1);
+
+    /* Only the successful report for the offered final step completes it. */
+    assert(planning_next_action(action, (int)sizeof(action)) == incomplete);
+    assert(planning_mark_step_result(incomplete, true) == 0);
+    assert(planning_get()->plans[incomplete].status == PLAN_COMPLETED);
+    assert(!planning_get()->plans[incomplete].active);
     assert(planning_get()->plans_completed == 2);
 
     planning_tick();
