@@ -242,3 +242,7 @@ check-self-containment:
 clean:
 	rm -f $(TARGET) agi.exe $(TEST_BINS) $(TEST_SMOKE_BIN) state.kb ltm.dat agi_log.txt knowledge.dat semantic_web.dat memory.dat wm.dat episodes.dat counterfactuals.dat knowledge_graph.dat learning.dat calibration.dat
 	rm -rf build
+
+# Portable wire codec and real UDP loopback provider test.
+tests/test_ethernet_udp: tests/test_ethernet_udp.c ethernet_udp.c interconnect_wire.c interconnect.c ethernet_udp.h interconnect_wire.h interconnect.h port.h error.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_ethernet_udp.c ethernet_udp.c interconnect_wire.c interconnect.c -o $@ $(LDLIBS)
