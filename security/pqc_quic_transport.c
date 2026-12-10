@@ -244,27 +244,20 @@ AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *ctx,
 
 SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
     SSL *connection;
+    int reserved;
     if (!listener || !listener->ssl ||
         atomic_load_explicit(&listener->state->draining,
                              memory_order_acquire)) return NULL;
     ERR_clear_error();
     connection = SSL_accept_connection(listener->ssl, 0);
     if (!connection) return NULL;
-    if (!listener_connection_reserve(listener->state) ||
+    reserved = listener_connection_reserve(listener->state);
+    if (!reserved ||
         atomic_load_explicit(&listener->state->draining,
                              memory_order_acquire)) {
         /* A drain may race with accept; never complete a new handshake once
          * the generation has entered draining state. */
-        if (atomic_load_explicit(&listener->state->active_connections,
-                                 memory_order_acquire) != 0 &&
-            !atomic_load_explicit(&listener->state->draining,
-                                  memory_order_acquire)) {
-            /* Reservation was not made only when the quota rejected it. */
-        } else if (atomic_load_explicit(&listener->state->draining,
-                                        memory_order_acquire)) {
-            /* Reservation ownership is detected by the successful reserve
-             * result below in the revised path. */
-        }
+        if (reserved) listener_connection_release(listener->state);
         SSL_free(connection);
         return NULL;
     }
