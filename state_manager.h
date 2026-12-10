@@ -41,6 +41,12 @@ typedef struct {
     uint32_t missing_mask;
     uint32_t failed_mask;
     uint32_t saved_mask;
+    /* Stores that loaded with warnings (same bit positions as the
+     * other masks): a store is in warning_mask when it loaded but a
+     * loader reported skipped or degraded records — e.g. the
+     * semantic web with skipped_lines > 0. Loaded-with-warnings is
+     * distinguishable from loaded-clean and from failed. */
+    uint32_t warning_mask;
 } StatePersistenceReport;
 
 int state_manager_bind(AGIState *state);

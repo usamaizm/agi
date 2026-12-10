@@ -9,72 +9,157 @@ static int pool_count = 0;
 static int pool_cap = 0;
 static int next_id = 1;
 
-agi_status ltm_init(void) {
-    FILE* f = fopen(LTM_FILE, "rb");
-    if (!f) return AGI_OK; /* first run: no store yet is not an error */
-    agi_status status = AGI_OK;
+/* Read one resource record. Returns AGI_OK with *out owned by the
+ * caller, or an error with nothing allocated. The fread sequence is
+ * the ltm.dat record layout ltm_save writes. */
+static agi_status ltm_read_resource(FILE* f, resource** out) {
+    uint32_t id, type;
+    float score;
+    uint64_t created, modified;
+    int ref_count, prop_count, link_count;
+    if (fread(&id, sizeof(id), 1, f) != 1) return AGI_ERR_IO;
+    if (fread(&type, sizeof(type), 1, f) != 1) return AGI_ERR_IO;
+    if (fread(&score, sizeof(score), 1, f) != 1) return AGI_ERR_IO;
+    if (fread(&created, sizeof(created), 1, f) != 1) return AGI_ERR_IO;
+    if (fread(&modified, sizeof(modified), 1, f) != 1) return AGI_ERR_IO;
+    if (fread(&ref_count, sizeof(ref_count), 1, f) != 1) return AGI_ERR_IO;
+    if (fread(&prop_count, sizeof(prop_count), 1, f) != 1) return AGI_ERR_IO;
+    if (fread(&link_count, sizeof(link_count), 1, f) != 1) return AGI_ERR_IO;
+    resource* r = resource_alloc(type);
+    if (!r) return AGI_ERR_NOMEM;
+    r->id = id;
+    r->score = score;
+    r->created = created;
+    r->modified = modified;
+    r->ref_count = ref_count;
+    for (int p = 0; p < prop_count; p++) {
+        int klen = 0, vlen = 0;
+        if (fread(&klen, sizeof(klen), 1, f) != 1) {
+            resource_free(r);
+            return AGI_ERR_IO;
+        }
+        char key_buf[65];
+        if (klen > 64) klen = 64;
+        if (klen < 0) {
+            resource_free(r);
+            return AGI_ERR_IO;
+        }
+        if (fread(key_buf, 1, (size_t)klen, f) != (size_t)klen) {
+            resource_free(r);
+            return AGI_ERR_IO;
+        }
+        key_buf[klen] = '\0';
+        if (fread(&vlen, sizeof(vlen), 1, f) != 1) {
+            resource_free(r);
+            return AGI_ERR_IO;
+        }
+        if (vlen < 0) {
+            resource_free(r);
+            return AGI_ERR_IO;
+        }
+        char* val = (char*)malloc((size_t)vlen + 1);
+        if (!val) {
+            resource_free(r);
+            return AGI_ERR_NOMEM;
+        }
+        if (fread(val, 1, (size_t)vlen, f) != (size_t)vlen) {
+            free(val);
+            resource_free(r);
+            return AGI_ERR_IO;
+        }
+        val[vlen] = '\0';
+        resource_set_prop(r, key_buf, val);
+        free(val);
+    }
+    for (int l = 0; l < link_count; l++) {
+        uint32_t tid, lt;
+        float st;
+        if (fread(&tid, sizeof(tid), 1, f) != 1 ||
+            fread(&lt, sizeof(lt), 1, f) != 1 ||
+            fread(&st, sizeof(st), 1, f) != 1) {
+            resource_free(r);
+            return AGI_ERR_IO;
+        }
+        resource_add_link(r, tid, lt, st);
+    }
+    *out = r;
+    return AGI_OK;
+}
+
+/* Read a whole ltm.dat into a fresh pool. Strict: the first bad
+ * record fails the whole load and frees what was read, so a failed
+ * load never leaves a partial pool behind. The caller adopts the pool
+ * only on success. */
+static agi_status ltm_read_pool(FILE* f, resource*** pool_out, int* count_out,
+                                int* cap_out, int* next_id_out) {
     int file_next_id = 1;
     int count = 0;
     if (fread(&file_next_id, sizeof(file_next_id), 1, f) != 1 ||
         fread(&count, sizeof(count), 1, f) != 1 || count < 0) {
-        fclose(f);
         return AGI_ERR_IO;
     }
-    next_id = file_next_id;
-    for (int i = 0; i < count; i++) {
-        uint32_t id, type;
-        float score;
-        uint64_t created, modified;
-        int ref_count, prop_count, link_count;
-        if (fread(&id, sizeof(id), 1, f) != 1) { status = AGI_ERR_IO; break; }
-        if (fread(&type, sizeof(type), 1, f) != 1) { status = AGI_ERR_IO; break; }
-        if (fread(&score, sizeof(score), 1, f) != 1) { status = AGI_ERR_IO; break; }
-        if (fread(&created, sizeof(created), 1, f) != 1) { status = AGI_ERR_IO; break; }
-        if (fread(&modified, sizeof(modified), 1, f) != 1) { status = AGI_ERR_IO; break; }
-        if (fread(&ref_count, sizeof(ref_count), 1, f) != 1) { status = AGI_ERR_IO; break; }
-        if (fread(&prop_count, sizeof(prop_count), 1, f) != 1) { status = AGI_ERR_IO; break; }
-        if (fread(&link_count, sizeof(link_count), 1, f) != 1) { status = AGI_ERR_IO; break; }
-        resource* r = resource_alloc(type);
-        if (!r) { status = AGI_ERR_NOMEM; break; }
-        r->id = id;
-        r->score = score;
-        r->created = created;
-        r->modified = modified;
-        r->ref_count = ref_count;
-        for (int p = 0; p < prop_count; p++) {
-            int klen = 0, vlen = 0;
-            if (fread(&klen, sizeof(klen), 1, f) != 1) { status = AGI_ERR_IO; break; }
-            char key_buf[65];
-            if (klen > 64) klen = 64;
-            if (fread(key_buf, 1, (size_t)klen, f) != (size_t)klen) { status = AGI_ERR_IO; break; }
-            key_buf[klen] = '\0';
-            if (fread(&vlen, sizeof(vlen), 1, f) != 1) { status = AGI_ERR_IO; break; }
-            char* val = (char*)malloc((size_t)vlen + 1);
-            if (!val) { status = AGI_ERR_NOMEM; break; }
-            if (fread(val, 1, (size_t)vlen, f) != (size_t)vlen) { free(val); status = AGI_ERR_IO; break; }
-            val[vlen] = '\0';
-            resource_set_prop(r, key_buf, val);
-            free(val);
+    resource** temp_pool = NULL;
+    int temp_count = 0;
+    int temp_cap = 0;
+    agi_status status = AGI_OK;
+    for (int i = 0; i < count; ++i) {
+        resource* r = NULL;
+        status = ltm_read_resource(f, &r);
+        if (status != AGI_OK) break;
+        if (temp_count >= temp_cap) {
+            int new_cap = temp_cap ? temp_cap * 2 : 64;
+            resource** np = (resource**)realloc(temp_pool, (size_t)new_cap * sizeof(resource*));
+            if (!np) {
+                resource_free(r);
+                status = AGI_ERR_NOMEM;
+                break;
+            }
+            temp_pool = np;
+            temp_cap = new_cap;
         }
-        for (int l = 0; l < link_count; l++) {
-            uint32_t tid, lt;
-            float st;
-            if (fread(&tid, sizeof(tid), 1, f) != 1) { status = AGI_ERR_IO; break; }
-            if (fread(&lt, sizeof(lt), 1, f) != 1) { status = AGI_ERR_IO; break; }
-            if (fread(&st, sizeof(st), 1, f) != 1) { status = AGI_ERR_IO; break; }
-            resource_add_link(r, tid, lt, st);
-        }
-        if (pool_count >= pool_cap) {
-            int new_cap = pool_cap ? pool_cap * 2 : 64;
-            resource** np = (resource**)realloc(pool, (size_t)new_cap * sizeof(resource*));
-            if (!np) { status = AGI_ERR_NOMEM; break; }
-            pool = np;
-            pool_cap = new_cap;
-        }
-        pool[pool_count++] = r;
+        temp_pool[temp_count++] = r;
     }
+    if (status != AGI_OK) {
+        for (int i = 0; i < temp_count; ++i) resource_free(temp_pool[i]);
+        free(temp_pool);
+        return status;
+    }
+    *pool_out = temp_pool;
+    *count_out = temp_count;
+    *cap_out = temp_cap;
+    *next_id_out = file_next_id;
+    return AGI_OK;
+}
+
+/* Shared by ltm_init and ltm_reload: read ltm.dat and adopt the pool
+ * on success. A missing file is not an error (first run, or a deleted
+ * store): the live pool is kept. A failed read keeps the live pool. */
+static agi_status ltm_load_from_disk(void) {
+    FILE* f = fopen(LTM_FILE, "rb");
+    if (!f) return AGI_OK;
+    resource** new_pool = NULL;
+    int new_count = 0;
+    int new_cap = 0;
+    int new_next_id = 1;
+    agi_status status = ltm_read_pool(f, &new_pool, &new_count, &new_cap,
+                                      &new_next_id);
     fclose(f);
-    return status;
+    if (status != AGI_OK) return status;
+    for (int i = 0; i < pool_count; ++i) resource_free(pool[i]);
+    free(pool);
+    pool = new_pool;
+    pool_count = new_count;
+    pool_cap = new_cap;
+    next_id = new_next_id;
+    return AGI_OK;
+}
+
+agi_status ltm_init(void) {
+    return ltm_load_from_disk();
+}
+
+agi_status ltm_reload(void) {
+    return ltm_load_from_disk();
 }
 
 agi_status ltm_save(void) {
