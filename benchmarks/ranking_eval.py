@@ -73,7 +73,6 @@ def validate_dataset(dataset):
         _require(isinstance(ids, list) and len(ids) >= 2 and all(isinstance(x, str) and x for x in ids),
                  prefix + " requires at least two contradictory_assertion_ids")
         _require(len(set(ids)) == len(ids), prefix + " has duplicate contradictory IDs")
-    dataset["_query_by_id"] = query_by_id
     return dataset
 
 
@@ -99,6 +98,7 @@ def _query_metrics(query, precision_k=5, recall_k=10):
 
 def evaluate(dataset):
     validate_dataset(dataset)
+    query_by_id = {query["query_id"]: query for query in dataset["queries"]}
     held_out = [query for query in dataset["queries"] if query["split"] == "held_out"]
     _require(held_out, "no held_out queries; refusing to report headline metrics")
     per_query = {query["query_id"]: _query_metrics(query) for query in held_out}
@@ -134,7 +134,7 @@ def evaluate(dataset):
         complete = sum(
             1 for case in contradiction_cases
             if set(case["contradictory_assertion_ids"]).issubset(
-                {item["assertion_id"] for item in dataset["_query_by_id"][case["query_id"]]["retrieved"]}
+                {item["assertion_id"] for item in query_by_id[case["query_id"]}["retrieved"]}
             )
         )
         coverage = sum(
