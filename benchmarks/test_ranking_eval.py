@@ -25,7 +25,7 @@ def fixture():
                 "retrieved": [
                     {"assertion_id": "x", "provenance_trace": ["src:x"]},
                     {"assertion_id": "a", "provenance_trace": ["src:a", "rule:1"]},
-                    {"assertion_id": "b", "provenance_trace": []},
+                    {"assertion_id": "y", "provenance_trace": []},
                 ],
             },
             {
@@ -52,7 +52,7 @@ class TestRankingEval(unittest.TestCase):
         self.assertEqual(report["held_out_query_count"], 2)
         self.assertEqual(report["excluded_query_count"], 1)
         self.assertAlmostEqual(report["metrics"]["per_query"]["held-1"]["precision_at_5"], 0.4)
-        self.assertAlmostEqual(report["metrics"]["per_query"]["held-1"]["recall_at_10"], 1.0)
+        self.assertAlmostEqual(report["metrics"]["per_query"]["held-1"]["recall_at_10"], 0.5)
         self.assertAlmostEqual(report["metrics"]["per_query"]["held-1"]["mrr"], 0.5)
         self.assertAlmostEqual(
             report["metrics"]["per_query"]["held-1"]["provenance_trace_completeness_at_10"],
