@@ -15,6 +15,8 @@ The long-lived connectivity backbone targets four complementary standards:
 
 These are not four serial layers. UCIe can carry supported PCIe or CXL protocols; PCIe provides conventional device connectivity; Ethernet is the scale-out network path. Runtime providers advertise what they actually implement.
 
+The sequenced implementation plan, acceptance criteria, and outstanding communications work are tracked in [Communications implementation roadmap](COMMUNICATIONS_IMPLEMENTATION_ROADMAP.md).
+
 ## Capability-driven provider model
 
 `interconnect.h/.c` retains the original path registry for source compatibility and adds a generic provider registry:
