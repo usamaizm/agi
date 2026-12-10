@@ -27,11 +27,24 @@ typedef struct {
     int network_initialized;
     uint16_t bound_port;
     size_t peer_count;
+    AgiUdpAuthenticate authenticate;
+    AgiUdpAuthorize authorize;
+    void *security_context;
     AgiUdpPeer peers[AGI_UDP_MAX_PEERS];
 } AgiUdpTransport;
 
 typedef void (*AgiUdpMessageHandler)(void *context,
                                      const AgiWireMessage *message);
+/* The application supplies a cryptographic verifier (for example DTLS or a
+ * vetted HMAC implementation) and an authorization policy. The verifier must
+ * bind the claimed source endpoint to the returned principal. No built-in
+ * cryptography is implied by CRC-32. */
+typedef int (*AgiUdpAuthenticate)(void *context,
+                                  const AgiWireMessage *message,
+                                  char *principal, size_t principal_capacity);
+typedef int (*AgiUdpAuthorize)(void *context, const char *principal,
+                               const char *source, const char *target,
+                               MessageType type);
 
 /* Bind host may be an IPv4/IPv6 literal or hostname; NULL/empty means wildcard. */
 agi_status agi_udp_transport_init(AgiUdpTransport *transport);
@@ -49,6 +62,14 @@ agi_status agi_udp_transport_send(void *context, const char *source,
 /* Wait up to timeout_ms (-1 means indefinitely) for one datagram.
  * The handler runs synchronously; its payload pointer is valid only
  * until the handler returns. */
+void agi_udp_transport_set_security(AgiUdpTransport *transport,
+                                    AgiUdpAuthenticate authenticate,
+                                    AgiUdpAuthorize authorize,
+                                    void *security_context);
+/* Authenticates and authorizes every datagram, then enqueues it into the
+ * local kernel mailbox. Fails closed when either callback is absent. */
+agi_status agi_udp_transport_poll_kernel(AgiUdpTransport *transport,
+                                         long timeout_ms);
 agi_status agi_udp_transport_poll(AgiUdpTransport *transport,
                                   long timeout_ms,
                                   AgiUdpMessageHandler handler,
