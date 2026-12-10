@@ -5,7 +5,7 @@
 ## Current project snapshot
 
 **Last updated:** 2026-12-10  
-**Default branch baseline observed:** `main` at `61fa1bdcdcd88d63c7c97b25325dc0e2729aa4f0` (Milestone C partial merge; post-merge CI run #48505081663 passed all seven jobs).  
+**Default branch baseline observed:** `main` at `2449d93ff02de285b16a1d0686b5220952ac303a` (tracker update on top of Milestone C partial merge; merge CI run #48505081663 passed all seven jobs).  
 **Roadmap:** [AGI Development Roadmap](AGI_ROADMAP.md)
 
 ### Active work
@@ -122,7 +122,7 @@
 - [ ] Define bounded end-to-end task evaluations.
 
 ### F — Generalization and evaluation
-**Status:** Planned; evaluation work should begin incrementally throughout development.
+**Status:** Partial evaluation infrastructure in open draft PR #122; not merged or accepted. The PR adds held-out-only ranked retrieval metrics (Precision@5, Recall@10, MRR, provenance-trace completeness, and contradiction visibility) plus synthetic unit tests. It does not include a production retrieval adapter, independently adjudicated relevance corpus, unfamiliar-task results, or evidence of generalization.
 
 **Planning gates:**
 - [ ] Define versioned benchmark suites and baselines.
