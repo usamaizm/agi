@@ -43,7 +43,9 @@ static int contains_local_endpoint(const char *const *endpoints,
                                    size_t count, const char *endpoint) {
     size_t i;
     for (i = 0; i < count; ++i) {
-        if (endpoints[i] && strcmp(endpoints[i], endpoint) == 0)
+        if (endpoints[i] &&
+            valid_id((const unsigned char *)endpoints[i], strlen(endpoints[i])) &&
+            strcmp(endpoints[i], endpoint) == 0)
             return 1;
     }
     return 0;
@@ -91,23 +93,20 @@ int agi_pqc_identity_from_certificate(X509 *certificate,
                    memcmp(data, AGI_ENDPOINT_URI_PREFIX,
                           sizeof(AGI_ENDPOINT_URI_PREFIX) - 1) == 0) {
             size_t endpoint_index = identity->endpoint_count;
+            char candidate[AGI_PQC_IDENTITY_ID_SIZE];
+            size_t j;
             if (endpoint_index >= AGI_PQC_IDENTITY_MAX_ENDPOINTS ||
-                !copy_id(identity->endpoint_ids[endpoint_index],
+                !copy_id(candidate,
                          data + sizeof(AGI_ENDPOINT_URI_PREFIX) - 1,
                          length - (sizeof(AGI_ENDPOINT_URI_PREFIX) - 1)))
                 goto done;
-            ++identity->endpoint_count;
-            if (contains_endpoint(identity, identity->endpoint_ids[endpoint_index]) &&
-                endpoint_index > 0) {
-                /* The just-added entry is unique only if it differs from all
-                 * earlier entries; check explicitly below without trusting SAN order. */
-                size_t j;
-                for (j = 0; j < endpoint_index; ++j) {
-                    if (strcmp(identity->endpoint_ids[j],
-                               identity->endpoint_ids[endpoint_index]) == 0)
-                        goto done;
-                }
+            for (j = 0; j < endpoint_index; ++j) {
+                if (strcmp(identity->endpoint_ids[j], candidate) == 0)
+                    goto done;
             }
+            memcpy(identity->endpoint_ids[endpoint_index], candidate,
+                   sizeof(candidate));
+            ++identity->endpoint_count;
         } else if (length >= sizeof("spiffe://agi/") - 1 &&
                    memcmp(data, "spiffe://agi/",
                           sizeof("spiffe://agi/") - 1) == 0) {
@@ -135,7 +134,8 @@ int agi_pqc_identity_authorize_message(
     if (!peer || !message || !local_endpoint_ids ||
         local_endpoint_count == 0 || peer->endpoint_count == 0 ||
         peer->endpoint_count > AGI_PQC_IDENTITY_MAX_ENDPOINTS ||
-        !peer->node_id[0])
+        !valid_id((const unsigned char *)peer->node_id,
+                  strnlen(peer->node_id, sizeof(peer->node_id))))
         return 0;
     if (!memchr(message->source, '\0', sizeof(message->source)) ||
         !memchr(message->target, '\0', sizeof(message->target)))
