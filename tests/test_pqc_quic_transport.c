@@ -103,7 +103,7 @@ static int run_client(const char *port, const char *chain,
     assert(strcmp(response.target, "node.client.memory") == 0);
     assert(response.payload_size == 4);
     assert(memcmp(payload, "pong", 4) == 0);
-    assert(agi_pqc_identity_authorize_message(
+    assert(agi_pqc_identity_authorize_message_ex(
         &peer_identity, &response, local_endpoints, 1,
         AGI_PQC_MESSAGE_TYPE_BIT(MSG_RESPONSE),
         "tenant.alpha", "message.reply") == 1);
