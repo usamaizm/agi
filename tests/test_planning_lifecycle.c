@@ -43,6 +43,11 @@ int main(void) {
     assert(planning_next_action(too_small, (int)sizeof(too_small)) == -1);
     assert(p->current_step == 0);
 
+    fixture.familiarity = 1.0f;
+    strcpy(fixture.definition, "already known");
+    fixture.edge_count = 3;
+    planning_tick();
+    assert(p->status == PLAN_ACTIVE && p->current_step == 0);
     assert(planning_mark_step_result(plan, true) == 0);
     assert(p->current_step == 1);
     assert(planning_next_action(action, (int)sizeof(action)) == plan);
@@ -51,24 +56,28 @@ int main(void) {
     assert(planning_mark_step_result(plan, true) == -1);
     assert(planning_next_action(action, (int)sizeof(action)) == -1);
 
-    int cancelled = planning_create("unknown");
-    assert(cancelled == 1);
+    int successful = planning_create("unknown");
+    assert(successful == 1);
+    assert(planning_next_action(action, (int)sizeof(action)) == successful);
+    assert(planning_mark_step_result(successful, true) == 0);
+    assert(planning_get()->plans[successful].status == PLAN_COMPLETED);
+    assert(planning_get()->plans_completed == 1);
+
+    int cancelled = planning_create("unknown-too");
+    assert(cancelled == 2);
     assert(planning_cancel(cancelled) == 0);
     assert(planning_get()->plans[cancelled].status == PLAN_CANCELLED);
     assert(planning_cancel(cancelled) == -1);
 
     int completed = planning_create("another");
-    assert(completed == 2);
+    assert(completed == 3);
     planning_mark_complete(completed);
     planning_mark_complete(completed);
     assert(planning_get()->plans[completed].status == PLAN_COMPLETED);
-    assert(planning_get()->plans_completed == 1);
+    assert(planning_get()->plans_completed == 2);
 
-    fixture.familiarity = 1.0f;
-    strcpy(fixture.definition, "already known");
-    fixture.edge_count = 3;
     planning_tick();
-    assert(p->status == PLAN_FAILED); /* knowledge does not rewrite terminal state */
+    assert(p->status == PLAN_FAILED); /* terminal state remains unchanged */
 
     puts("bounded planning lifecycle tests passed");
     return 0;
