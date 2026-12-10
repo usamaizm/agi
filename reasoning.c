@@ -352,27 +352,42 @@ int reasoning_consult_query(ReasoningState* r, const char* subject,
      * consult still runs on whatever evidence was assembled. */
     Assertion supporting[REASONING_CONSULT_MAX_EVIDENCE];
     Assertion contradicting[REASONING_CONSULT_MAX_EVIDENCE];
+    /* Only ACCEPTED assertions are positive evidence. PROPOSED assertions
+     * are not yet endorsed; DISPUTED assertions are uncertainty/conflict,
+     * never support. Keep those lifecycle states explicit in every query. */
     int support_count = kg_assert_query_all(subject, predicate, object,
-                                            -1, supporting,
+                                            ASSERT_ACCEPTED, supporting,
                                             REASONING_CONSULT_MAX_EVIDENCE);
-    if (support_count < 0) support_count = 0;
+    if (support_count < 0) return -1;
 
     int contra_count = 0;
+    int n = kg_assert_query_all(subject, predicate, object, ASSERT_DISPUTED,
+                                contradicting,
+                                REASONING_CONSULT_MAX_EVIDENCE);
+    if (n < 0) return -1;
+    contra_count = n;
+
     char not_predicate[40];
     snprintf(not_predicate, sizeof(not_predicate), "NOT %s", predicate);
-    int neg_count = kg_assert_query_all(subject, not_predicate, object,
-                                        -1, contradicting,
-                                        REASONING_CONSULT_MAX_EVIDENCE);
-    if (neg_count < 0) neg_count = 0;
-    contra_count = neg_count;
+    Assertion negated[REASONING_CONSULT_MAX_EVIDENCE];
+    n = kg_assert_query_all(subject, not_predicate, object, ASSERT_ACCEPTED,
+                            negated, REASONING_CONSULT_MAX_EVIDENCE);
+    if (n < 0) return -1;
+    for (int i = 0; i < n && contra_count < REASONING_CONSULT_MAX_EVIDENCE; ++i)
+        contradicting[contra_count++] = negated[i];
+
+    n = kg_assert_query_all(subject, not_predicate, object, ASSERT_DISPUTED,
+                            negated, REASONING_CONSULT_MAX_EVIDENCE);
+    if (n < 0) return -1;
+    for (int i = 0; i < n && contra_count < REASONING_CONSULT_MAX_EVIDENCE; ++i)
+        contradicting[contra_count++] = negated[i];
 
     if (strcmp(predicate, "is_a") == 0 || strcmp(predicate, "means") == 0) {
         Assertion same[REASONING_CONSULT_MAX_EVIDENCE];
-        int same_count = kg_assert_query_all(subject, predicate, NULL,
-                                             -1, same,
-                                             REASONING_CONSULT_MAX_EVIDENCE);
-        if (same_count < 0) same_count = 0;
-        for (int i = 0; i < same_count &&
+        n = kg_assert_query_all(subject, predicate, NULL, ASSERT_DISPUTED,
+                                same, REASONING_CONSULT_MAX_EVIDENCE);
+        if (n < 0) return -1;
+        for (int i = 0; i < n &&
              contra_count < REASONING_CONSULT_MAX_EVIDENCE; ++i) {
             if (strcmp(same[i].object, object) == 0) continue;
             contradicting[contra_count++] = same[i];
