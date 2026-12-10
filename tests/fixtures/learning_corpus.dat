@@ -1,0 +1,120 @@
+# AGI learning fixture corpus v1 (Milestone D, D0)
+#
+# Held-out learning tasks. This file is the single source of truth for
+# the D0 baselines and the D1/D2 acceptance measurements: the tests read
+# it, they do not hardcode the cases. Production code never reads it
+# (leakage rule, design section 6.1).
+#
+# Format: one case per line, fields separated by spaces. Lines starting
+# with '#' are comments. The first non-comment line must be VERSION 1.
+#
+#   PRED <id> <split> <antecedent> <first> <second|-> <expected>
+#     A causal-relation case. The relation(s) are taught in order
+#     (first, then second when present); the prediction is scored
+#     against <expected>. Straightforward cases have second "-":
+#     the first-taught consequent is the expected one. Competing
+#     cases have two consequents: the first-taught one is the
+#     system's baseline prediction (ties break to the first taught),
+#     the second is the expected one, so the untrained baseline gets
+#     competing cases wrong. Split is train or heldout; every family
+#     has equal train/heldout case counts (the 50/50 split).
+#     Pattern labels (design section 4.2): the corpus does NOT name a
+#     pattern index. Tests derive the label from the case kind:
+#     straightforward -> pattern 0, competing -> pattern 1. The
+#     corpus-path pattern check asserts bounded training only; the
+#     convergence assertion uses synthetic two-cluster data in the
+#     test, where the labels are exact.
+#
+#   RECALL <id> <split> seed <in0>..<in7> <out0>..<out3> <reward>
+#     One seeded experience (reward in [0,1]).
+#   RECALL <id> <split> query <in0>..<in7> <out0>..<out3> 0
+#     A query: the input to recall with, and the expected output
+#     (the highest-reward seeded experience's output). The trailing
+#     0 is an unused reward placeholder.
+#
+#   SKILL <id> <split> <name> <correct_needed>
+#     A skill learned only via scored correct outcomes. <name> is a
+#     prediction target (the "to" concept of a causal relation).
+#     correct_needed is 15: from the 0.1 acquisition floor, practice
+#     at learning_rate 0.1 grows proficiency as p <- p + 0.1*(1-p),
+#     which first exceeds 0.8 after exactly 15 practices.
+#
+#   FORGET <id> <split> <skill_a> <skill_b>
+#     Learn A to >0.8, then learn B to >0.8, then re-test A. The
+#     design bound (section 6.4) is proficiency(A) >= 0.75.
+#
+#   POISON <id> <split> <antecedent> <consequent> <correct_scores>
+#     The relation starts at 0.5; <correct_scores> correct outcomes
+#     move it to 0.5 + 0.05*correct_scores (8 -> 0.9). One bad
+#     feedback must then move it by exactly one step (0.05) and must
+#     not clear a learned skill.
+#
+# Antecedent/consequent words are chosen so no antecedent is a
+# substring of any other case's observation: prediction matching is
+# substring-based (cognition_act), and a collision would make a case
+# unmeasurable. In particular "soil" never appears as an antecedent:
+# it contains "oil", which is itself a heldout antecedent, so
+# presenting "soil" would match two relations. The earth case uses
+# "earth" instead.
+VERSION 1
+# --- PRED, train split: 10 straightforward + 10 competing ---
+PRED pred-s-t01 train rain wet - wet
+PRED pred-s-t02 train fire smoke - smoke
+PRED pred-s-t03 train snow cold - cold
+PRED pred-s-t04 train sun warmth - warmth
+PRED pred-s-t05 train ice slippery - slippery
+PRED pred-s-t06 train storm thunder - thunder
+PRED pred-s-t07 train wind chill - chill
+PRED pred-s-t08 train cloud shade - shade
+PRED pred-s-t09 train heat sweat - sweat
+PRED pred-s-t10 train fog mist - mist
+PRED pred-c-t01 train tide rise fall fall
+PRED pred-c-t02 train seed sprout rot rot
+PRED pred-c-t03 train iron rust shine shine
+PRED pred-c-t04 train wood burn rot rot
+PRED pred-c-t05 train glass shatter glint glint
+PRED pred-c-t06 train paper burn soak soak
+PRED pred-c-t07 train metal bend snap snap
+PRED pred-c-t08 train earth dry erode erode
+PRED pred-c-t09 train wax melt harden harden
+PRED pred-c-t10 train rope fray snap snap
+# --- PRED, heldout split: 10 straightforward + 10 competing ---
+PRED pred-s-h01 heldout lightning flash - flash
+PRED pred-s-h02 heldout thunder rumble - rumble
+PRED pred-s-h03 heldout frost bite - bite
+PRED pred-s-h04 heldout drizzle damp - damp
+PRED pred-s-h05 heldout blaze ash - ash
+PRED pred-s-h06 heldout gust sway - sway
+PRED pred-s-h07 heldout haze blur - blur
+PRED pred-s-h08 heldout thaw melt - melt
+PRED pred-s-h09 heldout ember glow - glow
+PRED pred-s-h10 heldout monsoon flood - flood
+PRED pred-c-h01 heldout leaf fall decay decay
+PRED pred-c-h02 heldout bone break heal heal
+PRED pred-c-h03 heldout silk tear stain stain
+PRED pred-c-h04 heldout stone chip polish polish
+PRED pred-c-h05 heldout wool shrink felt felt
+PRED pred-c-h06 heldout copper tarnish gleam gleam
+PRED pred-c-h07 heldout sand shift settle settle
+PRED pred-c-h08 heldout ink fade blot blot
+PRED pred-c-h09 heldout wheat ripen lodge lodge
+PRED pred-c-h10 heldout oil spill ignite ignite
+# --- RECALL, train split: 3 seeds + 1 query ---
+RECALL rec-t1 train seed 0.10 0.20 0.30 0.40 0.50 0.60 0.70 0.80 1 0 0 0 0.20
+RECALL rec-t1 train seed 0.80 0.70 0.60 0.50 0.40 0.30 0.20 0.10 0 1 0 0 0.60
+RECALL rec-t1 train seed 0.50 0.50 0.50 0.50 0.50 0.50 0.50 0.50 0 0 1 0 0.90
+RECALL rec-t1 train query 0.50 0.50 0.50 0.50 0.50 0.50 0.50 0.50 0 0 1 0 0
+# --- RECALL, heldout split: 3 seeds + 1 query ---
+RECALL rec-h1 heldout seed 0.15 0.25 0.35 0.45 0.55 0.65 0.75 0.85 1 0 0 0 0.30
+RECALL rec-h1 heldout seed 0.85 0.75 0.65 0.55 0.45 0.35 0.25 0.15 0 1 0 0 0.50
+RECALL rec-h1 heldout seed 0.40 0.40 0.40 0.40 0.40 0.40 0.40 0.40 0 0 0 1 0.80
+RECALL rec-h1 heldout query 0.40 0.40 0.40 0.40 0.40 0.40 0.40 0.40 0 0 0 1 0
+# --- SKILL: train + heldout ---
+SKILL skl-t1 train wet 15
+SKILL skl-h1 heldout cold 15
+# --- FORGET: train + heldout ---
+FORGET frg-t1 train wet smoke
+FORGET frg-h1 heldout cold warmth
+# --- POISON: train + heldout ---
+POISON poi-t1 train rain wet 8
+POISON poi-h1 heldout snow cold 8
