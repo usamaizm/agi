@@ -9,7 +9,7 @@ SOURCES := $(AGI_SOURCES)
 OBJECT_DIR := build/obj
 OBJECTS := $(patsubst %.c,$(OBJECT_DIR)/%.o,$(SOURCES))
 DEPFILES := $(OBJECTS:.o=.d)
-TEST_BINS := tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_drive tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_integer tests/test_episodic_recall tests/test_bus_fabric tests/test_attention tests/test_app_cli tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_cognition_observation tests/test_harness tests/test_values tests/test_simulation_guards tests/test_interconnect tests/test_ucie_simulator tests/test_ucie_software_fabric tests/test_shared_memory tests/test_shared_memory_os tests/test_knowledge_assertions tests/test_knowledge_graph tests/test_knowledge_retrieval tests/test_reasoning_query tests/test_knowledge_persistence tests/test_semantic_web tests/test_inference tests/test_semantic_memory_cache tests/test_semantic_negation tests/test_learning_control tests/test_planning_lifecycle tests/test_goal_lifecycle tests/test_learning_baseline tests/test_learning_loop tests/test_learning_store
+TEST_BINS := tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_drive tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_integer tests/test_episodic_recall tests/test_bus_fabric tests/test_attention tests/test_app_cli tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_cognition_observation tests/test_harness tests/test_values tests/test_simulation_guards tests/test_interconnect tests/test_ucie_simulator tests/test_ucie_software_fabric tests/test_shared_memory tests/test_shared_memory_os tests/test_knowledge_assertions tests/test_knowledge_graph tests/test_knowledge_retrieval tests/test_reasoning_query tests/test_knowledge_persistence tests/test_semantic_web tests/test_inference tests/test_semantic_memory_cache tests/test_semantic_negation tests/test_learning_control tests/test_planning_lifecycle tests/test_goal_lifecycle tests/test_learning_baseline tests/test_learning_loop tests/test_learning_store tests/test_migration tests/test_knowledge_merge
 TEST_SMOKE_BIN := tests/test_smoke
 
 .PHONY: all test clean check-source-manifest check-self-containment
@@ -58,6 +58,15 @@ tests/test_semantic_memory_cache: tests/test_semantic_memory_cache.c semantic_me
 
 tests/test_semantic_negation: tests/test_semantic_negation.c semantic.c semantic.h semantic_web.c semantic_web.h knowledge_graph.c knowledge_graph.h ecc.c ecc.h memory_safety.h
 	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_semantic_negation.c semantic.c semantic_web.c ecc.c knowledge_graph.c -o $@ $(LDLIBS)
+
+# Milestone C, Stage D: persistence completion. The migration test links
+# the full knowledge graph (no KG_CORE_ONLY) so the retraction hook
+# fires; the merge test links the knowledge + LTM stores it exercises.
+tests/test_migration: tests/test_migration.c migration.c migration.h knowledge.c knowledge.h knowledge_graph.c knowledge_graph.h memory.c memory.h language.c language.h module.c module.h context.c context.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_migration.c migration.c knowledge.c knowledge_graph.c memory.c language.c module.c context.c -o $@ $(LDLIBS)
+
+tests/test_knowledge_merge: tests/test_knowledge_merge.c knowledge.c knowledge.h knowledge_graph.c knowledge_graph.h long_term_memory.c long_term_memory.h resource.c resource.h module.c module.h context.c context.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_knowledge_merge.c knowledge.c knowledge_graph.c long_term_memory.c resource.c module.c context.c -o $@ $(LDLIBS)
 
 tests/test_runtime: tests/test_runtime.c port.c clock.c module.c context.c port.h clock.h module.h context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_runtime.c port.c clock.c module.c context.c -o $@ $(LDLIBS)

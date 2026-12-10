@@ -15,6 +15,16 @@ int main(void) {
     assert(strcmp(value, "ready") == 0);
     free(value);
 
+    /* Owner decision 2026-12-10: kg_add triples enter as PROPOSED
+     * candidates, not accepted evidence — the live programmatic
+     * triple API follows the same rule as every legacy import. */
+    Assertion added_out[4];
+    assert(kg_assert_query_all("agent", "status", NULL, ASSERT_PROPOSED,
+                               added_out, 4) == 1);
+    assert(added_out[0].status == ASSERT_PROPOSED);
+    assert(kg_assert_query_all("agent", "status", NULL, ASSERT_ACCEPTED,
+                               added_out, 4) == 0);
+
     assert(kg_query("missing", NULL, NULL) == NULL);
     assert(kg_query(NULL, NULL, NULL) == NULL);
     assert(kg_add(NULL, "status", "invalid") != 0);
@@ -53,6 +63,30 @@ int main(void) {
     value = kg_query("legacy", "format", NULL);
     assert(value != NULL && strcmp(value, "readable") == 0);
     free(value);
+
+    /* Owner decision 2026-12-10: v1-triple upgrades enter as PROPOSED,
+     * and a PROPOSED upgrade must not leak into ACCEPTED-only retrieval. */
+    Assertion legacy_out[4];
+    assert(kg_assert_query_all("legacy", "format", NULL, ASSERT_PROPOSED,
+                               legacy_out, 4) == 1);
+    assert(legacy_out[0].status == ASSERT_PROPOSED);
+    assert(kg_assert_query_all("legacy", "format", NULL, ASSERT_ACCEPTED,
+                               legacy_out, 4) == 0);
+
+    /* PROPOSED survives save/reload: the v2 file persists the status
+     * explicitly, and the v2 loader preserves it. */
+    char legacy_v2_path[] = "/tmp/agi-kg-legacy-v2-XXXXXX";
+    int legacy_v2_fd = mkstemp(legacy_v2_path);
+    assert(legacy_v2_fd >= 0);
+    assert(close(legacy_v2_fd) == 0);
+    assert(kg_save(legacy_v2_path) == 0);
+    kg_cleanup();
+    assert(kg_load(legacy_v2_path) == 1);
+    assert(kg_assert_query_all("legacy", "format", NULL, ASSERT_PROPOSED,
+                               legacy_out, 4) == 1);
+    assert(kg_assert_query_all("legacy", "format", NULL, ASSERT_ACCEPTED,
+                               legacy_out, 4) == 0);
+    assert(unlink(legacy_v2_path) == 0);
 
     char malformed_path[] = "/tmp/agi-kg-bad-XXXXXX";
     int malformed_fd = mkstemp(malformed_path);

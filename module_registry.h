@@ -73,6 +73,7 @@
 #define PORT_EVOLVE "evolve"
 #define PORT_METAPROGRAMMING "metaprogramming"
 #define PORT_MEMORY "memory"
+#define PORT_MIGRATION "migration"
 #define PORT_RECALL "recall"
 #define PORT_IMPROVE "improve"
 #define PORT_CONSOLIDATION "consolidation"

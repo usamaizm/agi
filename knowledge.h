@@ -11,6 +11,7 @@
  */
 
 #include "module.h"
+#include <stddef.h>
 #include <time.h>
 
 #define MAX_FACTS 256
@@ -20,6 +21,12 @@
 #define MAX_ASSOCIATIONS 64
 #define MAX_CATEGORIES 16
 #define MAX_INFERENCES 32
+
+/* Source-module value main.c's `teach:` command passes to
+ * knowledge_add: a fact taught interactively. Only facts added with
+ * this source are mirrored into the canonical store (Milestone C,
+ * Stage D); seeds (-1) and observations (other module ids) never are. */
+#define KNOWLEDGE_SOURCE_TEACH 99
 
 typedef struct {
     char pattern[64];
@@ -74,6 +81,20 @@ void knowledge_init(void* state);
 void knowledge_run(void* state);
 void knowledge_cleanup(void* state);
 int knowledge_load(KnowledgeState* k);
+/* Load a knowledge.dat-format file at path into k, replacing its
+ * facts. Returns 0 on success, -1 on a missing or malformed file;
+ * k is left untouched on failure. */
+int knowledge_load_file(const char* path, KnowledgeState* k);
+/* Append-safe reload (design §9): load the file into a candidate,
+ * then append facts not already present (exact match, not the
+ * substring knowledge_query). Returns the number of facts appended,
+ * or -1 on a missing or malformed file, with live state untouched. */
+int knowledge_load_merge(KnowledgeState* k);
+/* Split a "condition = result" fact into trimmed sides. Returns 1
+ * when both sides are non-empty after trimming, else 0. Shared by
+ * the teach mirror, the migration import, and the taught-rule read. */
+int knowledge_split_rule(const char* fact, char* condition, size_t condition_size,
+                         char* result, size_t result_size);
 
 void knowledge_add(KnowledgeState* k, const char* fact, int source_module);
 int knowledge_save(KnowledgeState* k);

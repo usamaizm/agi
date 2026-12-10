@@ -10,6 +10,7 @@
  */
 
 #include "module.h"
+#include <stddef.h>
 
 #ifndef MAX_TOKENS
 #define MAX_TOKENS 128
@@ -28,6 +29,19 @@ void language_cleanup(void* state);
 
 void language_tokenize(LanguageState* lang, const char* text);
 const char* language_generate(LanguageState* lang);
+
+/* Taught-rule lookup (Milestone C, Stage D; design §2.1; owner decision
+ * 2026-12-10: teach: writes PROPOSED only): canonical first, legacy
+ * fallback. A taught assertion for the exact input wins — ACCEPTED
+ * before PROPOSED, so a promoted fact outranks a merely proposed one
+ * (case-sensitive, like the canonical store); otherwise the legacy
+ * knowledge.dat list is scanned case-insensitively, first match wins
+ * — except a rule whose canonical twin is RETRACTED is skipped, so a
+ * retraction is never resurrected by the legacy export. A PROPOSED
+ * taught fact is usable as a rule here; it is not accepted evidence
+ * for the reasoning consult, which counts ACCEPTED assertions only.
+ * Returns 1 with the result in output, else 0. */
+int language_taught_rule_lookup(const char* input, char* output, size_t output_size);
 
 LanguageState* language_module_state(void);
 Module* language_module(void);

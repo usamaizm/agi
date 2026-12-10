@@ -68,6 +68,7 @@
 #include "evolve.h"
 #include "metaprogramming.h"
 #include "memory.h"
+#include "migration.h"
 #include "recall.h"
 #include "improve.h"
 #include "consolidation.h"

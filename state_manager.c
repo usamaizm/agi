@@ -36,6 +36,7 @@ static void report_reset(StatePersistenceReport *report) {
         report->missing_mask = 0;
         report->failed_mask = 0;
         report->saved_mask = 0;
+        report->warning_mask = 0;
     }
 }
 
@@ -72,7 +73,9 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
     uint32_t failures = 0;
 
     /* knowledge_init() loads this store before the coordinator runs.
-     * Do not load it again here: knowledge_load() is not an append-safe API. */
+     * Do not load it again here: knowledge_load() replaces the live
+     * list. The append-safe knowledge_load_merge() is the reload
+     * command's API (state_manager_reload). */
     int knowledge_status = state_file_status("knowledge.dat");
     if (knowledge_status == 0) {
         if (report) report->missing_mask |= STATE_STORE_KNOWLEDGE;
@@ -84,8 +87,10 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
     }
 
     /* semantic_web is initialized by init.c before the state manager runs.
-     * Its loader currently has no strict parse-status contract, so report
-     * file presence here without claiming schema validation. */
+     * Its loader has a strict parse-status contract (Stage C):
+     * semantic_web_load_status() reports skipped lines, and a load
+     * with skipped lines is recorded in warning_mask — loaded with
+     * warnings is distinguishable from loaded clean and from failed. */
     int semantic_status = state_file_status("semantic_web.dat");
     if (!semantic_web_load_checked) {
         semantic_web_load_checked = 1;
@@ -99,10 +104,13 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
     } else if (report) {
         report->loaded_mask |= STATE_STORE_SEMANTIC_WEB;
     }
+    if (semantic_web_load_status().skipped_lines > 0) {
+        if (report) report->warning_mask |= STATE_STORE_SEMANTIC_WEB;
+    }
 
     /* Initialize LTM even on first run so later saves can create ltm.dat.
-     * It has no reload API, so only the file present at initialization counts
-     * as loaded; a file created by a later save is not a reload. */
+     * Load only counts the file present at initialization; re-reading
+     * is the reload command's job (state_manager_reload, ltm_reload). */
     int ltm_file_status = state_file_status("ltm.dat");
     if (!ltm_init_attempted) {
         ltm_init_status = ltm_init();
@@ -176,7 +184,10 @@ int state_manager_reload(AGIState *state, StatePersistenceReport *report) {
     int result = state_manager_load(state, report);
     int knowledge_status = state_file_status("knowledge.dat");
     if (knowledge_status > 0) {
-        if (knowledge_load(state->knowledge) == 0) {
+        /* A reload merges: facts learned since startup survive a
+         * reload instead of being replaced by the file (design §9).
+         * knowledge_load_merge returns the merged count, or -1. */
+        if (knowledge_load_merge(state->knowledge) >= 0) {
             if (report) {
                 report->loaded_mask |= STATE_STORE_KNOWLEDGE;
                 report->missing_mask &= ~STATE_STORE_KNOWLEDGE;
@@ -215,6 +226,29 @@ int state_manager_reload(AGIState *state, StatePersistenceReport *report) {
     } else {
         if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE_GRAPH;
         result = -1;
+    }
+    /* LTM now has a reload API (design §9): re-read ltm.dat when the
+     * store was initialized. A missing file is not an error; a failed
+     * reload keeps the live pool and is reported. */
+    if (ltm_init_attempted && ltm_init_status == AGI_OK) {
+        if (ltm_reload() == AGI_OK) {
+            int ltm_file_status = state_file_status("ltm.dat");
+            if (report) {
+                if (ltm_file_status > 0) {
+                    report->loaded_mask |= STATE_STORE_LTM;
+                    report->missing_mask &= ~STATE_STORE_LTM;
+                } else if (ltm_file_status == 0) {
+                    report->loaded_mask &= ~STATE_STORE_LTM;
+                    report->missing_mask |= STATE_STORE_LTM;
+                } else {
+                    report->failed_mask |= STATE_STORE_LTM;
+                    result = -1;
+                }
+            } else if (ltm_file_status < 0) result = -1;
+        } else {
+            if (report) report->failed_mask |= STATE_STORE_LTM;
+            result = -1;
+        }
     }
     return result;
 }

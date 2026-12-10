@@ -171,6 +171,7 @@ AGI_SOURCES := \
     metaprogramming.c \
     metric.c \
     metrics.c \
+    migration.c \
     model_provider.c \
     module.c \
     module_manifest.c \

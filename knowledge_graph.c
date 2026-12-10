@@ -441,7 +441,12 @@ int kg_add(const char *subject, const char *predicate, const char *object) {
     strcpy(in.method, "legacy");
     in.episode_id = -1;
     in.confidence = 0.5f;
-    in.status = ASSERT_ACCEPTED;
+    /* Owner decision 2026-12-10: the live triple API follows the
+     * same rule as every legacy import — bare triples enter as
+     * PROPOSED candidates, not accepted evidence. Runtime graph
+     * additions (add_node/add_edge) are therefore candidates until
+     * promoted; the reasoning consult still counts ACCEPTED only. */
+    in.status = ASSERT_PROPOSED;
     in.supersedes_id = -1;
     in.retracts_id = -1;
     return kg_assert_add(&in) < 0 ? -1 : 0;
@@ -557,7 +562,11 @@ static int legacy_triple_to_assertion(const char *subject,
     strcpy(out->method, "legacy-import");
     out->episode_id = -1;
     out->confidence = 0.5f;
-    out->status = ASSERT_ACCEPTED;
+    /* Owner decision 2026-12-10: all legacy imports enter as PROPOSED,
+     * including v1-triple upgrades. Keep the SRC_LEGACY provenance so a
+     * legacy-origin candidate stays distinguishable from a newly taught
+     * one, even though both are PROPOSED. */
+    out->status = ASSERT_PROPOSED;
     out->supersedes_id = -1;
     out->retracts_id = -1;
     time_t now = time(NULL);
@@ -568,7 +577,9 @@ static int legacy_triple_to_assertion(const char *subject,
 
 /* Parse one v1 triple line and store it as a legacy assertion. The
  * upgrade path deliberately bypasses add-time contradiction detection
- * and event publication: migrated triples were already accepted. */
+ * and event publication: the old format records no acceptance state,
+ * so the upgraded triple enters as a PROPOSED candidate, not as
+ * accepted evidence. */
 static int parse_v1_record(char *line, bool escaped) {
     char *first = strchr(line, '\t');
     if (!first) return -1;

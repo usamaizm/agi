@@ -44,6 +44,8 @@
 #include "state_manager.h"
 #include "theory_of_mind.h"
 #include "long_term_memory.h"
+#include "knowledge_graph.h"
+#include "migration.h"
 #include "module_registry.h"
 #include "autonomous.h"
 
@@ -116,6 +118,8 @@ static void run_interactive(void) {
                 printf("       attention      - Show attention focus\n");
                 printf("       curiosity      - Show curiosity state\n");
                 printf("       recall <query> - Recall memories matching query\n");
+                printf("       forget <index> - Forget one verbatim memory item (by slot)\n");
+                printf("       migrate        - Import teach: rules from knowledge.dat into the canonical store\n");
                 printf("       run_tests      - Run cognitive module tests\n");
                 printf("       save           - Save knowledge and memory state to disk\n");
                 printf("       load           - Load saved knowledge and memory state\n");
@@ -149,7 +153,7 @@ static void run_interactive(void) {
 
                 KnowledgeState* k = knowledge_module_state();
                 if (k && *fact && strchr(fact, '=')) {
-                    knowledge_add(k, fact, 99);
+                    knowledge_add(k, fact, KNOWLEDGE_SOURCE_TEACH);
                     printf("[AGI] I will remember the complete rule: %s\n", fact);
                 } else {
                     printf("[AGI] Usage: teach: <condition> = <result>\n");
@@ -359,12 +363,52 @@ static void run_interactive(void) {
             if (strcmp(io->input, "load") == 0) {
                 StatePersistenceReport report;
                 if (state_manager_reload(&app_state, &report) == 0) {
-                    printf("[AGI] Application state loaded (stores=0x%02x, missing=0x%02x).\n",
+                    printf("[AGI] Application state loaded (stores=0x%02x, missing=0x%02x, warnings=0x%02x).\n",
                            (unsigned int)report.loaded_mask,
-                           (unsigned int)report.missing_mask);
+                           (unsigned int)report.missing_mask,
+                           (unsigned int)report.warning_mask);
                 } else {
                     fprintf(stderr, "[AGI] Load incomplete (failed stores=0x%02x).\n",
                             (unsigned int)report.failed_mask);
+                }
+                continue;
+            }
+
+            /* Milestone C, Stage D (design §5): forget one verbatim
+             * memory item by slot. This is the only deletion Stage D
+             * authorizes from the REPL, and only for verbatim memory
+             * items — never for canonical assertions. Retraction of
+             * an assertion stays human/maintainer-only (OQ2/CU-6). */
+            if (strncmp(io->input, "forget ", 7) == 0) {
+                MemoryState* mem = memory_module_state();
+                const char* arg = io->input + 7;
+                if (!mem || (!isdigit((unsigned char)arg[0]) && arg[0] != '-')) {
+                    printf("[AGI] Usage: forget <index>\n");
+                } else {
+                    int index = atoi(arg);
+                    if (index < 0 || index >= MAX_MEMORIES ||
+                        !mem->items[index].active) {
+                        printf("[AGI] No active memory item at index %d.\n", index);
+                    } else {
+                        memory_forget(mem, index);
+                        printf("[AGI] Forgot memory item %d.\n", index);
+                    }
+                }
+                continue;
+            }
+
+            /* Milestone C, Stage D: explicit, user-invoked import of
+             * teach: rules from knowledge.dat into the canonical
+             * store. Nothing is auto-migrated on load. */
+            if (strcmp(io->input, "migrate") == 0) {
+                MigrationReport report;
+                if (migration_import_knowledge_facts("knowledge.dat", &report) == 0) {
+                    printf("[AGI] Migration from knowledge.dat: %d imported, "
+                           "%d skipped, %d malformed, %d total.\n",
+                           report.imported, report.skipped,
+                           report.malformed, report.total);
+                } else {
+                    printf("[AGI] Migration failed: knowledge.dat could not be read.\n");
                 }
                 continue;
             }
@@ -655,6 +699,12 @@ int main(int argc, char* argv[]) {
         fprintf(stderr, "[Main] Could not bind canonical application state.\n");
         return 1;
     }
+    /* Milestone C, Stage D (design §5): when a canonical assertion is
+     * retracted, verbatim memory items that cite it are forgotten.
+     * Retraction itself stays human/maintainer-only (OQ2/CU-6); this
+     * hook only runs when a retraction happens, and it only ever
+     * deletes verbatim memory items, never canonical assertions. */
+    kg_set_retraction_hook(memory_retraction_forget);
     StatePersistenceReport startup_report;
     if (state_manager_load(&app_state, &startup_report) != 0) {
         fprintf(stderr, "[Main] Persisted store validation failed (0x%02x).\n",

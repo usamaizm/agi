@@ -102,6 +102,58 @@ int main(void) {
     assert(restored.stm_count == 0 && restored.ltm_count == 1);
     assert(strcmp(restored.items[0].content, "replacement snapshot") == 0);
 
+    /* Memory v2: wall_time + source_assertion_id round-trip, and a v1
+     * file still loads with the new fields defaulted. */
+    memory_init(&memory);
+    assert(memory_store_with_assertion(&memory, "linked fact", MEMORY_STM, 0.7f, 42));
+    assert(memory_store(&memory, "plain fact", MEMORY_LTM, 0.5f));
+    assert(memory.items[0].source_assertion_id == 42);
+    assert(memory.items[0].wall_time > 0);
+    assert(memory.items[1].source_assertion_id == -1);
+    assert(memory.items[1].wall_time > 0);
+    memory_update_time(&memory, 7);
+    assert(memory_store(&memory, "plain fact", MEMORY_LTM, 0.5f));
+    assert(memory.items[1].timestamp == 7);
+    assert(memory.items[1].wall_time > 0);
+    assert(memory_save(&memory, path) == 0);
+    memory_init(&restored);
+    assert(memory_load(&restored, path) == 0);
+    assert(restored.stm_count == 1 && restored.ltm_count == 1);
+    assert(restored.items[0].source_assertion_id == 42);
+    assert(restored.items[0].wall_time == memory.items[0].wall_time);
+    assert(restored.items[1].source_assertion_id == -1);
+    assert(restored.items[1].wall_time == memory.items[1].wall_time);
+
+    /* The cycle timestamp and the wall clock are different clocks:
+     * timestamp is the memory_run cycle count, wall_time is time(). */
+    assert(restored.items[1].timestamp == 7);
+    assert(restored.items[1].wall_time > 1000000000);
+
+    /* Forgetting by assertion removes only the linked items. */
+    assert(memory_forget_by_assertion(&restored, 42) == 1);
+    assert(restored.stm_count == 0 && restored.ltm_count == 1);
+    assert(memory_retrieve(&restored, "linked fact") == NULL);
+    assert(memory_retrieve(&restored, "plain fact") != NULL);
+    assert(memory_forget_by_assertion(&restored, 42) == 0);
+    assert(memory_forget_by_assertion(NULL, 42) == 0);
+    assert(memory_forget_by_assertion(&restored, 0) == 0);
+    assert(!memory_store_with_assertion(&restored, "x", MEMORY_STM, 0.5f, -1));
+    assert(!memory_store_with_assertion(&restored, "x", MEMORY_STM, 0.5f, 0));
+
+    /* A v1 file loads: wall_time defaults to 0, link to -1. */
+    const char* v1_path = "tests/.memory_v1_test.dat";
+    FILE* v1_file = fopen(v1_path, "w");
+    assert(v1_file != NULL);
+    assert(fputs("AGI_MEMORY 1\n0\n1\n0 0.5 0 0 4\ntest\n", v1_file) >= 0);
+    assert(fclose(v1_file) == 0);
+    memory_init(&restored);
+    assert(memory_load(&restored, v1_path) == 0);
+    assert(restored.stm_count == 1 && restored.ltm_count == 0);
+    assert(strcmp(restored.items[0].content, "test") == 0);
+    assert(restored.items[0].wall_time == 0);
+    assert(restored.items[0].source_assertion_id == -1);
+    remove(v1_path);
+
     assert(memory_load(&restored, "tests/.missing_memory_file") == -1);
     remove(path);
     return 0;
