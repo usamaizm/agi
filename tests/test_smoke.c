@@ -36,6 +36,7 @@
 static const char *const state_files[] = {
     "state.kb", "ltm.dat", "agi_log.txt", "knowledge.dat", "cognition.dat", "memory.dat",
     "wm.dat", "episodes.dat", "counterfactuals.dat", "semantic_web.dat",
+    "knowledge_graph.dat", "learning.dat",
 };
 
 static void clean_state_files(void) {
@@ -181,7 +182,7 @@ int main(void) {
     clean_state_files();
 
     static const char *const startup_expected[] = {
-        "AGI Kernel v0.3.0",
+        "AGI Kernel v0.1.0",
         "[Interactive Mode]",
         "[Kernel] Done.",
     };
@@ -260,7 +261,7 @@ int main(void) {
 
 
     failures += run_cli_command("cli-version", "./agi --version",
-                                "AGI Kernel v0.3.0", 0);
+                                "AGI Kernel v0.1.0", 0);
     failures += run_cli_command("cli-status", "./agi status",
                                 "Runtime: not started", 0);
     failures += run_cli_command("cli-modules-list", "./agi modules list",

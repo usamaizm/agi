@@ -96,7 +96,7 @@ int knowledge_load_merge(KnowledgeState* k);
 int knowledge_split_rule(const char* fact, char* condition, size_t condition_size,
                          char* result, size_t result_size);
 
-void knowledge_add(KnowledgeState* k, const char* fact, int source_module);
+int knowledge_add(KnowledgeState* k, const char* fact, int source_module);
 int knowledge_save(KnowledgeState* k);
 bool knowledge_query(KnowledgeState* k, const char* fact);
 int knowledge_count(KnowledgeState* k);
