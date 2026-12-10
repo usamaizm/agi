@@ -295,7 +295,20 @@ unsigned int agi_pqc_quic_listener_active_connections(
                              memory_order_acquire) : 0;
 }
 
-int agi_pqc_quic_listener_begin_drain(AgiPqcQuicListener *listener) {\n    if (!listener || !listener->state) return 0;\n    atomic_store_explicit(&listener->state->draining, 1u,\n                          memory_order_release);\n    return 1;\n}\n\nint agi_pqc_quic_listener_is_draining(AgiPqcQuicListener *listener) {\n    return listener && listener->state &&\n        atomic_load_explicit(&listener->state->draining,\n                             memory_order_acquire) != 0;\n}\n\nvoid agi_pqc_quic_listener_close(AgiPqcQuicListener *listener) {
+int agi_pqc_quic_listener_begin_drain(AgiPqcQuicListener *listener) {
+    if (!listener || !listener->state) return 0;
+    atomic_store_explicit(&listener->state->draining, 1u,
+                          memory_order_release);
+    return 1;
+}
+
+int agi_pqc_quic_listener_is_draining(AgiPqcQuicListener *listener) {
+    return listener && listener->state &&
+        atomic_load_explicit(&listener->state->draining,
+                             memory_order_acquire) != 0;
+}
+
+void agi_pqc_quic_listener_close(AgiPqcQuicListener *listener) {
     if (!listener) return;
     SSL_free(listener->ssl);
     listener_state_release(listener->state);
