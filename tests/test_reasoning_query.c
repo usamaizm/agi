@@ -213,6 +213,9 @@ static void test_overlong_claim_is_rejected(void) {
     memset(object, 'o', sizeof(object) - 1);
     object[sizeof(object) - 1] = '\0';
 
+    char claim[128];
+    snprintf(claim, sizeof(claim), "%s %s %s", subject, predicate, object);
+    assert(reasoning_add_hypothesis(&r, claim, 0.5f) == -1);
     ReasoningAnswer ans;
     assert(reasoning_consult_query(&r, subject, predicate, object, &ans) == -1);
     assert(r.hypothesis_count == 0);
