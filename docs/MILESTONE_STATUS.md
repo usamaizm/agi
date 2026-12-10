@@ -43,7 +43,7 @@
 
 **Prerequisites:** Milestone A implementation is merged, but Milestone A has not yet been formally accepted.
 
-**Current implementation evidence:** [PR #117](https://github.com/usamaizm/agi/pull/117) merged the typed sensor observation contract and cognition message bridge into `main` at `83f7907`. The corrected PR head passed all seven CI jobs in [run #48453364693](https://github.com/usamaizm/agi/actions/runs/48453364693); the merge commit also passed all seven jobs in [run #48454408682](https://github.com/usamaizm/agi/actions/runs/48454408682). Earlier link and bounded-dedup fixture failures were corrected before merge. Independent review then found missing fabric/router declarations for `timer -> sensors (MSG_TIMER)` and `sensors -> cognition (MSG_OBSERVATION)`, plus missing `MSG_OBSERVATION` name mappings; draft [PR #120](https://github.com/usamaizm/agi/pull/120) addresses these integration gaps and its current-head CI is queued.
+**Current implementation evidence:** [PR #117](https://github.com/usamaizm/agi/pull/117) merged the typed sensor observation contract and cognition message bridge into `main` at `83f7907`. The corrected PR head passed all seven CI jobs in [run #48453364693](https://github.com/usamaizm/agi/actions/runs/48453364693); the merge commit also passed all seven jobs in [run #48454408682](https://github.com/usamaizm/agi/actions/runs/48454408682). Earlier link and bounded-dedup fixture failures were corrected before merge. Independent review then found missing fabric/router declarations for `timer -> sensors (MSG_TIMER)` and `sensors -> cognition (MSG_OBSERVATION)`, plus missing `MSG_OBSERVATION` name mappings; draft [PR #120](https://github.com/usamaizm/agi/pull/120) addresses these integration gaps; all seven CI jobs passed on head `d34a783` in [run #48462317323](https://github.com/usamaizm/agi/actions/runs/48462317323).
 
 **Design/review gates still open:**
 - [ ] Review typed observation schema and semantics, including units, value representation, precision, and provenance.
@@ -52,7 +52,8 @@
 - [ ] Review duplicate, stale, malformed, and dropped-event behavior.
 - [ ] Complete independent code review and resolve findings.
 - [x] All required CI jobs passed on the merged PR #117 head and merge commit.
-- [ ] Follow-up PR #120 passes CI on its current head and is reviewed.
+- [x] Follow-up PR #120 CI passed all seven jobs on head `d34a783`.
+- [ ] Follow-up PR #120 receives independent review and project-owner acceptance.
 - [ ] Project owner accepts Milestone B.
 
 **Implementation caveat:** The current bridge validates precision but does not yet incorporate it into the cognitive state update; sensor values are reduced to a bounded activation proxy. Review whether that is sufficient for this milestone before acceptance.
