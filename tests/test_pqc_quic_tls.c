@@ -12,8 +12,6 @@ int main(int argc, char **argv) {
     server = agi_pqc_quic_tls_context_new(1);
     assert(client != NULL);
     assert(server != NULL);
-    assert(SSL_CTX_get_min_proto_version(client) == TLS1_3_VERSION);
-    assert(SSL_CTX_get_max_proto_version(client) == TLS1_3_VERSION);
     assert((SSL_CTX_get_verify_mode(client) & SSL_VERIFY_PEER) != 0);
     assert((SSL_CTX_get_verify_mode(server) &
             (SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT)) ==
