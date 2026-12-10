@@ -1,5 +1,4 @@
 #include "ethernet_udp.h"
-#include "kernel.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -217,69 +216,13 @@ agi_status agi_udp_transport_poll(AgiUdpTransport *t, long timeout_ms,
     handler(ctx, &message);
     return AGI_OK;
 }
-void agi_udp_transport_set_security(AgiUdpTransport *t,
-                                    AgiUdpAuthenticate authenticate,
-                                    AgiUdpAuthorize authorize,
-                                    void *security_context) {
-    if (!t) return;
-    t->authenticate = authenticate;
-    t->authorize = authorize;
-    t->security_context = security_context;
-}
-
-typedef struct {
-    AgiUdpTransport *transport;
-    agi_status status;
-} AgiUdpKernelDispatch;
-
-static void dispatch_authenticated_to_kernel(void *opaque,
-                                              const AgiWireMessage *message) {
-    AgiUdpKernelDispatch *dispatch = (AgiUdpKernelDispatch *)opaque;
-    AgiUdpTransport *t = dispatch->transport;
-    char principal[64];
-    if (!t->authenticate || !t->authorize) {
-        dispatch->status = AGI_ERR_STATE;
-        return;
-    }
-    memset(principal, 0, sizeof(principal));
-    if (t->authenticate(t->security_context, message,
-                        principal, sizeof(principal)) != 1 ||
-        principal[0] == '\0' ||
-        !memchr(principal, '\0', sizeof(principal))) {
-        dispatch->status = AGI_ERR_IO;
-        return;
-    }
-    if (t->authorize(t->security_context, principal, message->source,
-                     message->target, message->message_type) != 1) {
-        dispatch->status = AGI_ERR_INVALID;
-        return;
-    }
-    if (message->payload_size > MAX_MESSAGE_SIZE) {
-        dispatch->status = AGI_ERR_FULL;
-        return;
-    }
-    if (kernel_send_remote_typed(message->source, principal, message->target,
-                                 message->payload, message->payload_size,
-                                 message->message_type,
-                                 (uintptr_t)message->correlation_id) != 0) {
-        dispatch->status = AGI_ERR_NOT_FOUND;
-        return;
-    }
-    dispatch->status = AGI_OK;
-}
-
 agi_status agi_udp_transport_poll_kernel(AgiUdpTransport *t,
                                          long timeout_ms) {
-    AgiUdpKernelDispatch dispatch;
-    agi_status status;
+    (void)timeout_ms;
     if (!t || !t->started) return AGI_ERR_STATE;
-    if (!t->authenticate || !t->authorize) return AGI_ERR_STATE;
-    dispatch.transport = t;
-    dispatch.status = AGI_ERR_IO;
-    status = agi_udp_transport_poll(t, timeout_ms,
-                                    dispatch_authenticated_to_kernel,
-                                    &dispatch);
-    return status == AGI_OK ? dispatch.status : status;
+    /* A callback over plaintext UDP is not a secure transport. Keep this
+     * legacy symbol fail-closed so raw datagrams cannot reach module mailboxes. */
+    return AGI_ERR_STATE;
 }
 
 agi_status agi_udp_transport_register_provider(AgiUdpTransport *t,
