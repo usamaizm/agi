@@ -25,8 +25,13 @@ static int run_server(const char *port, const char *chain,
     unsigned char payload[128];
     static const char pong[] = "pong";
     assert(listener != NULL);
+    assert(agi_pqc_quic_listener_active_connections(listener) == 0);
+    assert(agi_pqc_quic_listener_set_connection_limit(listener, 1) == 1);
+    assert(agi_pqc_quic_listener_set_connection_limit(listener, 0) == 0);
+    assert(agi_pqc_quic_listener_set_connection_limit(listener, 1025) == 0);
     connection = agi_pqc_quic_listener_accept(listener);
     assert(connection != NULL);
+    assert(agi_pqc_quic_listener_active_connections(listener) == 1);
     assert(agi_pqc_quic_connection_identity(connection, &peer_identity) == 1);
     assert(strcmp(peer_identity.node_id, "node.client") == 0);
     assert(agi_pqc_quic_connection_set_stream_limit(connection, 1) == 1);
@@ -59,6 +64,7 @@ static int run_server(const char *port, const char *chain,
     agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_active_streams(connection) == 0);
     agi_pqc_quic_connection_close(connection);
+    assert(agi_pqc_quic_listener_active_connections(listener) == 0);
     agi_pqc_quic_listener_close(listener);
     SSL_CTX_free(ctx);
     return 0;
