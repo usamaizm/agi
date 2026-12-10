@@ -101,10 +101,11 @@
 **Prerequisites:** Reliable runtime, cognition, knowledge, learning where applicable, and safety controls. A/B acceptance and C review remain open.
 
 **Implemented in this tranche:**
+- [x] Explicit pending/active/completed/failed/cancelled goal lifecycle; no implicit self-improvement goals are seeded.
+- [x] At most one active goal; progress and module ticks cannot complete goals or change their priorities.
 - [x] Explicit active/completed/failed/cancelled plan lifecycle.
-- [x] Reading a proposed step no longer advances it; only explicit outcome reporting advances the plan.
-- [x] Cancellation and terminal-state checks.
-- [x] Knowledge familiarity can adjust priority but cannot auto-complete a goal.
+- [x] Reading a proposed step does not advance it; only a reported result for an offered step advances the plan.
+- [x] Cancellation and terminal-state checks; semantic familiarity cannot auto-complete plans.
 - [ ] Typed goal constraints, dependencies, preconditions, and resource budgets.
 - [ ] Planner-to-action-gateway integration and audited end-to-end task execution.
 - [ ] Interruption/recovery demonstrations and independent review/owner acceptance.
