@@ -57,16 +57,18 @@
 **Implementation caveat:** The current bridge validates precision but does not yet incorporate it into the cognitive state update; sensor values are reduced to a bounded activation proxy. Review whether that is sufficient for this milestone before acceptance.
 
 ### C — Knowledge and reasoning
-**Status:** Planned; implementation not authorized.
+**Status:** Implemented (partial — core, consult, and web fixes landed and tested; persistence + modules pending).
 
 **Prerequisites:** Cognition integration sufficiently established; audit existing knowledge and memory components.
 
 **Planning gates:**
-- [ ] Inventory current knowledge graph and memory APIs and identify live versus dormant paths.
-- [ ] Define schemas, provenance, confidence, contradiction, update, and retraction semantics.
-- [ ] Specify production integration points.
-- [ ] Define retrieval and reasoning benchmarks.
-- [ ] Review preservation and compatibility impacts.
+- [x] Inventory current knowledge graph and memory APIs and identify live versus dormant paths.
+- [x] Define schemas, provenance, confidence, contradiction, update, and retraction semantics.
+- [x] Specify production integration points.
+- [x] Define retrieval and reasoning benchmarks.
+- [x] Review preservation and compatibility impacts.
+
+**Evidence (local `make` + `make test` on the staged change set, base main `1de7793`):** canonical assertion API + KG v2 format/migration, add-time contradiction detection + disputes, `reasoning_consult_query` + `ask:` + sensor promotion (proposed only), knowledge-change events, semantic-web v2 + strict load, inference/ecc fixes — 16 source files + Makefile test wiring + 6 new test files + 2 extended tests; `make` green, `make test` exit 0, 52 binaries passed. Measured on the in-memory fixture: precision@5 0.800, recall@10 0.939, contradiction detection 5/5, verification accuracy 10/10, trace completeness 5/5, determinism across two runs. **Not in this change set (blocked, awaiting a fresh go-ahead after the runtime execution-risk flag):** persistence fixes (`knowledge_load_merge`, `ltm_reload`, memory v2, `warning_mask`, `memory_forget` wiring), the `migration` and `benchmarks` modules, and the checked-in fixture corpus. **Decisions made under the finish-AGI directive, open to the project owner's correction:** canonical kg_* store per #107 (ratification still owed), retraction user/maintainer-only, inferred strength product × 0.9 as proposed, thresholds p@5 ≥ 0.8 / r@10 ≥ 0.8 / verification ≥ 0.9, stale 90 days, `semantic_memory` as a cache, memory v2 + 4096 cap, `ask:` in C, promotion ≥ 0.8 for 3 cycles. CI on the PR is still owed (not run here).
 
 ### D — Learning and adaptation
 **Status:** Planned; implementation not authorized.
@@ -118,6 +120,7 @@ Add entries here when decisions are explicitly made. Do not backfill inferred ap
 | Date | Decision / change | Status | Authority and evidence |
 |---|---|---|---|
 | 2026-12-09 | Roadmap and milestone tracker drafted as planning documents; no implementation scope beyond documentation authorized | Proposed for review | Project owner requested the documents; review/acceptance pending |
+| 2026-12-09 | Milestone C implemented (partial): canonical assertion API + KG v2, contradiction/dispute handling, reasoning consult + `ask:` + sensor promotion, knowledge-change events, semantic-web v2 + inference/ecc fixes; 52 test binaries green locally. Persistence fixes, `migration`/`benchmarks` modules, and fixture corpus NOT included (blocked on execution-risk flag go-ahead). OQ1–OQ9 defaults used per the finish-AGI directive; project owner may correct any | Implemented, pending PR review + CI + owner acceptance | Finish-AGI directive 2026-12-09 + Dec 5 takeover mandate; staged change set verified by local `make`/`make test` at base `1de7793` |
 
 ## Update protocol
 

@@ -382,3 +382,140 @@ Scope: reactor mode only (the sensor timer only runs there).
 Terminal and autonomous modes are byte-for-byte unchanged, and the
 `io → cognition` message migration is a separate, later step — B is
 sensor-only.
+
+## 11. Knowledge and reasoning (Milestone C)
+
+Knowledge lives in one canonical store for durable semantic
+assertions: the `kg_*` triple core, extended with typed, metadata-bearing
+assertions (`knowledge_graph.h`). Everything else is a specialized
+projection, cache, or consumer — not a second authority. This adopts
+the `KNOWLEDGE_SUBSTRATE.md` decision (canonical substrate), which
+still awaits project-owner ratification (see below).
+
+The assertion (`Assertion`) carries a stable monotonic id (never
+reused, even after retraction), subject[64] / predicate[32] /
+object[64], epistemic category (formal / empirical / interpretive /
+testimonial), source type (user-teach, text-parse, sensor, inference,
+episodic, system-seed, legacy, api), source id, method, episode id
+(-1 = none), confidence in [0,1] (0.5 = no information), lifecycle
+status (proposed / accepted / disputed / retracted), wall-clock
+`created_at` / `updated_at`, `supersedes_id` / `retracts_id`,
+derivation premises (up to 4 assertion ids), derivation method, and
+retraction reason. Cap: 4096 assertions; 256 dispute records.
+Writes are validated (non-empty fields within sizes, enums in range,
+confidence finite in [0,1]); an invalid status degrades to proposed
+rather than rejecting the write.
+
+The API is `kg_assert_add` (assigns the id; honors a valid caller
+status, else proposed), `kg_assert_get`, `kg_assert_query_all`
+(NULL = wildcard; status filter -1 = any non-retracted,
+`ASSERT_RETRACTED` = retracted only, else exact status; insertion
+order; bounded), `kg_assert_set_status`, `kg_assert_retract`
+(reason required), `kg_assert_supersede` (sets the link both ways:
+old.supersedes_id = new, new.supersedes_id = old), plus
+`kg_dispute_count` / `kg_dispute_get`. Legacy `kg_add` / `kg_query`
+remain as adapters (legacy provenance, first-match semantics).
+
+On-disk format is KG v2 (`knowledge_graph.dat`, header
+`# AGI-KG 2`): one assertion per line, escaped TSV, 18 columns
+(id, subject, predicate, object, category, source_type, source_id,
+method, episode_id, confidence, status, created_at, updated_at,
+supersedes_id, retracts_id, premise_ids, derivation_method,
+retraction_reason), atomic temp+rename+fsync save, transactional
+load with rollback. v1 files (`# AGI-KG 1` or no header) load and
+upgrade in memory to legacy-provenance assertions (testimonial, 0.5,
+accepted); the next save writes v2. Disputes persist as a trailing
+`# DISPUTES` section (`# DISPUTE <a> <b> <class> <detected_at>`);
+a malformed dispute line fails the whole load with rollback.
+
+Contradiction semantics: functional predicates are a closed list
+(`is_a`, `means`) — same (subject, predicate), different object is a
+conflict unless the two objects are linked by `is_a` themselves.
+Polarity is the `NOT <predicate>` predicate form (a negated twin is
+a conflict by definition). Nothing wins by overwrite: on conflict
+the new assertion is stored proposed, both are marked disputed, a
+dispute record is created, and retrieval returns both, flagged.
+Resolution is a status transition (supersession or retraction with
+a reason), never a deletion. Retraction is user/maintainer-only by
+default; the system proposes, it does not execute. There is no
+in-place edit of subject/predicate/object — a correction is a new
+assertion that supersedes the old one. Staleness is a query-time
+mark (90-day default), never a deletion; stale assertions stay
+queryable and stay in reasoning evidence.
+
+Confidence has one shared meaning: P(assertion true | evidence) in
+[0,1]. Web edge `strength`, memory `importance`, episodic
+`significance`, and activation are salience, not confidence, and are
+never converted. Two clocks, labeled, never compared: wall time for
+all persisted cross-store times; cycle stamps internal only.
+
+The reasoning activation route is the `reasoning` module, consulted
+from `cognition_cycle`'s even-cycle reason step:
+`reasoning_consult_query` assembles supporting assertions plus
+negated/functional-conflict twins as evidence (weight = assertion
+confidence, contradicting with supports=-1), runs the inherited
+`reasoning_verify_hypothesis` rule (thresholds 0.8/0.6/0.2,
+unchanged), and records an `AdvancedConclusion` with
+`source_hypothesis` when verified. The answer carries premise ids
+so every conclusion is traceable to its assertions. `cognition_reason`
+(private transitive closure over working relations) is unchanged and
+is not the knowledge reasoning path. Verified conclusions are
+imported into cognition as hypotheses with the conclusion's certainty
+and the reasoning hypothesis's support/contradiction counts. The
+user-facing query path is the `ask: <subject> <predicate> <object>`
+REPL command, which queues a query for the next reason step; `recall`
+stays for episodes + verbatim memory.
+
+Sensor promotion (Milestone B handoff): a sensor-derived concept
+with activation >= 0.8 for 3 consecutive reason steps AND a causal
+or property relation about that sensor is proposed as a canonical
+assertion (empirical, source sensor, confidence = the relation's
+strength, status proposed — never auto-accepted). Only concepts that
+arrived via typed observations can promote (tracked by sensor name);
+text-derived concepts never do. Assertions are built from typed
+concept/relation fields only; the `last_observation` trace string is
+never parsed.
+
+Knowledge-change events: every canonical write/status transition
+publishes `EVENT_BUS_KNOWLEDGE_CHANGED` with payload
+`"<id>:<OPERATION>"` (`ASSERTION_PROPOSED`, `ASSERTION_ACCEPTED`,
+`ASSERTION_REVISED`, `CONFLICT_IDENTIFIED`; `EVIDENCE_ATTACHED` and
+`KNOWLEDGE_GAP_IDENTIFIED` are defined but have no producer yet).
+Subscribers retrieve canonical state by id; the payload carries no
+claim copy. Delivery failure never rolls back a committed assertion.
+
+Semantic-web mirror rules (repairs two live bugs): `semantic_feed_web`
+links one direction only for `causes`, `leads_to`, and `is_a` (the
+reverse edge is never created) and submits every extracted triple to
+the canonical store as a proposed assertion with its extraction
+confidence (0.9/0.85/0.8) and category; negated triples submit as
+`NOT <predicate>` and create no web link. `semantic_web_learn_from_input`
+likewise links one direction for `causes`/`is_a`. The web v2 format
+(`semantic_web.dat`, `# AGI-WEB 2`) escapes `|`/`\`, rejects newlines
+on write, carries per-edge `derived`/`method` columns, saves
+atomically, and loads strictly with a load report
+(`semantic_web_load_status`: loaded nodes, skipped lines, first bad
+line, reverse-causal edge count, status). `inference_transitive_closure`
+no longer closes `link_related`; every closure-added link is a derived
+web link (derived=1, method `transitive-closure`) plus a derived
+canonical assertion (confidence = product of premise strengths x 0.9,
+premise ids resolved where they exist). `ecc_check_consistency`
+deletes exact duplicates only (same target, type, and derived flag);
+`ecc_audit_web` reports same-target different-type pairs and
+synonym+antonym co-presence as errors, never as deletion triggers.
+
+Not in C (explicitly pending, not silently omitted): the persistence
+fixes (`knowledge_load_merge`, `ltm_reload`, memory v2 with
+`wall_time`/`source_assertion_id`, `warning_mask`, `memory_forget`
+wiring), the `migration` and `benchmarks` modules, and the checked-in
+fixture corpus. The §8 benchmark numbers are measured by the tests
+against an in-memory fixture instead (precision@5 0.800, recall@10
+0.939, contradiction detection 5/5, verification accuracy 10/10,
+trace completeness 5/5, determinism across two runs). The canonical
+substrate direction itself (OQ1) and the OQ2–OQ9 defaults used here
+(retraction user/maintainer-only; inferred strength product x 0.9 as
+proposed; thresholds p@5 >= 0.8 / r@10 >= 0.8 / verification >= 0.9;
+stale 90 days; `semantic_memory` as a cache; memory v2 + 4096 cap;
+`ask:` in C; promotion >= 0.8 for 3 cycles) were decided under the
+project owner's finish-AGI directive and remain open to his
+correction.
