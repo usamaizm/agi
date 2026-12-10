@@ -30,7 +30,13 @@ void module_create(Module *module, const char *name, void *state,
 static int emitted_actions = 0;
 
 SystemContext* agi_context(void) {
-    return (SystemContext*)1; /* emit_action is stubbed and never dereferences it */
+    /* Must be non-NULL, not NULL: the old tick path early-returned on a
+     * NULL context, so with a NULL stub the 1000-tick test would pass
+     * vacuously even with the random bump/emission restored. The
+     * non-NULL sentinel forces the old code to take its bump/emission
+     * path, so the test actually detects a regression. emit_action is
+     * stubbed and never dereferences this pointer. */
+    return (SystemContext*)1;
 }
 
 void emit_action(SystemContext* ctx, int type, float value, int module_id) {
