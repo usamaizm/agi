@@ -15,8 +15,8 @@
 | Milestone A implementation | Merged; milestone acceptance pending | [PR #113](https://github.com/usamaizm/agi/pull/113) merged at `67565f81fa805b6d2f4ab988cc73a5d3ed4be4db` |
 | Milestone A CI | Passed on implementation and merge commits | PR-head run [#48442054626](https://github.com/usamaizm/agi/actions/runs/48442054626) and merge-commit run [#48443051729](https://github.com/usamaizm/agi/actions/runs/48443051729) |
 | Independent architecture review | Not recorded; acceptance remains open | No submitted review is recorded on #113; review startup/restart ordering, mailbox failure isolation, shutdown, and sensor-to-working-memory behavior |
-| Milestone B implementation | Draft PR open; branch synchronized with current main; not accepted | [PR #117](https://github.com/usamaizm/agi/pull/117), current head `e256a798895f0669d356c5c8e155172aec36f264` |
-| Milestone B CI | New run in progress; previous run failed on an identified harness-test link error | [Run #48452598968](https://github.com/usamaizm/agi/actions/runs/48452598968); prior failed run [#48448259034](https://github.com/usamaizm/agi/actions/runs/48448259034) |
+| Milestone B implementation | Draft PR open; branch synchronized with current main; not accepted | [PR #117](https://github.com/usamaizm/agi/pull/117), current head `7bbfd80a7dbee2b10cbb76328784de9e73c07a83` |
+| Milestone B CI | New run in progress after fixing the harness-test link and reducing test-only source usage to the documented eight-source dedup capacity | [Run #48453157717](https://github.com/usamaizm/agi/actions/runs/48453157717); earlier failed runs [#48452598968](https://github.com/usamaizm/agi/actions/runs/48452598968) and [#48448259034](https://github.com/usamaizm/agi/actions/runs/48448259034) |
 | Local build/test pause | Remains in force unless explicitly lifted | Do not run local builds or tests until the project owner explicitly authorizes it |
 
 **Important:** CI success establishes that the workflow passed on the exact tested commit; it does not substitute for independent review or project-owner acceptance. PR #117 remains draft while its new CI run and design review are pending.
@@ -43,7 +43,7 @@
 
 **Prerequisites:** Milestone A implementation is merged, but Milestone A has not yet been formally accepted.
 
-**Current implementation evidence:** [PR #117](https://github.com/usamaizm/agi/pull/117) proposes a typed sensor observation contract and a cognition message bridge. The branch is synchronized with `main` at `c06a4af`; its previous CI failure was an undefined reference to `cognition_handle_message` in `tests/test_harness`. The harness test link line has been updated, preserving the CLI test target from #115. CI run #48452598968 is in progress on the updated head.
+**Current implementation evidence:** [PR #117](https://github.com/usamaizm/agi/pull/117) proposes a typed sensor observation contract and a cognition message bridge. The branch is synchronized with `main` at `c06a4af`. The original `cognition_handle_message` link failure was fixed by linking cognition and its dependencies into `tests/test_harness`, while preserving the CLI test target from #115. The next CI run exposed a fixture issue: test-only sources exhausted the deliberately bounded eight-source dedup table before the end-to-end sensor case. The fixtures now reuse a source with increasing sequence numbers. CI run #48453157717 is in progress on the corrected head.
 
 **Design/review gates still open:**
 - [ ] Review typed observation schema and semantics, including units, value representation, precision, and provenance.
