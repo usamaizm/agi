@@ -1,0 +1,103 @@
+#include "pqc_quic_tls.h"
+#include "pqc_quic_transport.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static SSL_CTX *load_context(int server, const char *chain,
+                             const char *key, const char *trust) {
+    SSL_CTX *ctx = agi_pqc_quic_tls_context_new(server);
+    assert(ctx != NULL);
+    assert(agi_pqc_quic_tls_load_identity(ctx, chain, key, trust) == 1);
+    return ctx;
+}
+
+static int run_server(const char *port, const char *chain,
+                      const char *key, const char *trust) {
+    SSL_CTX *ctx = load_context(1, chain, key, trust);
+    AgiPqcQuicListener *listener =
+        agi_pqc_quic_listener_open(ctx, "127.0.0.1", port);
+    SSL *connection, *stream;
+    AgiWireMessage request, response;
+    unsigned char payload[128];
+    static const char pong[] = "pong";
+    assert(listener != NULL);
+    connection = agi_pqc_quic_listener_accept(listener);
+    assert(connection != NULL);
+    stream = agi_pqc_quic_stream_accept(connection);
+    assert(stream != NULL);
+    assert(agi_pqc_quic_stream_receive(stream, &request, payload,
+                                       sizeof(payload)) == AGI_OK);
+    assert(request.message_type == MSG_REQUEST);
+    assert(strcmp(request.source, "node.client") == 0);
+    assert(strcmp(request.target, "node.server") == 0);
+    assert(request.payload_size == 4);
+    assert(memcmp(payload, "ping", 4) == 0);
+
+    memset(&response, 0, sizeof(response));
+    response.message_type = MSG_RESPONSE;
+    response.delivery_class = AGI_DELIVERY_RELIABLE;
+    response.sequence = request.sequence;
+    response.correlation_id = request.correlation_id;
+    strcpy(response.source, "node.server");
+    strcpy(response.target, "node.client");
+    response.payload = pong;
+    response.payload_size = sizeof(pong) - 1;
+    assert(agi_pqc_quic_stream_send(stream, &response) == AGI_OK);
+
+    agi_pqc_quic_stream_close(stream);
+    agi_pqc_quic_connection_close(connection);
+    agi_pqc_quic_listener_close(listener);
+    SSL_CTX_free(ctx);
+    return 0;
+}
+
+static int run_client(const char *port, const char *chain,
+                      const char *key, const char *trust) {
+    SSL_CTX *ctx = load_context(0, chain, key, trust);
+    SSL *connection = agi_pqc_quic_client_connect(
+        ctx, "127.0.0.1", port, "agi-server.test");
+    SSL *stream;
+    AgiWireMessage request, response;
+    unsigned char payload[128];
+    static const char ping[] = "ping";
+    assert(connection != NULL);
+    stream = agi_pqc_quic_stream_open(connection);
+    assert(stream != NULL);
+
+    memset(&request, 0, sizeof(request));
+    request.message_type = MSG_REQUEST;
+    request.delivery_class = AGI_DELIVERY_RELIABLE;
+    request.sequence = 41;
+    request.correlation_id = 9001;
+    strcpy(request.source, "node.client");
+    strcpy(request.target, "node.server");
+    request.payload = ping;
+    request.payload_size = sizeof(ping) - 1;
+    assert(agi_pqc_quic_stream_send(stream, &request) == AGI_OK);
+    assert(agi_pqc_quic_stream_receive(stream, &response, payload,
+                                       sizeof(payload)) == AGI_OK);
+    assert(response.message_type == MSG_RESPONSE);
+    assert(response.sequence == request.sequence);
+    assert(response.correlation_id == request.correlation_id);
+    assert(strcmp(response.source, "node.server") == 0);
+    assert(strcmp(response.target, "node.client") == 0);
+    assert(response.payload_size == 4);
+    assert(memcmp(payload, "pong", 4) == 0);
+
+    agi_pqc_quic_stream_close(stream);
+    agi_pqc_quic_connection_close(connection);
+    SSL_CTX_free(ctx);
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    assert(agi_pqc_quic_tls_supported());
+    if (argc == 6 && strcmp(argv[1], "server") == 0)
+        return run_server(argv[2], argv[3], argv[4], argv[5]);
+    if (argc == 6 && strcmp(argv[1], "client") == 0)
+        return run_client(argv[2], argv[3], argv[4], argv[5]);
+    fprintf(stderr, "usage: %s server|client port chain key trust\n", argv[0]);
+    return 2;
+}
