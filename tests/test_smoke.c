@@ -219,7 +219,7 @@ int main(void) {
 
     static const char *const teach_expected[] = {
         "I know 11 facts:",
-        "I will remember the complete rule: sky=blue",
+        "sky implies blue",
         "I know 12 facts:",
         "[AGI] Stats:",
         "Cycles:",
