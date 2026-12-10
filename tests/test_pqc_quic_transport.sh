@@ -55,6 +55,9 @@ openssl x509 -req -in "$tmp_dir/server.csr" -CA "$tmp_dir/ca.crt" \
     -days 2 -extfile "$tmp_dir/server.ext"
 cat "$tmp_dir/server.crt" "$tmp_dir/ca.crt" > "$tmp_dir/server-chain.pem"
 
+"$binary" no-crl "$port" "$tmp_dir/server-chain.pem" \
+    "$tmp_dir/server.key" "$tmp_dir/ca.crt"
+
 openssl genpkey -algorithm ML-DSA-65 -out "$tmp_dir/client.key"
 openssl req -new -key "$tmp_dir/client.key" -out "$tmp_dir/client.csr" \
     -subj "/CN=agi-client"
