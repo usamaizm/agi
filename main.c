@@ -107,6 +107,7 @@ static void run_interactive(void) {
                 printf("       model          - Show active language model provider\n");
                 printf("       know           - Show what I learned\n");
                 printf("       teach: <x> = <y> - Learn new response\n");
+                printf("       ask: <subject> <predicate> <object> - Ask a knowledge question (answered at the next reason step)\n");
                 printf("       memory         - Show persistent memory contents\n");
                 printf("       wm             - Show working memory\n");
                 printf("       episodic       - Show episodic memory count\n");
@@ -150,6 +151,31 @@ static void run_interactive(void) {
                     printf("[AGI] I will remember the complete rule: %s\n", fact);
                 } else {
                     printf("[AGI] Usage: teach: <condition> = <result>\n");
+                }
+                continue;
+            }
+
+            /* Milestone C (design §7.3): queue a knowledge question
+             * for the next even-cycle reason step, which consults the
+             * reasoning module and prints the answer with its
+             * premises. Unlike recall, ask: is for knowledge
+             * (assertions + reasoning), not episodes or verbatim
+             * memory. */
+            if (strncmp(io->input, "ask:", 4) == 0) {
+                char subject[64], predicate[32], object[64];
+                if (sscanf(io->input + 4, "%63s %31s %63s",
+                           subject, predicate, object) == 3) {
+                    if (cognition_queue_knowledge_query_for_ask(
+                            subject, predicate, object) == 0) {
+                        printf("[AGI] Question queued for the next reason "
+                               "step: %s %s %s\n",
+                               subject, predicate, object);
+                    } else {
+                        printf("[AGI] Question queue is full; try again "
+                               "after the next reason step.\n");
+                    }
+                } else {
+                    printf("[AGI] Usage: ask: <subject> <predicate> <object>\n");
                 }
                 continue;
             }

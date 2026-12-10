@@ -43,7 +43,7 @@
 
 **Prerequisites:** Milestone A implementation is merged, but Milestone A has not yet been formally accepted.
 
-**Current implementation evidence:** [PR #117](https://github.com/usamaizm/agi/pull/117) merged the typed sensor observation contract and cognition message bridge into `main` at `83f7907`. The corrected PR head passed all seven CI jobs in [run #48453364693](https://github.com/usamaizm/agi/actions/runs/48453364693); the merge commit also passed all seven jobs in [run #48454408682](https://github.com/usamaizm/agi/actions/runs/48454408682). Earlier link and bounded-dedup fixture failures were corrected before merge.
+**Current implementation evidence:** [PR #117](https://github.com/usamaizm/agi/pull/117) merged the typed sensor observation contract and cognition message bridge into `main` at `83f7907`. The corrected PR head passed all seven CI jobs in [run #48453364693](https://github.com/usamaizm/agi/actions/runs/48453364693); the merge commit also passed all seven jobs in [run #48454408682](https://github.com/usamaizm/agi/actions/runs/48454408682). Earlier link and bounded-dedup fixture failures were corrected before merge. Independent review then found missing fabric/router declarations for `timer -> sensors (MSG_TIMER)` and `sensors -> cognition (MSG_OBSERVATION)`, plus missing `MSG_OBSERVATION` name mappings; draft [PR #120](https://github.com/usamaizm/agi/pull/120) addresses these integration gaps; all seven CI jobs passed on head `d34a783` in [run #48462317323](https://github.com/usamaizm/agi/actions/runs/48462317323).
 
 **Design/review gates still open:**
 - [ ] Review typed observation schema and semantics, including units, value representation, precision, and provenance.
@@ -51,22 +51,35 @@
 - [ ] Define and verify cognitive-cycle completion and measurable observables.
 - [ ] Review duplicate, stale, malformed, and dropped-event behavior.
 - [ ] Complete independent code review and resolve findings.
-- [x] All required CI jobs passed on the current proposed commit (`5031c1a`).
+- [x] All required CI jobs passed on the merged PR #117 head and merge commit.
+- [x] Follow-up PR #120 CI passed all seven jobs on head `d34a783`.
+- [ ] Follow-up PR #120 receives independent review and project-owner acceptance.
 - [ ] Project owner accepts Milestone B.
 
 **Implementation caveat:** The current bridge validates precision but does not yet incorporate it into the cognitive state update; sensor values are reduced to a bounded activation proxy. Review whether that is sufficient for this milestone before acceptance.
 
 ### C — Knowledge and reasoning
-**Status:** Planned; implementation not authorized.
+**Status:** Implemented (partial — core, consult, and web fixes landed and tested; persistence + modules pending).
 
 **Prerequisites:** Cognition integration sufficiently established; audit existing knowledge and memory components.
 
 **Planning gates:**
-- [ ] Inventory current knowledge graph and memory APIs and identify live versus dormant paths.
-- [ ] Define schemas, provenance, confidence, contradiction, update, and retraction semantics.
-- [ ] Specify production integration points.
-- [ ] Define retrieval and reasoning benchmarks.
-- [ ] Review preservation and compatibility impacts.
+- [x] Inventory current knowledge graph and memory APIs and identify live versus dormant paths.
+- [x] Define schemas, provenance, confidence, contradiction, update, and retraction semantics.
+- [x] Specify production integration points.
+- [x] Define retrieval and reasoning benchmarks.
+- [x] Review preservation and compatibility impacts.
+
+**Evidence (local `make` + `make test` on the staged change set, base main `1de7793`):** canonical assertion API + KG v2 format/migration, add-time contradiction detection + disputes, `reasoning_consult_query` + `ask:` + sensor promotion (proposed only), knowledge-change events, semantic-web v2 + strict load, inference/ecc fixes — 16 source files + Makefile test wiring + 6 new test files + 2 extended tests; `make` green, `make test` exit 0, 52 binaries passed. Fixture diagnostics: first-5 accepted fraction 0.800 and first-10 accepted coverage 0.939 from insertion-order `kg_assert_query_all` results (not ranked-retrieval metrics); contradiction detection 5/5, verification accuracy 10/10, trace completeness 5/5, determinism across two runs. **Not in this change set (blocked, awaiting a fresh go-ahead after the runtime execution-risk flag):** persistence fixes (`knowledge_load_merge`, `ltm_reload`, memory v2, `warning_mask`, `memory_forget` wiring), the `migration` and `benchmarks` modules, and the checked-in fixture corpus. **Decisions made under the finish-AGI directive, open to the project owner's correction:** canonical kg_* store per #107 (ratification still owed), retraction user/maintainer-only, inferred strength product × 0.9 as proposed, Stage E targets p@5 ≥ 0.8 / r@10 ≥ 0.8 / verification ≥ 0.9, stale 90 days, `semantic_memory` as a cache, memory v2 + 4096 cap, `ask:` in C, promotion ≥ 0.8 for 3 cycles. PR #119 CI passed 7/7 on exact head `e6e76c78f97bfd304cd887b1a7c71bcd9ec77448` (run #48462563130); owner acceptance remains pending.
+
+**Review findings still open before Milestone C acceptance:**
+- The reasoning query currently considers all non-retracted assertion statuses, including proposed and disputed; define the policy for provisional evidence versus a “verified” answer without conflating that with acceptance.
+- The persistent reasoning state has fixed capacities (16 hypotheses, 32 evidence records, 8 conclusions) and no retention/compaction policy; repeated `ask:` use eventually exhausts it.
+- The normal `teach:` command still writes to legacy `KnowledgeState`/`knowledge.dat`; the taught-fact adapter to the canonical graph is not implemented.
+- `semantic_memory` does not yet propagate conflict/status into its cache; conflicting concept updates can be presented as settled.
+- Semantic negation is currently applied at whole-utterance scope rather than per extracted clause/triple.
+- Current KG query diagnostics preserve insertion order and are not ranked-retrieval benchmarks; Stage E still needs a held-out corpus and relevance judgments.
+- `test_semantic_web` and `test_knowledge_persistence` use POSIX process APIs; Windows CI builds the application but does not execute those tests.
 
 ### D — Learning and adaptation
 **Status:** Planned; implementation not authorized.
@@ -118,6 +131,7 @@ Add entries here when decisions are explicitly made. Do not backfill inferred ap
 | Date | Decision / change | Status | Authority and evidence |
 |---|---|---|---|
 | 2026-12-09 | Roadmap and milestone tracker drafted as planning documents; no implementation scope beyond documentation authorized | Proposed for review | Project owner requested the documents; review/acceptance pending |
+| 2026-12-09 | Milestone C implemented (partial): canonical assertion API + KG v2, contradiction/dispute handling, reasoning consult + `ask:` + sensor promotion, knowledge-change events, semantic-web v2 + inference/ecc fixes; 52 test binaries reported green locally. Persistence fixes, `migration`/`benchmarks` modules, and fixture corpus NOT included (blocked on execution-risk flag go-ahead). OQ1–OQ9 defaults used per the finish-AGI directive; project owner may correct any | Implemented partially; PR #119 draft, CI 7/7 on head `e6e76c7`, owner acceptance pending | Finish-AGI directive 2026-12-09 + Dec 5 takeover mandate; local `make`/`make test` report at base `1de7793`; PR #119 and workflow run #48462563130 (7/7 on exact head) |
 
 ## Update protocol
 

@@ -1,4 +1,5 @@
 #include "reasoning.h"
+#include "knowledge_graph.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -208,9 +209,64 @@ void reasoning_cleanup(void* state) {
     }
 }
 
+/* Finding (9) — bounded retention for the consult path. The hypothesis,
+ * evidence, and advanced-conclusion arrays are fixed-size, and every
+ * reasoning_consult_query appends one hypothesis (plus evidence, plus
+ * one conclusion when verified). Without retention the 17th consult
+ * fails outright and the 9th verified consult reports verified=1 with
+ * conclusion_index=-1. The adds below therefore evict the OLDEST entry
+ * when full instead of failing: hypotheses, evidence, and conclusions
+ * are a bounded working history, not an archive. Evicting a hypothesis
+ * also retires its evidence (unscoped) and clears any conclusion
+ * pointer to it; evicting evidence or conclusions touches nothing
+ * else. A single consult attaches at most MAX_EVIDENCE items, so
+ * eviction can never drop evidence the current consult just attached.
+ */
+static void reasoning_evict_oldest_hypothesis(ReasoningState* r) {
+    if (!r || r->hypothesis_count <= 0) return;
+    ReasoningHypothesis* first = &r->hypotheses[0];
+    ReasoningHypothesis* last = &r->hypotheses[r->hypothesis_count];
+    for (int i = 1; i < r->hypothesis_count; ++i)
+        r->hypotheses[i - 1] = r->hypotheses[i];
+    --r->hypothesis_count;
+    for (int i = 0; i < r->evidence_count; ++i) {
+        if (r->evidence[i].hypothesis_index == 0)
+            r->evidence[i].hypothesis_index = -1;
+        else if (r->evidence[i].hypothesis_index > 0)
+            --r->evidence[i].hypothesis_index;
+    }
+    for (int i = 0; i < r->adv_conclusion_count; ++i) {
+        ReasoningHypothesis* src = r->adv_conclusions[i].source_hypothesis;
+        if (!src || src < first || src >= last) continue;
+        if (src == first)
+            r->adv_conclusions[i].source_hypothesis = NULL;
+        else
+            r->adv_conclusions[i].source_hypothesis = src - 1;
+    }
+    if (r->active_hypothesis == 0) r->active_hypothesis = -1;
+    else if (r->active_hypothesis > 0) --r->active_hypothesis;
+}
+
+static void reasoning_evict_oldest_evidence(ReasoningState* r) {
+    if (!r || r->evidence_count <= 0) return;
+    for (int i = 1; i < r->evidence_count; ++i)
+        r->evidence[i - 1] = r->evidence[i];
+    --r->evidence_count;
+}
+
+static void reasoning_evict_oldest_adv_conclusion(ReasoningState* r) {
+    if (!r || r->adv_conclusion_count <= 0) return;
+    for (int i = 1; i < r->adv_conclusion_count; ++i)
+        r->adv_conclusions[i - 1] = r->adv_conclusions[i];
+    --r->adv_conclusion_count;
+}
+
 int reasoning_add_hypothesis(ReasoningState* r, const char* claim, float confidence) {
-    if (!r || !claim || claim[0] == '\0' || !isfinite(confidence) ||
-        r->hypothesis_count < 0 || r->hypothesis_count >= MAX_HYPOTHESES) return -1;
+    if (!r || !claim || claim[0] == '\0' ||
+        strlen(claim) >= sizeof(r->hypotheses[0].claim) ||
+        !isfinite(confidence) || r->hypothesis_count < 0) return -1;
+    if (r->hypothesis_count >= MAX_HYPOTHESES)
+        reasoning_evict_oldest_hypothesis(r);
     ReasoningHypothesis* h = &r->hypotheses[r->hypothesis_count];
     memset(h, 0, sizeof(*h));
     strncpy(h->claim, claim, sizeof(h->claim) - 1);
@@ -223,7 +279,9 @@ int reasoning_add_hypothesis(ReasoningState* r, const char* claim, float confide
 int reasoning_add_evidence(ReasoningState* r, const char* description, float weight) {
     if (!r || !description || description[0] == '\0' || !isfinite(weight) ||
         weight < 0.0f || weight > 1.0f ||
-        r->evidence_count < 0 || r->evidence_count >= MAX_EVIDENCE) return -1;
+        r->evidence_count < 0) return -1;
+    if (r->evidence_count >= MAX_EVIDENCE)
+        reasoning_evict_oldest_evidence(r);
     Evidence* e = &r->evidence[r->evidence_count];
     memset(e, 0, sizeof(*e));
     strncpy(e->description, description, sizeof(e->description) - 1);
@@ -251,8 +309,9 @@ int reasoning_add_adv_conclusion(ReasoningState* r, const char* statement,
                                  AdvancedReasoningType type, float certainty) {
     if (!r || !statement || statement[0] == '\0' || !isfinite(certainty) ||
         type < REASONING_DEDUCTIVE || type > REASONING_CAUSAL ||
-        r->adv_conclusion_count < 0 ||
-        r->adv_conclusion_count >= MAX_ADVANCED_CONCLUSIONS) return -1;
+        r->adv_conclusion_count < 0) return -1;
+    if (r->adv_conclusion_count >= MAX_ADVANCED_CONCLUSIONS)
+        reasoning_evict_oldest_adv_conclusion(r);
     AdvancedConclusion* c = &r->adv_conclusions[r->adv_conclusion_count];
     memset(c, 0, sizeof(*c));
     strncpy(c->statement, statement, sizeof(c->statement) - 1);
@@ -297,11 +356,157 @@ int reasoning_verify_hypothesis(ReasoningState* r, int hypothesis_index) {
     return h->verified ? 0 : -1;
 }
 
+/* Milestone C (design §7.2): consult the canonical assertion store
+ * about "<subject> <predicate> <object>". Supporting assertions become
+ * supports=1 evidence (weight = assertion confidence); negated twins
+ * ("NOT <predicate>") and functional-conflict twins (same subject and
+ * predicate, different object, for is_a/means) become supports=-1
+ * evidence. The hypothesis is verified with the inherited thresholds
+ * (unchanged); a verified hypothesis is recorded as an
+ * AdvancedConclusion via reasoning_deduct. Reads the store; writes
+ * only reasoning state. No matching assertions means not verified,
+ * no conclusion, premise_count 0. */
+#define REASONING_CONSULT_MAX_EVIDENCE 16
+
+    /* Multiple records from one provenance source are not independent
+ * corroboration. Keep the strongest record per (source_type, source_id)
+ * for this claim; ties retain the earliest assertion for determinism. */
+static int assertion_is_best_for_source(const Assertion *records, int count,
+                                        int index) {
+    if (!records || count < 0 || index < 0 || index >= count) return 0;
+    for (int i = 0; i < count; ++i) {
+        if (i == index ||
+            records[i].source_type != records[index].source_type ||
+            strcmp(records[i].source_id, records[index].source_id) != 0) {
+            continue;
+        }
+        if (records[i].confidence > records[index].confidence ||
+            (records[i].confidence == records[index].confidence && i < index)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+int reasoning_consult_query(ReasoningState* r, const char* subject,
+                            const char* predicate, const char* object,
+                            ReasoningAnswer* out) {
+    if (!r || !subject || !predicate || !object || !out ||
+        subject[0] == '\0' || predicate[0] == '\0' || object[0] == '\0' ||
+        strlen(subject) >= 64 || strlen(predicate) >= 32 ||
+        strlen(object) >= 64) return -1;
+
+    memset(out, 0, sizeof(*out));
+    out->verified = 0;
+    out->conclusion_index = -1;
+    out->premise_count = 0;
+    out->support = 0.0f;
+    out->contradiction = 0.0f;
+
+/* (a) Supporting assertions plus their contradicting twins. A
+     * failed store query fails the consult (kg_assert_query_all only
+     * fails on bad input, which these call sites cannot produce). */
+    Assertion supporting[REASONING_CONSULT_MAX_EVIDENCE];
+    Assertion contradicting[REASONING_CONSULT_MAX_EVIDENCE];
+    /* Only ACCEPTED assertions are positive evidence. PROPOSED assertions
+     * are not yet endorsed; DISPUTED assertions are uncertainty/conflict,
+     * never support. Keep those lifecycle states explicit in every query. */
+    int support_count = kg_assert_query_all(subject, predicate, object,
+                                            ASSERT_ACCEPTED, supporting,
+                                            REASONING_CONSULT_MAX_EVIDENCE);
+    if (support_count < 0) return -1;
+
+    int contra_count = 0;
+    int n = kg_assert_query_all(subject, predicate, object, ASSERT_DISPUTED,
+                                contradicting,
+                                REASONING_CONSULT_MAX_EVIDENCE);
+    if (n < 0) return -1;
+    contra_count = n;
+
+    char not_predicate[40];
+    snprintf(not_predicate, sizeof(not_predicate), "NOT %s", predicate);
+    Assertion negated[REASONING_CONSULT_MAX_EVIDENCE];
+    n = kg_assert_query_all(subject, not_predicate, object, ASSERT_ACCEPTED,
+                            negated, REASONING_CONSULT_MAX_EVIDENCE);
+    if (n < 0) return -1;
+    for (int i = 0; i < n && contra_count < REASONING_CONSULT_MAX_EVIDENCE; ++i)
+        contradicting[contra_count++] = negated[i];
+
+    n = kg_assert_query_all(subject, not_predicate, object, ASSERT_DISPUTED,
+                            negated, REASONING_CONSULT_MAX_EVIDENCE);
+    if (n < 0) return -1;
+    for (int i = 0; i < n && contra_count < REASONING_CONSULT_MAX_EVIDENCE; ++i)
+        contradicting[contra_count++] = negated[i];
+
+    if (strcmp(predicate, "is_a") == 0 || strcmp(predicate, "means") == 0) {
+        Assertion same[REASONING_CONSULT_MAX_EVIDENCE];
+        n = kg_assert_query_all(subject, predicate, NULL, ASSERT_DISPUTED,
+                                same, REASONING_CONSULT_MAX_EVIDENCE);
+        if (n < 0) return -1;
+        for (int i = 0; i < n &&
+             contra_count < REASONING_CONSULT_MAX_EVIDENCE; ++i) {
+            if (strcmp(same[i].object, object) == 0) continue;
+            contradicting[contra_count++] = same[i];
+        }
+    }
+
+    /* (b) Hypothesis "<subject> <predicate> <object>" at 0.5. */
+    char claim[64];
+    int claim_len = snprintf(claim, sizeof(claim), "%s %s %s",
+                             subject, predicate, object);
+    if (claim_len < 0 || (size_t)claim_len >= sizeof(claim)) return -1;
+    int hyp = reasoning_add_hypothesis(r, claim, 0.5f);
+    if (hyp < 0) return -1;
+
+    /* (c) Attach supporting evidence (weight = assertion confidence)
+     * and contradicting evidence (supports=-1). Only evidence that
+     * was actually attached contributes to the answer sums and to the
+     * premise list. */
+    for (int i = 0; i < support_count; ++i) {
+        if (!assertion_is_best_for_source(supporting, support_count, i)) continue;
+        float weight = clamp_probability(supporting[i].confidence);
+        char description[64];
+        snprintf(description, sizeof(description), "assert#%llu: %s %s %s",
+                 (unsigned long long)supporting[i].id,
+                 supporting[i].subject, supporting[i].predicate,
+                 supporting[i].object);
+        if (reasoning_add_evidence_for_hypothesis(r, hyp, description,
+                                                  weight, true) < 0) continue;
+        out->support += weight;
+        if (out->premise_count < 8)
+            out->premise_ids[out->premise_count++] = supporting[i].id;
+    }
+    for (int i = 0; i < contra_count; ++i) {
+        if (!assertion_is_best_for_source(contradicting, contra_count, i)) continue;
+        float weight = clamp_probability(contradicting[i].confidence);
+        char description[64];
+        snprintf(description, sizeof(description), "assert#%llu: %s %s %s",
+                 (unsigned long long)contradicting[i].id,
+                 contradicting[i].subject, contradicting[i].predicate,
+                 contradicting[i].object);
+        if (reasoning_add_evidence_for_hypothesis(r, hyp, description,
+                                                  weight, false) < 0) continue;
+        out->contradiction += weight;
+    }
+
+    /* (d) Verify with the inherited thresholds, unchanged. */
+    out->verified = (reasoning_verify_hypothesis(r, hyp) == 0) ? 1 : 0;
+
+    /* (e) If verified, record an AdvancedConclusion whose
+     * source_hypothesis points at this hypothesis. */
+    if (out->verified) {
+        if (reasoning_deduct(r, hyp) == 0)
+            out->conclusion_index = r->adv_conclusion_count - 1;
+        else
+            out->conclusion_index = -1;
+    }
+    return 0;
+}
+
 int reasoning_deduct(ReasoningState* r, int hypothesis_index) {
     if (!valid_counts(r) || hypothesis_index < 0 ||
         hypothesis_index >= r->hypothesis_count) return -1;
     if (reasoning_verify_hypothesis(r, hypothesis_index) != 0) return -1;
-    if (r->adv_conclusion_count >= MAX_ADVANCED_CONCLUSIONS) return -1;
 
     ReasoningHypothesis* h = &r->hypotheses[hypothesis_index];
     int index = reasoning_add_adv_conclusion(r, h->claim,
@@ -315,8 +520,7 @@ int reasoning_deduct(ReasoningState* r, int hypothesis_index) {
 }
 
 int reasoning_induce(ReasoningState* r) {
-    if (!valid_counts(r) || r->evidence_count < 2 ||
-        r->adv_conclusion_count >= MAX_ADVANCED_CONCLUSIONS) return -1;
+    if (!valid_counts(r) || r->evidence_count < 2) return -1;
 
     for (int i = 0; i < r->hypothesis_count; ++i) {
         int supporting = 0;

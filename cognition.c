@@ -12,6 +12,9 @@
 #include "memory.h"
 #include "observation.h"
 #include "theory_of_mind.h"
+#include "reasoning.h"
+#include "knowledge_graph.h"
+#include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -61,6 +64,32 @@ int cognition_observation_dropped(const char* source) {
     if (!source) return -1;
     CognitionObsDedup* entry = obs_dedup_lookup(source, 0);
     return entry ? (int)entry->dropped : -1;
+}
+
+/* Milestone C: names of sensors that arrived via typed observations
+ * (Milestone B intake). Promotion only considers concepts whose name is
+ * in this set, so text-derived PERCEPT_EVENT concepts can never
+ * promote. File-static; Concept gains no fields, so the persistence
+ * format is unchanged. */
+#define COGNITION_SENSOR_SEEN_MAX 32
+static char sensor_seen_names[COGNITION_SENSOR_SEEN_MAX][OBSERVATION_SOURCE_MAX];
+static int sensor_seen_count = 0;
+
+static void cognition_note_sensor_source(const char* source) {
+    if (!source || source[0] == '\0') return;
+    for (int i = 0; i < sensor_seen_count; i++)
+        if (strcmp(sensor_seen_names[i], source) == 0) return;
+    if (sensor_seen_count >= COGNITION_SENSOR_SEEN_MAX) return;
+    safe_strcpy(sensor_seen_names[sensor_seen_count], source,
+                OBSERVATION_SOURCE_MAX);
+    sensor_seen_count++;
+}
+
+static int cognition_is_sensor_source(const char* name) {
+    if (!name) return 0;
+    for (int i = 0; i < sensor_seen_count; i++)
+        if (strcmp(sensor_seen_names[i], name) == 0) return 1;
+    return 0;
 }
 
 void cognition_init(void* state) {
@@ -282,6 +311,7 @@ static Concept* cognition_find_or_create_sensor_concept(Cognition* c,
 
 void cognition_perceive_observation(Cognition* c, const Observation* obs) {
     if (!c || !obs) return;
+    cognition_note_sensor_source(obs->source);
     clock_t started = clock();
     /* Activation is the same bounded salience proxy the working-memory
      * path already uses (working_memory.c): v/(1+v) for v > 0, else
@@ -347,6 +377,13 @@ int cognition_handle_message(const Message* msg) {
         msg->size != sizeof(Observation)) {
         return -1;
     }
+    /* Observations are a sensor-only protocol. Router rules are still
+     * advisory during migration, so authenticate the producer at the
+     * handler boundary instead of trusting the payload's source string. */
+    PortManager* pm = get_port_manager();
+    int sensors_port = pm ? port_find(pm, "sensors") : -1;
+    if (sensors_port < 0 || msg->from_port != sensors_port) return -1;
+
     /* Copy out of the payload (the sensors pattern) rather than
      * casting the byte array: the copy is alignment-safe on every
      * target the repo builds for. */
@@ -515,6 +552,268 @@ void cognition_act(Cognition* c) {
     }
 }
 
+/* Milestone C (design §7.2/§7.3): pending knowledge queries, drained
+ * by the even-cycle reason step. A query queued from the ask: REPL
+ * command (from_ask=1) has its answer printed when the consult runs.
+ * The queue is process-lifetime; a drained query is not retried. */
+#define COGNITION_MAX_PENDING_QUERIES 16
+
+typedef struct {
+    char subject[64];
+    char predicate[32];
+    char object[64];
+    int from_ask;
+} PendingKnowledgeQuery;
+
+static PendingKnowledgeQuery pending_queries[COGNITION_MAX_PENDING_QUERIES];
+static int pending_query_count = 0;
+
+static int cognition_enqueue_knowledge_query(const char* subject,
+                                             const char* predicate,
+                                             const char* object,
+                                             int from_ask) {
+    if (!subject || !predicate || !object ||
+        subject[0] == '\0' || predicate[0] == '\0' || object[0] == '\0' ||
+        strlen(subject) >= 64 || strlen(predicate) >= 32 ||
+        strlen(object) >= 64 || pending_query_count < 0 ||
+        pending_query_count >= COGNITION_MAX_PENDING_QUERIES) return -1;
+    PendingKnowledgeQuery* q = &pending_queries[pending_query_count];
+    safe_strcpy(q->subject, subject, sizeof(q->subject));
+    safe_strcpy(q->predicate, predicate, sizeof(q->predicate));
+    safe_strcpy(q->object, object, sizeof(q->object));
+    q->from_ask = from_ask ? 1 : 0;
+    pending_query_count++;
+    return 0;
+}
+
+int cognition_queue_knowledge_query(const char* subject, const char* predicate,
+                                    const char* object) {
+    return cognition_enqueue_knowledge_query(subject, predicate, object, 0);
+}
+
+int cognition_queue_knowledge_query_for_ask(const char* subject,
+                                            const char* predicate,
+                                            const char* object) {
+    return cognition_enqueue_knowledge_query(subject, predicate, object, 1);
+}
+
+void cognition_import_reasoning_conclusion(const char* claim, float certainty,
+                                          int supporting, int contradicting) {
+    Cognition* c = cognition_module_state();
+    if (!c || !claim || claim[0] == '\0' || !isfinite(certainty) ||
+        supporting < 0 || contradicting < 0) return;
+    if (certainty < 0.0f) certainty = 0.0f;
+    if (certainty > 1.0f) certainty = 1.0f;
+    /* A re-imported claim updates the existing hypothesis in place
+     * instead of duplicating it. */
+    for (int i = 0; i < c->hypo_count; i++) {
+        if (strcmp(c->hypotheses[i].hypothesis, claim) == 0) {
+            c->hypotheses[i].confidence = certainty;
+            c->hypotheses[i].supporting = supporting;
+            c->hypotheses[i].contradicting = contradicting;
+            return;
+        }
+    }
+    if (c->hypo_count < 0 || c->hypo_count >= MAX_HYPOS) return;
+    safe_strcpy(c->hypotheses[c->hypo_count].hypothesis, claim,
+                sizeof(c->hypotheses[c->hypo_count].hypothesis));
+    c->hypotheses[c->hypo_count].confidence = certainty;
+    c->hypotheses[c->hypo_count].supporting = supporting;
+    c->hypotheses[c->hypo_count].contradicting = contradicting;
+    c->hypotheses[c->hypo_count].created = c->cycles;
+    c->hypotheses[c->hypo_count].tested = 0;
+    c->hypo_count++;
+}
+
+/* Drain the pending-query queue through reasoning_consult_query. A
+ * verified conclusion is imported into cognition with the conclusion's
+ * certainty and the reasoning hypothesis's support/contradiction
+ * counts; an ask: query also has its answer printed. */
+static void cognition_drain_knowledge_queries(Cognition* c) {
+    (void)c;
+    if (pending_query_count <= 0) return;
+    ReasoningState* r = reasoning_module_state();
+    if (!r) return; /* keep the queue; retry at the next reason step */
+
+    int count = pending_query_count;
+    pending_query_count = 0; /* drained; new queries wait for the next step */
+    for (int qi = 0; qi < count; ++qi) {
+        PendingKnowledgeQuery* q = &pending_queries[qi];
+        ReasoningAnswer answer;
+        if (reasoning_consult_query(r, q->subject, q->predicate, q->object,
+                                    &answer) != 0) {
+            if (q->from_ask)
+                printf("[AGI] ask: %s %s %s -> could not be answered "
+                       "(consult failed)\n",
+                       q->subject, q->predicate, q->object);
+            continue;
+        }
+        if (answer.verified && answer.conclusion_index >= 0 &&
+            answer.conclusion_index < r->adv_conclusion_count) {
+            char claim[64];
+            safe_snprintf(claim, sizeof(claim), "%s %s %s",
+                          q->subject, q->predicate, q->object);
+            int supporting = 0, contradicting = 0;
+            for (int hi = 0; hi < r->hypothesis_count; ++hi) {
+                if (strcmp(r->hypotheses[hi].claim, claim) == 0) {
+                    supporting = r->hypotheses[hi].support_count;
+                    contradicting = r->hypotheses[hi].contradiction_count;
+                    break;
+                }
+            }
+            float certainty =
+                r->adv_conclusions[answer.conclusion_index].certainty;
+            cognition_import_reasoning_conclusion(claim, certainty,
+                                                  supporting, contradicting);
+        }
+        if (!q->from_ask) continue;
+        if (answer.verified && answer.conclusion_index >= 0 &&
+            answer.conclusion_index < r->adv_conclusion_count) {
+            printf("[AGI] ask: %s %s %s -> verified: %s (certainty %.0f%%)\n",
+                   q->subject, q->predicate, q->object,
+                   r->adv_conclusions[answer.conclusion_index].statement,
+                   r->adv_conclusions[answer.conclusion_index].certainty * 100.0f);
+        } else {
+            printf("[AGI] ask: %s %s %s -> not verified\n",
+                   q->subject, q->predicate, q->object);
+        }
+        if (answer.premise_count > 0) {
+            printf("[AGI]   premises:");
+            for (int pi = 0; pi < answer.premise_count; ++pi) {
+                Assertion premise;
+                if (kg_assert_get(answer.premise_ids[pi], &premise) == 0)
+                    printf(" #%llu (conf %.2f)",
+                           (unsigned long long)answer.premise_ids[pi],
+                           (double)premise.confidence);
+                else
+                    printf(" #%llu",
+                           (unsigned long long)answer.premise_ids[pi]);
+            }
+            printf("\n");
+        } else {
+            printf("[AGI]   premises: none\n");
+        }
+    }
+}
+
+/* Milestone C (design §10.1, OQ9): sensor promotion. A sensor-derived
+ * concept whose activation stays >= 0.8 for 3 consecutive reason steps
+ * (i.e. 3 consecutive even cycles) AND has a causal or property
+ * relation is proposed as a canonical assertion with status PROPOSED
+ * only — never auto-accepted. Confidence is the relation's strength,
+ * not the squashed activation (activation is salience, design §6).
+ * The assertion is built from typed concept/relation fields only;
+ * the last_observation trace string is never parsed (design §10.3).
+ *
+ * Sensor identification (Milestone B is on main): a concept counts as
+ * sensor-derived only if its name is in the sensor-seen set, populated
+ * by cognition_perceive_observation from typed observations
+ * (cognition_note_sensor_source). Text-derived PERCEPT_EVENT concepts
+ * therefore never promote. Concept gains no fields, so the persistence
+ * format is unchanged. */
+#define COGNITION_PROMOTION_THRESHOLD 0.8f
+#define COGNITION_PROMOTION_CYCLES 3
+#define COGNITION_MAX_PROMOTION_TRACKED 32
+
+typedef struct {
+    char name[32];
+    int consecutive;
+    long last_cycle;
+    int promoted; /* set after one proposal attempt per sustained bout */
+} SensorPromotionTrack;
+
+static SensorPromotionTrack promotion_tracks[COGNITION_MAX_PROMOTION_TRACKED];
+static int promotion_track_count = 0;
+
+static void cognition_promote_sensor_concepts(Cognition* c) {
+    if (!c) return;
+    for (int i = 0; i < c->concept_count; ++i) {
+        Concept* concept = &c->concepts[i];
+        if (concept->type != PERCEPT_EVENT) continue;
+        /* Only concepts that arrived via typed observations promote;
+         * text-derived PERCEPT_EVENT concepts never do. */
+        if (!cognition_is_sensor_source(concept->name)) continue;
+
+        SensorPromotionTrack* track = NULL;
+        for (int t = 0; t < promotion_track_count; ++t) {
+            if (strcmp(promotion_tracks[t].name, concept->name) == 0) {
+                track = &promotion_tracks[t];
+                break;
+            }
+        }
+        if (!track) {
+            if (promotion_track_count >= COGNITION_MAX_PROMOTION_TRACKED)
+                continue;
+            track = &promotion_tracks[promotion_track_count++];
+            safe_strcpy(track->name, concept->name, sizeof(track->name));
+            track->consecutive = 0;
+            track->last_cycle = -1;
+            track->promoted = 0;
+        }
+
+        if (!isfinite(concept->activation) ||
+            concept->activation < COGNITION_PROMOTION_THRESHOLD) {
+            /* Streak broken: re-arm so a new sustained bout can promote. */
+            track->consecutive = 0;
+            track->promoted = 0;
+            track->last_cycle = c->cycles;
+            continue;
+        }
+        /* Reason steps run on even cycles only, so consecutive even
+         * cycles differ by 2. */
+        if (track->last_cycle == c->cycles - 2) track->consecutive++;
+        else track->consecutive = 1;
+        track->last_cycle = c->cycles;
+        if (track->consecutive < COGNITION_PROMOTION_CYCLES ||
+            track->promoted) continue;
+
+        /* First causal relation about this sensor, else first property
+         * relation. Inferred relations are not observations. Note:
+         * Relation.from is 24 chars, so a sensor name longer than 23
+         * chars can never match its (truncated) relations. */
+        const Relation* rel = NULL;
+        for (int k = 0; k < c->relation_count && !rel; ++k) {
+            if (strcmp(c->relations[k].from, concept->name) == 0 &&
+                strcmp(c->relations[k].type, "causal") == 0)
+                rel = &c->relations[k];
+        }
+        if (!rel) {
+            for (int k = 0; k < c->relation_count && !rel; ++k) {
+                if (strcmp(c->relations[k].from, concept->name) == 0 &&
+                    strcmp(c->relations[k].type, "property") == 0)
+                    rel = &c->relations[k];
+            }
+        }
+        if (!rel) continue;
+
+        Assertion a;
+        memset(&a, 0, sizeof(a));
+        safe_strcpy(a.subject, concept->name, sizeof(a.subject));
+        safe_strcpy(a.predicate, rel->type, sizeof(a.predicate));
+        safe_strcpy(a.object, rel->to, sizeof(a.object));
+        a.category = ASSERT_EMPIRICAL;
+        a.source_type = SRC_SENSOR;
+        safe_strcpy(a.source_id, concept->name, sizeof(a.source_id));
+        safe_strcpy(a.method, "sensor-promotion", sizeof(a.method));
+        EpisodicMemoryState* em = episodic_memory_module_state();
+        const EpisodicMemoryEntry* latest =
+            em ? episodic_memory_latest(em) : NULL;
+        a.episode_id = latest ? (int64_t)latest->id : -1;
+        float confidence = rel->strength;
+        if (!isfinite(confidence)) confidence = 0.5f;
+        if (confidence < 0.0f) confidence = 0.0f;
+        if (confidence > 1.0f) confidence = 1.0f;
+        a.confidence = confidence;
+        a.status = ASSERT_PROPOSED;
+        a.created_at = time(NULL);
+        a.updated_at = a.created_at;
+        a.supersedes_id = -1;
+        a.retracts_id = -1;
+        a.premise_count = 0;
+        (void)kg_assert_add(&a); /* PROPOSED only; never auto-accept */
+        track->promoted = 1;
+    }
+}
 void cognition_run(void* state) {
     Cognition* c = (Cognition*)state;
     if (c && c->observation_pending) cognition_cycle(c);
@@ -554,6 +853,12 @@ void cognition_cycle(Cognition* c) {
     if (c->cycles % 2 == 0) {
         cognition_reason(c);
         cognition_generate_counterfactuals(c);
+        /* Milestone C: consult the reasoning module for queued
+         * knowledge queries, then propose assertions for sensors
+         * with sustained high activation. cognition_reason above
+         * is unchanged (private transitive closure). */
+        cognition_drain_knowledge_queries(c);
+        cognition_promote_sensor_concepts(c);
     }
     t_end = clock();
     c->profile_reason_us += (long)((t_end - t_start) * 1000000 / CLOCKS_PER_SEC);

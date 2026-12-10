@@ -1,11 +1,14 @@
 #include "inference.h"
 #include "semantic_web.h"
+#include "knowledge_graph.h"
 #include "memory_safety.h"
+#include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
 #include <time.h>
 #include <math.h>
+
 
 static inference_state state;
 
@@ -20,6 +23,87 @@ inference_state* inference_get(void) {
     return &state;
 }
 
+/* Canonical predicate name for a closed link type. The closure only
+ * ever closes causes/is_a, so anything else maps to "causes" defensively
+ * and is never reached in practice. */
+static const char* predicate_for_link(link_type type) {
+    if (type == link_is_a) return "is_a";
+    return "causes";
+}
+
+/* Strength of one premise edge, type-specific. Returns 0.5 when the
+ * premise edge carries no strength (design §2.4: "if a premise has no
+ * strength use 0.5"). */
+static float premise_strength(int from, int to, link_type type) {
+    const web_node* w = semantic_web_node(from);
+    if (!w) return 0.5f;
+    for (int e = 0; e < w->edge_count; e++) {
+        if (w->edges[e].target == to && w->edges[e].type == type) {
+            return w->edges[e].strength;
+        }
+    }
+    return 0.5f;
+}
+
+/* Canonical assertion id of one premise link, or 0 when the premise has
+ * no canonical assertion (the premise was learned before the mirror
+ * existed, or lives only in the web). premise_count is recorded honestly:
+ * only ids that exist are listed. */
+static uint64_t premise_assertion_id(int from, int to, link_type type) {
+    const web_node* wf = semantic_web_node(from);
+    const web_node* wt = semantic_web_node(to);
+    if (!wf || !wt) return 0;
+    Assertion found[4];
+    int n = kg_assert_query_all(wf->word, predicate_for_link(type), wt->word,
+                                -1, found, 4);
+    if (n > 0) return found[0].id;
+    return 0;
+}
+
+/* Record one closure-derived link as a DERIVED assertion in the
+ * canonical store: confidence = product of premise confidences x 0.9,
+ * premises listed when they exist in the store. A failed proposal is
+ * reported on stderr and never blocks the derived web link. */
+static void record_derived_assertion(int from, int to, link_type type,
+                                     float confidence,
+                                     const uint64_t* premises, int premise_count) {
+    const web_node* wf = semantic_web_node(from);
+    const web_node* wt = semantic_web_node(to);
+    if (!wf || !wt) return;
+
+    Assertion a;
+    memset(&a, 0, sizeof(a));
+    safe_strcpy(a.subject, wf->word, sizeof(a.subject));
+    safe_strcpy(a.predicate, predicate_for_link(type), sizeof(a.predicate));
+    safe_strcpy(a.object, wt->word, sizeof(a.object));
+    a.category = (type == link_is_a) ? ASSERT_FORMAL : ASSERT_INTERPRETIVE;
+    a.source_type = SRC_INFERENCE;
+    safe_strcpy(a.source_id, "inference", sizeof(a.source_id));
+    safe_strcpy(a.method, "transitive-closure", sizeof(a.method));
+    a.episode_id = -1;
+    a.confidence = confidence;
+    a.status = ASSERT_PROPOSED;
+    a.created_at = time(NULL);
+    a.updated_at = a.created_at;
+    a.supersedes_id = -1;
+    a.retracts_id = -1;
+    a.premise_count = 0;
+    for (int i = 0; i < premise_count && i < 4; i++) {
+        a.premise_ids[a.premise_count++] = premises[i];
+    }
+    safe_strcpy(a.derivation_method, "transitive-closure",
+                sizeof(a.derivation_method));
+    a.retraction_reason[0] = '\0';
+
+    int64_t id = kg_assert_add(&a);
+    if (id < 0) {
+        fprintf(stderr,
+                "[inference] kg_assert_add failed for derived '%s %s %s' "
+                "(confidence %.2f); derived web link kept.\n",
+                wf->word, a.predicate, wt->word, (double)confidence);
+    }
+}
+
 int inference_transitive_closure(void) {
     int count = 0;
     int n = semantic_web_node_count();
@@ -31,7 +115,9 @@ int inference_transitive_closure(void) {
         for (int ea = 0; ea < wa->edge_count; ea++) {
             int b = wa->edges[ea].target;
             link_type type_ab = wa->edges[ea].type;
-            if (type_ab != link_causes && type_ab != link_is_a && type_ab != link_related) continue;
+            /* "related" is not transitive and is not closed. Only
+             * causes/is_a close. */
+            if (type_ab != link_causes && type_ab != link_is_a) continue;
 
             const web_node* wb = semantic_web_node(b);
             if (!wb) continue;
@@ -44,7 +130,35 @@ int inference_transitive_closure(void) {
 
                 float existing = semantic_web_connection_strength(a, c);
                 if (existing < 0.01f) {
-                    semantic_web_link(a, c, type_ab);
+                    /* Derived confidence: product of the two premise
+                     * edge strengths x 0.9 (the cognition_reason
+                     * factor). Premise ids are recorded only when the
+                     * premises exist in the canonical store. */
+                    float conf = premise_strength(a, b, type_ab) *
+                                 premise_strength(b, c, type_bc) * 0.9f;
+                    if (conf < 0.0f) conf = 0.0f;
+                    if (conf > 1.0f) conf = 1.0f;
+                    uint64_t premises[2];
+                    int premise_count = 0;
+                    uint64_t pa = premise_assertion_id(a, b, type_ab);
+                    uint64_t pb = premise_assertion_id(b, c, type_bc);
+                    if (pa != 0) premises[premise_count++] = pa;
+                    if (pb != 0) premises[premise_count++] = pb;
+                    record_derived_assertion(a, c, type_ab, conf,
+                                             premises, premise_count);
+                    /* Mark the web link derived so an inferred link is
+                     * distinguishable from a learned one on disk. */
+                    const web_node* wc = semantic_web_node(c);
+                    if (wc) {
+                        if (semantic_web_link_derived(wa->word, wc->word,
+                                                      (int)type_ab, 0.5f,
+                                                      "transitive-closure") != 0) {
+                            fprintf(stderr,
+                                    "[inference] semantic_web_link_derived failed "
+                                    "for '%s %s %s'; derived assertion kept.\n",
+                                    wa->word, predicate_for_link(type_ab), wc->word);
+                        }
+                    }
                     count++;
                 }
             }

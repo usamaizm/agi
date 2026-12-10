@@ -20,11 +20,11 @@ process working directory.
 | Working memory | `wm.dat` | Text | `state_manager_save` / `wm_save` | `state_manager_load` / `wm_load` |
 | Episodic memory | `episodes.dat` | Text | `state_manager_save` / `episodic_save` | `state_manager_load` / `episodic_load` |
 | Counterfactual memory | `counterfactuals.dat` | Text | `state_manager_save` / `counter_factual_save` | `state_manager_load` / `counter_factual_load` |
-| Semantic web | `semantic_web.dat` | Delimited text | `state_manager_save` / `semantic_web_save` | `semantic_web_init` during module initialization |
+| Semantic web | `semantic_web.dat` | Pipe-delimited text, `# AGI-WEB 2` header (v1 loads with edges derived=0/method=learned); fields escaped, per-edge derived/method columns | `state_manager_save` / `semantic_web_save` (atomic temp+rename+fsync) | `semantic_web_init` during module initialization; strict load reported via `semantic_web_load_status` |
 | Long-term memory | `ltm.dat` | Binary records | `state_manager_save` / `ltm_save` | `state_manager_load` / `ltm_init` |
-| Knowledge graph | `knowledge_graph.dat` | Escaped TSV with `# AGI-KG 1` header | `state_manager_save` / `kg_save` | `knowledge_graph_init` during module initialization; explicit reload via `knowledge_graph_reload` |
+| Knowledge graph | `knowledge_graph.dat` | Escaped TSV, 18 columns, `# AGI-KG 2` header (v1 files migrate in memory to legacy-provenance assertions; disputes in a trailing `# DISPUTES` section) | `state_manager_save` / `kg_save` | `knowledge_graph_init` during module initialization; explicit reload via `knowledge_graph_reload` |
 
-Cognition, general memory, and knowledge-graph saves use temporary-file
+Cognition, general memory, knowledge-graph, and semantic-web saves use temporary-file
 replacement paths; the other store implementations do not all provide the
 same crash-atomic replacement guarantee. The coordinator saves stores
 sequentially, not as one cross-store transaction.

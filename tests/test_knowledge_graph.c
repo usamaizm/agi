@@ -71,6 +71,116 @@ int main(void) {
     kg_cleanup();
     assert(unlink(state_path) == 0);
 
+    /* --- Milestone C extension: kg_assert_query_all, retract/supersede,
+     * v2 header handling (design §11.2). --- */
+    assert(kg_init() == 0);
+
+    Assertion mk_a;
+    memset(&mk_a, 0, sizeof(mk_a));
+    strcpy(mk_a.subject, "oak");
+    strcpy(mk_a.predicate, "is_a");
+    strcpy(mk_a.object, "tree");
+    mk_a.category = ASSERT_FORMAL;
+    mk_a.source_type = SRC_SYSTEM_SEED;
+    strcpy(mk_a.source_id, "test");
+    strcpy(mk_a.method, "test");
+    mk_a.episode_id = -1;
+    mk_a.confidence = 0.95f;
+    mk_a.status = ASSERT_ACCEPTED;
+    mk_a.supersedes_id = -1;
+    mk_a.retracts_id = -1;
+    int64_t oak_tree = kg_assert_add(&mk_a);
+    assert(oak_tree > 0);
+
+    strcpy(mk_a.subject, "oak");
+    strcpy(mk_a.predicate, "property");
+    strcpy(mk_a.object, "deciduous");
+    mk_a.category = ASSERT_EMPIRICAL;
+    mk_a.confidence = 0.9f;
+    int64_t oak_prop = kg_assert_add(&mk_a);
+    assert(oak_prop > oak_tree);
+
+    strcpy(mk_a.subject, "birch");
+    strcpy(mk_a.predicate, "is_a");
+    strcpy(mk_a.object, "tree");
+    mk_a.category = ASSERT_FORMAL;
+    mk_a.confidence = 0.9f;
+    int64_t birch_tree = kg_assert_add(&mk_a);
+    assert(birch_tree > oak_prop);
+
+    /* Multi-result query in insertion order, with wildcards. */
+    Assertion qout[8];
+    assert(kg_assert_query_all("oak", NULL, NULL, -1, qout, 8) == 2);
+    assert(qout[0].id == (uint64_t)oak_tree);
+    assert(qout[1].id == (uint64_t)oak_prop);
+    assert(kg_assert_query_all(NULL, "is_a", "tree", -1, qout, 8) == 2);
+    assert(qout[0].id == (uint64_t)oak_tree);
+    assert(qout[1].id == (uint64_t)birch_tree);
+
+    /* Functional conflict: a second is_a for oak disputes both. */
+    strcpy(mk_a.subject, "oak");
+    strcpy(mk_a.predicate, "is_a");
+    strcpy(mk_a.object, "shrub");
+    mk_a.confidence = 0.6f;
+    int64_t oak_shrub = kg_assert_add(&mk_a);
+    assert(oak_shrub > 0);
+    assert(kg_dispute_count() == 1);
+    Assertion qgot;
+    assert(kg_assert_get((uint64_t)oak_tree, &qgot) == 0);
+    assert(qgot.status == ASSERT_DISPUTED);
+    assert(kg_assert_get((uint64_t)oak_shrub, &qgot) == 0);
+    assert(qgot.status == ASSERT_DISPUTED);
+
+    /* Retract: excluded by default, visible with the retracted filter,
+     * reason recorded, history preserved. */
+    assert(kg_assert_retract((uint64_t)oak_prop, "wrong property") == 0);
+    assert(kg_assert_get((uint64_t)oak_prop, &qgot) == 0);
+    assert(qgot.status == ASSERT_RETRACTED);
+    assert(strcmp(qgot.retraction_reason, "wrong property") == 0);
+    assert(strcmp(qgot.object, "deciduous") == 0);
+    assert(kg_assert_query_all("oak", "property", NULL, -1, qout, 8) == 0);
+    assert(kg_assert_query_all("oak", "property", NULL, ASSERT_RETRACTED,
+                               qout, 8) == 1);
+    assert(qout[0].id == (uint64_t)oak_prop);
+
+    /* Supersede: the link is set both ways. */
+    strcpy(mk_a.subject, "birch");
+    strcpy(mk_a.predicate, "is_a");
+    strcpy(mk_a.object, "tree");
+    mk_a.confidence = 0.97f;
+    int64_t birch_new = kg_assert_add(&mk_a);
+    assert(birch_new > 0);
+    assert(kg_assert_supersede((uint64_t)birch_tree, (uint64_t)birch_new) == 0);
+    assert(kg_assert_get((uint64_t)birch_tree, &qgot) == 0);
+    assert(qgot.status == ASSERT_RETRACTED);
+    assert(qgot.supersedes_id == birch_new);
+    assert(strcmp(qgot.retraction_reason, "superseded") == 0);
+    assert(kg_assert_get((uint64_t)birch_new, &qgot) == 0);
+    assert(qgot.supersedes_id == birch_tree);
+    assert(qgot.status == ASSERT_ACCEPTED);
+
+    /* v2 header handling: save writes "# AGI-KG 2", reload is identical. */
+    char v2_path[] = "/tmp/agi-kg-v2-check-XXXXXX";
+    int v2_fd = mkstemp(v2_path);
+    assert(v2_fd >= 0);
+    assert(close(v2_fd) == 0);
+    assert(kg_save(v2_path) == 0);
+    FILE *v2f = fopen(v2_path, "r");
+    assert(v2f != NULL);
+    char v2_header[32];
+    assert(fgets(v2_header, sizeof(v2_header), v2f) != NULL);
+    assert(strcmp(v2_header, "# AGI-KG 2\n") == 0);
+    assert(fclose(v2f) == 0);
+    kg_cleanup();
+    assert(kg_load(v2_path) == 1);
+    assert(kg_assert_query_all(NULL, NULL, NULL, -1, qout, 8) == 3);
+    assert(kg_assert_get((uint64_t)birch_new, &qgot) == 0);
+    assert(qgot.confidence == 0.97f);
+    assert(qgot.supersedes_id == birch_tree);
+    assert(kg_dispute_count() == 1);
+    assert(unlink(v2_path) == 0);
+    kg_cleanup();
+
     assert(kg_init() == 0);
     kg_cleanup();
     return 0;
