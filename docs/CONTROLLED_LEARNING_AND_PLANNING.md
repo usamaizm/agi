@@ -21,7 +21,7 @@ A learning update requires an explicit supervised target supplied by a caller. A
 - Invalid/non-finite input, target, or rate is rejected without changing model state.
 - A checkpoint captures weights, bias, training accuracy, and sample count, and can restore that complete pattern state; checkpoint restore is explicit.
 - Evaluation uses paired baseline/candidate measurements. Promotion requires the minimum sample count, the configured mean improvement, and no per-case regression worse than the configured tolerance. A mean cannot hide a catastrophic regression.
-- Evaluation does not itself mutate or deploy a model. A caller records the decision and obtains human review before treating a candidate as trusted.
+- The pattern's stored accuracy is in-sample running correctness, and the legacy overall-accuracy field is only the fraction of rewards above 0.5; neither is a held-out capability metric. Evaluation does not itself mutate or deploy a model. A caller records the decision and obtains human review before treating a candidate as trusted.
 
 ### Retention and poisoning limits
 
