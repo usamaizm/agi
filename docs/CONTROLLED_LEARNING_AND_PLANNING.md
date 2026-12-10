@@ -12,7 +12,7 @@ This tranche deliberately implements safe, inspectable foundations for D and E. 
 
 ### Learning signal
 
-A learning update requires an explicit supervised target supplied by a caller. An experience/reward value alone is not a validated learning signal. The first supported task is a bounded binary linear pattern classifier with finite inputs and a target in [0,1].
+A learning update requires an explicit supervised target supplied by a caller. An experience/reward value alone is not a validated learning signal; stored reward values are bounded to [-1,1] and are not interpreted as commands. The first supported task is a bounded binary linear pattern classifier with finite inputs and a target in [0,1].
 
 ### Update boundary
 
@@ -29,7 +29,7 @@ This tranche retains the existing bounded in-memory experience buffer. It does n
 
 ## E — bounded goal and plan lifecycle
 
-- Goals and plans have explicit pending, active, completed, failed, and cancelled lifecycle states.
+- Plans have explicit active, completed, failed, and cancelled lifecycle states.
 - A plan step is a proposal. Reading the next action does not mark it complete or advance it.
 - Only an explicit step-result call advances the plan. Failure leaves the step visible and marks the plan failed; cancellation is terminal.
 - Completion is based only on explicit caller-reported outcomes, never inferred from elapsed time, semantic familiarity, reward, or module ticks.
