@@ -1,0 +1,88 @@
+#include "app_cli.h"
+
+#include <assert.h>
+#include <stdio.h>
+#include <string.h>
+
+static AppCliRequest parse(int argc, char **argv, int expected_result) {
+    AppCliRequest request;
+    int result = app_cli_parse(argc, argv, &request, stderr);
+    assert(result == expected_result);
+    return request;
+}
+
+int main(void) {
+    {
+        char *argv[] = {"agi"};
+        AppCliRequest r = parse(1, argv, 0);
+        assert(r.action == APP_CLI_RUN);
+        assert(r.mode == APP_RUNTIME_TERMINAL);
+    }
+    {
+        char *argv[] = {"agi", "chat"};
+        AppCliRequest r = parse(2, argv, 0);
+        assert(r.action == APP_CLI_RUN);
+        assert(r.mode == APP_RUNTIME_TERMINAL);
+    }
+    {
+        char *argv[] = {"agi", "run", "--mode", "reactor"};
+        AppCliRequest r = parse(4, argv, 0);
+        assert(r.action == APP_CLI_RUN);
+        assert(r.mode == APP_RUNTIME_REACTOR);
+    }
+    {
+        char *argv[] = {"agi", "run", "--mode=autonomous"};
+        AppCliRequest r = parse(3, argv, 0);
+        assert(r.action == APP_CLI_RUN);
+        assert(r.mode == APP_RUNTIME_AUTONOMOUS);
+    }
+    {
+        char *argv[] = {"agi", "--mode", "terminal"};
+        AppCliRequest r = parse(3, argv, 0);
+        assert(r.action == APP_CLI_RUN);
+        assert(r.mode == APP_RUNTIME_TERMINAL);
+    }
+    {
+        char *argv[] = {"agi", "modules", "list"};
+        AppCliRequest r = parse(3, argv, 0);
+        assert(r.action == APP_CLI_MODULES_LIST);
+    }
+    {
+        char *argv[] = {"agi", "config", "show"};
+        AppCliRequest r = parse(3, argv, 0);
+        assert(r.action == APP_CLI_CONFIG_SHOW);
+    }
+    {
+        char *argv[] = {"agi", "help", "run"};
+        AppCliRequest r = parse(3, argv, 0);
+        assert(r.action == APP_CLI_HELP);
+        assert(strcmp(r.help_topic, "run") == 0);
+    }
+    {
+        char *argv[] = {"agi", "run"};
+        (void)parse(2, argv, -1);
+    }
+    {
+        char *argv[] = {"agi", "run", "--mode", "reactor", "--mode", "terminal"};
+        (void)parse(6, argv, -1);
+    }
+    {
+        char *argv[] = {"agi", "--mode", "unknown"};
+        (void)parse(3, argv, -1);
+    }
+    {
+        char *argv[] = {"agi", "-i"};
+        (void)parse(2, argv, -1);
+    }
+    {
+        char *argv[] = {"agi", "modules", "enable", "vision"};
+        (void)parse(4, argv, -1);
+    }
+    {
+        char *argv[] = {"agi", "start", "--background"};
+        (void)parse(3, argv, -1);
+    }
+
+    puts("app CLI parser tests passed");
+    return 0;
+}
