@@ -20,6 +20,12 @@ AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *server_ctx,
                                                 const char *service);
 SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener);
 void agi_pqc_quic_listener_close(AgiPqcQuicListener *listener);
+/* Listener-wide concurrent authenticated connection quota. Default is 64;
+ * configured limits are bounded to 1..1024. */
+int agi_pqc_quic_listener_set_connection_limit(AgiPqcQuicListener *listener,
+                                               unsigned int maximum);
+unsigned int agi_pqc_quic_listener_active_connections(
+    AgiPqcQuicListener *listener);
 
 SSL *agi_pqc_quic_client_connect(SSL_CTX *client_ctx,
                                   const char *host,
