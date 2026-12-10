@@ -167,6 +167,40 @@ static void test_polarity_contradiction(void) {
     kg_cleanup();
 }
 
+static void test_repeated_source_is_not_independent(void) {
+    assert(kg_init() == 0);
+    ReasoningState r;
+    reasoning_init(&r);
+
+    /* Repeated identical submissions remain in the audit history, but
+     * one source contributes only its strongest confidence once. */
+    Assertion first = mk("water", "boils_at", "100C", 0.4f);
+    strcpy(first.source_id, "source-a");
+    add(first);
+    Assertion repeat = mk("water", "boils_at", "100C", 0.4f);
+    strcpy(repeat.source_id, "source-a");
+    add(repeat);
+
+    ReasoningAnswer ans;
+    assert(reasoning_consult_query(&r, "water", "boils_at", "100C", &ans) == 0);
+    assert(ans.verified == 0);
+    assert(ans.conclusion_index == -1);
+    assert(fabsf(ans.support - 0.4f) < 0.0001f);
+    assert(ans.premise_count == 1);
+
+    /* A genuinely independent source can add corroboration. */
+    Assertion independent = mk("water", "boils_at", "100C", 0.4f);
+    strcpy(independent.source_id, "source-b");
+    add(independent);
+    assert(reasoning_consult_query(&r, "water", "boils_at", "100C", &ans) == 0);
+    assert(ans.verified == 1);
+    assert(fabsf(ans.support - 0.8f) < 0.0001f);
+    assert(ans.premise_count == 2);
+
+    printf("[reasoning-query] repeated source counted once; independent source corroborates\n");
+    kg_cleanup();
+}
+
 static void test_negatives(void) {
     assert(kg_init() == 0);
     ReasoningState r;
@@ -233,6 +267,7 @@ int main(void) {
     test_verified_consult();
     test_functional_contradiction();
     test_polarity_contradiction();
+    test_repeated_source_is_not_independent();
     test_negatives();
     printf("test_reasoning_query: PASS\n");
     return 0;
