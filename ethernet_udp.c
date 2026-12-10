@@ -36,8 +36,8 @@ static int resolve_peer(AgiUdpTransport *t, AgiUdpPeer *peer) {
     rc = getaddrinfo(peer->host, service, &hints, &addresses);
     if (rc != 0) return 0;
     for (it = addresses; it; it = it->ai_next) {
-        if ((size_t)it->ai_addrlen > sizeof(peer->address)) continue;
-        memcpy(peer->address, it->ai_addr, (size_t)it->ai_addrlen);
+        if ((size_t)it->ai_addrlen > sizeof(peer->address.bytes)) continue;
+        memcpy(peer->address.bytes, it->ai_addr, (size_t)it->ai_addrlen);
         peer->address_length = (uint32_t)it->ai_addrlen;
         peer->address_family = it->ai_family;
         resolved = 1;
@@ -181,7 +181,7 @@ agi_status agi_udp_transport_send(void *context, const char *source,
         return AGI_ERR_INVALID;
     sent = (int)sendto(socket_value(t), (const char *)packet,
                        (int)packet_size, 0,
-                       (const struct sockaddr *)peer->address,
+                       (const struct sockaddr *)peer->address.bytes,
                        (int)peer->address_length);
     return sent == (int)packet_size ? AGI_OK : AGI_ERR_IO;
 }
