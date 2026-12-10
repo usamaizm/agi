@@ -9,7 +9,6 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
-#include <signal.h>
 #include <string.h>
 #include <time.h>
 #ifdef _WIN32
@@ -19,19 +18,13 @@
 #endif
 
 #include "agi.h"
+#include "kernel.h"
 #include "cognition.h"
 #include "safety.h"
 #include "evolve.h"
 #include "reasoning.h"
 #include "world_map.h"
 #include "object_library.h"
-
-static volatile bool agi_running = true;
-
-static void agi_sigint_handler(int sig) {
-    (void)sig;
-    agi_running = false;
-}
 
 static void agi_sleep(int ms) {
 #ifdef _WIN32
@@ -66,9 +59,6 @@ int agi_entry_point(int argc, char* argv[]) {
 #else
      /* Deterministic cognition does not need a process-wide random seed. */
 #endif
-     signal(SIGINT, agi_sigint_handler);
-     signal(SIGTERM, agi_sigint_handler);
-
     EvolveState* evolve = evolve_module_state();
     if (evolve) {
         evolve_init(evolve);
@@ -85,7 +75,7 @@ int agi_entry_point(int argc, char* argv[]) {
 
     char input[256];
 
-    while (agi_running) {
+    while (!kernel_shutdown_requested()) {
         printf("> ");
         fflush(stdout);
 

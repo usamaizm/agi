@@ -14,11 +14,21 @@ an incremental foundation, not a claim that every planned interface exists.
 
 | Command | Current behavior |
 |---|---|
-| `agi` | Start the interactive terminal interface |
-| `agi --mode terminal` | Explicitly start the terminal interface |
-| `agi --mode reactor` | Run the event-driven reactor without a prompt |
-| `agi --mode autonomous` | Run the autonomous demonstration interaction |
-| `agi --help` | Print launch help |
+| `agi` / `agi chat` | Start the interactive terminal interface |
+| `agi run --mode terminal` | Explicitly start the terminal interface |
+| `agi run --mode reactor` | Run the event-driven reactor without a prompt |
+| `agi run --mode autonomous` | Run the autonomous demonstration interaction |
+| `agi help [command [subcommand]]` | Print root or command-specific help |
+| `agi version` | Print the application version |
+| `agi status` / `agi doctor` | Read-only status and capability diagnostics |
+| `agi modules list` | List module identifiers compiled into this build |
+| `agi modules count` | Print the count of compiled module identifiers |
+| `agi models list` | Report the active provider; no model catalog exists yet |
+| `agi config show` | Show supported launch configuration |
+| `agi config validate` | Validate supported environment configuration (same checks as `doctor`) |
+| `agi completion <bash|zsh|fish>` | Print shell completion definitions |
+| `agi integrations list` | Report integration support status |
+| `agi --mode <mode>` | Compatibility alias for the first-generation launch syntax |
 
 The Windows executable follows the same contract (for example,
 `agi.exe --mode terminal`). The default mode is terminal so a fresh launch
@@ -75,8 +85,10 @@ The planned adapter contract should provide:
 - capability declarations and permission checks;
 - bounded buffers, diagnostics, and deterministic tests.
 
-The terminal REPL is the current user-facing interface, but it has not yet
-been extracted behind a formal adapter contract. The current reactor mode is
+The process-level CLI now has a static command registry, strict argument
+validation, command-specific help, and read-only inspection commands. The
+existing terminal REPL remains the interactive adapter and has not yet been
+extracted behind a formal versioned adapter contract. The current reactor mode is
 a runtime execution profile, not a graphical or browser interface. The existing
 autonomous demonstration remains a separate interaction path for compatibility
 and research; it should progressively become a runtime capability rather than
@@ -96,8 +108,9 @@ These are explicit follow-on milestones, not hidden assumptions.
 ## Migration sequence
 
 1. **Single host and predictable launch:** default to terminal interaction,
-   parse named modes, and route all modes through one startup/persistence/
-   shutdown lifecycle. Retire the experimental `-i` and `-a` switches outright; do not reassign them.
+   parse named modes and registered commands, and route runtime modes through
+   one startup/persistence/shutdown lifecycle. Retire the experimental `-i`
+   and `-a` switches outright; do not reassign them.
 2. **Adapter contract:** define typed requests, responses, events, lifecycle,
    cancellation, capabilities, and error semantics independent of terminal IO.
 3. **Terminal adapter migration:** move REPL presentation and command parsing
@@ -126,8 +139,10 @@ These are explicit follow-on milestones, not hidden assumptions.
 
 ## Verification expectations
 
-The first migration step is covered by scripted smoke tests for no-argument
-startup, explicit terminal mode, and rejection of the retired `-i` and `-a`
-switches. The full project
+The launch command parser has focused tests for default/chat launch, explicit
+runtime modes, compatibility syntax, nested command dispatch, invalid and
+conflicting options, retired switches, and explicit rejection of unsupported
+background/module-management commands. The application smoke tests continue
+to cover runtime startup and persistence. The full project
 test suite and Windows build should be run before merging. Later adapter work
 must add shared conformance tests before an adapter is classified as supported.
