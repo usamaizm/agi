@@ -48,6 +48,7 @@ agi_status agi_udp_transport_send(void *context, const char *source,
 /* Wait up to timeout_ms (-1 means indefinitely) for one datagram.
  * The handler runs synchronously; its payload pointer is valid only
  * until the handler returns. */
+/* Compatibility stub; always returns AGI_ERR_STATE. */
 agi_status agi_udp_transport_poll_kernel(AgiUdpTransport *transport,
                                          long timeout_ms);
 agi_status agi_udp_transport_poll(AgiUdpTransport *transport,
