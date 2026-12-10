@@ -7,6 +7,7 @@
  * and shutdown persistence across the bound application stores.
  */
 #include <inttypes.h>
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdbool.h>
@@ -15,6 +16,9 @@
 #include <string.h>
 #include <ctype.h>
 #include "agi.h"
+#include "app_cli.h"
+
+#define AGI_KERNEL_VERSION "0.3.0"
 #include "kernel.h"
 #include "reactor.h"
 #include "harness.h"
@@ -452,83 +456,129 @@ static void run_interactive(void) {
     }
 }
 
-typedef enum {
-    LAUNCH_TERMINAL,
-    LAUNCH_REACTOR,
-    LAUNCH_AUTONOMOUS,
-    LAUNCH_HELP
-} LaunchMode;
+static int execute_cli_command(const AppCliRequest* request,
+                                const char* executable) {
+    if (!request) return 2;
 
-static void print_usage(FILE* stream, const char* executable) {
-    fprintf(stream,
-            "Usage: %s [--mode terminal|reactor|autonomous]\n"
-            "       %s [-h|--help]\n\n"
-            "Options:\n"
-            "  -h, --help   Show this help.\n\n"
-            "Launch modes:\n"
-            "  terminal     Start the interactive terminal interface (default).\n"
-            "  reactor      Run the event-driven runtime without an interactive prompt.\n"
-            "  autonomous   Start the autonomous demonstration interaction.\n\n",
-            executable, executable);
+    switch (request->action) {
+        case APP_CLI_HELP:
+            app_cli_print_help(stdout, executable, request->help_topic[0] ? request->help_topic : NULL);
+            return 0;
+
+        case APP_CLI_VERSION:
+            printf("AGI Kernel v%s\n", AGI_KERNEL_VERSION);
+            return 0;
+
+        case APP_CLI_STATUS:
+            printf("Application: AGI Kernel v%s\n", AGI_KERNEL_VERSION);
+            printf("Runtime: not started (read-only status command)\n");
+            printf("Compiled module IDs: %d\n", MOD_COUNT);
+            printf("Default interface: terminal\n");
+            printf("Active model provider: %s\n", agi_model_provider_id());
+            return 0;
+
+        case APP_CLI_DOCTOR: {
+            const char* configured = getenv("AGI_SENSOR_INTERVAL_MS");
+            int config_ok = 1;
+            if (configured && configured[0] != '\0') {
+                char* end = NULL;
+                errno = 0;
+                long long interval = strtoll(configured, &end, 10);
+                if (errno == ERANGE || end == configured || *end != '\0' ||
+                    interval <= 0) {
+                    fprintf(stderr,
+                            "[Doctor] FAIL: AGI_SENSOR_INTERVAL_MS must be a positive integer.\n");
+                    config_ok = 0;
+                } else {
+                    printf("[Doctor] OK: sensor interval configured to %lld ms.\n",
+                           interval);
+                }
+            } else {
+                printf("[Doctor] OK: sensor interval uses the 1000 ms default.\n");
+            }
+            printf("[Doctor] OK: %d module IDs are compiled into this build.\n",
+                   MOD_COUNT);
+            printf("[Doctor] OK: terminal interface is available.\n");
+            printf("[Doctor] INFO: active model provider: %s.\n",
+                   agi_model_provider_id());
+            printf("[Doctor] NOT AVAILABLE: desktop and browser adapters are not implemented.\n");
+            printf("[Doctor] NOT AVAILABLE: background service mode is not implemented.\n");
+            printf("[Doctor] NOT AVAILABLE: external integration manager is not implemented.\n");
+            return config_ok ? 0 : 1;
+        }
+
+        case APP_CLI_MODULES_LIST:
+            printf("Compiled modules (%d):\n", MOD_COUNT);
+            for (int i = 0; i < MOD_COUNT; ++i) {
+                printf("  %s\n", module_port_names[i]);
+            }
+            return 0;
+
+        case APP_CLI_MODELS_LIST:
+            printf("Active model provider: %s\n", agi_model_provider_id());
+            printf("Model catalog and download commands are not implemented.\n");
+            return 0;
+
+        case APP_CLI_CONFIG_SHOW: {
+            const char* configured = getenv("AGI_SENSOR_INTERVAL_MS");
+            printf("Supported runtime configuration:\n");
+            if (configured && configured[0] != '\0') {
+                printf("  AGI_SENSOR_INTERVAL_MS=%s (environment)\n", configured);
+            } else {
+                printf("  AGI_SENSOR_INTERVAL_MS=1000 (default, milliseconds)\n");
+            }
+            return 0;
+        }
+
+        case APP_CLI_INTEGRATIONS_LIST:
+            printf("No external integration manager is implemented.\n");
+            return 0;
+
+        case APP_CLI_MODULES_COUNT:
+            printf("%d\n", MOD_COUNT);
+            return 0;
+
+        case APP_CLI_COMPLETION:
+            if (app_cli_print_completion(stdout, request->help_topic) != 0) {
+                fprintf(stderr, "Unsupported completion shell. Choose bash, zsh, or fish.\n");
+                return 2;
+            }
+            return 0;
+
+        case APP_CLI_RUN:
+        default:
+            return 2;
+    }
 }
 
-static int parse_launch_mode(int argc, char* argv[], LaunchMode* mode) {
-    bool selected = false;
-    *mode = LAUNCH_TERMINAL;
-
-    for (int i = 1; i < argc; ++i) {
-        const char* value = NULL;
-        if (strcmp(argv[i], "--help") == 0 || strcmp(argv[i], "-h") == 0) {
-            *mode = LAUNCH_HELP;
-            return 0;
-        } else if (strcmp(argv[i], "--mode") == 0) {
-            if (i + 1 >= argc) {
-                fprintf(stderr, "[Main] --mode requires terminal, reactor, or autonomous.\n");
-                return -1;
-            }
-            value = argv[++i];
-        } else if (strncmp(argv[i], "--mode=", 7) == 0) {
-            value = argv[i] + 7;
-        } else {
-            fprintf(stderr, "[Main] Unknown argument: %s\n", argv[i]);
-            return -1;
-        }
-
-        LaunchMode requested;
-        if (strcmp(value, "terminal") == 0) {
-            requested = LAUNCH_TERMINAL;
-        } else if (strcmp(value, "reactor") == 0) {
-            requested = LAUNCH_REACTOR;
-        } else if (strcmp(value, "autonomous") == 0) {
-            requested = LAUNCH_AUTONOMOUS;
-        } else {
-            fprintf(stderr, "[Main] Unknown launch mode: %s\n", value);
-            return -1;
-        }
-
-        if (selected && requested != *mode) {
-            fprintf(stderr, "[Main] Choose exactly one launch mode.\n");
-            return -1;
-        }
-        *mode = requested;
-        selected = true;
-    }
-    return 0;
+static void install_signal_handlers(void) {
+#ifdef _WIN32
+    signal(SIGINT, sigint_handler);
+    signal(SIGTERM, sigint_handler);
+#else
+    struct sigaction action;
+    memset(&action, 0, sizeof(action));
+    action.sa_handler = sigint_handler;
+    sigemptyset(&action.sa_mask);
+    action.sa_flags = 0; /* Do not restart blocking input after shutdown. */
+    (void)sigaction(SIGINT, &action, NULL);
+    (void)sigaction(SIGTERM, &action, NULL);
+#endif
 }
 
 int main(int argc, char* argv[]) {
-    LaunchMode mode;
-    if (parse_launch_mode(argc, argv, &mode) != 0) {
-        print_usage(stderr, argv[0]);
+    AppCliRequest request;
+    if (app_cli_parse(argc, argv, &request, stderr) != 0) {
+        app_cli_print_help(stderr, argv[0], NULL);
         return 2;
     }
-    if (mode == LAUNCH_HELP) {
-        print_usage(stdout, argv[0]);
-        return 0;
+    if (request.action != APP_CLI_RUN) {
+        return execute_cli_command(&request, argv[0]);
     }
+    AppRuntimeMode mode = request.mode;
 
     printf("=========================================\n");
-    printf("  AGI Kernel v0.3.0\n");
+    printf("  AGI Kernel v%s\n", AGI_KERNEL_VERSION);
     printf("  Hurd-inspired Server Architecture\n");
     printf("=========================================\n\n");
 
@@ -550,13 +600,12 @@ int main(int argc, char* argv[]) {
     printf("[Cognition] perceiving, learning, reasoning, planning\n");
 
     srand((unsigned)time(NULL));
-    signal(SIGINT, sigint_handler);
-    signal(SIGTERM, sigint_handler);
+    install_signal_handlers();
 
     int result = 0;
-    if (mode == LAUNCH_AUTONOMOUS) {
+    if (mode == APP_RUNTIME_AUTONOMOUS) {
         result = agi_entry_point(argc, argv);
-    } else if (mode == LAUNCH_TERMINAL) {
+    } else if (mode == APP_RUNTIME_TERMINAL) {
         run_interactive();
     } else {
         printf("\n[Kernel] Running (event-driven reactor loop)...\n");
