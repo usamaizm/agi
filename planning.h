@@ -40,6 +40,8 @@ void planning_tick(void);
 int  planning_next_action(char* output, int output_size);
 /* Explicitly report an externally verified step outcome. */
 int planning_mark_step_result(int plan_idx, bool succeeded);
+/* Deprecated compatibility shim: does not complete a plan because it
+ * carries no per-step outcome evidence. Use planning_mark_step_result(). */
 void planning_mark_complete(int plan_idx);
 int planning_cancel(int plan_idx);
 
