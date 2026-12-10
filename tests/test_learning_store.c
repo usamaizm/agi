@@ -364,8 +364,10 @@ int main(void)
     {
         Cognition *c = cognition_module_state();
         cognition_init(c);
-        cognition_perceive(c, "rain");
-        cognition_perceive(c, "wet");
+        /* The encoder reads concept activations; a bare token is not
+         * a concept in this parser, so teach one explicit relation first. */
+        cognition_perceive(c, "rain causes wet");
+        assert(c->concept_count >= 2);
         for (int i = 0; i < c->concept_count; i++) {
             if (strcmp(c->concepts[i].name, "rain") == 0) c->concepts[i].activation = 0.9f;
             if (strcmp(c->concepts[i].name, "wet") == 0) c->concepts[i].activation = 0.6f;
