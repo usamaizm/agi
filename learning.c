@@ -178,7 +178,8 @@ static float clamp_pattern_parameter(double value) {
 
 int learning_pattern_predict(const LearningState* l, int pattern_index,
                              const float input[8], float* probability) {
-    if (!l || !input || !probability || pattern_index < 0 ||
+    if (!l || !input || !probability || l->pattern_count < 0 ||
+        l->pattern_count > MAX_PATTERNS || pattern_index < 0 ||
         pattern_index >= l->pattern_count) return -1;
     const LearningPattern* p = &l->patterns[pattern_index];
     if (!p->active) return -1;
@@ -199,7 +200,8 @@ int learning_pattern_predict(const LearningState* l, int pattern_index,
 int learning_train_pattern(LearningState* l, int pattern_index,
                            const float input[8], float target,
                            float learning_rate) {
-    if (!l || !input || pattern_index < 0 ||
+    if (!l || !input || l->pattern_count < 0 ||
+        l->pattern_count > MAX_PATTERNS || pattern_index < 0 ||
         pattern_index >= l->pattern_count ||
         !isfinite(target) || target < 0.0f || target > 1.0f ||
         !isfinite(learning_rate) || learning_rate <= 0.0f ||
@@ -242,7 +244,8 @@ int learning_train_pattern(LearningState* l, int pattern_index,
 
 int learning_checkpoint_pattern(const LearningState* l, int pattern_index,
                                 LearningCheckpoint* checkpoint) {
-    if (!l || !checkpoint || pattern_index < 0 ||
+    if (!l || !checkpoint || l->pattern_count < 0 ||
+        l->pattern_count > MAX_PATTERNS || pattern_index < 0 ||
         pattern_index >= l->pattern_count) return -1;
     const LearningPattern* p = &l->patterns[pattern_index];
     memcpy(checkpoint->weights, p->weights, sizeof(checkpoint->weights));
@@ -255,6 +258,7 @@ int learning_checkpoint_pattern(const LearningState* l, int pattern_index,
 int learning_restore_pattern(LearningState* l,
                              const LearningCheckpoint* checkpoint) {
     if (!l || !checkpoint || !checkpoint->valid ||
+        l->pattern_count < 0 || l->pattern_count > MAX_PATTERNS ||
         checkpoint->pattern_index < 0 ||
         checkpoint->pattern_index >= l->pattern_count ||
         !isfinite(checkpoint->bias)) return -1;
