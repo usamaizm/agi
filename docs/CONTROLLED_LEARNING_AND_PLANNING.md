@@ -29,12 +29,15 @@ This tranche retains the existing bounded in-memory experience buffer. It does n
 
 ## E — bounded goal and plan lifecycle
 
+- Goals have explicit pending, active, completed, failed, and cancelled lifecycle states. A caller creates goals; initialization does not seed self-improvement objectives.
+- At most one goal is active. A module tick may select the next explicitly created pending goal, but it cannot complete, fail, cancel, or change its priority.
+- Progress is a bounded observation, not proof of completion. Only an explicit caller-reported outcome changes the goal to completed, failed, or cancelled.
 - Plans have explicit active, completed, failed, and cancelled lifecycle states.
-- A plan step is a proposal. Reading the next action does not mark it complete or advance it.
+- A plan step is a proposal. Reading the next action does not mark it complete or advance it; an outcome is accepted only after that step has been offered.
 - Only an explicit step-result call advances the plan. Failure leaves the step visible and marks the plan failed; cancellation is terminal.
 - Completion is based only on explicit caller-reported outcomes, never inferred from elapsed time, semantic familiarity, reward, or module ticks.
 - Plans are bounded by existing fixed capacities. Empty/overlong descriptions and invalid transitions are rejected.
-- This tranche does not execute shell, network, filesystem, or other external actions. Existing `action_gateway` remains the only supported route for an execution integration; it must be configured with permission, sandbox policy, and approval state. No planner may bypass it.
+- The existing goal module's automatic reward emissions, time-based completion, and metric-driven priority changes are disabled. This tranche does not execute shell, network, filesystem, or other external actions. Existing `action_gateway` remains the only supported route for an execution integration; it must be configured with permission, sandbox policy, and approval state. No planner may bypass it.
 - No self-modification, permission changes, objective changes, or autonomous approval are introduced.
 
 ## Verification and acceptance
