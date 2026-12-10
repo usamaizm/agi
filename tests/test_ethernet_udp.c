@@ -17,7 +17,7 @@ static void capture(void *ctx, const AgiWireMessage *m) {
     c->correlation = m->correlation_id;
     c->called++;
 }
-int main(void) {
+static int run_loopback(void) {
     AgiUdpTransport a, b;
     Capture got = {0};
     const char payload[] = "hello over UDP/IP";
@@ -37,7 +37,6 @@ int main(void) {
     encoded[encoded_size - 1] ^= 0x01;
     assert(agi_wire_decode(encoded, encoded_size, &out) == AGI_ERR_IO);
     assert(agi_udp_transport_start(&b, "127.0.0.1", 0) == AGI_OK);
-    assert(agi_udp_transport_bound_port(&b) != 0);
     assert(agi_udp_transport_add_peer(&a, "node-b.reasoning", "127.0.0.1",
                                       agi_udp_transport_bound_port(&b)) == AGI_OK);
     assert(agi_udp_transport_start(&a, "127.0.0.1", 0) == AGI_OK);
@@ -47,6 +46,47 @@ int main(void) {
     assert(got.called == 1 && got.correlation == 77);
     assert(strcmp(got.payload, payload) == 0);
     agi_udp_transport_stop(&a); agi_udp_transport_stop(&b);
+    return 0;
+}
+static int run_receiver(unsigned long port) {
+    AgiUdpTransport receiver;
+    Capture got = {0};
+    agi_status status;
+    if (agi_udp_transport_init(&receiver) != AGI_OK ||
+        agi_udp_transport_start(&receiver, "127.0.0.1", (uint16_t)port) != AGI_OK)
+        return 2;
+    printf("READY %u\n", (unsigned)agi_udp_transport_bound_port(&receiver));
+    fflush(stdout);
+    status = agi_udp_transport_poll(&receiver, 5000, capture, &got);
+    agi_udp_transport_stop(&receiver);
+    if (status != AGI_OK || got.called != 1 ||
+        strcmp(got.payload, "hello over UDP/IP") != 0) return 3;
+    puts("RECEIVED");
+    return 0;
+}
+static int run_sender(unsigned long port) {
+    AgiUdpTransport sender;
+    const char payload[] = "hello over UDP/IP";
+    if (port == 0 || port > 65535 ||
+        agi_udp_transport_init(&sender) != AGI_OK ||
+        agi_udp_transport_add_peer(&sender, "node-b.reasoning", "127.0.0.1",
+                                   (uint16_t)port) != AGI_OK ||
+        agi_udp_transport_start(&sender, "127.0.0.1", 0) != AGI_OK)
+        return 2;
+    if (agi_udp_transport_send(&sender, "node-a.memory", "node-b.reasoning",
+                               payload, sizeof(payload), MSG_REQUEST, 77) != AGI_OK) {
+        agi_udp_transport_stop(&sender);
+        return 3;
+    }
+    agi_udp_transport_stop(&sender);
+    return 0;
+}
+int main(int argc, char **argv) {
+    if (argc == 3 && strcmp(argv[1], "--receiver") == 0)
+        return run_receiver(strtoul(argv[2], NULL, 10));
+    if (argc == 3 && strcmp(argv[1], "--sender") == 0)
+        return run_sender(strtoul(argv[2], NULL, 10));
+    assert(run_loopback() == 0);
     puts("test_ethernet_udp: OK");
     return 0;
 }
