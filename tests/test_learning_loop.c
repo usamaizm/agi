@@ -299,23 +299,24 @@ int main(void)
                (double)brier);
     }
 
-    /* --- I: the floor — a relation driven below 0.1 stops
-     * predicting. Eight wrong outcomes take it just below the
-     * floor (0.09999996... in binary float), the lowest strength
-     * reachable through scoring. --- */
+    /* --- I: the prediction floor is stable at exactly 0.1, then
+     * suppresses a relation after the next scored negative outcome. --- */
     {
         init_all();
         teach(c, "rain", "wet");
-        for (int i = 0; i < 8; i++) {
+        for (int n = 0; n < 8; ++n) {
             assert(feed(c, "rain") == 0);
             assert(feed(c, "not wet") == 1);
         }
-        assert(relation_strength(c, "rain", "wet") < 0.1f);
-        assert(relation_strength(c, "rain", "wet") > 0.0f);
+        assert(relation_strength(c, "rain", "wet") == 0.1f);
+        assert(feed(c, "rain") == 0);
+        assert(c->prediction_pending);
+        assert(feed(c, "not wet") == 1);
+        assert(relation_strength(c, "rain", "wet") == 0.05f);
         cognition_perceive(c, "rain");
         cognition_cycle(c);
         assert(!c->prediction_pending);
-        printf("I: a relation below 0.1 stops predicting (floor)\n");
+        printf("I: exact 0.1 remains eligible; below-floor relation abstains\n");
     }
 
     /* --- J: the typed load event replaces the working-memory
