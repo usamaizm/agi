@@ -1,9 +1,6 @@
 #include "semantic_memory.h"
 #include "knowledge_graph.h"
-#include "context.h"
 #include <string.h>
-#include <stdlib.h>
-#include <time.h>
 
 static SemanticMemoryState state = {0};
 
@@ -14,13 +11,10 @@ void semantic_memory_init(void* state_ptr) {
 }
 
 void semantic_memory_run(void* state_ptr) {
-    SemanticMemoryState* sm = (SemanticMemoryState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!sm || !ctx) return;
-    if (sm->concept_count > 0 && rand() % 100 < 15) {
-        sm->concepts[rand() % sm->concept_count].confidence += 0.001f;
-        emit_action(ctx, ACTION_REWARD, 0.02f, 0);
-    }
+    /* Semantic memory is a cache over the canonical assertion store.
+     * A scheduler tick is observational only: it must not fabricate
+     * confidence updates or emit reward signals without evidence. */
+    (void)state_ptr;
 }
 
 void semantic_memory_cleanup(void* state_ptr) {
