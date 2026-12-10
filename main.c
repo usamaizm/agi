@@ -17,6 +17,8 @@
 #include <ctype.h>
 #include "agi.h"
 #include "app_cli.h"
+
+#define AGI_KERNEL_VERSION "0.3.0"
 #include "kernel.h"
 #include "reactor.h"
 #include "harness.h"
@@ -464,11 +466,11 @@ static int execute_cli_command(const AppCliRequest* request,
             return 0;
 
         case APP_CLI_VERSION:
-            printf("%s %s\n", AGI_NAME, AGI_VERSION);
+            printf("AGI Kernel v%s\n", AGI_KERNEL_VERSION);
             return 0;
 
         case APP_CLI_STATUS:
-            printf("Application: %s %s\n", AGI_NAME, AGI_VERSION);
+            printf("Application: AGI Kernel v%s\n", AGI_KERNEL_VERSION);
             printf("Runtime: not started (read-only status command)\n");
             printf("Compiled module IDs: %d\n", MOD_COUNT);
             printf("Default interface: terminal\n");
@@ -565,7 +567,7 @@ int main(int argc, char* argv[]) {
     AppRuntimeMode mode = request.mode;
 
     printf("=========================================\n");
-    printf("  AGI Kernel v%s\n", AGI_VERSION);
+    printf("  AGI Kernel v%s\n", AGI_KERNEL_VERSION);
     printf("  Hurd-inspired Server Architecture\n");
     printf("=========================================\n\n");
 
