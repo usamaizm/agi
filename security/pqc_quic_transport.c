@@ -207,7 +207,8 @@ AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *ctx,
                                                 const char *service) {
     AgiPqcQuicListener *listener;
     int fd;
-    if (!ctx || !service || !service[0] || !agi_pqc_quic_tls_supported())
+    if (!ctx || !service || !service[0] || !agi_pqc_quic_tls_supported() ||
+        !agi_pqc_quic_tls_has_crl_policy(ctx))
         return NULL;
     fd = make_udp_socket(host, service, 1);
     if (fd < 0) return NULL;
@@ -326,7 +327,8 @@ SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
     BIO_ADDR *peer_addr = NULL;
     int fd, connect_result;
     if (!ctx || !host || !host[0] || !service || !service[0] ||
-        !peer_name || !peer_name[0] || !agi_pqc_quic_tls_supported())
+        !peer_name || !peer_name[0] || !agi_pqc_quic_tls_supported() ||
+        !agi_pqc_quic_tls_has_crl_policy(ctx))
         return NULL;
     fd = make_udp_socket(host, service, 0);
     if (fd < 0) return NULL;
