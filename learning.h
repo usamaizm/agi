@@ -30,6 +30,8 @@ typedef struct {
 typedef struct {
     float weights[8];
     float bias;
+    float accuracy;
+    int sample_count;
     int pattern_index;
     bool valid;
 } LearningCheckpoint;
