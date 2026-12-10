@@ -218,7 +218,7 @@ Counters are in `KernelStats` (`router_allowed`,
 The signal type on the wire is the `MessageType` name
 (`"MSG_NOTIFY"` etc.).
 
-Seeded rules (`init.c`): `vision→cognition MSG_NOTIFY`,
+Harness-declared rules (`harness.c`): `vision→cognition MSG_NOTIFY`,
 `hearing→cognition MSG_NOTIFY`, `cognition→motor MSG_NOTIFY`,
 `evaluator→cognition *`, `sensors→working_memory MSG_NOTIFY`, and
 `sensors→cognition MSG_OBSERVATION`.
