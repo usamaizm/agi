@@ -95,12 +95,28 @@ int main(void) {
         (void)parse(2, argv, -1);
     }
     {
+        char *argv[] = {"agi", "-a"};
+        (void)parse(2, argv, -1);
+    }
+    {
         char *argv[] = {"agi", "modules", "enable", "vision"};
         (void)parse(4, argv, -1);
     }
     {
         char *argv[] = {"agi", "start", "--background"};
         (void)parse(3, argv, -1);
+    }
+
+    {
+        FILE *help = tmpfile();
+        assert(help != NULL);
+        app_cli_print_help(help, "agi", "modules");
+        rewind(help);
+        char output[256] = {0};
+        size_t count = fread(output, 1, sizeof(output) - 1, help);
+        output[count] = '\\0';
+        assert(strstr(output, "agi modules list") != NULL);
+        fclose(help);
     }
 
     puts("app CLI parser tests passed");
