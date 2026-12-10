@@ -533,7 +533,9 @@ AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *ctx, const char *host,
 SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
     (void)listener; return NULL;
 }
-int agi_pqc_quic_listener_begin_drain(AgiPqcQuicListener *listener) { (void)listener; return 0; }\nint agi_pqc_quic_listener_is_draining(AgiPqcQuicListener *listener) { (void)listener; return 0; }\nvoid agi_pqc_quic_listener_close(AgiPqcQuicListener *listener) { (void)listener; }
+int agi_pqc_quic_listener_begin_drain(AgiPqcQuicListener *listener) { (void)listener; return 0; }
+int agi_pqc_quic_listener_is_draining(AgiPqcQuicListener *listener) { (void)listener; return 0; }
+void agi_pqc_quic_listener_close(AgiPqcQuicListener *listener) { (void)listener; }
 int agi_pqc_quic_listener_set_connection_limit(
     AgiPqcQuicListener *listener, unsigned int maximum) {
     (void)listener; (void)maximum; return 0;
