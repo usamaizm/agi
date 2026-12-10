@@ -5,7 +5,7 @@
 ## Current project snapshot
 
 **Last updated:** 2026-12-10  
-**Default branch baseline observed:** `main` at `c06a4af763633ea044dd09f647ed8a07ff3da264`  
+**Default branch baseline observed:** `main` at `1de7793c5720ef055d1836f9596506d17598e666`  
 **Roadmap:** [AGI Development Roadmap](AGI_ROADMAP.md)
 
 ### Active work
@@ -15,11 +15,11 @@
 | Milestone A implementation | Merged; milestone acceptance pending | [PR #113](https://github.com/usamaizm/agi/pull/113) merged at `67565f81fa805b6d2f4ab988cc73a5d3ed4be4db` |
 | Milestone A CI | Passed on implementation and merge commits | PR-head run [#48442054626](https://github.com/usamaizm/agi/actions/runs/48442054626) and merge-commit run [#48443051729](https://github.com/usamaizm/agi/actions/runs/48443051729) |
 | Independent architecture review | Not recorded; acceptance remains open | No submitted review is recorded on #113; review startup/restart ordering, mailbox failure isolation, shutdown, and sensor-to-working-memory behavior |
-| Milestone B implementation | Ready for independent review; branch synchronized with current main; not accepted | [PR #117](https://github.com/usamaizm/agi/pull/117), current head `5031c1afc631041fcd73b893f35a588b0beb1a7d` |
-| Milestone B CI | Passed on the corrected head; all seven CI jobs succeeded | [Run #48453364693](https://github.com/usamaizm/agi/actions/runs/48453364693). Earlier failed runs and fixes: [#48453157717](https://github.com/usamaizm/agi/actions/runs/48453157717), [#48452598968](https://github.com/usamaizm/agi/actions/runs/48452598968), and [#48448259034](https://github.com/usamaizm/agi/actions/runs/48448259034) |
+| Milestone B implementation | Merged; milestone acceptance pending | [PR #117](https://github.com/usamaizm/agi/pull/117) merged at `83f7907ebf38615840d624af239a47f9cd9c711e` |
+| Milestone B CI | Passed on the merged commit; all seven CI jobs succeeded | [Merge-commit run #48454408682](https://github.com/usamaizm/agi/actions/runs/48454408682): build-and-test, offline-core, Windows, focused message/bus, evaluation, and sanitizers all passed. Earlier corrected-head run: [#48453364693](https://github.com/usamaizm/agi/actions/runs/48453364693) |
 | Local build/test pause | Remains in force unless explicitly lifted | Do not run local builds or tests until the project owner explicitly authorizes it |
 
-**Important:** CI success establishes that the workflow passed on the exact tested commit; it does not substitute for independent review or project-owner acceptance. PR #117 is ready for independent review; design review and project-owner acceptance remain pending.
+**Important:** CI success establishes that the workflow passed on the exact tested commit; it does not substitute for independent review or project-owner acceptance. PR #117 is merged; design review and project-owner acceptance remain pending.
 
 ## Milestone gates
 
@@ -39,11 +39,11 @@
 **Current blockers:** Independent review and explicit project-owner acceptance. The implementation is merged and CI passed, but the milestone is not marked complete.
 
 ### B — Cognition integration
-**Status:** Implementation PR ready for independent review; not accepted.
+**Status:** Implementation merged; milestone not accepted.
 
 **Prerequisites:** Milestone A implementation is merged, but Milestone A has not yet been formally accepted.
 
-**Current implementation evidence:** [PR #117](https://github.com/usamaizm/agi/pull/117) proposes a typed sensor observation contract and a cognition message bridge. The branch is synchronized with `main` at `c06a4af`. The original `cognition_handle_message` link failure was fixed by linking cognition and its dependencies into `tests/test_harness`, while preserving the CLI test target from #115. The next CI run exposed a fixture issue: test-only sources exhausted the deliberately bounded eight-source dedup table before the end-to-end sensor case. The fixtures now reuse a source with increasing sequence numbers. On current head `5031c1a`, CI run #48453364693 passed all seven jobs, including build-and-test, offline-core, Windows, focused message/bus, evaluation, and AddressSanitizer/UndefinedBehaviorSanitizer.
+**Current implementation evidence:** [PR #117](https://github.com/usamaizm/agi/pull/117) merged the typed sensor observation contract and cognition message bridge into `main` at `83f7907`. The corrected PR head passed all seven CI jobs in [run #48453364693](https://github.com/usamaizm/agi/actions/runs/48453364693); the merge commit also passed all seven jobs in [run #48454408682](https://github.com/usamaizm/agi/actions/runs/48454408682). Earlier link and bounded-dedup fixture failures were corrected before merge.
 
 **Design/review gates still open:**
 - [ ] Review typed observation schema and semantics, including units, value representation, precision, and provenance.
