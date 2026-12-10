@@ -84,7 +84,7 @@ int app_cli_parse(int argc,char *argv[],AppCliRequest *r,FILE *err){
 }
 int app_cli_print_completion(FILE *s,const char *shell){
  if(!s||!shell)return -1;
- if(strcmp(shell,"bash")==0)fputs("_agi_complete() {\n  local cur=\"\${COMP_WORDS[COMP_CWORD]}\"\n  COMPREPLY=( $(compgen -W 'chat run help version status doctor modules models config integrations completion' -- \"$cur\") )\n}\ncomplete -F _agi_complete agi\n",s);
+ if(strcmp(shell,"bash")==0)fputs("_agi_complete() {\n  local cur=\"${COMP_WORDS[COMP_CWORD]}\"\n  COMPREPLY=( $(compgen -W 'chat run help version status doctor modules models config integrations completion' -- \"$cur\") )\n}\ncomplete -F _agi_complete agi\n",s);
  else if(strcmp(shell,"zsh")==0)fputs("#compdef agi\n_arguments '1:command:(chat run help version status doctor modules models config integrations completion)' '2:subcommand:(list count show validate bash zsh fish)'\n",s);
  else if(strcmp(shell,"fish")==0)fputs("complete -c agi -f -n '__fish_use_subcommand' -a 'chat run help version status doctor modules models config integrations completion'\ncomplete -c agi -f -n '__fish_seen_subcommand_from modules' -a 'list count'\ncomplete -c agi -f -n '__fish_seen_subcommand_from config' -a 'show validate'\ncomplete -c agi -f -n '__fish_seen_subcommand_from completion' -a 'bash zsh fish'\n",s);
  else { return -1; }
