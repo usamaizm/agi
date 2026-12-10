@@ -115,8 +115,8 @@ implemented integration paths. After module registration and initialization,
 `init.c` calls `harness_init()` and `harness_connect()`. The harness installs
 the real handlers for `working_memory`, `event_bus`, and `episodic_memory`;
 subscribes working memory to the three built-in queue/RSS/drop sensors;
-subscribes episodic memory to event-bus notifications; and declares the six
-current fabric routes (four intended nervous-system channels plus the two
+subscribes episodic memory to event-bus notifications; and declares the seven
+current fabric routes (four intended nervous-system channels plus the three
 implemented message paths). Its status snapshot reports successful wiring and
 failures. Calls are idempotent within one process startup.
 
@@ -218,7 +218,8 @@ The signal type on the wire is the `MessageType` name
 
 Seeded rules (`init.c`): `vision→cognition MSG_NOTIFY`,
 `hearing→cognition MSG_NOTIFY`, `cognition→motor MSG_NOTIFY`,
-`evaluator→cognition *`, `sensors→working_memory MSG_NOTIFY`.
+`evaluator→cognition *`, `sensors→working_memory MSG_NOTIFY`, and
+`sensors→cognition MSG_OBSERVATION`.
 Default-deny is not enforced anywhere yet; flipping it is a
 design decision, not a bug fix.
 
@@ -303,7 +304,9 @@ the receiver. A failed typed send (queue full) is dropped, never
 retried, never blocking, and never logged per-send; it is counted
 by the cognition port's drop counter (`port_dropped`) and visible as
 a `seq` gap. Sending is gated on the harness-verified cognition
-handler: `harness_cognition_observations_ready()` (see below).
+handler: `harness_cognition_observations_ready()` (see below). The harness also declares the `sensors → cognition`
+`MSG_OBSERVATION` fabric route, so typed sends are accounted as an
+intended connection rather than an undeclared migration send.
 
 `cognition_handle_message()` validates before touching cognition
 state; any failure returns -1 (a supervised failure under the §7
