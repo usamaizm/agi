@@ -1,10 +1,19 @@
 #ifndef PLANNING_H
 #define PLANNING_H
 
+#include <stdbool.h>
+
 #define MAX_PLAN_STEPS 8
 #ifndef MAX_PLANS
 #define MAX_PLANS 16
 #endif
+
+typedef enum {
+    PLAN_ACTIVE = 0,
+    PLAN_COMPLETED,
+    PLAN_FAILED,
+    PLAN_CANCELLED
+} PlanningStatus;
 
 typedef struct {
     char target_word[48];
@@ -13,6 +22,7 @@ typedef struct {
     int current_step;
     int active;
     float priority;
+    PlanningStatus status;
 } learning_plan;
 
 typedef struct {
@@ -27,5 +37,7 @@ int  planning_create(const char* target_word);
 void planning_tick(void);
 int  planning_next_action(char* output, int output_size);
 void planning_mark_complete(int plan_idx);
+int planning_mark_step_result(int plan_idx, bool succeeded);
+int planning_cancel(int plan_idx);
 
 #endif
