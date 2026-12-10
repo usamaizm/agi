@@ -1,7 +1,5 @@
 #include "module_manifest.h"
-#include "context.h"
 #include <string.h>
-#include <stdlib.h>
 
 static ModuleManifestState state = {0};
 
@@ -12,12 +10,8 @@ void module_manifest_init(void* state_ptr) {
 }
 
 void module_manifest_run(void* state_ptr) {
-    ModuleManifestState* mm = (ModuleManifestState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!mm || !ctx) return;
-    if (mm->entry_count > 0 && rand() % 100 < 5) {
-        emit_action(ctx, ACTION_REWARD, 0.02f, 0);
-    }
+    /* A populated inventory is not a task result and must not earn reward. */
+    (void)state_ptr;
 }
 
 void module_manifest_cleanup(void* state_ptr) {
@@ -78,4 +72,3 @@ Module* module_manifest_module(void) {
     }
     return &m;
 }
-
