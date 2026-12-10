@@ -27,7 +27,7 @@ openssl req -new -key "$tmp_dir/server.key" -out "$tmp_dir/server.csr" \
 printf '%s\n' \
     "basicConstraints=critical,CA:FALSE" \
     "keyUsage=critical,digitalSignature" \
-    "subjectAltName=DNS:agi-server.test,URI:spiffe://agi/node/node.server,URI:spiffe://agi/endpoint/node.server.core" > "$tmp_dir/server.ext"
+    "subjectAltName=DNS:agi-server.test,URI:spiffe://agi/node/node.server,URI:spiffe://agi/endpoint/node.server.core,URI:spiffe://agi/tenant/tenant.alpha,URI:spiffe://agi/capability/message.reply" > "$tmp_dir/server.ext"
 openssl x509 -req -in "$tmp_dir/server.csr" -CA "$tmp_dir/ca.crt" \
     -CAkey "$tmp_dir/ca.key" -CAcreateserial -out "$tmp_dir/server.crt" \
     -days 2 -extfile "$tmp_dir/server.ext"
@@ -39,7 +39,7 @@ openssl req -new -key "$tmp_dir/client.key" -out "$tmp_dir/client.csr" \
 printf '%s\n' \
     "basicConstraints=critical,CA:FALSE" \
     "keyUsage=critical,digitalSignature" \
-    "subjectAltName=URI:spiffe://agi/node/node.client,URI:spiffe://agi/endpoint/node.client.memory,URI:spiffe://agi/endpoint/node.client.reasoning" > "$tmp_dir/client.ext"
+    "subjectAltName=URI:spiffe://agi/node/node.client,URI:spiffe://agi/endpoint/node.client.memory,URI:spiffe://agi/endpoint/node.client.reasoning,URI:spiffe://agi/tenant/tenant.alpha,URI:spiffe://agi/capability/message.invoke,URI:spiffe://agi/capability/memory.read" > "$tmp_dir/client.ext"
 openssl x509 -req -in "$tmp_dir/client.csr" -CA "$tmp_dir/ca.crt" \
     -CAkey "$tmp_dir/ca.key" -CAcreateserial -out "$tmp_dir/client.crt" \
     -days 2 -extfile "$tmp_dir/client.ext"
