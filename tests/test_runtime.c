@@ -5,6 +5,7 @@
 #include <sched.h>
 #include <pthread.h>
 #include <stdatomic.h>
+#include <stdlib.h>
 
 #define PRODUCER_COUNT 4
 #define MESSAGES_PER_PRODUCER 1000
@@ -52,9 +53,10 @@ static void* consume_messages(void* opaque) {
 }
 
 static void test_concurrent_producers_consumers(void) {
-    PortManager concurrent_manager;
-    port_manager_init(&concurrent_manager);
-    int port = port_create(&concurrent_manager, "concurrent");
+    PortManager* concurrent_manager = (PortManager*)calloc(1, sizeof(*concurrent_manager));
+    assert(concurrent_manager != NULL);
+    port_manager_init(concurrent_manager);
+    int port = port_create(concurrent_manager, "concurrent");
     assert(port >= 0);
 
     pthread_t producers[PRODUCER_COUNT];
@@ -64,7 +66,7 @@ static void test_concurrent_producers_consumers(void) {
     _Atomic int seen[TOTAL_MESSAGES];
     for (int i = 0; i < TOTAL_MESSAGES; ++i) atomic_init(&seen[i], 0);
 
-    ConsumerArgs consumer_args = {&concurrent_manager, port, &received, seen};
+    ConsumerArgs consumer_args = {concurrent_manager, port, &received, seen};
     for (int i = 0; i < CONSUMER_COUNT; ++i) {
         assert(pthread_create(&consumers[i], NULL, consume_messages, &consumer_args) == 0);
     }
