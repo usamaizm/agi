@@ -5,7 +5,7 @@
 ## Current project snapshot
 
 **Last updated:** 2026-12-10  
-**Default branch baseline observed:** `main` at `61fa1bdcdcd88d63c7c97b25325dc0e2729aa4f0` (Milestone C partial merge; post-merge CI run #48505081663 passed all seven jobs).  
+**Default branch baseline observed:** `main` at `648dcefcc776a9a3fbe3372a0ba3d43556ac0bcc` (docs touch-up after 116, rebased, PR #127 merged; exact-head CI run #48517762727 passed all seven jobs).  
 **Roadmap:** [AGI Development Roadmap](AGI_ROADMAP.md)
 
 ### Active work
@@ -129,7 +129,7 @@
 See [Controlled learning and bounded planning](CONTROLLED_LEARNING_AND_PLANNING.md) for the tranche contract and explicit non-goals.
 
 ### F — Generalization and evaluation
-**Status:** Planned; evaluation work should begin incrementally throughout development.
+**Status:** Partial evaluation infrastructure in open draft PR #122; not merged or accepted. The PR adds held-out-only ranked retrieval metrics (Precision@5, Recall@10, MRR, provenance-trace completeness, and contradiction visibility) plus synthetic unit tests. It does not include a production retrieval adapter, independently adjudicated relevance corpus, unfamiliar-task results, or evidence of generalization.
 
 **Planning gates:**
 - [ ] Define versioned benchmark suites and baselines.
