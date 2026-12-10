@@ -141,29 +141,29 @@ static int run_cli_command(const char *name, const char *command,
                            const char *expected, int expected_exit) {
     FILE *pipe = popen(command, "r");
     if (!pipe) {
-        fprintf(stderr, "FAIL [%s]: popen failed\\n", name);
+        fprintf(stderr, "FAIL [%s]: popen failed\n", name);
         return 1;
     }
 
     char output[16384];
     size_t length = fread(output, 1, sizeof(output) - 1, pipe);
-    output[length] = '\\0';
+    output[length] = '\0';
     int status = pclose(pipe);
     int failures = 0;
 
     if (!WIFEXITED(status) || WEXITSTATUS(status) != expected_exit) {
-        fprintf(stderr, "FAIL [%s]: expected exit %d, got status %d\\n",
+        fprintf(stderr, "FAIL [%s]: expected exit %d, got status %d\n",
                 name, expected_exit, status);
         failures++;
     }
     if (expected && !strstr(output, expected)) {
-        fprintf(stderr, "FAIL [%s]: missing output: %s\\n", name, expected);
+        fprintf(stderr, "FAIL [%s]: missing output: %s\n", name, expected);
         failures++;
     }
     if (failures == 0) {
-        printf("ok [%s]\\n", name);
+        printf("ok [%s]\n", name);
     } else {
-        fprintf(stderr, "--- output for [%s] ---\\n%s\\n--- end ---\\n",
+        fprintf(stderr, "--- output for [%s] ---\n%s\n--- end ---\n",
                 name, output);
     }
     return failures;
@@ -274,7 +274,7 @@ int main(void) {
     failures += run_cli_command("cli-doctor", "./agi doctor",
                                 "terminal interface is available", 0);
     failures += run_cli_command("cli-doctor-invalid-config",
-                                "AGI_SENSOR_INTERVAL_MS=0 ./agi doctor",
+                                "AGI_SENSOR_INTERVAL_MS=0 ./agi doctor 2>&1",
                                 "must be a positive integer", 1);
 
     if (failures > 0) {
