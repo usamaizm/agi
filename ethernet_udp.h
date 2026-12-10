@@ -16,6 +16,7 @@ typedef struct {
     uint16_t port;
     int address_family;
     uint32_t address_length;
+    /* Opaque, aligned sockaddr storage resolved once when the transport starts. */
     union { uint64_t alignment; uint8_t bytes[128]; } address;
 } AgiUdpPeer;
 
