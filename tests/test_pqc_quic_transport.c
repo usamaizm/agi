@@ -6,6 +6,8 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
+#include <openssl/pem.h>
 
 static int g_expected_verify_error;
 static int g_seen_expected_verify_error;
@@ -14,6 +16,45 @@ static int capture_verify_error(int preverify_ok, X509_STORE_CTX *store) {
     if (X509_STORE_CTX_get_error(store) == g_expected_verify_error)
         g_seen_expected_verify_error = 1;
     return preverify_ok;
+}
+
+
+static int write_expired_crl(const char *input_path, const char *output_path,
+                             const char *ca_key_path) {
+    BIO *input = BIO_new_file(input_path, "r");
+    BIO *output = NULL;
+    X509_CRL *crl = NULL;
+    EVP_PKEY *key = NULL;
+    ASN1_TIME *last_update = NULL, *next_update = NULL;
+    int ok = 0;
+    if (!input) goto done;
+    crl = PEM_read_bio_X509_CRL(input, NULL, NULL, NULL);
+    key = NULL;
+    {
+        BIO *key_input = BIO_new_file(ca_key_path, "r");
+        if (key_input) {
+            key = PEM_read_bio_PrivateKey(key_input, NULL, NULL, NULL);
+            BIO_free(key_input);
+        }
+    }
+    last_update = X509_gmtime_adj(NULL, -7200);
+    next_update = X509_gmtime_adj(NULL, -3600);
+    if (!crl || !key || !last_update || !next_update ||
+        X509_CRL_set1_lastUpdate(crl, last_update) != 1 ||
+        X509_CRL_set1_nextUpdate(crl, next_update) != 1 ||
+        X509_CRL_sort(crl) != 1 || X509_CRL_sign(crl, key, NULL) <= 0)
+        goto done;
+    output = BIO_new_file(output_path, "w");
+    if (!output || PEM_write_bio_X509_CRL(output, crl) != 1) goto done;
+    ok = 1;
+done:
+    BIO_free(input);
+    BIO_free(output);
+    X509_CRL_free(crl);
+    EVP_PKEY_free(key);
+    ASN1_TIME_free(last_update);
+    ASN1_TIME_free(next_update);
+    return ok;
 }
 
 static SSL_CTX *load_context(int server, const char *chain,
