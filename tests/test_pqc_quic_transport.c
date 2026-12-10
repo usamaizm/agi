@@ -92,12 +92,55 @@ static int run_client(const char *port, const char *chain,
     return 0;
 }
 
+static int run_reject_server(const char *port, const char *chain,
+                             const char *key, const char *trust) {
+    SSL_CTX *ctx = load_context(1, chain, key, trust);
+    AgiPqcQuicListener *listener =
+        agi_pqc_quic_listener_open(ctx, "127.0.0.1", port);
+    SSL *connection;
+    assert(listener != NULL);
+    connection = agi_pqc_quic_listener_accept(listener);
+    if (connection != NULL) {
+        agi_pqc_quic_connection_close(connection);
+        agi_pqc_quic_listener_close(listener);
+        SSL_CTX_free(ctx);
+        return 1;
+    }
+    agi_pqc_quic_listener_close(listener);
+    SSL_CTX_free(ctx);
+    return 0;
+}
+
+static int run_classical_client(const char *port, const char *chain,
+                                const char *key, const char *trust) {
+    SSL_CTX *ctx = agi_pqc_quic_tls_context_new(0);
+    SSL *connection;
+    assert(ctx != NULL);
+    /* Deliberately remove ML-KEM from the offered key shares. The strict
+     * server must reject this classical-only offer instead of downgrading. */
+    assert(SSL_CTX_set1_groups_list(ctx, "X25519") == 1);
+    assert(agi_pqc_quic_tls_load_identity(ctx, chain, key, trust) == 1);
+    connection = agi_pqc_quic_client_connect(
+        ctx, "127.0.0.1", port, "agi-server.test");
+    if (connection != NULL) {
+        agi_pqc_quic_connection_close(connection);
+        SSL_CTX_free(ctx);
+        return 1;
+    }
+    SSL_CTX_free(ctx);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     assert(agi_pqc_quic_tls_supported());
     if (argc == 6 && strcmp(argv[1], "server") == 0)
         return run_server(argv[2], argv[3], argv[4], argv[5]);
     if (argc == 6 && strcmp(argv[1], "client") == 0)
         return run_client(argv[2], argv[3], argv[4], argv[5]);
-    fprintf(stderr, "usage: %s server|client port chain key trust\n", argv[0]);
+    if (argc == 6 && strcmp(argv[1], "reject-server") == 0)
+        return run_reject_server(argv[2], argv[3], argv[4], argv[5]);
+    if (argc == 6 && strcmp(argv[1], "classical-client") == 0)
+        return run_classical_client(argv[2], argv[3], argv[4], argv[5]);
+    fprintf(stderr, "usage: %s server|client|reject-server|classical-client port chain key trust\n", argv[0]);
     return 2;
 }
