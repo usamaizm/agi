@@ -179,6 +179,13 @@ int app_cli_parse(int argc, char *argv[], AppCliRequest *request,
         return fail(error_stream, "Background service mode is not implemented; use 'agi run --mode reactor' in the foreground.");
     }
 
+    if (argc == 3 && (strcmp(argv[2], "--help") == 0 ||
+                      strcmp(argv[2], "-h") == 0)) {
+        request->action = APP_CLI_HELP;
+        request->help_topic = argv[1];
+        return 0;
+    }
+
     if (strcmp(argv[1], "modules") == 0) {
         return fail(error_stream, "Supported command: 'agi modules list'. Module enable/disable management is not implemented.");
     }
