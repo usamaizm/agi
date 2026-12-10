@@ -290,7 +290,11 @@ static void test_v1_to_v2_migration_persistence(void) {
         assert(after[i].id == ids[i]);
         assert(after[i].source_type == SRC_LEGACY);
         assert(after[i].confidence == 0.5f);
-        assert(after[i].status == ASSERT_ACCEPTED);
+        /* Owner decision 2026-12-10: all legacy imports enter as
+         * PROPOSED, including v1-triple upgrades. The v2 save persists
+         * PROPOSED explicitly and the v2 loader preserves it, so the
+         * migrated facts stay PROPOSED after save+reload. */
+        assert(after[i].status == ASSERT_PROPOSED);
     }
     assert(strcmp(after[0].subject, "legacy") == 0);
     assert(strcmp(after[1].subject, "fire") == 0);
