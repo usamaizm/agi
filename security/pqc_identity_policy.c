@@ -134,8 +134,9 @@ int agi_pqc_identity_authorize_message(
     if (!peer || !message || !local_endpoint_ids ||
         local_endpoint_count == 0 || peer->endpoint_count == 0 ||
         peer->endpoint_count > AGI_PQC_IDENTITY_MAX_ENDPOINTS ||
+        !memchr(peer->node_id, '\0', sizeof(peer->node_id)) ||
         !valid_id((const unsigned char *)peer->node_id,
-                  strnlen(peer->node_id, sizeof(peer->node_id))))
+                  strlen(peer->node_id)))
         return 0;
     if (!memchr(message->source, '\0', sizeof(message->source)) ||
         !memchr(message->target, '\0', sizeof(message->target)))
