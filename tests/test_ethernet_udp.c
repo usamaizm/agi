@@ -110,7 +110,7 @@ int main(int argc, char **argv) {
     if (argc == 3 && strcmp(argv[1], "--sender") == 0)
         return run_sender(strtoul(argv[2], NULL, 10));
     assert(run_loopback() == 0);
-    assert(run_authenticated_dispatch() == 0);
+    assert(run_raw_udp_ingress_blocked() == 0);
     puts("test_ethernet_udp: OK");
     return 0;
 }
