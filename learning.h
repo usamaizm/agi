@@ -26,6 +26,14 @@ typedef struct {
     bool active;
 } LearningPattern;
 
+/* Caller-owned exact parameter snapshot; restore is explicit and local. */
+typedef struct {
+    float weights[8];
+    float bias;
+    int pattern_index;
+    bool valid;
+} LearningCheckpoint;
+
 typedef struct {
     char name[24];
     float proficiency;
@@ -63,6 +71,15 @@ int learning_recall_best(LearningState* l, float* input, float* output);
 
 int learning_add_pattern(LearningState* l, float* weights, float bias);
 int learning_recognize_pattern(LearningState* l, float* input);
+/* Explicit supervised update of one bounded binary linear pattern. */
+int learning_train_pattern(LearningState* l, int pattern_index,
+                           const float input[8], float target,
+                           float learning_rate);
+int learning_checkpoint_pattern(const LearningState* l, int pattern_index,
+                                LearningCheckpoint* checkpoint);
+int learning_restore_pattern(LearningState* l,
+                             const LearningCheckpoint* checkpoint);
+
 
 int learning_acquire_skill(LearningState* l, const char* name);
 int learning_practice_skill(LearningState* l, const char* name);
