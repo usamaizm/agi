@@ -464,72 +464,72 @@ static int execute_cli_command(const AppCliRequest* request,
             return 0;
 
         case APP_CLI_VERSION:
-            printf("%s %s\\n", AGI_NAME, AGI_VERSION);
+            printf("%s %s\n", AGI_NAME, AGI_VERSION);
             return 0;
 
         case APP_CLI_STATUS:
-            printf("Application: %s %s\\n", AGI_NAME, AGI_VERSION);
-            printf("Runtime: not started (read-only status command)\\n");
-            printf("Compiled module IDs: %d\\n", MOD_COUNT);
-            printf("Default interface: terminal\\n");
-            printf("Active model provider: %s\\n", agi_model_provider_id());
+            printf("Application: %s %s\n", AGI_NAME, AGI_VERSION);
+            printf("Runtime: not started (read-only status command)\n");
+            printf("Compiled module IDs: %d\n", MOD_COUNT);
+            printf("Default interface: terminal\n");
+            printf("Active model provider: %s\n", agi_model_provider_id());
             return 0;
 
         case APP_CLI_DOCTOR: {
             const char* configured = getenv("AGI_SENSOR_INTERVAL_MS");
             int config_ok = 1;
-            if (configured && configured[0] != '\\0') {
+            if (configured && configured[0] != '\0') {
                 char* end = NULL;
                 errno = 0;
                 long long interval = strtoll(configured, &end, 10);
-                if (errno == ERANGE || end == configured || *end != '\\0' ||
+                if (errno == ERANGE || end == configured || *end != '\0' ||
                     interval <= 0) {
                     fprintf(stderr,
-                            "[Doctor] FAIL: AGI_SENSOR_INTERVAL_MS must be a positive integer.\\n");
+                            "[Doctor] FAIL: AGI_SENSOR_INTERVAL_MS must be a positive integer.\n");
                     config_ok = 0;
                 } else {
-                    printf("[Doctor] OK: sensor interval configured to %lld ms.\\n",
+                    printf("[Doctor] OK: sensor interval configured to %lld ms.\n",
                            interval);
                 }
             } else {
-                printf("[Doctor] OK: sensor interval uses the 1000 ms default.\\n");
+                printf("[Doctor] OK: sensor interval uses the 1000 ms default.\n");
             }
-            printf("[Doctor] OK: %d module IDs are compiled into this build.\\n",
+            printf("[Doctor] OK: %d module IDs are compiled into this build.\n",
                    MOD_COUNT);
-            printf("[Doctor] OK: terminal interface is available.\\n");
-            printf("[Doctor] INFO: active model provider: %s.\\n",
+            printf("[Doctor] OK: terminal interface is available.\n");
+            printf("[Doctor] INFO: active model provider: %s.\n",
                    agi_model_provider_id());
-            printf("[Doctor] NOT AVAILABLE: desktop and browser adapters are not implemented.\\n");
-            printf("[Doctor] NOT AVAILABLE: background service mode is not implemented.\\n");
-            printf("[Doctor] NOT AVAILABLE: external integration manager is not implemented.\\n");
+            printf("[Doctor] NOT AVAILABLE: desktop and browser adapters are not implemented.\n");
+            printf("[Doctor] NOT AVAILABLE: background service mode is not implemented.\n");
+            printf("[Doctor] NOT AVAILABLE: external integration manager is not implemented.\n");
             return config_ok ? 0 : 1;
         }
 
         case APP_CLI_MODULES_LIST:
-            printf("Compiled modules (%d):\\n", MOD_COUNT);
+            printf("Compiled modules (%d):\n", MOD_COUNT);
             for (int i = 0; i < MOD_COUNT; ++i) {
-                printf("  %s\\n", module_port_names[i]);
+                printf("  %s\n", module_port_names[i]);
             }
             return 0;
 
         case APP_CLI_MODELS_LIST:
-            printf("Active model provider: %s\\n", agi_model_provider_id());
-            printf("Model catalog and download commands are not implemented.\\n");
+            printf("Active model provider: %s\n", agi_model_provider_id());
+            printf("Model catalog and download commands are not implemented.\n");
             return 0;
 
         case APP_CLI_CONFIG_SHOW: {
             const char* configured = getenv("AGI_SENSOR_INTERVAL_MS");
-            printf("Supported runtime configuration:\\n");
-            if (configured && configured[0] != '\\0') {
-                printf("  AGI_SENSOR_INTERVAL_MS=%s (environment)\\n", configured);
+            printf("Supported runtime configuration:\n");
+            if (configured && configured[0] != '\0') {
+                printf("  AGI_SENSOR_INTERVAL_MS=%s (environment)\n", configured);
             } else {
-                printf("  AGI_SENSOR_INTERVAL_MS=1000 (default, milliseconds)\\n");
+                printf("  AGI_SENSOR_INTERVAL_MS=1000 (default, milliseconds)\n");
             }
             return 0;
         }
 
         case APP_CLI_INTEGRATIONS_LIST:
-            printf("No external integration manager is implemented.\\n");
+            printf("No external integration manager is implemented.\n");
             return 0;
 
         case APP_CLI_RUN:
