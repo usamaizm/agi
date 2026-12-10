@@ -1,6 +1,7 @@
 #include "semantic_memory.h"
 #include "knowledge_graph.h"
 #include <string.h>
+#include <time.h>
 
 static SemanticMemoryState state = {0};
 
