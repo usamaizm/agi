@@ -50,6 +50,8 @@ int main(void) {
     assert(state.patterns[0].bias == checkpoint.bias);
     assert(memcmp(state.patterns[0].weights, checkpoint.weights,
                   sizeof(checkpoint.weights)) == 0);
+    assert(learning_pattern_predict(&state, 0, positive, &probability) == 0);
+    assert(probability == 0.5f);
     LearningCheckpoint forged = checkpoint;
     forged.weights[0] = INFINITY;
     assert(learning_restore_pattern(&state, &forged) == -1);
@@ -62,6 +64,9 @@ int main(void) {
     assert(learning_add_experience(&state, (float*)positive, output, NAN) == -1);
     assert(learning_add_experience(&state, (float*)positive, output, 1.1f) == -1);
     assert(learning_add_experience(&state, (float*)positive, output, -1.1f) == -1);
+    float stored_reward = state.experiences[0].reward;
+    learning_run(&state);
+    assert(state.experiences[0].reward == stored_reward);
 
     LearningState ring;
     memset(&ring, 0, sizeof(ring));
