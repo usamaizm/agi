@@ -5,7 +5,7 @@
 ## Current project snapshot
 
 **Last updated:** 2026-12-10  
-**Default branch baseline observed:** `main` at `1de7793c5720ef055d1836f9596506d17598e666`  
+**Default branch baseline observed:** `main` at `61fa1bdcdcd88d63c7c97b25325dc0e2729aa4f0` (Milestone C partial merge; post-merge CI run #48505081663 passed all seven jobs).  
 **Roadmap:** [AGI Development Roadmap](AGI_ROADMAP.md)
 
 ### Active work
@@ -17,6 +17,8 @@
 | Independent architecture review | Not recorded; acceptance remains open | No submitted review is recorded on #113; review startup/restart ordering, mailbox failure isolation, shutdown, and sensor-to-working-memory behavior |
 | Milestone B implementation | Merged; milestone acceptance pending | [PR #117](https://github.com/usamaizm/agi/pull/117) merged at `83f7907ebf38615840d624af239a47f9cd9c711e` |
 | Milestone B CI | Passed on the merged commit; all seven CI jobs succeeded | [Merge-commit run #48454408682](https://github.com/usamaizm/agi/actions/runs/48454408682): build-and-test, offline-core, Windows, focused message/bus, evaluation, and sanitizers all passed. Earlier corrected-head run: [#48453364693](https://github.com/usamaizm/agi/actions/runs/48453364693) |
+| Milestone C implementation | Partial implementation merged; acceptance pending | [PR #119](https://github.com/usamaizm/agi/pull/119) merged at `61fa1bdcdcd88d63c7c97b25325dc0e2729aa4f0`; scope is Stages A-C and F tests only. Stages D/E and listed integration/retrieval gaps remain open. |
+| Milestone C merge CI | Passed on exact merge commit; all seven jobs succeeded | [Run #48505081663](https://github.com/usamaizm/agi/actions/runs/48505081663): build-and-test, offline-core, sanitizers, Windows/MSVC, focused message path, focused bus/fabric, and evaluation runner. |
 | Local build/test pause | Remains in force unless explicitly lifted | Do not run local builds or tests until the project owner explicitly authorizes it |
 
 **Important:** CI success establishes that the workflow passed on the exact tested commit; it does not substitute for independent review or project-owner acceptance. PR #117 is merged; design review and project-owner acceptance remain pending.
@@ -59,7 +61,7 @@
 **Implementation caveat:** The current bridge validates precision but does not yet incorporate it into the cognitive state update; sensor values are reduced to a bounded activation proxy. Review whether that is sufficient for this milestone before acceptance.
 
 ### C — Knowledge and reasoning
-**Status:** Implemented (partial — core, consult, and web fixes landed and tested; persistence + modules pending).
+**Status:** Partial implementation merged; milestone acceptance pending. PR #119 landed Stages A-C and F tests. Stages D (persistence) and E (migration + benchmark modules + fixture corpus) were explicitly excluded.
 
 **Prerequisites:** Cognition integration sufficiently established; audit existing knowledge and memory components.
 
@@ -70,19 +72,33 @@
 - [x] Define retrieval and reasoning benchmarks.
 - [x] Review preservation and compatibility impacts.
 
-**Evidence (local `make` + `make test` on the staged change set, base main `1de7793`):** canonical assertion API + KG v2 format/migration, add-time contradiction detection + disputes, `reasoning_consult_query` + `ask:` + sensor promotion (proposed only), knowledge-change events, semantic-web v2 + strict load, inference/ecc fixes — 16 source files + Makefile test wiring + 6 new test files + 2 extended tests; `make` green, `make test` exit 0, 52 binaries passed. Fixture diagnostics: first-5 accepted fraction 0.800 and first-10 accepted coverage 0.939 from insertion-order `kg_assert_query_all` results (not ranked-retrieval metrics); contradiction detection 5/5, verification accuracy 10/10, trace completeness 5/5, determinism across two runs. **Not in this change set (blocked, awaiting a fresh go-ahead after the runtime execution-risk flag):** persistence fixes (`knowledge_load_merge`, `ltm_reload`, memory v2, `warning_mask`, `memory_forget` wiring), the `migration` and `benchmarks` modules, and the checked-in fixture corpus. **Decisions made under the finish-AGI directive, open to the project owner's correction:** canonical kg_* store per #107 (ratification still owed), retraction user/maintainer-only, inferred strength product × 0.9 as proposed, Stage E targets p@5 ≥ 0.8 / r@10 ≥ 0.8 / verification ≥ 0.9, stale 90 days, `semantic_memory` as a cache, memory v2 + 4096 cap, `ask:` in C, promotion ≥ 0.8 for 3 cycles. PR #119 CI passed 7/7 on exact head `e6e76c78f97bfd304cd887b1a7c71bcd9ec77448` (run #48462563130); owner acceptance remains pending.
+**Merged implementation evidence:** [PR #119](https://github.com/usamaizm/agi/pull/119) merged to `main` at `61fa1bdcdcd88d63c7c97b25325dc0e2729aa4f0` on 2026-12-10. It includes the canonical typed assertion core and provenance/lifecycle metadata, KG v2 with in-memory v1 migration, add-time contradiction/dispute handling, reasoning consultation and `ask:` REPL path, proposed-only sensor promotion, semantic-web v2 and inference fixes, plus focused tests. The exact merge commit passed all seven GitHub Actions jobs in [run #48505081663](https://github.com/usamaizm/agi/actions/runs/48505081663). This is implementation/CI evidence, not independent review or milestone acceptance.
 
-**Review findings still open before Milestone C acceptance:**
-- The reasoning query currently considers all non-retracted assertion statuses, including proposed and disputed; define the policy for provisional evidence versus a “verified” answer without conflating that with acceptance.
-- The persistent reasoning state has fixed capacities (16 hypotheses, 32 evidence records, 8 conclusions) and no retention/compaction policy; repeated `ask:` use eventually exhausts it.
-- The normal `teach:` command still writes to legacy `KnowledgeState`/`knowledge.dat`; the taught-fact adapter to the canonical graph is not implemented.
-- `semantic_memory` does not yet propagate conflict/status into its cache; conflicting concept updates can be presented as settled.
-- Semantic negation is currently applied at whole-utterance scope rather than per extracted clause/triple.
-- Current KG query diagnostics preserve insertion order and are not ranked-retrieval benchmarks; Stage E still needs a held-out corpus and relevance judgments.
-- `test_semantic_web` and `test_knowledge_persistence` use POSIX process APIs; Windows CI builds the application but does not execute those tests.
+**Known implementation gaps explicitly recorded by PR #119:**
+- Stage D persistence work remains outstanding: persistence fixes, memory v2, migration integration, and related lifecycle wiring.
+- Stage E migration/benchmark modules and a checked-in fixture corpus remain outstanding. No valid ranked-KG retrieval benchmark exists; insertion-order query diagnostics are not ranking metrics.
+- The normal `teach:` command still writes through legacy `KnowledgeState`/`knowledge.dat`; the taught-fact adapter is not implemented.
+- `semantic_memory` conflict/status propagation into its read cache is incomplete.
+- The consult path admits proposed/disputed non-retracted assertions as evidence; define and test provisional-evidence policy before presenting verified answers.
+- Reasoning arrays have fixed capacities (16 hypotheses, 32 evidence records, 8 conclusions) and no retention/compaction policy.
+- `EVIDENCE_ATTACHED` and `KNOWLEDGE_GAP_IDENTIFIED` have no producer.
+- Windows CI builds the application but does not execute `test_semantic_web` and `test_knowledge_persistence`, which use POSIX process APIs.
+- Semantic negation scope and any other behavioral findings should be re-reviewed against the merged source before acceptance; do not assume prior pre-merge findings are closed unless tests/source demonstrate it.
+
+**Acceptance gates still open:**
+- [ ] Implement persistence/migration stages and verify save/load/reload/forget semantics with failure-safe tests.
+- [ ] Route the normal teach path through the canonical assertion store without losing compatibility or provenance.
+- [ ] Propagate conflict and lifecycle status through the semantic-memory cache.
+- [ ] Define evidence eligibility for verified conclusions; disputed/proposed evidence must not silently count as settled support.
+- [ ] Add reasoning retention/compaction with long-session tests.
+- [ ] Add producers and tests for the missing knowledge/evidence events.
+- [ ] Implement actual ranked retrieval and a held-out, insertion-order-randomized benchmark with independent relevance judgments; report precision@5, recall@10, MRR, contradiction behavior, and provenance trace completeness by query family.
+- [ ] Make Windows coverage execute equivalent tests or provide a documented portable test harness.
+- [ ] Complete independent review and resolve findings.
+- [ ] Project owner accepts Milestone C.
 
 ### D — Learning and adaptation
-**Status:** Planned; implementation not authorized.
+**Status:** Partial implementation in open draft PR #121; not merged or accepted. The PR describes bounded supervised pattern updates/checkpointing, input validation, corrected experience-ring behavior, observational-only ticks, practice records that do not imply mastery, deterministic evaluation probabilities, and per-case non-regression checks. This is a controlled-learning tranche, not durable general learning or autonomous self-improvement..
 
 **Prerequisites:** Reliable cognition and knowledge/memory pathways; evaluation baselines.
 
@@ -94,7 +110,7 @@
 - [ ] Review reversibility and safety.
 
 ### E — Goals, planning, and agency
-**Status:** Planned; implementation not authorized.
+**Status:** Partial implementation in open draft PR #121; not merged or accepted. The PR describes explicit goal/plan lifecycle states, outcome-gated step progression, removal of implicit completion and action emission, and a requirement that any future execution path use the permission/sandbox/approval-gated `action_gateway`. Planner offer/result correlation still needs adversarial regression coverage and the branch must be rebased onto merged `main` before review. This is bounded planning infrastructure, not autonomous agency..
 
 **Prerequisites:** Reliable runtime, cognition, knowledge, learning where applicable, and safety controls.
 
