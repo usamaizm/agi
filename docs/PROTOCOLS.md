@@ -265,6 +265,120 @@ finishes the mailbox drain already in progress, then stops dispatching other
 queued work; shutdown persistence and module cleanup follow in `main.c`.
 The periodic timer is cancelled when the reactor loop exits.
 
-This path is limited to sensor sampling and working-memory delivery.
-It does not invoke cognition; cognition integration remains a separate,
-future milestone.
+This path is limited to sensor sampling and working-memory delivery
+through the float path. It does not invoke cognition through that
+path; the typed sensor → cognition path is §10.
+
+## 10. Typed sensor observations (Milestone B)
+
+A periodic sensor reading becomes a typed observation message
+delivered to the cognition module, which consumes it through a new
+typed entry point, runs a cognitive cycle, and leaves measurable
+state changes. Message receipt alone is never the evidence.
+
+The contract is `Observation` (`observation.h`): `magic`
+(`OBSERVATION_MAGIC`, `"OBSV"`), per-source monotonic `seq`
+(starting at 1; 0 = unsequenced), `measured_ms` (`clock_now_ms()` at
+read time; 0 = unknown), `source[32]` (sensor name), `sensor_id`,
+`modality` (`OBS_SENSOR`, the only modality), raw finite `value`,
+and source-declared `precision` (0.0 = unmeasured, never perfect).
+The struct is 64 bytes and is static-asserted to fit in one
+`Message` payload (`MAX_MESSAGE_SIZE` 256). There is no cognitive
+confidence in the observation: confidence lives in
+hypotheses/relations and must never be confused with source
+precision. The observation carries no unit: the built-in sensors
+have no units in the code, and inventing units would fabricate
+semantics.
+
+The message type is `MSG_OBSERVATION`, appended after
+`MSG_SHUTDOWN` so every existing numeric value is preserved. Its
+scheduling urgency is 0.55, the same as `MSG_NOTIFY`.
+
+`sensors_run()` sends one typed observation per freshly-read sensor
+after the existing `MSG_NOTIFY` float sends, so a typed-send failure
+can never delay Milestone A's delivery. The `seq` is a per-source
+counter in `sensors.c`, incremented on every send attempt, so a
+failed send still advances the sequence and the gap is visible at
+the receiver. A failed typed send (queue full) is dropped, never
+retried, never blocking, and never logged per-send; it is counted
+by the cognition port's drop counter (`port_dropped`) and visible as
+a `seq` gap. Sending is gated on the harness-verified cognition
+handler: `harness_cognition_observations_ready()` (see below).
+
+`cognition_handle_message()` validates before touching cognition
+state; any failure returns -1 (a supervised failure under the §7
+per-message-isolation rule, no cycle, no state change, never a
+partial application): `msg` non-NULL, type `MSG_OBSERVATION`, size
+`sizeof(Observation)`; `magic` and `modality` exact; `source`
+non-empty and NUL-terminated within 32 bytes; `sensor_id >= 0`;
+`value` and `precision` finite, `precision >= 0.0f`;
+`measured_ms > 0`; `seq != 0`; and per-source dedup: `seq` strictly
+greater than the last accepted `seq` for that source and
+`measured_ms` not less than the last accepted time, otherwise the
+observation is rejected as a replay, conflicting sequence, or
+stale. A `seq` gap is counted and accepted — a gap never
+cascade-rejects everything after one drop. The dedup table is
+file-static in `cognition.c` (8 entries, one per sensor slot), not
+part of the `Cognition` struct, so the persistence format does not
+change; it resets only on process restart. The drop count is
+queryable as `cognition_observation_dropped(source)`.
+
+On acceptance the handler calls `cognition_perceive_observation()`,
+which never calls `cognition_perceive()` and never renders a sensor
+value as text for perception (the text firewall). It finds or
+creates the concept named by the bare sensor name with type
+`PERCEPT_EVENT`, activation `v/(1+v)` for `v > 0` else `0.1f` (the
+same squash the working-memory path uses; sign and magnitude beyond
+the squash are not preserved in the concept), and
+`last_observed = measured_ms`; the latest reading wins. It writes
+the canonical trace string `sensor:<source>=<value>@<measured_ms>`
+to `last_observation` for bookkeeping only — it feeds the cycle's
+episodic record and the phonological loop, exactly as a typed line
+does today, and is never re-parsed. It feeds attention directly
+(`attention_bottom_up` with novelty `1 - activation`, urgency
+`0.3`, then the same spotlight application as the text path),
+increments `perceptions`, sets `observation_pending`, and publishes
+`EVENT_BUS_PERCEPT_RECEIVED` via the event bus (one publication per
+accepted observation, the audit trail). A return of `0` authorizes
+`run_autonomous` once for the drain under the §7 rule, so
+`cognition_run()` fires `cognition_cycle()` — one cycle per drain
+with at least one accepted observation; a drain of only rejected
+observations produces no cycle. No new wake mechanism, timer,
+thread, or scheduler change is involved.
+
+The cycle consumes the observation through its existing steps:
+concept activation, attention, the cycle's episodic record (one
+entry per cycle, the latest observation of the drain), curiosity and
+working-memory updates, and `cognition_act`, which can match a
+prediction only if a causal relation's antecedent appears in the
+trace string — the same rule as for text input. Reasoning consumes
+nothing in this milestone: sensor observations create no relations,
+and no causal inference is drawn from readings. Nothing is written
+to the knowledge graph. Sensor-derived concepts persist in the same
+store and format as text-derived concepts; the dedup table and the
+messages themselves are transient by design.
+
+Harness and lifecycle: `harness_connect()` installs the cognition
+handler as the fifth real handler (after working_memory, event_bus,
+episodic_memory, sensors), verified by
+`kernel_set_module_handler()`'s 0/−1 return, and sets a separate
+readiness flag exposed by `harness_cognition_observations_ready()`.
+The cognition handler is deliberately NOT folded into the
+`harness_connect()` `connected` predicate (`handlers_installed == 4`
+stays as Milestone A left it): a cognition-handler failure must
+never block the sensor timer. Typed sending simply stays off and
+the failure is logged, while the float path keeps running. The
+restart hook reinstalls the handler via
+`harness_restore_cognition_handler()` when the `cognition` module
+restarts (handler-only; there are no subscriptions to rebuild) and
+re-sets the readiness flag only on verified success; on failure the
+flag is cleared and typed sending stops, and the sensor timer is NOT
+cancelled. Shutdown is unchanged: SIGINT/SIGTERM →
+`kernel_request_shutdown()` → finish the current drain, drop the
+rest → save. Observations in flight are processed if in the current
+drain, otherwise dropped.
+
+Scope: reactor mode only (the sensor timer only runs there).
+Terminal and autonomous modes are byte-for-byte unchanged, and the
+`io → cognition` message migration is a separate, later step — B is
+sensor-only.
