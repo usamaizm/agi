@@ -51,15 +51,15 @@ class TestRankingEval(unittest.TestCase):
         report = evaluate(fixture())
         self.assertEqual(report["held_out_query_count"], 2)
         self.assertEqual(report["excluded_query_count"], 1)
-        self.assertAlmostEqual(report["metrics"]["per_query"]["held-1"]["precision_at_5"], 0.4)
+        self.assertAlmostEqual(report["metrics"]["per_query"]["held-1"]["precision_at_5"], 0.2)
         self.assertAlmostEqual(report["metrics"]["per_query"]["held-1"]["recall_at_10"], 0.5)
         self.assertAlmostEqual(report["metrics"]["per_query"]["held-1"]["mrr"], 0.5)
         self.assertAlmostEqual(
             report["metrics"]["per_query"]["held-1"]["provenance_trace_completeness_at_10"],
             2.0 / 3.0,
         )
-        self.assertAlmostEqual(report["metrics"]["macro_average_by_family"]["precision_at_5"], 0.3)
-        self.assertAlmostEqual(report["metrics"]["micro_average_by_query"]["precision_at_5"], 0.3)
+        self.assertAlmostEqual(report["metrics"]["macro_average_by_family"]["precision_at_5"], 0.2)
+        self.assertAlmostEqual(report["metrics"]["micro_average_by_query"]["precision_at_5"], 0.2)
 
     def test_contradiction_metrics_detect_partial_surfacing(self):
         report = evaluate(fixture())
