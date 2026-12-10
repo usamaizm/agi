@@ -6,6 +6,9 @@
 #include "log.h"
 #include "logs.h"
 #include "logging.h"
+#include "metrics.h"
+#include "snapshot.h"
+#include "module_manifest.h"
 #include "context.h"
 
 #include <assert.h>
@@ -79,6 +82,29 @@ int main(void) {
     logging_init(&runtime_log);
     runtime_log.written_count = 1;
     logging_run_module(&runtime_log);
+    assert(context_get()->action_count == 0);
+
+    /* Metadata inventory and snapshots are observations, not reward events. */
+    MetricsState metrics = {0};
+    MetricDescriptor descriptor = {"latency", 1.0f, 1.0f};
+    assert(metrics_add(&metrics, &descriptor) == 0);
+    metrics_run(&metrics);
+    assert(metrics_count(&metrics) == 1);
+    assert(context_get()->action_count == 0);
+
+    SnapshotState snapshot = {0};
+    const unsigned char snapshot_data[] = {1, 2, 3};
+    snapshot_define(&snapshot, 1, "baseline", snapshot_data,
+                    (int)sizeof(snapshot_data));
+    snapshot_run(&snapshot);
+    assert(snapshot_descriptor(&snapshot) != NULL);
+    assert(context_get()->action_count == 0);
+
+    ModuleManifestState manifest = {0};
+    assert(module_manifest_set(&manifest, "cognition", "experimental",
+                               "reasoning", "knowledge_graph") == 0);
+    module_manifest_run(&manifest);
+    assert(module_manifest_count(&manifest) == 1);
     assert(context_get()->action_count == 0);
 
     puts("truthful diagnostics tests passed");
