@@ -564,7 +564,7 @@ void cognition_act(Cognition* c) {
             const Relation* relation = &c->relations[i];
             if (strcmp(relation->type, "causal") != 0 ||
                 !isfinite(relation->strength) ||
-                relation->strength < COGNITION_PREDICTION_FLOOR ||
+                relation->strength + 1e-6f < COGNITION_PREDICTION_FLOOR ||
                 !strstr(c->last_observation, relation->from)) continue;
             if (relation->strength > best_strength) {
                 best = i;
@@ -1121,6 +1121,14 @@ int cognition_process_outcome(Cognition* c, const char* input) {
      * moves. */
     float strength_after = strength_before + (occurred ? 0.05f : -0.05f);
     strength_after = fminf(1.0f, fmaxf(0.0f, strength_after));
+    /* Repeated decimal updates can land a few ULPs either side of a
+     * policy boundary (for example 0.5 - 8 * 0.05 < 0.1). Snap only
+     * values within numerical noise so eligibility follows the intended
+     * discrete learning rule, not accumulated representation error. */
+    if (fabsf(strength_after - COGNITION_PREDICTION_FLOOR) <= 1e-6f)
+        strength_after = COGNITION_PREDICTION_FLOOR;
+    if (fabsf(1.0f - strength_after) <= 1e-6f) strength_after = 1.0f;
+    if (fabsf(strength_after) <= 1e-6f) strength_after = 0.0f;
     c->relations[relation_index].strength = strength_after;
 
     /* Step 7: log the scored outcome as a learning experience
