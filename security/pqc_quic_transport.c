@@ -2,6 +2,7 @@
 #include "pqc_quic_tls.h"
 
 #include <openssl/err.h>
+#include <stdio.h>
 #include <openssl/quic.h>
 #include <stdlib.h>
 #include <string.h>
@@ -89,6 +90,8 @@ SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
                                        SSL_INCOMING_STREAM_POLICY_ACCEPT, 0) != 1 ||
         SSL_accept(connection) != 1 ||
         !agi_pqc_quic_tls_verify_peer(connection)) {
+        fprintf(stderr, "AGI QUIC server handshake/profile failed\\n");
+        ERR_print_errors_fp(stderr);
         SSL_free(connection);
         return NULL;
     }
@@ -122,6 +125,8 @@ SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
         !agi_pqc_quic_tls_set_peer_name(connection, peer_name) ||
         SSL_connect(connection) != 1 ||
         !agi_pqc_quic_tls_verify_peer(connection)) {
+        fprintf(stderr, "AGI QUIC client handshake/profile failed\\n");
+        ERR_print_errors_fp(stderr);
         SSL_free(connection);
         return NULL;
     }
