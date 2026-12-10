@@ -36,9 +36,11 @@ void planning_init(void);
 planning_state* planning_get(void);
 int  planning_create(const char* target_word);
 void planning_tick(void);
+/* Returns the current proposal without advancing the plan. */
 int  planning_next_action(char* output, int output_size);
-void planning_mark_complete(int plan_idx);
+/* Explicitly report an externally verified step outcome. */
 int planning_mark_step_result(int plan_idx, bool succeeded);
+void planning_mark_complete(int plan_idx);
 int planning_cancel(int plan_idx);
 
 #endif
