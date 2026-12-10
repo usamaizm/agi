@@ -29,16 +29,6 @@ static int copy_id(char output[AGI_PQC_IDENTITY_ID_SIZE],
     return 1;
 }
 
-static int contains_endpoint(const AgiPqcPeerIdentity *identity,
-                             const char *endpoint) {
-    size_t i;
-    for (i = 0; i < identity->endpoint_count; ++i) {
-        if (strcmp(identity->endpoint_ids[i], endpoint) == 0)
-            return 1;
-    }
-    return 0;
-}
-
 static int contains_local_endpoint(const char *const *endpoints,
                                    size_t count, const char *endpoint) {
     size_t i;
