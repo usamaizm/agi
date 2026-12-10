@@ -2,7 +2,46 @@
 
 #include <assert.h>
 #include <openssl/ssl.h>
+#include <openssl/pem.h>
+#include <openssl/x509.h>
 #include <stdio.h>
+#include <time.h>
+
+
+static int write_expired_crl(const char *source, const char *key_path,
+                             const char *destination) {
+    FILE *input = fopen(source, "r");
+    FILE *key_file = NULL, *output = NULL;
+    X509_CRL *crl = NULL;
+    EVP_PKEY *key = NULL;
+    ASN1_TIME *expired = NULL;
+    int ok = 0;
+    if (!input) goto done;
+    crl = PEM_read_X509_CRL(input, NULL, NULL, NULL);
+    fclose(input);
+    input = NULL;
+    key_file = fopen(key_path, "r");
+    if (!crl || !key_file) goto done;
+    key = PEM_read_PrivateKey(key_file, NULL, NULL, NULL);
+    fclose(key_file);
+    key_file = NULL;
+    expired = ASN1_TIME_adj(NULL, time(NULL), -1, 0);
+    if (!key || !expired ||
+        X509_CRL_set1_nextUpdate(crl, expired) != 1 ||
+        X509_CRL_sign(crl, key, NULL) <= 0)
+        goto done;
+    output = fopen(destination, "w");
+    if (!output) goto done;
+    ok = PEM_write_X509_CRL(output, crl) == 1;
+done:
+    if (input) fclose(input);
+    if (key_file) fclose(key_file);
+    if (output) fclose(output);
+    ASN1_TIME_free(expired);
+    EVP_PKEY_free(key);
+    X509_CRL_free(crl);
+    return ok;
+}
 
 int main(int argc, char **argv) {
     SSL_CTX *client, *server, *classical, *revocation;
@@ -21,6 +60,7 @@ int main(int argc, char **argv) {
     assert(agi_pqc_quic_tls_verify_peer(NULL) == 0);
 
     if (argc == 9) {
+        assert(write_expired_crl(argv[7], argv[2], argv[8]) == 1);
         revocation = agi_pqc_quic_tls_context_new(0);
         assert(revocation != NULL);
             assert(agi_pqc_quic_tls_load_identity_with_crl(
