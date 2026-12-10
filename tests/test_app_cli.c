@@ -53,6 +53,26 @@ int main(void) {
         assert(r.action == APP_CLI_CONFIG_SHOW);
     }
     {
+        char *argv[] = {"agi", "models", "list"};
+        AppCliRequest r = parse(3, argv, 0);
+        assert(r.action == APP_CLI_MODELS_LIST);
+    }
+    {
+        char *argv[] = {"agi", "integrations", "list"};
+        AppCliRequest r = parse(3, argv, 0);
+        assert(r.action == APP_CLI_INTEGRATIONS_LIST);
+    }
+    {
+        char *argv[] = {"agi", "doctor"};
+        AppCliRequest r = parse(2, argv, 0);
+        assert(r.action == APP_CLI_DOCTOR);
+    }
+    {
+        char *argv[] = {"agi", "--version"};
+        AppCliRequest r = parse(2, argv, 0);
+        assert(r.action == APP_CLI_VERSION);
+    }
+    {
         char *argv[] = {"agi", "help", "run"};
         AppCliRequest r = parse(3, argv, 0);
         assert(r.action == APP_CLI_HELP);
