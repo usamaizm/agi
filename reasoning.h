@@ -125,6 +125,13 @@ void reasoning_infer(ReasoningState* r, const char* premise, const char* conclus
 void reasoning_draw_conclusions(ReasoningState* r);
 void reasoning_build_chain(ReasoningState* r);
 
+/* Bounded retention (finding 9): the hypothesis, evidence, and
+ * advanced-conclusion arrays are fixed-size working history. The adds
+ * below evict the OLDEST entry when full instead of failing, so a
+ * long consult session never fails for capacity; evidence of an
+ * evicted hypothesis becomes unscoped and conclusion pointers to it
+ * are cleared. Callers must not assume an old index or pointer stays
+ * valid after further adds. */
 int reasoning_add_hypothesis(ReasoningState* r, const char* claim, float confidence);
 int reasoning_add_evidence(ReasoningState* r, const char* description, float weight);
 int reasoning_add_evidence_for_hypothesis(ReasoningState* r, int hypothesis_index,

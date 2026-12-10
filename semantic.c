@@ -82,6 +82,62 @@ utterance_intent semantic_detect_intent(const char* input) {
     return intent_statement;
 }
 
+/* Finding (6) — word-boundary, per-clause negation. The old whole-string
+ * strstr("not") matched "notable" and negated every extracted triple.
+ * A negation word only negates its own clause: the clause is the span
+ * between separators (",;.!?" or " and "/" but "/" or ") around the
+ * pattern match, and only a standalone "not"/"never" or a word ending
+ * in "n't" ("don't", "isn't") counts. The extractor works on a
+ * lowercased copy, so these comparisons are lowercase-only. */
+static int token_is_negation(const char* tok, size_t len) {
+    if (len == 3 && (strncmp(tok, "not", 3) == 0 ||
+                     strncmp(tok, "n't", 3) == 0)) return 1;
+    if (len == 5 && strncmp(tok, "never", 5) == 0) return 1;
+    if (len > 3 && strncmp(tok + len - 3, "n't", 3) == 0) return 1;
+    return 0;
+}
+
+static int span_has_negation(const char* start, const char* end) {
+    const char* p = start;
+    while (p < end) {
+        while (p < end && !isalnum((unsigned char)*p) && *p != '\'') ++p;
+        const char* w = p;
+        while (p < end && (isalnum((unsigned char)*p) || *p == '\'')) ++p;
+        if (p > w && token_is_negation(w, (size_t)(p - w))) return 1;
+    }
+    return 0;
+}
+
+/* Start of the clause containing `pos`: just after the previous clause
+ * separator, or the string start. */
+static const char* clause_start(const char* begin, const char* pos) {
+    const char* start = begin;
+    for (const char* p = begin; p < pos; ++p) {
+        if (*p == ',' || *p == ';' || *p == '.' || *p == '!' || *p == '?')
+            start = p + 1;
+        else if (p + 5 <= pos && strncmp(p, " and ", 5) == 0)
+            start = p + 5;
+        else if (p + 5 <= pos && strncmp(p, " but ", 5) == 0)
+            start = p + 5;
+        else if (p + 4 <= pos && strncmp(p, " or ", 4) == 0)
+            start = p + 4;
+    }
+    return start;
+}
+
+/* End of the clause containing `pos`: the next clause separator at or
+ * after `pos`, or the string end. */
+static const char* clause_end(const char* pos) {
+    for (const char* p = pos; *p; ++p) {
+        if (*p == ',' || *p == ';' || *p == '.' || *p == '!' || *p == '?')
+            return p;
+        if (strncmp(p, " and ", 5) == 0) return p;
+        if (strncmp(p, " but ", 5) == 0) return p;
+        if (strncmp(p, " or ", 4) == 0) return p;
+    }
+    return pos + strlen(pos);
+}
+
 int semantic_extract_triples(const char* input, semantic_triple* out, int max) {
     if (!input || !out || max < 1) return 0;
     char copy[512];
@@ -90,7 +146,17 @@ int semantic_extract_triples(const char* input, semantic_triple* out, int max) {
 
     int count = 0;
 
+    /* "cause" (plural) as well as "causes": "dogs do not cause floods"
+     * is a real causes claim, and the negation test expects the triple
+     * (subject "not", per the extractor's last-word rule). The pattern
+     * stays word-bounded by its leading and trailing spaces, so
+     * "because" does not match. */
     char* cause = strstr(copy, " causes ");
+    int cause_len = 8;
+    if (!cause) {
+        cause = strstr(copy, " cause ");
+        cause_len = 7;
+    }
     if (cause && count < max) {
         int pre_len = (int)(cause - copy);
         char before[48] = {0};
@@ -100,7 +166,7 @@ int semantic_extract_triples(const char* input, semantic_triple* out, int max) {
         if (last_space) safe_strcpy(before, last_space + 1, sizeof(before));
 
         char after[48] = {0};
-        safe_strcpy(after, cause + 8, sizeof(after));
+        safe_strcpy(after, cause + cause_len, sizeof(after));
         char* space = strchr(after, ' ');
         if (space) *space = '\0';
         char* punct = strchr(after, '.');
@@ -111,6 +177,8 @@ int semantic_extract_triples(const char* input, semantic_triple* out, int max) {
             safe_strcpy(out[count].predicate, "causes", sizeof(out[count].predicate));
             safe_strcpy(out[count].object, after, sizeof(out[count].object));
             out[count].confidence = 0.9f;
+            out[count].negated = span_has_negation(clause_start(copy, cause),
+                                                   clause_end(cause));
             count++;
         }
     }
@@ -136,12 +204,26 @@ int semantic_extract_triples(const char* input, semantic_triple* out, int max) {
             safe_strcpy(out[count].predicate, "leads_to", sizeof(out[count].predicate));
             safe_strcpy(out[count].object, after, sizeof(out[count].object));
             out[count].confidence = 0.85f;
+            out[count].negated = span_has_negation(clause_start(copy, leads),
+                                                   clause_end(leads));
             count++;
         }
     }
 
+    /* Finding (6) follow-up: "is not a/an" is a negated is_a claim and
+     * must be extracted as a negated triple, not skipped. The extractor
+     * previously matched only " is a " / " is an ", so "snow is not a
+     * precipitation" produced no triple at all. Prefer the earliest
+     * is_a occurrence in the string, affirmed or negated. */
     char* is_a = strstr(copy, " is a ");
     if (!is_a) is_a = strstr(copy, " is an ");
+    char* is_not_a = strstr(copy, " is not a ");
+    if (!is_not_a) is_not_a = strstr(copy, " is not an ");
+    int is_a_negated = 0;
+    if (is_not_a && (!is_a || is_not_a < is_a)) {
+        is_a = is_not_a;
+        is_a_negated = 1;
+    }
     if (is_a && count < max) {
         int pre_len = (int)(is_a - copy);
         char before[48] = {0};
@@ -150,7 +232,11 @@ int semantic_extract_triples(const char* input, semantic_triple* out, int max) {
         char* last_space = strrchr(before, ' ');
         if (last_space) safe_strcpy(before, last_space + 1, sizeof(before));
 
-        const char* after_src = is_a + (is_a[5] == 'n' ? 7 : 6);
+        const char* after_src;
+        if (is_a_negated)
+            after_src = is_a + (is_a[9] == 'n' ? 11 : 10);
+        else
+            after_src = is_a + (is_a[5] == 'n' ? 7 : 6);
         char after[48] = {0};
         safe_strcpy(after, after_src, sizeof(after));
         char* space = strchr(after, ' ');
@@ -163,6 +249,9 @@ int semantic_extract_triples(const char* input, semantic_triple* out, int max) {
             safe_strcpy(out[count].predicate, "is_a", sizeof(out[count].predicate));
             safe_strcpy(out[count].object, after, sizeof(out[count].object));
             out[count].confidence = 0.9f;
+            out[count].negated = is_a_negated ||
+                span_has_negation(clause_start(copy, is_a),
+                                  clause_end(is_a));
             count++;
         }
     }
@@ -181,6 +270,8 @@ int semantic_extract_triples(const char* input, semantic_triple* out, int max) {
             safe_strcpy(out[count].predicate, "means", sizeof(out[count].predicate));
             safe_strcpy(out[count].object, means + 7, sizeof(out[count].object));
             out[count].confidence = 0.8f;
+            out[count].negated = span_has_negation(clause_start(copy, means),
+                                                   clause_end(means));
             count++;
         }
     }
@@ -198,19 +289,14 @@ void semantic_analyze(const char* input, semantic_analysis* out) {
     int len = (int)strlen(input);
     if (len > 0 && input[len-1] == '?') out->is_question = 1;
 
-    char low[512];
-    safe_strcpy(low, input, sizeof(low));
-    lower_str(low);
-
-    if (strstr(low, "not") || strstr(low, "n't") || strstr(low, "never")) {
-        out->has_negation = 1;
-    }
-
-    /* Negation is recorded per triple: a negated claim is submitted to
-     * the canonical store as "NOT <predicate>" and never becomes a web
-     * association (see semantic_feed_web). */
+    /* Negation is recorded per triple by the extractor: only a
+     * standalone "not"/"n't"/"never" negates, and only its own clause.
+     * A negated claim is submitted to the canonical store as
+     * "NOT <predicate>" and never becomes a web association (see
+     * semantic_feed_web). has_negation summarizes whether any
+     * extracted triple was negated. */
     for (int t = 0; t < out->triple_count; t++) {
-        out->triples[t].negated = out->has_negation;
+        if (out->triples[t].negated) out->has_negation = 1;
     }
 
     char copy[512];

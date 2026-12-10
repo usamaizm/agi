@@ -127,28 +127,66 @@ int semantic_memory_add_relation(SemanticMemoryState* sm, const char* from, cons
     return sm->relation_count - 1;
 }
 
+/* True when the canonical store holds a non-disputed, non-retracted
+ * assertion for (concept, is_a, category). A DISPUTED category is
+ * contested, not settled; a missing one (all retracted, or never
+ * written) is stale. PROPOSED counts as uncontested: semantic_memory
+ * itself writes PROPOSED assertions, so requiring ACCEPTED would make
+ * every cached entry unreadable. */
+static int semantic_memory_category_settled(const char* concept,
+                                            const char* category) {
+    Assertion found[4];
+    int n = kg_assert_query_all(concept, "is_a", category, -1, found, 4);
+    if (n <= 0) return 0;
+    for (int i = 0; i < n; i++) {
+        if (found[i].status != ASSERT_DISPUTED) return 1;
+    }
+    return 0;
+}
+
 const SemanticConcept* semantic_memory_find_concept(SemanticMemoryState* sm, const char* concept) {
     if (!sm || !concept) return NULL;
     for (int i = 0; i < sm->concept_count; i++) {
-        if (strcmp(sm->concepts[i].concept, concept) == 0) return &sm->concepts[i];
+        if (strcmp(sm->concepts[i].concept, concept) == 0) {
+            /* Finding (5): the cache is not an authority. The canonical
+             * store may have marked this category DISPUTED (or retracted
+             * it) since it was mirrored; presenting a disputed category
+             * as settled hides the conflict. Drop the stale entry and
+             * report the concept as unknown. */
+            if (!semantic_memory_category_settled(concept, sm->concepts[i].category)) {
+                for (int j = i + 1; j < sm->concept_count; ++j)
+                    sm->concepts[j - 1] = sm->concepts[j];
+                --sm->concept_count;
+                return NULL;
+            }
+            return &sm->concepts[i];
+        }
     }
     /* Cache miss: fall back to the canonical store and mirror a hit
-     * into the local cache so the next lookup is local. A hit whose
-     * category does not fit the cache, or a full cache, returns NULL
-     * rather than a pointer to a temporary. */
+     * into the local cache so the next lookup is local. A DISPUTED
+     * assertion is not a settled answer, so the fallback skips disputed
+     * twins and mirrors the first uncontested one; if every match is
+     * disputed, the concept is unknown. A hit whose category does not
+     * fit the cache, or a full cache, returns NULL rather than a
+     * pointer to a temporary. */
     if (concept[0] == '\0' ||
         strlen(concept) >= sizeof(sm->concepts[0].concept)) return NULL;
-    Assertion found[1];
-    int n = kg_assert_query_all(concept, "is_a", NULL, -1, found, 1);
+    Assertion found[4];
+    int n = kg_assert_query_all(concept, "is_a", NULL, -1, found, 4);
     if (n <= 0) return NULL;
-    if (strlen(found[0].object) >= sizeof(sm->concepts[0].category)) return NULL;
+    const Assertion* settled = NULL;
+    for (int i = 0; i < n; i++) {
+        if (found[i].status != ASSERT_DISPUTED) { settled = &found[i]; break; }
+    }
+    if (!settled) return NULL;
+    if (strlen(settled->object) >= sizeof(sm->concepts[0].category)) return NULL;
     if (sm->concept_count >= SEMANTIC_MEMORY_MAX_CONCEPTS) return NULL;
     SemanticConcept* c = &sm->concepts[sm->concept_count++];
     strncpy(c->concept, concept, sizeof(c->concept) - 1);
     c->concept[sizeof(c->concept) - 1] = '\0';
-    strncpy(c->category, found[0].object, sizeof(c->category) - 1);
+    strncpy(c->category, settled->object, sizeof(c->category) - 1);
     c->category[sizeof(c->category) - 1] = '\0';
-    c->confidence = semantic_memory_clamp_confidence(found[0].confidence);
+    c->confidence = semantic_memory_clamp_confidence(settled->confidence);
     return c;
 }
 

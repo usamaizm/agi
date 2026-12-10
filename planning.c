@@ -7,6 +7,11 @@
 
 static planning_state state;
 
+/* Monotonic per-offer identity. Tokens are never reused within a process
+ * run (0 is reserved for "no outstanding offer"); on the purely
+ * theoretical wrap past 2^64-1 the counter skips 0. */
+static unsigned long long next_offer_token = 1;
+
 void planning_init(void) {
     memset(&state, 0, sizeof(state));
 }
@@ -25,6 +30,7 @@ int planning_create(const char* target_word) {
     state.plans[idx].step_count = 0;
     state.plans[idx].current_step = 0;
     state.plans[idx].step_offered = 0;
+    state.plans[idx].offer_token = 0;
     state.plans[idx].active = 1;
     state.plans[idx].priority = 0.5f;
     state.plans[idx].status = PLAN_ACTIVE;
@@ -82,11 +88,24 @@ int planning_next_action(char* output, int output_size) {
         if (strlen(step) >= (size_t)output_size) return -1;
         safe_strcpy(output, step, (size_t)output_size);
         plan->step_offered = 1;
+        /* A fresh token per offer: re-offering the same step supersedes
+         * the earlier offer, so a result carrying the old token is stale
+         * and must be rejected (see planning_mark_step_result). */
+        plan->offer_token = next_offer_token++;
+        if (next_offer_token == 0) next_offer_token = 1;
         /* Merely presenting a proposal never advances execution state. */
         return p;
     }
 
     return -1;
+}
+
+unsigned long long planning_offer_token(int plan_idx) {
+    if (plan_idx < 0 || plan_idx >= state.plan_count) return 0;
+    learning_plan* plan = &state.plans[plan_idx];
+    if (!plan->active || plan->status != PLAN_ACTIVE || !plan->step_offered)
+        return 0;
+    return plan->offer_token;
 }
 
 void planning_mark_complete(int plan_idx) {
@@ -97,13 +116,20 @@ void planning_mark_complete(int plan_idx) {
     (void)plan_idx;
 }
 
-int planning_mark_step_result(int plan_idx, bool succeeded) {
+int planning_mark_step_result(int plan_idx, unsigned long long offer_token, bool succeeded) {
     if (plan_idx < 0 || plan_idx >= state.plan_count) return -1;
     learning_plan* plan = &state.plans[plan_idx];
+    /* Every rejection path returns before any mutation: a stale,
+     * duplicate, wrong-plan, wrong-step, or post-cancel outcome leaves
+     * step, status, counters, and the outstanding offer untouched. */
     if (!plan->active || plan->status != PLAN_ACTIVE || !plan->step_offered ||
+        offer_token == 0 || offer_token != plan->offer_token ||
         plan->current_step < 0 || plan->current_step >= plan->step_count)
         return -1;
+    /* Consume the offer exactly once: the token is void after this
+     * report, so the same outcome can never be applied twice. */
     plan->step_offered = 0;
+    plan->offer_token = 0;
     if (!succeeded) {
         plan->active = 0;
         plan->status = PLAN_FAILED;
@@ -123,6 +149,7 @@ int planning_cancel(int plan_idx) {
     learning_plan* plan = &state.plans[plan_idx];
     if (!plan->active || plan->status != PLAN_ACTIVE) return -1;
     plan->step_offered = 0;
+    plan->offer_token = 0;
     plan->active = 0;
     plan->status = PLAN_CANCELLED;
     return 0;

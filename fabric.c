@@ -17,6 +17,7 @@ static const char* message_type_name(MessageType type) {
         case MSG_ERROR: return "MSG_ERROR";
         case MSG_TIMER: return "MSG_TIMER";
         case MSG_SHUTDOWN: return "MSG_SHUTDOWN";
+        case MSG_OBSERVATION: return "MSG_OBSERVATION";
         case MSG_NONE:
         default: return "MSG_NONE";
     }
