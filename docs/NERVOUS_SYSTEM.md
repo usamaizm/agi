@@ -10,7 +10,7 @@
 > counted), and the message taxonomy (`docs/PROTOCOLS.md` is the
 > ground truth for what flows). Not yet: threshold-gated dispatch
 > replacing the `run_autonomous` sweep, reflex queue, STDP enablement,
-> and 269 of 273 modules still on `dummy_handler`. Open questions §9 are
+> and 268 of 273 modules still on `dummy_handler`. Open questions §9 are
 > worked through in `docs/CONCEPTS.md`.
 
 

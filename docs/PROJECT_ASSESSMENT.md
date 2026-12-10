@@ -15,18 +15,18 @@ green at commit time).
 > implementation snapshot. The dated findings below are retained as historical
 > evidence and must not be repeated as current facts without re-verification.
 
-> **Current-state corrections (2026-12-09, main `67565f8`, verified against
-> source):** the headline numbers below are superseded — 269 of 273 modules
+> **Current-state corrections (2026-12-10, main `2449d93`, verified against
+> source):** the headline numbers below are superseded — 268 of 273 modules
 > on `dummy_handler` (not 284 of 286); one unified `Cognition` singleton,
-> AGICore retired from runtime (not three diverging instances); 70 files emit
+> AGICore retired from runtime (not three diverging instances); 69 files emit
 > reward signal (not 81) and the three fabricated diagnostics are
-> neutralized; 44 test binaries + smoke (not 17); the `agi_status`
+> neutralized; 54 test binaries (53 TEST_BINS + smoke) (not 17); the `agi_status`
 > convention is in 27 files (not 16); cognition and the knowledge graph both
 > persist — PR #34 merged, `kg_save` runs on every shutdown save; the
 > sensors→working_memory path now runs in production in reactor mode — a
 > periodic timer (1000 ms default, `AGI_SENSOR_INTERVAL_MS` override)
 > delivers sensor samples to working memory (Milestone A, PR #113 merged as
-> `67565f8`); cognition is not driven by it; Windows CI now compiles and runs
+> `67565f8`); since Milestone B (PR #117, main `83f7907`) typed observations drive cognition in reactor mode; Windows CI now compiles and runs
 > `tests/test_shared_memory_os.c` with MSVC (not "builds but runs no tests");
 > the 162 dead-or-dummy figure is the Dec 5 module-review count, never
 > re-audited.

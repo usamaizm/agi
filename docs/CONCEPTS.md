@@ -127,9 +127,9 @@ away gradation — a chain of strong links and a chain with one
 weak link become indistinguishable in the wrong direction),
 and the *same* formula for message hop decay: one rule,
 measurable in both places. Note: `cognition_reason` already
-implements product×decay (`cognition.c:256-257`), while
+implements product×decay (`cognition.c:461`), while
 `inference.c`/`semantic_web.c` still use the flat `0.5f`
-default (`semantic_web.c:191`) — the code is split, unrecorded.
+default (`semantic_web.c:490`) — the code is split, unrecorded.
 Whether inferred links should keep the *default* strength is a
 separate, already-open question.
 **Formula: open for agents. Default-strength sub-question:
@@ -143,7 +143,7 @@ auditable. **Open for agents.**
 
 **NS-11 / CU-5 — Broadcast scope.**
 Position: scoped to declared subscribers, not all 273 modules.
-Today only `event_bus` records broadcasts and 269 modules use the
+Today only `event_bus` records broadcasts and 268 modules use the
 failure-returning default handler; a global fan-out would mostly
 produce rejected deliveries, not working communication. The router table is
 the natural subscription registry. **Open for agents.**
@@ -242,8 +242,9 @@ say where the analogy breaks. Current honest map:
   tested; since Milestone A (PR #113, main `67565f8`) it carries
   production traffic in reactor mode: a periodic timer
   (1000 ms default) delivers sensor samples to working memory.
-  The event-bus bridge remains test-proven only, and cognition
-  is not driven by this path yet — not a whole organism's worth.
+  The event-bus bridge remains test-proven only; since Milestone B
+  (PR #117) typed sensor observations drive cognition in reactor mode
+  — still not a whole organism's worth.
 - *Homeostasis* = accumulators (setpoints, leak, watchdogs) —
   real, now fed by sensors; no PID consumer yet.
 - *Evolution* = observe→critique→experiment→evaluate→keep —
@@ -260,7 +261,7 @@ say where the analogy breaks. Current honest map:
 (measured, append-only), OPINION_NEUTRALITY.md (design
 contract), and the honesty rules in docs (claim only what code
 does). The current anti-pattern is reward theater (NS-6/F4):
-70 files emitting reward signal. Neutralizing that is
+69 files emitting reward signal. Neutralizing that is
 a truth-grounding fix, not a feature.
 
 **"Good being."** Implemented as mechanisms, not claims:
