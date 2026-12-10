@@ -15,7 +15,7 @@ static const unsigned char agi_alpn_wire[] = {
 
 int agi_pqc_quic_tls_supported(void) {
 #if OPENSSL_VERSION_NUMBER >= 0x30500000L
-    return OSSL_QUIC_client_method() != NULL && OSSL_QUIC_server_method() != NULL;
+    return OSSL_QUIC_client_thread_method() != NULL && OSSL_QUIC_server_method() != NULL;
 #else
     return 0;
 #endif
@@ -79,7 +79,7 @@ SSL_CTX *agi_pqc_quic_tls_context_new(int server) {
     SSL_CTX *ctx;
     const SSL_METHOD *method;
     if (!agi_pqc_quic_tls_supported()) return NULL;
-    method = server ? OSSL_QUIC_server_method() : OSSL_QUIC_client_method();
+    method = server ? OSSL_QUIC_server_method() : OSSL_QUIC_client_thread_method();
     ctx = SSL_CTX_new(method);
     if (!ctx) return NULL;
     if (!agi_pqc_quic_tls_context_configure(ctx, server)) {
