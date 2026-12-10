@@ -180,9 +180,12 @@ int main(void)
         Cognition *c = cognition_module_state();
         teach(c, "rain", "wet");
         assert(feed(c, "wet") == 1);
-        assert(fabsf(learning_get_skill_proficiency(l, "wet") - 0.19f) < 0.001f);
+        /* The router adapts 0.10 -> 0.12 before step 9 records this
+         * success, so proficiency is 0.10 + 0.12 * 0.90 = 0.208. */
+        assert(fabsf(learning_get_skill_proficiency(l, "wet") - 0.208f) < 0.001f);
+        assert(fabsf(l->learning_rate - 0.12f) < 1e-6f);
         assert(!l->skills[0].learned);
-        printf("D1: a scored-correct outcome practices the skill (0.19)\n");
+        printf("D1: scored success uses the adapted learning rate (0.208)\n");
 
         /* D2: 20 unscored learning_run ticks move nothing; 15
          * scored successes cross 0.8. Bare practice in between
