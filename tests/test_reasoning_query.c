@@ -140,39 +140,49 @@ static void test_polarity_contradiction(void) {
     ReasoningState r;
     reasoning_init(&r);
 
-    /* Strong polarity twin (0.85) blocks verification. Add-time
-     * detection marks both twins DISPUTED, and the consult only counts
-     * ACCEPTED assertions as support, so the affirmed claim is restored
-     * to ACCEPTED: this test is about a live contradiction blocking an
-     * otherwise-verified claim, not about a disputed claim verifying.
-     * The NOT twin stays DISPUTED. */
+    /* Contract A (conservative disputed-pair contract): a polarity
+     * conflict disputes BOTH records at add time, and the consult
+     * counts only ACCEPTED assertions as support. A disputed claim
+     * therefore has support 0.0 and cannot verify; the conflict is
+     * reported in the contradiction channel, strongest record per
+     * source (both twins share source "reasoning-fixture"). */
     int64_t iron_id = add(mk("iron", "property", "magnetic", 0.9f));
-    add(mk("iron", "NOT property", "magnetic", 0.85f));
-    assert(kg_assert_set_status((uint64_t)iron_id, ASSERT_ACCEPTED,
-                                "fixture: affirmed claim stands") == 0);
+    int64_t iron_not_id = add(mk("iron", "NOT property", "magnetic", 0.85f));
+    Assertion prem;
+    assert(kg_assert_get((uint64_t)iron_id, &prem) == 0);
+    assert(prem.status == ASSERT_DISPUTED);
+    assert(kg_assert_get((uint64_t)iron_not_id, &prem) == 0);
+    assert(prem.status == ASSERT_DISPUTED);
     ReasoningAnswer ans;
     assert(reasoning_consult_query(&r, "iron", "property", "magnetic",
                                    &ans) == 0);
     assert(ans.verified == 0);
     assert(ans.conclusion_index == -1);
-    assert(fabsf(ans.support - 0.9f) < 0.0001f);
-    assert(fabsf(ans.contradiction - 0.85f) < 0.0001f);
+    assert(ans.support == 0.0f);
+    assert(fabsf(ans.contradiction - 0.9f) < 0.0001f);
+    assert(ans.premise_count == 0);
 
-    /* Weak polarity twin (0.1, below the 0.2 ceiling) does not block it. */
+    /* Weak polarity twin (0.1): same lifecycle — both records are
+     * DISPUTED, so the claim still cannot verify. The contradiction
+     * aggregate is 0.9, not 0.1: best-per-source keeps the strongest
+     * record of the shared source across the combined contradiction
+     * array (reasoning.c: assertion_is_best_for_source). */
     int64_t rain_id = add(mk("rain", "causes", "wet-ground", 0.9f));
-    add(mk("rain", "NOT causes", "wet-ground", 0.1f));
-    assert(kg_assert_set_status((uint64_t)rain_id, ASSERT_ACCEPTED,
-                                "fixture: affirmed claim stands") == 0);
+    int64_t rain_not_id = add(mk("rain", "NOT causes", "wet-ground", 0.1f));
+    assert(kg_assert_get((uint64_t)rain_id, &prem) == 0);
+    assert(prem.status == ASSERT_DISPUTED);
+    assert(kg_assert_get((uint64_t)rain_not_id, &prem) == 0);
+    assert(prem.status == ASSERT_DISPUTED);
     assert(reasoning_consult_query(&r, "rain", "causes", "wet-ground",
                                    &ans) == 0);
-    assert(ans.verified == 1);
-    assert(ans.conclusion_index >= 0);
-    assert(fabsf(ans.contradiction - 0.1f) < 0.0001f);
-    assert(r.adv_conclusions[ans.conclusion_index].source_hypothesis !=
-           NULL);
+    assert(ans.verified == 0);
+    assert(ans.conclusion_index == -1);
+    assert(ans.support == 0.0f);
+    assert(fabsf(ans.contradiction - 0.9f) < 0.0001f);
+    assert(ans.premise_count == 0);
 
-    printf("[reasoning-query] polarity: strong twin (0.85) blocks, weak "
-           "twin (0.10) does not\n");
+    printf("[reasoning-query] polarity: disputed pair cannot verify "
+           "(support 0.0, contradiction 0.9)\n");
     kg_cleanup();
 }
 
