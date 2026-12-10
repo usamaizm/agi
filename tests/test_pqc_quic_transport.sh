@@ -47,7 +47,11 @@ cat "$tmp_dir/client.crt" "$tmp_dir/ca.crt" > "$tmp_dir/client-chain.pem"
     "$tmp_dir/server.key" "$tmp_dir/ca.crt" >"$tmp_dir/server.log" 2>&1 &
 server_pid=$!
 sleep 1
-if ! "$binary" client "$port" "$tmp_dir/client-chain.pem" \
+if ! kill -0 "$server_pid" 2>/dev/null; then
+    cat "$tmp_dir/server.log" >&2
+    exit 1
+fi
+if ! timeout 30s "$binary" client "$port" "$tmp_dir/client-chain.pem" \
     "$tmp_dir/client.key" "$tmp_dir/ca.crt"; then
     cat "$tmp_dir/server.log" >&2
     exit 1
