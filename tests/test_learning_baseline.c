@@ -53,7 +53,7 @@ static void init_cognition_side(void)
     event_bus_init(event_bus_module_state());
     memory_init(memory_module_state());
     counter_factual_init(counter_factual_module_state());
-    curiosity_init(curiosity_module_state());
+    curiosity_init(curiosity_get());
 }
 
 static void teach_pred(Cognition *c, const LearningFixturePred *pr)

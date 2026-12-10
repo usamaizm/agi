@@ -46,7 +46,7 @@ static void init_all(void)
     event_bus_init(event_bus_module_state());
     memory_init(memory_module_state());
     counter_factual_init(counter_factual_module_state());
-    curiosity_init(curiosity_module_state());
+    curiosity_init(curiosity_get());
     learning_init(learning_module_state());
     metacognition_init(metacognition_module_state());
     calibration_init(calibration_module_state());
