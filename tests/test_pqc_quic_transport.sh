@@ -146,7 +146,7 @@ if ! kill -0 "$server_pid" 2>/dev/null; then
     exit 1
 fi
 if ! timeout 30s "$binary" revoked-client "$port" "$tmp_dir/client-chain.pem" \
-    "$tmp_dir/client.key" "$tmp_dir/ca.crt" "$tmp_dir/expired.crl"; then
+    "$tmp_dir/client.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl"; then
     cat "$tmp_dir/expired-crl-server.log" >&2
     exit 1
 fi
