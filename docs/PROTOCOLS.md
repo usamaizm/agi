@@ -8,7 +8,9 @@ the ground truth for what actually runs.
 
 ## 1. Transport
 
-The application runtime's default and only automatically wired transport remains the in-process port queues (`port.c`). Every module owns one bounded queue; sends copy payloads into that queue and wake the reactor.\n\nAn optional Ethernet UDP provider now exists in `ethernet_udp.c/.h`, backed by the portable versioned codec in `interconnect_wire.c/.h`. It sends real UDP/IP datagrams between independent processes, resolves explicitly configured endpoint-to-host/port peers, and can register with the provider registry. It is not yet started by application startup and does not automatically dispatch remote messages into the module runtime: an embedding runtime must own its lifecycle and receive callback. UDP currently provides best-effort datagram delivery only. See [Ethernet UDP provider](ETHERNET_UDP_PROVIDER.md) for exact limits and tests.
+The application runtime's default and only automatically wired transport remains the in-process port queues (`port.c`). Every module owns one bounded queue; sends copy payloads into that queue and wake the reactor.
+
+An optional Ethernet UDP provider now exists in `ethernet_udp.c/.h`, backed by the portable versioned codec in `interconnect_wire.c/.h`. It sends real UDP/IP datagrams between independent processes, resolves explicitly configured endpoint-to-host/port peers, and can register with the provider registry. It is not yet started by application startup and does not automatically dispatch remote messages into the module runtime: an embedding runtime must own its lifecycle and receive callback. UDP currently provides best-effort datagram delivery only. See [Ethernet UDP provider](ETHERNET_UDP_PROVIDER.md) for exact limits and tests.
 
 Message envelope (`Message`, `port.h`): `from_port`, `to_port`,
 `type`, `size`, `data[MAX_MESSAGE_SIZE]`, `timestamp` (seconds),
