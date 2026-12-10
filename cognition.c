@@ -12,6 +12,14 @@
 #include "memory.h"
 #include "observation.h"
 #include "theory_of_mind.h"
+/* Milestone D: the outcome router scores predictions and applies the
+ * credit-assignment rules through the learning store, the bridge
+ * (the single experience entry point), metacognition (the open
+ * prediction table and the calibration forward), and curiosity
+ * (the UCB reward). */
+#include "learning.h"
+#include "learning_bridge.h"
+#include "metacognition.h"
 #include "reasoning.h"
 #include "knowledge_graph.h"
 #include <stdint.h>
@@ -42,6 +50,26 @@ typedef struct {
 } CognitionObsDedup;
 
 static CognitionObsDedup obs_dedup[COGNITION_OBS_DEDUP_SLOTS];
+
+/* Milestone D: the pending prediction's identity. File-static by
+ * design (design §12): not part of the Cognition struct, so the
+ * persistence format does not change. The prediction id is observed
+ * by metacognition at creation; the from/to copies let the outcome
+ * router find the scored relation without re-parsing the prediction
+ * string. A prediction id of 0 means no prediction is pending in
+ * the router's view. */
+static long cognition_next_prediction_id = 1;
+static long cognition_pending_prediction_id = 0;
+static char cognition_pending_from[24] = {0};
+static char cognition_pending_to[24] = {0};
+/* Outcomes that could not be fully applied after scoring (a step
+ * after the score failed). Counted, never fatal, never rolls back
+ * the score. Read by tests via cognition_outcome_failures(). */
+static long cognition_outcome_failure_count = 0;
+
+long cognition_outcome_failures(void) {
+    return cognition_outcome_failure_count;
+}
 
 static CognitionObsDedup* obs_dedup_lookup(const char* source, int create) {
     for (int i = 0; i < COGNITION_OBS_DEDUP_SLOTS; i++) {
@@ -238,6 +266,11 @@ void cognition_drive_curiosity(Cognition* c) {
     curiosity_state* cs = curiosity_get();
     if (!cs) return;
 
+    /* Milestone D: tick the UCB state on the cognition cycle.
+     * Terminal mode never runs the module run functions, so without
+     * this the curiosity tick (and its drive-level update) would
+     * never fire there. */
+    curiosity_tick();
     c->curiosity_level = fminf(1.0f, fmaxf(0.0f, cs->drive_level));
     if (c->cycles % 3 == 0 && cs->known_count > 0) {
         int idx = curiosity_select_ucb(cs);
@@ -531,6 +564,7 @@ void cognition_act(Cognition* c) {
             const Relation* relation = &c->relations[i];
             if (strcmp(relation->type, "causal") != 0 ||
                 !isfinite(relation->strength) ||
+                relation->strength + 1e-6f < COGNITION_PREDICTION_FLOOR ||
                 !strstr(c->last_observation, relation->from)) continue;
             if (relation->strength > best_strength) {
                 best = i;
@@ -542,6 +576,20 @@ void cognition_act(Cognition* c) {
                           "If %s then %s", c->relations[best].from,
                           c->relations[best].to);
             c->prediction_pending = true;
+            /* Milestone D: observe the prediction so its outcome can
+             * be scored, and remember which relation it came from.
+             * The floor above (COGNITION_PREDICTION_FLOOR) is the DQ3
+             * eligibility rule: a relation driven below 0.1 stops
+             * predicting until a scored outcome lifts it back. */
+            cognition_pending_prediction_id = cognition_next_prediction_id++;
+            if (cognition_next_prediction_id <= 0) cognition_next_prediction_id = 1;
+            safe_strcpy(cognition_pending_from, c->relations[best].from,
+                        sizeof(cognition_pending_from));
+            safe_strcpy(cognition_pending_to, c->relations[best].to,
+                        sizeof(cognition_pending_to));
+            metacognition_observe_prediction(cognition_pending_prediction_id,
+                                             c->relations[best].strength,
+                                             "cognition");
         }
     }
 
@@ -879,6 +927,15 @@ void cognition_cycle(Cognition* c) {
     t_end = clock();
     c->profile_act_us = (long)((t_end - t_start) * 1000000 / CLOCKS_PER_SEC);
 
+    /* Milestone D (D2): run the learning store's skill-forgetting
+     * pass once per 10 cycles. learning_run decays only unpracticed
+     * skills (0.01 per tick, floored at 0.1); it never touches
+     * experiences or rewards. learning_run works on the bare
+     * learning state (no system context needed). */
+    if (c->cycles % 10 == 0) {
+        learning_run(learning_module_state());
+    }
+
     c->profile_total_us = c->profile_perceive_us + c->profile_learn_us + c->profile_wm_us +
                           c->profile_episodic_us + c->profile_curiosity_us + c->profile_reason_us +
                           c->profile_goal_us + c->profile_plan_us + c->profile_act_us;
@@ -936,6 +993,200 @@ void cognition_record_prediction_outcome(Cognition* c, const char* prediction,
 
 float cognition_get_accuracy(Cognition* c) {
     return c ? c->prediction_accuracy : -1.0f;
+}
+
+/* Milestone D: the terminal outcome router (design §4.7). Scores a
+ * pending prediction from the user's input and applies the
+ * credit-assignment rules (DQ3). Deterministic: no rand() here.
+ *
+ * Outcome sources, in order: (1) explicit feedback ("feedback:
+ * good" -> occurred, "feedback: bad" -> not occurred; any other
+ * feedback text is not an outcome); (2) a negation match ("not
+ * <to>" in the input -> not occurred, checked before the consequent
+ * match because "not wet" contains "wet"); (3) a consequent match
+ * (<to> in the input -> occurred). A different consequent is NOT
+ * an outcome: the prediction stays pending and expires via
+ * metacognition's 60 s timeout (expired is not incorrect).
+ *
+ * Returns 1 when an outcome was scored, 0 when no outcome was
+ * scored (no pending prediction, no outcome in the input, an
+ * expired prediction, or a missing relation), -1 on invalid
+ * arguments. A failure in any step after scoring is counted in
+ * cognition_outcome_failure_count, never fatal, and never rolls
+ * back the score. */
+int cognition_process_outcome(Cognition* c, const char* input) {
+    if (!c || !input) return -1;
+    if (!c->prediction_pending) {
+        /* No pending prediction: only explicit feedback is an
+         * outcome here (a consequent match needs a pending `to`).
+         * Report it as an orphan so the feedback is counted, not
+         * silently dropped. The next id is guaranteed unobserved
+         * (ids are observed only at prediction creation), so
+         * metacognition counts it as an orphan and records
+         * nothing. */
+        if (strncmp(input, "feedback:", 9) == 0) {
+            const char* rating = input + 9;
+            while (*rating == ' ' || *rating == '\t') ++rating;
+            int occurred = -1;
+            if (strcmp(rating, "good") == 0) occurred = 1;
+            else if (strcmp(rating, "bad") == 0) occurred = 0;
+            if (occurred >= 0) {
+                metacognition_observe_outcome(cognition_next_prediction_id, occurred);
+            }
+        }
+        return 0;
+    }
+    /* Expire stale open predictions first, so a timed-out pending
+     * prediction is recognised as expired (not wrong) below. */
+    metacognition_run(metacognition_module_state());
+
+    /* Step 1: determine the outcome. */
+    int occurred = -1; /* -1 = no outcome in this input */
+    if (strncmp(input, "feedback:", 9) == 0) {
+        const char* rating = input + 9;
+        while (*rating == ' ' || *rating == '\t') ++rating;
+        if (strcmp(rating, "good") == 0) occurred = 1;
+        else if (strcmp(rating, "bad") == 0) occurred = 0;
+    }
+    if (occurred < 0 && cognition_pending_to[0] != '\0') {
+        char negated[32];
+        safe_snprintf(negated, sizeof(negated), "not %s", cognition_pending_to);
+        if (strstr(input, negated) != NULL) {
+            occurred = 0;
+        } else if (strstr(input, cognition_pending_to) != NULL) {
+            occurred = 1;
+        }
+    }
+    if (occurred < 0) return 0; /* no outcome: leave pending */
+
+    long prediction_id = cognition_pending_prediction_id;
+
+    /* Step 2: the pending prediction must still be open. An expired
+     * prediction is never scored, and its pending slot is freed so
+     * prediction creation cannot wedge. The outcome is reported to
+     * metacognition, which counts it as an orphan (no open
+     * prediction to match) and does not record it. */
+    if (!metacognition_prediction_open(prediction_id)) {
+        metacognition_observe_outcome(prediction_id, occurred);
+        c->prediction_pending = false;
+        cognition_pending_prediction_id = 0;
+        cognition_pending_from[0] = '\0';
+        cognition_pending_to[0] = '\0';
+        return 0;
+    }
+
+    /* Step 3: find the scored relation and capture the strength
+     * before the update (the strength that produced the
+     * prediction) for the encoder. Only a causal relation can be
+     * scored; inferred relations are never updated. */
+    float strength_before = -1.0f;
+    int relation_index = -1;
+    for (int i = 0; i < c->relation_count; i++) {
+        if (strcmp(c->relations[i].from, cognition_pending_from) == 0 &&
+            strcmp(c->relations[i].to, cognition_pending_to) == 0 &&
+            strcmp(c->relations[i].type, "causal") == 0) {
+            relation_index = i;
+            strength_before = c->relations[i].strength;
+            break;
+        }
+    }
+    if (relation_index < 0 || !isfinite(strength_before)) {
+        /* The relation is gone (or was never causal): score the
+         * outcome for the counters and calibration, but there is
+         * nothing to update. */
+        cognition_record_prediction_outcome(c, c->last_prediction, occurred ? true : false);
+        metacognition_observe_outcome(prediction_id, occurred);
+        c->prediction_pending = false;
+        cognition_pending_prediction_id = 0;
+        cognition_pending_from[0] = '\0';
+        cognition_pending_to[0] = '\0';
+        return 0;
+    }
+
+    /* Step 4: score the outcome (counters + accuracy). This is the
+     * one scoring site for a terminal prediction; it refuses
+     * double-scoring by construction (it requires a pending
+     * prediction and an exact string match). */
+    cognition_record_prediction_outcome(c, c->last_prediction, occurred ? true : false);
+
+    /* Step 5: forward the outcome to metacognition, which records
+     * exactly one calibration entry for the scored outcome. No
+     * separate calibration_record call here: that would
+     * double-record every scored outcome. */
+    metacognition_observe_outcome(prediction_id, occurred);
+    cognition_pending_prediction_id = 0;
+
+    /* Step 6: the credit-assignment update (DQ3): ±0.05, clamped
+     * to [0,1]. Only the causal relation the prediction came from
+     * moves. */
+    float strength_after = strength_before + (occurred ? 0.05f : -0.05f);
+    strength_after = fminf(1.0f, fmaxf(0.0f, strength_after));
+    /* Repeated decimal updates can land a few ULPs either side of a
+     * policy boundary (for example 0.5 - 8 * 0.05 < 0.1). Snap only
+     * values within numerical noise so eligibility follows the intended
+     * discrete learning rule, not accumulated representation error. */
+    if (fabsf(strength_after - COGNITION_PREDICTION_FLOOR) <= 1e-6f)
+        strength_after = COGNITION_PREDICTION_FLOOR;
+    if (fabsf(1.0f - strength_after) <= 1e-6f) strength_after = 1.0f;
+    if (fabsf(strength_after) <= 1e-6f) strength_after = 0.0f;
+    c->relations[relation_index].strength = strength_after;
+
+    /* Step 7: log the scored outcome as a learning experience
+     * through the bridge, the single entry point for
+     * learning_add_experience. A failure here is counted, not
+     * fatal, and never rolls back the score. */
+    {
+        float enc_in[8], enc_out[4];
+        if (learning_encode_scored_outcome(c, cognition_pending_from,
+                                           cognition_pending_to,
+                                           strength_before, strength_after,
+                                           occurred ? true : false,
+                                           enc_in, enc_out) == 0) {
+            learning_log_experience(enc_in, enc_out, occurred ? 1.0f : 0.0f);
+        } else {
+            cognition_outcome_failure_count++;
+        }
+    }
+
+    /* Step 8 (D2): adapt the learning rate from the scored
+     * outcomes, and bank the outcome in the UCB policy. Both are
+     * best-effort: a failure is counted, not fatal. A correct
+     * outcome banks a UCB reward of 1.0; an incorrect outcome banks
+     * 0.0 (the absence of reward is the signal, not a penalty). */
+    if (c->predictions_scored > 0) {
+        float utility_ratio = (float)c->predictions_correct / (float)c->predictions_scored;
+        if (learning_adapt_rate(learning_module_state(), utility_ratio) != 0) {
+            cognition_outcome_failure_count++;
+        }
+    }
+    if (cognition_pending_to[0] != '\0') {
+        if (curiosity_record_outcome(cognition_pending_to, occurred ? 1.0f : 0.0f) != 0) {
+            cognition_outcome_failure_count++;
+        }
+    }
+
+    /* Step 9 (D2): a scored correct outcome practices the skill
+     * named by the prediction's consequent. A scored incorrect
+     * outcome does not practice (and does not un-practice). The
+     * skill is acquired on first practice at the 0.1 floor. The
+     * practice is recorded as a scored success
+     * (learning_record_scored_practice), which is the separately
+     * validated feedback that grows proficiency; bare practice
+     * (learning_practice_skill) records only and never grows it
+     * (merged #125 rule). */
+    if (occurred && cognition_pending_to[0] != '\0') {
+        LearningState* l = learning_module_state();
+        if (learning_get_skill_proficiency(l, cognition_pending_to) == 0.0f) {
+            learning_acquire_skill(l, cognition_pending_to);
+        }
+        if (learning_record_scored_practice(l, cognition_pending_to) != 0) {
+            cognition_outcome_failure_count++;
+        }
+    }
+
+    cognition_pending_from[0] = '\0';
+    cognition_pending_to[0] = '\0';
+    return 1;
 }
 
 int cognition_wm_count(Cognition* c) {

@@ -23,11 +23,14 @@ void counter_factual_run(void* state) {
         if (utility_ratio > 0.3f) {
             cs->imagination_depth = fminf(1.0f, cs->imagination_depth + 0.01f);
         }
-        cs->learning_rate = fminf(1.0f, cs->learning_rate + (utility_ratio * 0.02f));
-    }
-    SystemContext* ctx = agi_context();
-    if (ctx && cs->scenario_count > 0 && rand() % 100 < 5) {
-        emit_action(ctx, ACTION_REWARD, cs->imagination_depth * 0.1f, 0);
+        /* Milestone D (D2): the learning_rate rule that lived here
+         * is relocated to learning_adapt_rate() and is driven only
+         * by scored prediction outcomes. The CounterFactualState
+         * learning_rate field and its init assignment stay (inert):
+         * removing the field would change the counterfactuals.dat
+         * format. The 5% random reward emission is removed as
+         * theater (DQ2: a scalar reward is not a scored outcome,
+         * and the reward pipeline has no readers). */
     }
 }
 

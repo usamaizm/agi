@@ -31,11 +31,11 @@ void curiosity_run(void* state_ptr) {
     curiosity_state* cs = (curiosity_state*)state_ptr;
     if (!cs) return;
     curiosity_tick();
-    SystemContext* ctx = agi_context();
-    if (!ctx) return;
-    if (cs->knowledge_gained > cs->questions_asked) {
-        emit_action(ctx, ACTION_REWARD, cs->drive_level * 0.1f, 0);
-    }
+    /* Milestone D (DQ2): the heuristic reward formerly emitted here
+     * (when knowledge gained outpaced questions asked) is removed.
+     * A scalar reward that is not a scored outcome is theater; the
+     * only reward that reaches the UCB policy now comes from
+     * curiosity_record_outcome, called by the outcome router. */
     if (cs->total_exploration_steps > 0 && cs->total_exploration_steps % 5 == 0) {
         cs->ucb_c_parameter = fminf(2.0f, cs->ucb_c_parameter + 0.01f);
     }
@@ -114,8 +114,17 @@ void curiosity_learned(const char* word) {
     if (state.knowledge_gained > state.questions_asked * 2) {
         state.exploration_bias = fminf(1.0f, state.exploration_bias + 0.02f);
     }
-    curiosity_update_reward(&state, word, 0.5f);
+    /* Milestone D (DQ2): the constant 0.5 reward formerly banked
+     * here is removed. Learning a word is not a scored outcome, so
+     * it must not invent UCB reward. Rewards arrive only through
+     * curiosity_record_outcome. */
     state.info_gain_total += 0.1f;
+}
+
+int curiosity_record_outcome(const char* word, float reward) {
+    if (!word || word[0] == '\0' || !isfinite(reward) || reward < 0.0f || reward > 1.0f) return -1;
+    curiosity_update_reward(&state, word, reward);
+    return 0;
 }
 
 void curiosity_tick(void) {

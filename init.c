@@ -22,6 +22,7 @@
 #include "planning.h"
 #include "meta.h"
 #include "reactor.h"
+#include "calibration.h"
 #include <inttypes.h>
 #include <stdio.h>
 #include <time.h>
@@ -97,6 +98,26 @@ static int init_phase_modules(void) {
     harness_init();
     if (harness_connect() != 0) {
         AGI_REPORT(AGI_ERR_STATE, "init: runtime harness wiring incomplete");
+    }
+
+    /* Milestone D: the calibration ledger is the one scored-outcome
+     * record that must survive restarts. Configure its path once
+     * per process and load any existing ledger. A missing file on
+     * the first run is expected and silent; a present-but-unloadable
+     * file is a warning, not a startup failure. The REPL `load`
+     * command does NOT re-run calibration_load: the loader appends
+     * without clearing, so a second load would duplicate records.
+     * This is deliberately not a state_manager store entry: the
+     * ledger is an append-only file, not a snapshot. */
+    calibration_set_persist_path("calibration.dat");
+    {
+        FILE *probe = fopen("calibration.dat", "r");
+        if (probe) {
+            fclose(probe);
+            if (calibration_load() != AGI_OK) {
+                fprintf(stderr, "[Init] warning: calibration.dat present but unloadable; starting with an empty ledger.\n");
+            }
+        }
     }
     return 0;
 }

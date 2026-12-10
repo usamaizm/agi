@@ -21,6 +21,8 @@ void learning_init(void* state) {
     l->total_learnings = 0;
     l->successful_learnings = 0;
     l->overall_accuracy = 0.0f;
+    /* Milestone D (D2): the tick counter skill decay is keyed to. */
+    l->run_ticks = 0;
 
     l->skills[l->skill_count].name[0] = '\0';
     printf("[Learning] Module initialized\n");
@@ -31,8 +33,26 @@ void learning_run(void* state) {
      * Learning is intentionally event-driven and explicit. A periodic module
      * tick must not reinterpret stored rewards as commands or silently alter
      * model state; callers use the validated learning APIs below.
+     *
+     * Milestone D (D2) carves out exactly one deliberate tick mutation:
+     * skill forgetting (DQ4). A skill not practiced since the last tick
+     * decays 0.01 per tick, floored at the 0.1 acquire floor, and stops
+     * counting as learned below 0.8; a practice between runs protects
+     * the skill from the next run's decay (one grace tick). Everything
+     * else the no-op protected stays protected: a tick never touches
+     * experiences or rewards (the merged test pins experience rewards
+     * unchanged across a tick), never emits an action, and never
+     * touches patterns or counters.
      */
-    (void)state;
+    LearningState* l = (LearningState*)state;
+    if (!l) return;
+    for (int i = 0; i < l->skill_count; i++) {
+        if (l->skills[i].last_practice_tick < l->run_ticks) {
+            l->skills[i].proficiency = fmaxf(0.1f, l->skills[i].proficiency - 0.01f);
+            if (l->skills[i].proficiency < 0.8f) l->skills[i].learned = false;
+        }
+    }
+    l->run_ticks++;
 }
 
 void learning_cleanup(void* state) {
@@ -56,8 +76,29 @@ int learning_add_experience(LearningState* l, float* input, float* output, float
         l->successful_learnings > l->total_learnings) return -1;
     for (int i = 0; i < 8; i++) if (!isfinite(input[i])) return -1;
     for (int i = 0; i < 4; i++) if (!isfinite(output[i])) return -1;
-    Experience* e = &l->experiences[
-        l->exp_count < MAX_EXPERIENCES ? l->exp_count : l->exp_index];
+    /* Milestone D (D2): when the buffer is full, evict the
+     * lowest-reward experience; a successful experience (reward >
+     * 0.5) is never evicted while an unsuccessful one exists. Ties
+     * resolve to the ring position -- the slot the plain ring would
+     * overwrite next -- so a store whose rewards all tie keeps the
+     * ring order the merged test pins (test_learning_control's ring
+     * case fills every slot at reward 0.5). */
+    int slot;
+    if (l->exp_count < MAX_EXPERIENCES) {
+        slot = l->exp_count;
+    } else {
+        int victim = l->exp_index;
+        float victim_reward = l->experiences[victim].reward;
+        for (int k = 1; k < MAX_EXPERIENCES; k++) {
+            int i = (l->exp_index + k) % MAX_EXPERIENCES;
+            if (l->experiences[i].reward < victim_reward) {
+                victim_reward = l->experiences[i].reward;
+                victim = i;
+            }
+        }
+        slot = victim;
+    }
+    Experience* e = &l->experiences[slot];
     for (int i = 0; i < 8; i++) e->input[i] = input[i];
     for (int i = 0; i < 4; i++) e->output[i] = output[i];
     e->reward = reward;
@@ -65,7 +106,7 @@ int learning_add_experience(LearningState* l, float* input, float* output, float
     e->usage_count = 0;
 
     if (l->exp_count < MAX_EXPERIENCES) l->exp_count++;
-    l->exp_index = (l->exp_index + 1) % MAX_EXPERIENCES;
+    l->exp_index = (slot + 1) % MAX_EXPERIENCES;
 
     l->total_learnings++;
     if (reward > 0.5f) l->successful_learnings++;
@@ -121,9 +162,16 @@ int learning_recall_best(LearningState* l, float* input, float* output) {
     }
 
     if (best_idx >= 0) {
+        /* Milestone D (D2): the recalled experience is returned
+         * whole (input and output); the D store test pins the input
+         * copy. Recalling is also a use, so usage_count grows. */
+        for (int i = 0; i < 8; i++) {
+            input[i] = l->experiences[best_idx].input[i];
+        }
         for (int i = 0; i < 4; i++) {
             output[i] = l->experiences[best_idx].output[i];
         }
+        l->experiences[best_idx].usage_count++;
         return 0;
     }
 
@@ -151,7 +199,13 @@ int learning_recognize_pattern(LearningState* l, float* input) {
     if (!l || !input || l->pattern_count == 0) return -1;
 
     int best_pattern = -1;
-    float best_activation = -1.0f;
+    /* Milestone D (D2, Deviation 30): a pattern is recognized only
+     * when its activation is positive. Main's -1.0f start reported
+     * the least-negative pattern as recognized even when no pattern
+     * fired; the D store test pins that a negative input matches no
+     * pattern (-1). No production caller exists; the only caller is
+     * the D store test. */
+    float best_activation = 0.0f;
 
     for (int i = 0; i < l->pattern_count; i++) {
         if (!l->patterns[i].active) continue;
@@ -216,7 +270,14 @@ int learning_train_pattern(LearningState* l, int pattern_index,
 
     double activation = (double)p->bias;
     for (int i = 0; i < 8; i++) {
-        if (!isfinite(input[i]) || !isfinite(p->weights[i]) ||
+        /* Milestone D (D2, Deviation 31): inputs must be in [0,1],
+         * the encoder's range; main rejected only non-finite inputs.
+         * The D store test pins that a 1.5f input is rejected.
+         * test_learning_control's trainer inputs are all in [0,1]
+         * (or NaN, already rejected), so the merged test is
+         * unaffected. */
+        if (!isfinite(input[i]) || input[i] < 0.0f || input[i] > 1.0f ||
+            !isfinite(p->weights[i]) ||
             p->weights[i] < -1.0f || p->weights[i] > 1.0f) return -1;
         activation += (double)p->weights[i] * (double)input[i];
     }
@@ -291,6 +352,53 @@ int learning_restore_pattern(LearningState* l,
     return 0;
 }
 
+/* Milestone D (D2): encode a scored prediction outcome. input[0]
+ * is the strength BEFORE the update (the strength that produced the
+ * prediction); output[1] is the strength AFTER it. */
+int learning_encode_scored_outcome(const Cognition* c, const char* from, const char* to,
+                                   float strength_before, float strength_after,
+                                   bool occurred, float* input, float* output)
+{
+    if (!c || !from || !to || !input || !output) return -1;
+    if (!isfinite(strength_before) || !isfinite(strength_after) ||
+        strength_before < 0.0f || strength_before > 1.0f ||
+        strength_after < 0.0f || strength_after > 1.0f) {
+        return -1;
+    }
+    float act_from = 0.0f, act_to = 0.0f;
+    for (int i = 0; i < c->concept_count; i++) {
+        if (strcmp(c->concepts[i].name, from) == 0) act_from = c->concepts[i].activation;
+        if (strcmp(c->concepts[i].name, to) == 0) act_to = c->concepts[i].activation;
+    }
+    int scored = c->predictions_scored;
+    float scored_fraction = scored > 0 ? (float)scored / (float)(scored + 10) : 0.0f;
+    float accuracy = c->prediction_accuracy >= 0.0f ? c->prediction_accuracy : 0.5f;
+    input[0] = strength_before;
+    input[1] = act_from;
+    input[2] = act_to;
+    input[3] = scored_fraction;
+    input[4] = accuracy;
+    input[5] = c->appreciation;
+    input[6] = (float)c->cycles / (float)(c->cycles + 1000);
+    input[7] = 0.0f;
+    output[0] = occurred ? 1.0f : 0.0f;
+    output[1] = strength_after;
+    output[2] = 0.0f;
+    output[3] = 0.0f;
+    return 0;
+}
+
+/* Milestone D (D2): adapt the learning rate from a scored-outcome
+ * utility ratio. This is the counter_factual rule, relocated:
+ * learning_rate += utility_ratio * 0.02, clamped to [0.01, 0.5]. */
+int learning_adapt_rate(LearningState* l, float utility_ratio)
+{
+    if (!l) return -1;
+    if (!isfinite(utility_ratio) || utility_ratio < 0.0f || utility_ratio > 1.0f) return -1;
+    l->learning_rate = fminf(0.5f, fmaxf(0.01f, l->learning_rate + utility_ratio * 0.02f));
+    return 0;
+}
+
 int learning_acquire_skill(LearningState* l, const char* name) {
     if (!l || !name || !name[0] ||
         strlen(name) >= sizeof(l->skills[0].name) ||
@@ -303,6 +411,8 @@ int learning_acquire_skill(LearningState* l, const char* name) {
     s->proficiency = 0.1f;
     s->usage_count = 0;
     s->last_practiced = time(NULL);
+    /* Milestone D (D2): the tick at which the skill was acquired. */
+    s->last_practice_tick = l->run_ticks;
     s->learned = false;
 
     printf("[Learning] Acquired skill: %s\n", name);
@@ -319,6 +429,35 @@ int learning_practice_skill(LearningState* l, const char* name) {
             /* Practice is recorded, not treated as evidence of mastery. */
             l->skills[i].usage_count++;
             l->skills[i].last_practiced = time(NULL);
+            /* Milestone D (D2): a practice between runs protects the
+             * skill from the next run's decay (one grace tick). */
+            l->skills[i].last_practice_tick = l->run_ticks;
+            return 0;
+        }
+    }
+
+    return -1;
+}
+
+/* Milestone D (D2): record a practice backed by a scored successful
+ * outcome -- the separately validated feedback that
+ * learning_practice_skill's contract refers to. Proficiency grows
+ * learning_rate * (1 - proficiency) per scored success and the skill
+ * counts as learned above 0.8. Bare practice records only and never
+ * grows proficiency (merged #125 rule, pinned by
+ * test_learning_control). */
+int learning_record_scored_practice(LearningState* l, const char* name) {
+    if (!l || !name || !name[0] || l->skill_count < 0 ||
+        l->skill_count > MAX_SKILLS) return -1;
+
+    for (int i = 0; i < l->skill_count; i++) {
+        if (strcmp(l->skills[i].name, name) == 0) {
+            if (l->skills[i].usage_count == INT_MAX) return -1;
+            l->skills[i].proficiency += l->learning_rate * (1.0f - l->skills[i].proficiency);
+            l->skills[i].usage_count++;
+            l->skills[i].last_practiced = time(NULL);
+            l->skills[i].last_practice_tick = l->run_ticks;
+            if (l->skills[i].proficiency > 0.8f) l->skills[i].learned = true;
             return 0;
         }
     }

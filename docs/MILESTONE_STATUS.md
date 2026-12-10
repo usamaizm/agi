@@ -19,6 +19,7 @@
 | Milestone B CI | Passed on the merged commit; all seven CI jobs succeeded | [Merge-commit run #48454408682](https://github.com/usamaizm/agi/actions/runs/48454408682): build-and-test, offline-core, Windows, focused message/bus, evaluation, and sanitizers all passed. Earlier corrected-head run: [#48453364693](https://github.com/usamaizm/agi/actions/runs/48453364693) |
 | Milestone C implementation | Partial implementation merged; acceptance pending | [PR #119](https://github.com/usamaizm/agi/pull/119) merged at `61fa1bdcdcd88d63c7c97b25325dc0e2729aa4f0`; scope is Stages A-C and F tests only. Stages D/E and listed integration/retrieval gaps remain open. |
 | Milestone C merge CI | Passed on exact merge commit; all seven jobs succeeded | [Run #48505081663](https://github.com/usamaizm/agi/actions/runs/48505081663): build-and-test, offline-core, sanitizers, Windows/MSVC, focused message path, focused bus/fabric, and evaluation runner. |
+| Milestone D implementation (D0–D2) | In progress under the finish-AGI directive | D0 fixtures + baseline test + runner suite v1.1 staged; D1/D2 implementation staged; nothing built or tested locally — CI on the PR is the verification layer |
 | Local build/test pause | Remains in force unless explicitly lifted | Do not run local builds or tests until the project owner explicitly authorizes it |
 
 **Important:** CI success establishes that the workflow passed on the exact tested commit; it does not substitute for independent review or project-owner acceptance. PR #117 is merged; design review and project-owner acceptance remain pending.
@@ -111,6 +112,28 @@
 - [ ] Held-out task suite, replay, drift/poisoned-feedback evaluation, and statistically supported improvement.
 - [ ] Independent review and owner acceptance.
 
+**D0–D2 implementation (this change set):** In progress; D0–D2 implementation staged under the finish-AGI directive. D3–D5 not started.
+
+**D0 baselines — predicted by design analysis, to be confirmed by the test run.** Nothing was built or tested locally (local build/test pause); these numbers are the design's predictions, recorded here so the test run can confirm or correct them. They are not measured results.
+
+| Family | Baseline (predicted) | How it is measured |
+|---|---|---|
+| PRED (prediction) | Held-out accuracy 0.5 (10/20); train 0.5 (10/20). Straightforward cases predict correctly; competing cases predict the first-taught consequent and are wrong. | `tests/test_learning_baseline.c` against `tests/fixtures/learning_corpus.dat` |
+| RECALL | `learning_recall_best` returns −1 on an empty store. | Same baseline test |
+| SKILL | Unacquired skill proficiency 0.0. 15 scored correct practices cross 0.8 (from the 0.1 floor at learning_rate 0.1). | Same baseline test (0.0); D2 test asserts the 15-practice count |
+| FORGET | No baseline measurable before learning exists — recorded as not applicable, not faked. | D2 test asserts the ≥ 0.75 bound |
+| POISON | Bad feedback moves appreciation only; relation strength unchanged at 0.5 (no strength update exists before D1). | Same baseline test |
+| Brier | −1.0 on an empty calibration ledger. | Same baseline test |
+
+**D0 artifacts (staged for the D PR):**
+- `tests/fixtures/learning_corpus.dat` — 40 PRED cases (20 train + 20 heldout, 10 straightforward + 10 competing per split), 2 RECALL sets, 2 SKILL, 2 FORGET, 2 POISON cases. The corpus is the single source of truth for the held-out tasks; production code never reads it.
+- `tests/learning_fixture.h` — shared corpus loader for the D0/D1/D2 tests.
+- `tests/test_learning_baseline.c` — asserts the baselines above plus the 50/50 split and repeatability across two runs.
+- `benchmarks/fixtures/learning-v1.json` — runner suite v1.1: 12 cases across the five families, `specification_only` (no adapters registered; a bare run reports all twelve inconclusive — the honest baseline, exactly like v1.0).
+- `benchmarks/test_run_suite.py` — validates the learning suite against the schema and asserts the no-adapter run is all-inconclusive.
+
+**D1/D2 (staged, same PR):** terminal prediction loop + outcome router + strength update (±0.05, clamped [0,1]) + `cognition_act` 0.1 eligibility floor + snapshot v2 counters + theater replacement + `test_learning_loop.c`; bounded supervised pattern trainer (sigmoid update, checkpoint/restore from the merged #125 tranche) + encoder + `learning.dat` + `learning_persistence.c/h` + `skill:` command + `test_learning_store.c`. Skills grow only via scored successes (`learning_record_scored_practice`); bare practice records only (merged #125 rule). Decisions use the design's proposed answers (DQ1 learning definition; DQ2 prediction outcomes primary, human feedback secondary, scalar reward only inside UCB; DQ3 credit-assignment rules). NS-6, CU-6, and CU-11 ratifications remain the project owner's; the implementation proceeds as proposed-under-mandate.
+
 ### E — Goals, planning, and agency
 **Status:** Partial implementation merged via PR #125 at `33daf19`; not accepted. The merged tranche implements explicit goal/plan lifecycle states, outcome-gated step progression, removal of implicit completion and action emission, and a requirement that any future execution path use the permission/sandbox/approval-gated `action_gateway`. Planner offer/result correlation is covered by per-offer-token adversarial regressions in the merged tranche; independent review pending. This is bounded planning infrastructure, not autonomous agency..
 
@@ -132,7 +155,7 @@ See [Controlled learning and bounded planning](CONTROLLED_LEARNING_AND_PLANNING.
 **Status:** Partial evaluation infrastructure in open draft PR #122; not merged or accepted. The PR adds held-out-only ranked retrieval metrics (Precision@5, Recall@10, MRR, provenance-trace completeness, and contradiction visibility) plus synthetic unit tests. It does not include a production retrieval adapter, independently adjudicated relevance corpus, unfamiliar-task results, or evidence of generalization.
 
 **Planning gates:**
-- [ ] Define versioned benchmark suites and baselines.
+- [x] Define versioned benchmark suites and baselines.
 - [ ] Define held-out and unfamiliar-task protocols.
 - [ ] Define robustness, calibration, and failure reporting.
 - [ ] Define reproducibility and independent review requirements.
@@ -156,6 +179,7 @@ Add entries here when decisions are explicitly made. Do not backfill inferred ap
 | 2026-12-09 | Roadmap and milestone tracker drafted as planning documents; no implementation scope beyond documentation authorized | Proposed for review | Project owner requested the documents; review/acceptance pending |
 | 2026-12-09 | Milestone C implemented (partial): canonical assertion API + KG v2, contradiction/dispute handling, reasoning consult + `ask:` + sensor promotion, knowledge-change events, semantic-web v2 + inference/ecc fixes; 52 test binaries reported green locally. Persistence fixes, `migration`/`benchmarks` modules, and fixture corpus NOT included (blocked on execution-risk flag go-ahead). OQ1–OQ9 defaults used per the finish-AGI directive; project owner may correct any | Implemented partially; PR #119 merged at `61fa1bd`, merge-commit CI 7/7 (run #48505081663), owner acceptance pending | Finish-AGI directive 2026-12-09 + Dec 5 takeover mandate; local `make`/`make test` report at base `1de7793`; PR #119 and workflow run #48462563130 (7/7 on exact head) |
 | 2026-12-09 | Project owner authorized Stage D/E implementation. Controlled supervised pattern updates, explicit rollback, paired non-regression evaluation, and proposal-only plan lifecycle were implemented and merged via PR #125 at `33daf19`; no automatic promotion or external action execution is enabled | Authorized partial implementation; [PR #125](https://github.com/usamaizm/agi/pull/125) merged at `33daf19`, CI 7/7 on exact head `7504ab2` (run #48509560226); review/acceptance pending | Explicit user instruction: “Proceed with stage d and e”; see `docs/CONTROLLED_LEARNING_AND_PLANNING.md` |
+| 2026-12-09 | Finish-AGI directive: "do whatever it takes to finish AGI" — Milestone D stages D0–D2 implemented under this directive | In effect | Project owner, direct instruction 2026-12-09 17:58 PST |
 
 ## Update protocol
 

@@ -28,7 +28,12 @@ enum {
     STATE_STORE_SEMANTIC_WEB    = 1u << 5,
     STATE_STORE_LTM             = 1u << 6,
     STATE_STORE_COGNITION       = 1u << 7,
-    STATE_STORE_KNOWLEDGE_GRAPH = 1u << 8
+    STATE_STORE_KNOWLEDGE_GRAPH = 1u << 8,
+    /* Milestone D (D2): the learning store (learning.dat v1:
+     * LearningState + curiosity UCB state + metacognition
+     * counters). The learning state is reached through its module
+     * singleton, not through AGIState, so no struct change here. */
+    STATE_STORE_LEARNING        = 1u << 9
 };
 
 typedef struct {

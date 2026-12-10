@@ -1,6 +1,7 @@
 #ifndef CURIOSITY_H
 #define CURIOSITY_H
 
+#include <stdbool.h>
 #include "module.h"
 
 #define CURIOSITY_KNOWN_MAX 64
@@ -37,6 +38,16 @@ int curiosity_should_explore(const char* word);
 void curiosity_ask_about(const char* word, char* output, int output_size);
 void curiosity_learned(const char* word);
 void curiosity_tick(void);
+
+/* Milestone D (DQ2): record a scored outcome as a UCB reward for
+ * the option named by the prediction's consequent. A correct
+ * outcome banks 1.0, an incorrect outcome banks 0.0 (the absence
+ * of reward is the signal, not a penalty). This is the ONLY path
+ * by which a scalar reward reaches the UCB policy: the constant
+ * reward formerly banked by curiosity_learned was removed, and no
+ * other caller may invent one. Returns 0 on success, -1 on bad
+ * arguments. */
+int curiosity_record_outcome(const char* word, float reward);
 
 float curiosity_ucb_value(curiosity_state* cs, int index);
 int curiosity_select_ucb(curiosity_state* cs);

@@ -30,7 +30,12 @@ typedef enum {
     EVENT_BUS_ACTION_COMPLETED,
     EVENT_BUS_ERROR_RAISED,
     EVENT_BUS_IMPROVEMENT_PROPOSED,
-    EVENT_BUS_KNOWLEDGE_CHANGED
+    EVENT_BUS_KNOWLEDGE_CHANGED,
+    /* Milestone D: working memory publishes this (instead of a
+     * scalar penalty) when its central-executive load crosses the
+     * threshold. The payload carries the load ("load=<n>"). New
+     * types are appended so existing values never shift. */
+    EVENT_BUS_LOAD_HIGH
 } EventBusType;
 
 typedef struct {

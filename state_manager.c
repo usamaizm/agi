@@ -5,6 +5,10 @@
 #include "semantic_web.h"
 #include "long_term_memory.h"
 #include "knowledge_graph.h"
+#include "learning.h"
+#include "learning_persistence.h"
+#include "curiosity.h"
+#include "metacognition.h"
 
 #include <stdio.h>
 #include <stddef.h>
@@ -54,7 +58,11 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
         { "memory.dat", STATE_STORE_MEMORY },
         { "wm.dat", STATE_STORE_WORKING_MEMORY },
         { "episodes.dat", STATE_STORE_EPISODIC },
-        { "counterfactuals.dat", STATE_STORE_COUNTERFACTUAL }
+        { "counterfactuals.dat", STATE_STORE_COUNTERFACTUAL },
+        /* Milestone D (D2): the learning store. A missing
+         * learning.dat on first run is reported as missing, not a
+         * failure, like the other stores. */
+        { "learning.dat", STATE_STORE_LEARNING }
     };
     if (!state || !state->memory || !state->working_memory ||
         !state->episodic_memory || !state->counter_factual ||
@@ -147,6 +155,10 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
             case STATE_STORE_COUNTERFACTUAL:
                 result = counter_factual_load(state->counter_factual, files[i].path);
                 break;
+            case STATE_STORE_LEARNING:
+                result = learning_load(learning_module_state(), curiosity_get(),
+                                      metacognition_module_state(), files[i].path);
+                break;
             default: break;
         }
         if (result == 0) {
@@ -221,7 +233,10 @@ int state_manager_save(AGIState *state, StatePersistenceReport *report) {
         { STATE_STORE_COUNTERFACTUAL, counter_factual_save(state->counter_factual, NULL) },
         { STATE_STORE_SEMANTIC_WEB, semantic_web_save() },
         { STATE_STORE_LTM, (ltm_init_attempted && ltm_init_status == AGI_OK && ltm_save() == AGI_OK) ? 0 : -1 },
-        { STATE_STORE_KNOWLEDGE_GRAPH, kg_save("knowledge_graph.dat") }
+        { STATE_STORE_KNOWLEDGE_GRAPH, kg_save("knowledge_graph.dat") },
+        /* Milestone D (D2): the learning store. */
+        { STATE_STORE_LEARNING, learning_save(learning_module_state(), curiosity_get(),
+                                             metacognition_module_state(), "learning.dat") }
     };
     uint32_t failures = 0;
     for (size_t i = 0; i < sizeof(results) / sizeof(results[0]); ++i) {

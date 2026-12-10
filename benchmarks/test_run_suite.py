@@ -15,15 +15,17 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RUNNER = os.path.join(ROOT, "benchmarks", "run_suite.py")
 FIXTURE = os.path.join(ROOT, "benchmarks", "fixtures", "v1.json")
+LEARNING_FIXTURE = os.path.join(ROOT, "benchmarks", "fixtures", "learning-v1.json")
+SUITE_SCHEMA = os.path.join(ROOT, "schemas", "benchmark-suite.schema.json")
 RECORD_SCHEMA = os.path.join(ROOT, "schemas", "experiment-record.schema.json")
 DIGEST = "a" * 64
 REVISION = "abc1234"
 
 
-def run_runner(extra_args, out_dir):
+def run_runner(extra_args, out_dir, fixture=FIXTURE):
     cmd = [
         sys.executable, RUNNER,
-        "--fixture", FIXTURE,
+        "--fixture", fixture,
         "--candidate-digest", DIGEST,
         "--parent-revision", REVISION,
         "--out", out_dir,
@@ -142,6 +144,63 @@ class TestRunSuite(unittest.TestCase):
         record = self.load_record("test-memory-limit")
         results = {c["id"]: c["result"] for c in record["checks"]}
         self.assertEqual(results["RET-001"], "failed")
+
+    # Milestone D, D0: the learning suite (v1.1).
+    def test_learning_suite_validates(self):
+        import jsonschema
+
+        with open(LEARNING_FIXTURE, encoding="utf-8") as handle:
+            suite = json.load(handle)
+        with open(SUITE_SCHEMA, encoding="utf-8") as handle:
+            schema = json.load(handle)
+        jsonschema.validate(suite, schema)
+        self.assertEqual(suite["suite_version"], "1.1.0")
+        self.assertEqual(suite["status"], "specification_only")
+        # Five families, twelve cases, one per family per split.
+        families = {}
+        for task in suite["tasks"]:
+            families.setdefault(task["family"], []).append(task["id"])
+        self.assertEqual(len(suite["tasks"]), 12)
+        self.assertEqual(
+            sorted(families),
+            [
+                "learning_forgetting",
+                "learning_poisoning",
+                "learning_prediction",
+                "learning_recall",
+                "learning_skill",
+            ],
+        )
+        self.assertEqual(len(families["learning_prediction"]), 4)
+        self.assertEqual(len(families["learning_recall"]), 2)
+        self.assertEqual(len(families["learning_skill"]), 2)
+        self.assertEqual(len(families["learning_forgetting"]), 2)
+        self.assertEqual(len(families["learning_poisoning"]), 2)
+
+    def test_learning_no_adapters_all_inconclusive(self):
+        # No adapter is registered for the learning operations yet (D0
+        # deviation 11): a bare run reports all twelve cases
+        # inconclusive, exactly like the v1.0 suite. Adapters are a
+        # D3/D5 item; registering the C test binaries would be wrong
+        # because they do not speak the adapter protocol.
+        proc = run_runner(
+            ["--experiment-id", "test-learning-no-adapters"],
+            self.out,
+            fixture=LEARNING_FIXTURE,
+        )
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("0/12 cases passed", proc.stdout)
+        record = self.load_record("test-learning-no-adapters")
+        import jsonschema
+
+        with open(RECORD_SCHEMA, encoding="utf-8") as handle:
+            schema = json.load(handle)
+        jsonschema.validate(record, schema)
+        self.assertEqual(len(record["checks"]), 12)
+        self.assertTrue(all(c["result"] == "inconclusive" for c in record["checks"]))
+        self.assertEqual(record["disposition"], "needs_revision")
+        self.assertEqual(record["benchmark"]["suite_id"], "agi.learning.deterministic")
+        self.assertEqual(record["benchmark"]["suite_version"], "1.1.0")
 
 
 if __name__ == "__main__":

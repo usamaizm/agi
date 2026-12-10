@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include "module.h"
+#include "cognition.h"
 #include <time.h>
 
 #define MAX_EXPERIENCES 64
@@ -42,6 +43,10 @@ typedef struct {
     int usage_count;
     time_t last_practiced;
     bool learned;
+    /* Milestone D (D2): the learning_run tick at which this skill
+     * was last practiced (or acquired). learning_run decays a skill
+     * that was not practiced since the last tick. */
+    int last_practice_tick;
 } Skill;
 
 typedef struct {
@@ -61,6 +66,9 @@ typedef struct {
     int total_learnings;
     int successful_learnings;
     float overall_accuracy; /* Legacy fraction of rewards > 0.5; not task accuracy. */
+    /* Milestone D (D2): the number of learning_run ticks completed.
+     * Skill decay is keyed to this counter, not to wall time. */
+    int run_ticks;
 } LearningState;
 
 void learning_init(void* state);
@@ -84,10 +92,39 @@ int learning_checkpoint_pattern(const LearningState* l, int pattern_index,
 int learning_restore_pattern(LearningState* l,
                              const LearningCheckpoint* checkpoint);
 
+/* Milestone D (D2): encode a scored prediction outcome as a
+ * learning experience (input[8], output[4]). input[0] is the
+ * relation strength BEFORE the update (the strength that produced
+ * the prediction); output[1] is the strength AFTER it. The other
+ * inputs are the from/to concept activations, the scored fraction,
+ * the prediction accuracy (0.5 when unmeasured), appreciation,
+ * the normalised cycle count, and a reserved 0.0. Returns 0 on
+ * success, -1 on invalid arguments with no state change. */
+int learning_encode_scored_outcome(const Cognition* c, const char* from, const char* to,
+                                   float strength_before, float strength_after,
+                                   bool occurred, float* input, float* output);
+
+/* Milestone D (D2): adapt the learning rate from the scored-outcome
+ * utility ratio (correct/scored). This is the counter_factual
+ * learning-rate rule, relocated: learning_rate += utility_ratio *
+ * 0.02, clamped to [0.01, 0.5], so it moves at most 0.02 per
+ * outcome. A non-finite or out-of-[0,1] ratio returns -1 with no
+ * change. Only LearningState.learning_rate adapts; the Cognition
+ * learning_rate is a different quantity and stays fixed. */
+int learning_adapt_rate(LearningState* l, float utility_ratio);
 
 int learning_acquire_skill(LearningState* l, const char* name);
 /* Records practice only; mastery requires separately validated feedback. */
 int learning_practice_skill(LearningState* l, const char* name);
+/* Milestone D (D2): record a practice backed by a scored successful
+ * outcome -- the separately validated feedback that
+ * learning_practice_skill's contract refers to. Proficiency grows
+ * learning_rate * (1 - proficiency) per scored success and the skill
+ * counts as learned above 0.8. Bare practice records only and never
+ * grows proficiency (merged #125 rule, pinned by
+ * test_learning_control). The outcome router calls this, never
+ * learning_practice_skill. */
+int learning_record_scored_practice(LearningState* l, const char* name);
 float learning_get_skill_proficiency(LearningState* l, const char* name);
 
 LearningState* learning_module_state(void);

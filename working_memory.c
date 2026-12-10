@@ -33,9 +33,15 @@ void working_memory_run(void* state) {
         total += wm->chunks[i].activation;
     }
     wm->avg_activation = wm->chunk_count > 0 ? total / wm->chunk_count : 0;
-    SystemContext* ctx = agi_context();
-    if (ctx && wm->central_executive_load > WM_LOAD_THRESHOLD) {
-        emit_action(ctx, ACTION_PENALTY, 0.01f, 0);
+    /* Milestone D (DQ2): the scalar penalty formerly emitted here is
+     * replaced by a typed load event. A load excursion is a
+     * measurement, not a punishment; the event bus carries it (the
+     * payload is "load=<n>") and any consumer can score it. */
+    if (wm->central_executive_load > WM_LOAD_THRESHOLD) {
+        char payload[EVENT_BUS_MAX_PAYLOAD];
+        snprintf(payload, sizeof(payload), "load=%d", wm->central_executive_load);
+        event_bus_publish(event_bus_module_state(), EVENT_BUS_LOAD_HIGH,
+                          "working_memory", payload);
     }
 }
 
