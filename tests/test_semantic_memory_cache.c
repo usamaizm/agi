@@ -27,8 +27,16 @@ void module_create(Module *module, const char *name, void *state,
     (void)cleanup;
 }
 
+static int emitted_actions = 0;
+
 SystemContext* agi_context(void) {
-    return NULL;
+    /* Must be non-NULL, not NULL: the old tick path early-returned on a
+     * NULL context, so with a NULL stub the 1000-tick test would pass
+     * vacuously even with the random bump/emission restored. The
+     * non-NULL sentinel forces the old code to take its bump/emission
+     * path, so the test actually detects a regression. emit_action is
+     * stubbed and never dereferences this pointer. */
+    return (SystemContext*)1;
 }
 
 void emit_action(SystemContext* ctx, int type, float value, int module_id) {
@@ -36,6 +44,7 @@ void emit_action(SystemContext* ctx, int type, float value, int module_id) {
     (void)type;
     (void)value;
     (void)module_id;
+    emitted_actions++;
 }
 
 static void test_disputed_concept_not_settled(void) {
@@ -117,7 +126,26 @@ static void test_fallback_skips_disputed(void) {
     kg_cleanup();
 }
 
+
+static void test_tick_is_observational(void) {
+    SemanticMemoryState sm;
+    memset(&sm, 0, sizeof(sm));
+    sm.concept_count = 1;
+    strcpy(sm.concepts[0].concept, "cedar");
+    strcpy(sm.concepts[0].category, "tree");
+    sm.concepts[0].confidence = 0.75f;
+
+    emitted_actions = 0;
+    for (int i = 0; i < 1000; ++i) semantic_memory_run(&sm);
+
+    assert(sm.concept_count == 1);
+    assert(sm.concepts[0].confidence == 0.75f);
+    assert(emitted_actions == 0);
+    puts("[semantic-memory-cache] ticks do not mutate confidence or emit rewards");
+}
+
 int main(void) {
+    test_tick_is_observational();
     test_disputed_concept_not_settled();
     test_fallback_skips_disputed();
     printf("test_semantic_memory_cache: PASS\n");
