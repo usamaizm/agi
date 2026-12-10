@@ -114,7 +114,7 @@ int main(void) {
         rewind(help);
         char output[256] = {0};
         size_t count = fread(output, 1, sizeof(output) - 1, help);
-        output[count] = '\\0';
+        output[count] = '\0';
         assert(strstr(output, "agi modules list") != NULL);
         fclose(help);
     }
