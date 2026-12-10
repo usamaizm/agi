@@ -82,6 +82,18 @@ static int run_authenticated_dispatch(void) {
                                   payload, sizeof(payload), MSG_REQUEST, 92) == AGI_OK);
     assert(agi_udp_transport_poll_kernel(&receiver, 1000) == AGI_ERR_INVALID);
     assert(kernel_get_stats()->total_messages == 1);
+    /* A forged source identity must fail the verifier. */
+    assert(agi_udp_transport_send(&sender, "node-x.spoofed", "reasoning",
+                                  payload, sizeof(payload), MSG_REQUEST, 93) == AGI_OK);
+    agi_udp_transport_set_security(&receiver, authenticate_test_peer,
+                                   authorize_test_peer, NULL);
+    assert(agi_udp_transport_poll_kernel(&receiver, 1000) == AGI_ERR_IO);
+    /* Missing authentication policy is a closed failure, never a bypass. */
+    agi_udp_transport_set_security(&receiver, NULL, NULL, NULL);
+    assert(agi_udp_transport_send(&sender, "node-a.memory", "reasoning",
+                                  payload, sizeof(payload), MSG_REQUEST, 94) == AGI_OK);
+    assert(agi_udp_transport_poll_kernel(&receiver, 1000) == AGI_ERR_STATE);
+    assert(kernel_get_stats()->total_messages == 1);
     agi_udp_transport_stop(&sender);
     agi_udp_transport_stop(&receiver);
     kernel_shutdown();
