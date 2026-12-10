@@ -253,7 +253,9 @@ int learning_checkpoint_pattern(const LearningState* l, int pattern_index,
         l->pattern_count > MAX_PATTERNS || pattern_index < 0 ||
         pattern_index >= l->pattern_count) return -1;
     const LearningPattern* p = &l->patterns[pattern_index];
-    if (!p->active || !isfinite(p->bias) || p->bias < -1.0f || p->bias > 1.0f) return -1;
+    if (!p->active || !isfinite(p->bias) || p->bias < -1.0f ||
+        p->bias > 1.0f || !isfinite(p->accuracy) || p->accuracy < 0.0f ||
+        p->accuracy > 1.0f || p->sample_count < 0) return -1;
     for (int i = 0; i < 8; i++)
         if (!isfinite(p->weights[i]) || p->weights[i] < -1.0f ||
             p->weights[i] > 1.0f) return -1;
