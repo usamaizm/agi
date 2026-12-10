@@ -565,7 +565,7 @@ int main(int argc, char* argv[]) {
     AppRuntimeMode mode = request.mode;
 
     printf("=========================================\n");
-    printf("  AGI Kernel v0.3.0\n");
+    printf("  AGI Kernel v%s\n", AGI_VERSION);
     printf("  Hurd-inspired Server Architecture\n");
     printf("=========================================\n\n");
 
