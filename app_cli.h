@@ -18,7 +18,9 @@ typedef enum {
     APP_CLI_MODULES_LIST,
     APP_CLI_MODELS_LIST,
     APP_CLI_CONFIG_SHOW,
-    APP_CLI_INTEGRATIONS_LIST
+    APP_CLI_INTEGRATIONS_LIST,
+    APP_CLI_MODULES_COUNT,
+    APP_CLI_COMPLETION
 } AppCliAction;
 
 typedef struct {
@@ -37,5 +39,6 @@ void app_cli_print_help(FILE *stream, const char *executable,
                         const char *topic);
 
 const char *app_cli_runtime_mode_name(AppRuntimeMode mode);
+int app_cli_print_completion(FILE *stream, const char *shell);
 
 #endif
