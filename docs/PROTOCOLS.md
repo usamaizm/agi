@@ -117,8 +117,8 @@ implemented integration paths. After module registration and initialization,
 handler as a separate fifth handler whose readiness does not affect the
 Milestone A connected predicate; subscribes working memory to the three
 built-in queue/RSS/drop sensors; subscribes episodic memory to event-bus
-notifications; and declares the seven current fabric routes (four intended
-nervous-system channels plus the three implemented message paths). Its status snapshot reports successful wiring and
+notifications; and declares the eight current fabric routes (four intended
+nervous-system channels plus the four implemented message paths). Its status snapshot reports successful wiring and
 failures. Calls are idempotent within one process startup.
 
 The harness composes existing services; it is not another message queue or
@@ -220,7 +220,7 @@ The signal type on the wire is the `MessageType` name
 
 Harness-declared rules (`harness.c`): `vision→cognition MSG_NOTIFY`,
 `hearing→cognition MSG_NOTIFY`, `cognition→motor MSG_NOTIFY`,
-`evaluator→cognition *`, `sensors→working_memory MSG_NOTIFY`, and
+`evaluator→cognition *`, `system→sensors MSG_TIMER`, `sensors→working_memory MSG_NOTIFY`, and
 `sensors→cognition MSG_OBSERVATION`.
 Default-deny is not enforced anywhere yet; flipping it is a
 design decision, not a bug fix.
@@ -249,8 +249,9 @@ The default interval is 1000 ms; deployments may override it with the
 positive integer environment variable `AGI_SENSOR_INTERVAL_MS`. Invalid
 values fail closed: the reactor does not start sampling.
 
-The timer targets the sensor module port and carries the exact 32-bit
-`SENSORS_TIMER_MAGIC` payload. `sensors_handle_message()` accepts only
+The timer service sends from the `system` source (port `-1` when no
+`timer` port is registered) to the sensor module port and carries the exact
+32-bit `SENSORS_TIMER_MAGIC` payload. `sensors_handle_message()` accepts only
 `MSG_TIMER` with that payload. The existing `sensors_run()` autonomous
 callback performs sampling, and existing threshold subscriptions deliver
 changed readings to working memory as `MSG_NOTIFY` float payloads.
