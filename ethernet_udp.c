@@ -232,5 +232,6 @@ agi_status agi_udp_transport_register_provider(AgiUdpTransport *t,
     (void)priority;
     /* Plain UDP is a test/prototype transport only. Never advertise it to
      * the runtime provider registry as a remote production capability. */
-    return t && t->started ? AGI_ERR_STATE : AGI_ERR_STATE;
+    (void)t;
+    return AGI_ERR_STATE;
 }
