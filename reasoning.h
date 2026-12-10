@@ -4,6 +4,7 @@
 #include "module.h"
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <time.h>
 
 #define MAX_THOUGHTS 64
@@ -131,6 +132,21 @@ int reasoning_add_evidence_for_hypothesis(ReasoningState* r, int hypothesis_inde
                                           bool supports);
 int reasoning_add_adv_conclusion(ReasoningState* r, const char* statement, AdvancedReasoningType type, float certainty);
 int reasoning_verify_hypothesis(ReasoningState* r, int hypothesis_index);
+
+/* Milestone C: consult the canonical assertion store about one claim.
+ * Reads the store; writes only reasoning state. Returns 0 when the
+ * consult was performed (even when the claim is not verified) and -1
+ * on bad input or a NULL state. */
+typedef struct {
+    int verified;              /* 1 if reasoning_verify_hypothesis returned 0 */
+    int conclusion_index;      /* index into adv_conclusions, or -1 */
+    uint64_t premise_ids[8];   /* ids of the supporting assertions used */
+    int premise_count;
+    float support, contradiction;
+} ReasoningAnswer;
+int reasoning_consult_query(ReasoningState* r, const char* subject,
+                            const char* predicate, const char* object,
+                            ReasoningAnswer* out);
 int reasoning_deduct(ReasoningState* r, int hypothesis_index);
 int reasoning_induce(ReasoningState* r);
 int reasoning_abduce(ReasoningState* r);

@@ -176,6 +176,18 @@ void cognition_drive_curiosity(Cognition* c);
 int cognition_wm_count(Cognition* c);
 int cognition_episodic_count(Cognition* c);
 int cognition_counterfactual_count(Cognition* c);
+
+/* Milestone C: queue a knowledge query for the next even-cycle reason
+ * step (0 ok, -1 on full/invalid input). The ask: variant marks the
+ * query so the reason step prints its answer. */
+int cognition_queue_knowledge_query(const char* subject, const char* predicate, const char* object);
+int cognition_queue_knowledge_query_for_ask(const char* subject, const char* predicate, const char* object);
+/* Milestone C: import a verified reasoning conclusion as a cognition
+ * hypothesis, keeping the conclusion's certainty and the reasoning
+ * hypothesis's supporting/contradicting counts. Unlike the private
+ * add_hypothesis path, this does NOT reset confidence to 0.5. Acts
+ * on the cognition module state. */
+void cognition_import_reasoning_conclusion(const char* claim, float certainty, int supporting, int contradicting);
 float cognition_curiosity_drive(Cognition* c);
 float cognition_attention_span(Cognition* c);
 int cognition_episodic_recall(Cognition* c, const char* query, char* out, int out_size);
