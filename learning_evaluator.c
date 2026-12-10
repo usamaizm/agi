@@ -37,18 +37,17 @@ LearningDecision learning_evaluator_decide(const LearningEvaluator *e,
         return LEARNING_HOLD;
 
     double sum = 0.0;
+    bool regressed = false;
     for (size_t i = 0; i < e->count; i++) {
         const double delta = e->pairs[i].candidate - e->pairs[i].baseline;
         if (!isfinite(delta)) return LEARNING_REJECT;
-        if (delta < -e->max_regression) {
-            if (out) *out = sum / (double)(i + 1);
-            return LEARNING_REJECT;
-        }
+        if (delta < -e->max_regression) regressed = true;
         sum += delta;
     }
 
     const double mean = sum / (double)e->count;
     if (!isfinite(mean)) return LEARNING_REJECT;
     if (out) *out = mean;
+    if (regressed) return LEARNING_REJECT;
     return mean >= e->min_improvement ? LEARNING_PROMOTE : LEARNING_REJECT;
 }
