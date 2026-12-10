@@ -325,7 +325,27 @@ int reasoning_consult_query(ReasoningState* r, const char* subject,
     out->support = 0.0f;
     out->contradiction = 0.0f;
 
-    /* (a) Supporting assertions plus their contradicting twins. A
+    /* Multiple records from one provenance source are not independent
+ * corroboration. Keep the strongest record per (source_type, source_id)
+ * for this claim; ties retain the earliest assertion for determinism. */
+static int assertion_is_best_for_source(const Assertion *records, int count,
+                                        int index) {
+    if (!records || count < 0 || index < 0 || index >= count) return 0;
+    for (int i = 0; i < count; ++i) {
+        if (i == index ||
+            records[i].source_type != records[index].source_type ||
+            strcmp(records[i].source_id, records[index].source_id) != 0) {
+            continue;
+        }
+        if (records[i].confidence > records[index].confidence ||
+            (records[i].confidence == records[index].confidence && i < index)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* (a) Supporting assertions plus their contradicting twins. A
      * failed store query is treated as no matches for that leg; the
      * consult still runs on whatever evidence was assembled. */
     Assertion supporting[REASONING_CONSULT_MAX_EVIDENCE];
@@ -368,6 +388,7 @@ int reasoning_consult_query(ReasoningState* r, const char* subject,
      * was actually attached contributes to the answer sums and to the
      * premise list. */
     for (int i = 0; i < support_count; ++i) {
+        if (!assertion_is_best_for_source(supporting, support_count, i)) continue;
         float weight = clamp_probability(supporting[i].confidence);
         char description[64];
         snprintf(description, sizeof(description), "assert#%llu: %s %s %s",
@@ -381,6 +402,7 @@ int reasoning_consult_query(ReasoningState* r, const char* subject,
             out->premise_ids[out->premise_count++] = supporting[i].id;
     }
     for (int i = 0; i < contra_count; ++i) {
+        if (!assertion_is_best_for_source(contradicting, contra_count, i)) continue;
         float weight = clamp_probability(contradicting[i].confidence);
         char description[64];
         snprintf(description, sizeof(description), "assert#%llu: %s %s %s",
