@@ -324,6 +324,34 @@ int64_t kg_assert_add(const Assertion *in) {
     return (int64_t)a.id;
 }
 
+int64_t kg_assert_add_taught_rule(const char *condition, const char *result) {
+    if (!condition || !result) return -1;
+    size_t condition_len = strnlen(condition, sizeof(((Assertion *)0)->subject));
+    size_t result_len = strnlen(result, sizeof(((Assertion *)0)->object));
+    if (condition_len == 0 || condition_len >= sizeof(((Assertion *)0)->subject) ||
+        result_len == 0 || result_len >= sizeof(((Assertion *)0)->object)) {
+        return -1;
+    }
+
+    Assertion assertion;
+    memset(&assertion, 0, sizeof(assertion));
+    memcpy(assertion.subject, condition, condition_len + 1);
+    memcpy(assertion.predicate, "implies", sizeof("implies"));
+    memcpy(assertion.object, result, result_len + 1);
+    assertion.category = ASSERT_TESTIMONIAL;
+    assertion.source_type = SRC_USER_TEACH;
+    memcpy(assertion.source_id, "interactive-teach",
+           sizeof("interactive-teach"));
+    memcpy(assertion.method, "teach-rule",
+           sizeof("teach-rule"));
+    assertion.episode_id = -1;
+    assertion.confidence = 0.5f; /* testimony is recorded, not independently verified */
+    assertion.status = ASSERT_ACCEPTED;
+    assertion.supersedes_id = -1;
+    assertion.retracts_id = -1;
+    return kg_assert_add(&assertion);
+}
+
 int kg_assert_get(uint64_t id, Assertion *out) {
     if (!out) return -1;
     Assertion *found = find_assertion(id);
