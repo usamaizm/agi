@@ -490,7 +490,9 @@ static void test_v1_migration(void) {
     assert(got.source_type == SRC_LEGACY);
     assert(got.category == ASSERT_TESTIMONIAL);
     assert(got.confidence == 0.5f);
-    assert(got.status == ASSERT_ACCEPTED);
+    /* Owner decision 2026-12-10: all legacy imports enter as PROPOSED,
+     * including v1-triple upgrades (was ACCEPTED before the decision). */
+    assert(got.status == ASSERT_PROPOSED);
     assert(strcmp(got.source_id, "legacy") == 0);
     assert(kg_assert_query_all("fire", "causes", "smoke", -1, out, 4) == 1);
     kg_cleanup();
@@ -514,7 +516,7 @@ static void test_v1_migration(void) {
     assert(strcmp(header, "# AGI-KG 2\n") == 0);
     assert(fclose(f) == 0);
     printf("[assertions] v1 migration: legacy provenance "
-           "(SRC_LEGACY/TESTIMONIAL/0.5/ACCEPTED), resave writes v2\n");
+           "(SRC_LEGACY/TESTIMONIAL/0.5/PROPOSED), resave writes v2\n");
     kg_cleanup();
 }
 
