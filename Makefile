@@ -253,4 +253,4 @@ test-pqc: tests/test_pqc_quic_tls
 	./tests/test_pqc_quic_tls
 
 tests/test_pqc_quic_tls: tests/test_pqc_quic_tls.c security/pqc_quic_tls.c security/pqc_quic_tls.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) $< security/pqc_quic_tls.c -o $@ $$(pkg-config --cflags --libs openssl)
+	$(CC) $(CPPFLAGS) -Isecurity $(CFLAGS) $< security/pqc_quic_tls.c -o $@ $$(pkg-config --cflags --libs openssl)
