@@ -171,7 +171,7 @@ SSL *agi_pqc_quic_stream_accept(SSL *connection) {
         return NULL;
     stream = SSL_accept_stream(connection, 0);
     if (stream && SSL_get_stream_type(stream) != SSL_STREAM_TYPE_BIDI) {
-        (void)SSL_stream_reset(stream, 0);
+        (void)SSL_stream_reset(stream, NULL, 0);
         SSL_free(stream);
         return NULL;
     }
@@ -191,7 +191,7 @@ agi_status agi_pqc_quic_stream_send(SSL *stream,
     frame[2] = (unsigned char)(encoded >> 8);
     frame[3] = (unsigned char)encoded;
     if (!ssl_write_all(stream, frame, encoded + 4) ||
-        SSL_stream_conclude(stream) != 1)
+        SSL_stream_conclude(stream, 0) != 1)
         return AGI_ERR_IO;
     return AGI_OK;
 }
