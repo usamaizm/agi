@@ -245,7 +245,7 @@ clean:
 	rm -rf build
 
 tests/test_pqc_identity_policy: tests/test_pqc_identity_policy.c security/pqc_identity_policy.c security/pqc_identity_policy.h interconnect_wire.h port.h
-	$(CC) $(CPPFLAGS) -Isecurity $(CFLAGS) tests/test_pqc_identity_policy.c security/pqc_identity_policy.c -o $@ $(pkg-config --cflags --libs openssl)
+	$(CC) $(CPPFLAGS) -Isecurity $(CFLAGS) tests/test_pqc_identity_policy.c security/pqc_identity_policy.c -o $@ $$(pkg-config --cflags --libs openssl)
 
 # Portable wire codec and real UDP loopback provider test.
 tests/test_ethernet_udp: tests/test_ethernet_udp.c ethernet_udp.c interconnect_wire.c interconnect.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c ethernet_udp.h interconnect_wire.h interconnect.h port.h kernel.h error.h
