@@ -139,7 +139,7 @@ SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
                                 const char *service, const char *peer_name) {
     SSL *connection;
     BIO_ADDR *peer_addr = NULL;
-    int fd;
+    int fd, connect_result;
     if (!ctx || !host || !host[0] || !service || !service[0] ||
         !peer_name || !peer_name[0] || !agi_pqc_quic_tls_supported())
         return NULL;
@@ -169,9 +169,10 @@ SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
         return NULL;
     }
     BIO_ADDR_free(peer_addr);
-    if (SSL_connect(connection) != 1) {
+    connect_result = SSL_connect(connection);
+    if (connect_result != 1) {
         fprintf(stderr, "AGI QUIC SSL_connect failed (SSL_get_error=%d, verify=%ld)\\n",
-                SSL_get_error(connection, -1), SSL_get_verify_result(connection));
+                SSL_get_error(connection, connect_result), SSL_get_verify_result(connection));
         ERR_print_errors_fp(stderr);
         SSL_free(connection);
         return NULL;
