@@ -1,9 +1,19 @@
 #include "pqc_quic_tls.h"
 #include "pqc_quic_transport.h"
 
+#include <openssl/x509_vfy.h>
+
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+
+static int g_seen_revoked_certificate;
+
+static int capture_verify_error(int preverify_ok, X509_STORE_CTX *store) {
+    if (X509_STORE_CTX_get_error(store) == X509_V_ERR_CERT_REVOKED)
+        g_seen_revoked_certificate = 1;
+    return preverify_ok;
+}
 
 static SSL_CTX *load_context(int server, const char *chain,
                              const char *key, const char *trust,
@@ -125,8 +135,13 @@ static int run_client(const char *port, const char *chain,
 
 static int run_reject_server(const char *port, const char *chain,
                              const char *key, const char *trust,
-                             const char *crl) {
+                             const char *crl, int expect_revoked) {
     SSL_CTX *ctx = load_context(1, chain, key, trust, crl);
+    if (expect_revoked) {
+        g_seen_revoked_certificate = 0;
+        SSL_CTX_set_verify(ctx, SSL_CTX_get_verify_mode(ctx),
+                           capture_verify_error);
+    }
     AgiPqcQuicListener *listener =
         agi_pqc_quic_listener_open(ctx, "127.0.0.1", port);
     SSL *connection;
@@ -138,6 +153,8 @@ static int run_reject_server(const char *port, const char *chain,
         SSL_CTX_free(ctx);
         return 1;
     }
+    if (expect_revoked)
+        assert(g_seen_revoked_certificate == 1);
     agi_pqc_quic_listener_close(listener);
     SSL_CTX_free(ctx);
     return 0;
@@ -228,7 +245,9 @@ int main(int argc, char **argv) {
     if (argc == 7 && strcmp(argv[1], "client") == 0)
         return run_client(argv[2], argv[3], argv[4], argv[5], argv[6]);
     if (argc == 7 && strcmp(argv[1], "reject-server") == 0)
-        return run_reject_server(argv[2], argv[3], argv[4], argv[5], argv[6]);
+        return run_reject_server(argv[2], argv[3], argv[4], argv[5], argv[6], 0);
+    if (argc == 7 && strcmp(argv[1], "revoked-server") == 0)
+        return run_reject_server(argv[2], argv[3], argv[4], argv[5], argv[6], 1);
     if (argc == 7 && strcmp(argv[1], "classical-client") == 0)
         return run_classical_client(argv[2], argv[3], argv[4], argv[5], argv[6]);
     if (argc == 7 && strcmp(argv[1], "revoked-client") == 0)
