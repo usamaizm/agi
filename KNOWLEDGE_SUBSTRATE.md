@@ -206,4 +206,18 @@ The substrate is not considered integrated until tests prove that:
 
 ## Current implementation status
 
-The `kg_*` triple core is implemented and has focused tests. The typed assertion API, epistemic metadata, shared adapters, knowledge-change event contract, and unified knowledge lifecycle remain planned work until source code and tests implement them. The existing stores remain distinct; see [SYSTEM_MAP.md](SYSTEM_MAP.md) and [PERSISTENCE.md](docs/PERSISTENCE.md).
+The `kg_*` triple core is implemented and has focused tests. Milestone C
+landed the typed assertion API on that core (`kg_assert_add/get/query_all`,
+status transitions, supersession/retraction with history preserved),
+add-time contradiction detection with dispute records, the KG v2 format
+with v1 migration, the `reasoning_consult_query` activation route from
+`cognition_cycle`'s reason step plus the `ask:` REPL command, the
+sensor-promotion step (proposed only), the knowledge-change event
+contract, and the semantic-web v2 format with strict load reporting;
+taught facts and `semantic_memory` are adapters over the canonical
+store. Still planned: the persistence fixes (`knowledge_load_merge`,
+`ltm_reload`, memory v2, `warning_mask`, `memory_forget` wiring), the
+`migration` and `benchmarks` modules, the checked-in fixture corpus,
+and a cross-store generation manifest (a later phase by design). The
+existing stores remain distinct; see [SYSTEM_MAP.md](SYSTEM_MAP.md) and
+[PERSISTENCE.md](docs/PERSISTENCE.md).
