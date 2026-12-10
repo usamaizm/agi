@@ -182,7 +182,8 @@ int learning_pattern_predict(const LearningState* l, int pattern_index,
         l->pattern_count > MAX_PATTERNS || pattern_index < 0 ||
         pattern_index >= l->pattern_count) return -1;
     const LearningPattern* p = &l->patterns[pattern_index];
-    if (!p->active || !isfinite(p->bias) || p->bias < -1.0f || p->bias > 1.0f) return -1;
+    if (!p->active || !isfinite(p->bias) || p->bias < -1.0f ||
+        p->bias > 1.0f) return -1;
     double activation = (double)p->bias;
     for (int i = 0; i < 8; i++) {
         if (!isfinite(input[i]) || !isfinite(p->weights[i]) ||
@@ -208,8 +209,10 @@ int learning_train_pattern(LearningState* l, int pattern_index,
         !isfinite(learning_rate) || learning_rate <= 0.0f ||
         learning_rate > 0.25f) return -1;
     LearningPattern* p = &l->patterns[pattern_index];
-    if (!p->active || !isfinite(p->bias) || p->bias < -1.0f || p->bias > 1.0f ||
-        p->sample_count < 0 || p->sample_count == INT_MAX) return -1;
+    if (!p->active || !isfinite(p->bias) || p->bias < -1.0f ||
+        p->bias > 1.0f || !isfinite(p->accuracy) || p->accuracy < 0.0f ||
+        p->accuracy > 1.0f || p->sample_count < 0 ||
+        p->sample_count == INT_MAX) return -1;
 
     double activation = (double)p->bias;
     for (int i = 0; i < 8; i++) {
@@ -250,7 +253,7 @@ int learning_checkpoint_pattern(const LearningState* l, int pattern_index,
         l->pattern_count > MAX_PATTERNS || pattern_index < 0 ||
         pattern_index >= l->pattern_count) return -1;
     const LearningPattern* p = &l->patterns[pattern_index];
-    if (!isfinite(p->bias) || p->bias < -1.0f || p->bias > 1.0f) return -1;
+    if (!p->active || !isfinite(p->bias) || p->bias < -1.0f || p->bias > 1.0f) return -1;
     for (int i = 0; i < 8; i++)
         if (!isfinite(p->weights[i]) || p->weights[i] < -1.0f ||
             p->weights[i] > 1.0f) return -1;
@@ -274,6 +277,7 @@ int learning_restore_pattern(LearningState* l,
             checkpoint->weights[i] < -1.0f || checkpoint->weights[i] > 1.0f)
             return -1;
     LearningPattern* p = &l->patterns[checkpoint->pattern_index];
+    if (!p->active) return -1;
     memcpy(p->weights, checkpoint->weights, sizeof(p->weights));
     p->bias = checkpoint->bias;
     return 0;
