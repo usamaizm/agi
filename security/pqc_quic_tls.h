@@ -19,8 +19,15 @@ int agi_pqc_quic_tls_supported(void);
 SSL_CTX *agi_pqc_quic_tls_context_new(int server);
 int agi_pqc_quic_tls_context_configure(SSL_CTX *ctx, int server);
 
-/* Configure the mandatory AGI ALPN identifier on a client connection. */
+/* Load an explicit PEM identity chain, matching ML-DSA-65 private key, and
+ * explicit PEM trust bundle. Ambient/system trust roots are never loaded. */
+int agi_pqc_quic_tls_load_identity(SSL_CTX *ctx, const char *chain_file,
+                                   const char *private_key_file,
+                                   const char *trust_bundle_file);
+
+/* Configure mandatory AGI ALPN and DNS-SAN peer-name verification on clients. */
 int agi_pqc_quic_tls_set_client_alpn(SSL *ssl);
+int agi_pqc_quic_tls_set_peer_name(SSL *ssl, const char *peer_name);
 
 /* Call only after the QUIC/TLS handshake has completed. This verifies the
  * actual negotiated group, cipher, ALPN, peer certificate key type, peer
