@@ -33,7 +33,7 @@ jobs:
           set -o pipefail
           first="$(printf 'teach: sky = blue\nwater causes fire\nrelations\nstats\nrun_tests\nmicrostats\nmodel\nsave\nquit\n' | ./agi --mode terminal)"
           printf '%s\n' "$first"
-          grep -F 'I will remember the complete rule: sky = blue' <<< "$first"
+          grep -F 'sky implies blue' <<< "$first"
           grep -F 'water --causal--> fire' <<< "$first"
           grep -F 'Cycles: 1' <<< "$first"
           grep -F 'Perceptions: 1' <<< "$first"
