@@ -379,7 +379,9 @@ int reasoning_consult_query(ReasoningState* r, const char* subject,
 
     /* (b) Hypothesis "<subject> <predicate> <object>" at 0.5. */
     char claim[64];
-    snprintf(claim, sizeof(claim), "%s %s %s", subject, predicate, object);
+    int claim_len = snprintf(claim, sizeof(claim), "%s %s %s",
+                             subject, predicate, object);
+    if (claim_len < 0 || (size_t)claim_len >= sizeof(claim)) return -1;
     int hyp = reasoning_add_hypothesis(r, claim, 0.5f);
     if (hyp < 0) return -1;
 
