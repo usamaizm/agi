@@ -47,8 +47,11 @@ cat "$tmp_dir/client.crt" "$tmp_dir/ca.crt" > "$tmp_dir/client-chain.pem"
     "$tmp_dir/server.key" "$tmp_dir/ca.crt" >"$tmp_dir/server.log" 2>&1 &
 server_pid=$!
 sleep 1
-"$binary" client "$port" "$tmp_dir/client-chain.pem" \
-    "$tmp_dir/client.key" "$tmp_dir/ca.crt"
+if ! "$binary" client "$port" "$tmp_dir/client-chain.pem" \
+    "$tmp_dir/client.key" "$tmp_dir/ca.crt"; then
+    cat "$tmp_dir/server.log" >&2
+    exit 1
+fi
 wait "$server_pid"
 server_pid=
 printf '%s\n' "test_pqc_quic_transport: PQ mutual-auth QUIC message exchange OK"
