@@ -68,8 +68,10 @@ int main(void) {
     assert(state.goal_count == before);
     assert(state.goals[0].priority == 0.8f);
 
-    for (int id = 4; state.goal_count < MAX_GOALS; id++)
-        assert(goal_create(&state, id, "bounded goal", 0.5f) == state.goal_count);
+    for (int id = 4; state.goal_count < MAX_GOALS; id++) {
+        int expected_index = state.goal_count;
+        assert(goal_create(&state, id, "bounded goal", 0.5f) == expected_index);
+    }
     assert(goal_create(&state, 100, "overflow", 0.5f) == -1);
 
     assert(goal_progress(&state, 100.0f) == 1.0f);
