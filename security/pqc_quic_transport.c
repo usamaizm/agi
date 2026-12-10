@@ -45,10 +45,8 @@ static int agi_quic_stream_state_index = -1;
 
 static void listener_state_release(AgiPqcQuicListenerState *state) {
     if (state && atomic_fetch_sub_explicit(&state->references, 1,
-                                            memory_order_acq_rel) == 1) {
-        listener_connection_release(state->listener_state);
+                                            memory_order_acq_rel) == 1)
         free(state);
-    }
 }
 
 static void listener_connection_release(AgiPqcQuicListenerState *state) {
@@ -79,8 +77,10 @@ static int listener_connection_reserve(AgiPqcQuicListenerState *state) {
 
 static void connection_state_release(AgiPqcQuicConnectionState *state) {
     if (state && atomic_fetch_sub_explicit(&state->references, 1,
-                                            memory_order_acq_rel) == 1)
+                                            memory_order_acq_rel) == 1) {
+        listener_connection_release(state->listener_state);
         free(state);
+    }
 }
 
 static void connection_state_free(void *parent, void *ptr,
