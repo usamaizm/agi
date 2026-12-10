@@ -112,12 +112,13 @@ These layers have distinct responsibilities:
 
 `harness.c` / `harness.h` are the startup wiring point for the currently
 implemented integration paths. After module registration and initialization,
-`init.c` calls `harness_init()` and `harness_connect()`. The harness installs
-the real handlers for `working_memory`, `event_bus`, and `episodic_memory`;
-subscribes working memory to the three built-in queue/RSS/drop sensors;
-subscribes episodic memory to event-bus notifications; and declares the seven
-current fabric routes (four intended nervous-system channels plus the three
-implemented message paths). Its status snapshot reports successful wiring and
+`init.c` calls `harness_init()` and `harness_connect()`. The harness installs the real handlers for `working_memory`, `event_bus`,
+`episodic_memory`, and `sensors`; installs cognition's typed observation
+handler as a separate fifth handler whose readiness does not affect the
+Milestone A connected predicate; subscribes working memory to the three
+built-in queue/RSS/drop sensors; subscribes episodic memory to event-bus
+notifications; and declares the seven current fabric routes (four intended
+nervous-system channels plus the three implemented message paths). Its status snapshot reports successful wiring and
 failures. Calls are idempotent within one process startup.
 
 The harness composes existing services; it is not another message queue or
@@ -142,11 +143,12 @@ wins.
 | `MSG_TIMER` | `uint32_t SENSORS_TIMER_MAGIC` for periodic sensor activation; other timers define their own payload | `timer.c` | `sensors` (validated activation) |
 | `MSG_ERROR` | string describing the failure | callers | `event_bus` (records as `ERROR_RAISED`) |
 | `MSG_SHUTDOWN` | none | — | reserved, unused |
+| `MSG_OBSERVATION` | `Observation` struct (`observation.h`) | `sensors.c` | `cognition` |
 | `MSG_NONE` | — | — | unused |
 
-Four modules currently install real handlers beyond the
-supervision default: `working_memory`, `event_bus`,
-`episodic_memory`, and `sensors`. Every other
+Five modules currently install real handlers beyond the
+supervision default: `working_memory`, `event_bus`, `episodic_memory`,
+`sensors`, and `cognition`. Every other
 module still uses the default handler, which rejects unhandled messages with a failure result. These modules do not implement message handling.
 That is the honest state of adoption; `NERVOUS_SYSTEM.md` §6.4
 gives the migration order for the rest.
@@ -225,8 +227,8 @@ design decision, not a bug fix.
 
 ## 8. Not yet adopted (honest list)
 
-- Only `working_memory`, `event_bus`, `episodic_memory`, and
-  `sensors` have real handlers; all other modules still use the
+- Only `working_memory`, `event_bus`, `episodic_memory`, `sensors`, and
+  `cognition` have real handlers; all other modules still use the
   failure-returning default handler and report unhandled traffic.
 - The event-bus consumer receives payload text only; original event
   type and producer metadata are not encoded on the wire.
