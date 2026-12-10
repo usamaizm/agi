@@ -11,6 +11,7 @@
  */
 
 #include "module.h"
+#include <stddef.h>
 #include <time.h>
 
 #define MAX_FACTS 256

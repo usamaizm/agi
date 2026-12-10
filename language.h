@@ -10,6 +10,7 @@
  */
 
 #include "module.h"
+#include <stddef.h>
 
 #ifndef MAX_TOKENS
 #define MAX_TOKENS 128

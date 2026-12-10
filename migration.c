@@ -7,6 +7,7 @@
 #include <string.h>
 #include <stdint.h>
 #include <ctype.h>
+#include <math.h>
 #include <time.h>
 
 /* Longest line the audits accept: a KG v2 assertion line is at most
