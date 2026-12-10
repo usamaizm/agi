@@ -20,7 +20,7 @@ int main(int argc, char **argv) {
     assert(SSL_CTX_get_session_cache_mode(server) == SSL_SESS_CACHE_OFF);
     assert(agi_pqc_quic_tls_verify_peer(NULL) == 0);
 
-    if (argc == 8) {
+    if (argc == 9) {
         revocation = agi_pqc_quic_tls_context_new(0);
         assert(revocation != NULL);
             assert(agi_pqc_quic_tls_load_identity_with_crl(
@@ -29,10 +29,13 @@ int main(int argc, char **argv) {
         assert(agi_pqc_quic_tls_load_identity_with_crl(
             revocation, argv[1], argv[2], argv[3],
             "/nonexistent/agi-test.crl") == 0);
+        assert(agi_pqc_quic_tls_load_identity_with_crl(
+            revocation, argv[1], argv[2], argv[3], argv[8]) == 1);
+        assert(agi_pqc_quic_tls_has_crl_policy(revocation) == 0);
         SSL_CTX_free(revocation);
     }
 
-    if (argc == 7 || argc == 8) {
+    if (argc == 7 || argc == 8 || argc == 9) {
         assert(agi_pqc_quic_tls_load_identity(client, argv[1], argv[2],
                                                argv[3]) == 1);
         assert(agi_pqc_quic_tls_has_crl_policy(client) == 0);
