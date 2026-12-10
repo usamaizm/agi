@@ -114,7 +114,7 @@ server_pid=
 
 # A valid ML-DSA certificate whose serial is present in the CRL must not
 # complete mutual authentication. The server's handshake result is decisive.
-"$binary" reject-server "$port" "$tmp_dir/server-chain.pem" \
+"$binary" revoked-server "$port" "$tmp_dir/server-chain.pem" \
     "$tmp_dir/server.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl" >"$tmp_dir/revoked-server.log" 2>&1 &
 server_pid=$!
 sleep 1
