@@ -289,7 +289,8 @@ int learning_acquire_skill(LearningState* l, const char* name) {
 }
 
 int learning_practice_skill(LearningState* l, const char* name) {
-    if (!l || !name) return -1;
+    if (!l || !name || !name[0] || l->skill_count < 0 ||
+        l->skill_count > MAX_SKILLS) return -1;
 
     for (int i = 0; i < l->skill_count; i++) {
         if (strcmp(l->skills[i].name, name) == 0) {
@@ -305,7 +306,8 @@ int learning_practice_skill(LearningState* l, const char* name) {
 }
 
 float learning_get_skill_proficiency(LearningState* l, const char* name) {
-    if (!l || !name) return 0.0f;
+    if (!l || !name || l->skill_count < 0 ||
+        l->skill_count > MAX_SKILLS) return 0.0f;
 
     for (int i = 0; i < l->skill_count; i++) {
         if (strcmp(l->skills[i].name, name) == 0) {
