@@ -35,8 +35,8 @@ AGI_SOURCES := \
     cli.c \
     clock.c \
     code_generation.c \
-    cognition.c \
     cognition_persistence.c \
+    cognition.c \
     cognitive_tests.c \
     command.c \
     compile.c \
@@ -58,8 +58,8 @@ AGI_SOURCES := \
     context.c \
     contract.c \
     contracts.c \
-    counter.c \
     counter_factual.c \
+    counter.c \
     create.c \
     creativity.c \
     curiosity.c \
@@ -103,10 +103,10 @@ AGI_SOURCES := \
     harness.c \
     header_file.c \
     header_files.c \
-    health.c \
     health_check.c \
     health_checks.c \
     health_monitor.c \
+    health.c \
     hearing.c \
     heart.c \
     history.c \
@@ -127,9 +127,9 @@ AGI_SOURCES := \
     init.c \
     int.c \
     integer.c \
-    interconnect.c \
     interconnect_bus.c \
     interconnect_wire.c \
+    interconnect.c \
     internet.c \
     intuition.c \
     invariant.c \
@@ -141,14 +141,14 @@ AGI_SOURCES := \
     ipv6.c \
     jump.c \
     kernel.c \
-    knowledge.c \
     knowledge_graph.c \
+    knowledge.c \
     language.c \
     learn.c \
-    learning.c \
     learning_bridge.c \
     learning_evaluator.c \
     learning_persistence.c \
+    learning.c \
     link.c \
     links.c \
     local_bus.c \
@@ -158,9 +158,9 @@ AGI_SOURCES := \
     logic.c \
     logs.c \
     long_term_memory.c \
-    macro.c \
     macro_definition.c \
     macro_definitions.c \
+    macro.c \
     macros.c \
     main.c \
     make.c \
@@ -175,10 +175,10 @@ AGI_SOURCES := \
     metrics.c \
     migration.c \
     model_provider.c \
-    module.c \
     module_manifest.c \
     module_registry.c \
     module_server.c \
+    module.c \
     modules.c \
     morals.c \
     motor.c \
@@ -198,8 +198,8 @@ AGI_SOURCES := \
     notes.c \
     number.c \
     numbers.c \
-    object.c \
     object_library.c \
+    object.c \
     objects.c \
     offset.c \
     organize.c \
@@ -231,8 +231,8 @@ AGI_SOURCES := \
     registry.c \
     reproduction.c \
     research_modules.c \
-    resource.c \
     resource_budget.c \
+    resource.c \
     restrict.c \
     restriction.c \
     restrictions.c \
@@ -251,20 +251,20 @@ AGI_SOURCES := \
     scanning.c \
     scheduler.c \
     scope.c \
-    self.c \
     self_awareness.c \
     self_improvement.c \
     self_preservation.c \
-    semantic.c \
+    self.c \
     semantic_memory.c \
     semantic_web.c \
+    semantic.c \
     semantics.c \
     send.c \
     sense.c \
     sensors.c \
     server.c \
-    shared_memory.c \
     shared_memory_os.c \
+    shared_memory.c \
     shell.c \
     short_term_memory.c \
     snapshot.c \
@@ -287,8 +287,8 @@ AGI_SOURCES := \
     symbol.c \
     symbols.c \
     synapse.c \
-    task.c \
     task_executor.c \
+    task.c \
     tasks.c \
     tcp.c \
     telemetry.c \
@@ -301,8 +301,8 @@ AGI_SOURCES := \
     thinking.c \
     time_module.c \
     timer.c \
-    token.c \
     token_paste.c \
+    token.c \
     tokens.c \
     trace_context.c \
     track.c \
@@ -321,8 +321,8 @@ AGI_SOURCES := \
     vision.c \
     vitals.c \
     vocabulary.c \
-    void.c \
     void_pointer.c \
+    void.c \
     walk.c \
     walking.c \
     warning.c \
@@ -332,9 +332,9 @@ AGI_SOURCES := \
     world_map.c \
     world_model.c \
     write.c \
-    x.c \
     x_macro.c \
     x_macros.c \
-    x_y.c \
+    x_y_z_t.c \
     x_y_z.c \
-    x_y_z_t.c
+    x_y.c \
+    x.c
