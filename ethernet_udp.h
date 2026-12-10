@@ -10,17 +10,6 @@
 #define AGI_UDP_MAX_PEERS 16u
 #define AGI_UDP_HOST_MAX 64u
 
-/* The application supplies a cryptographic verifier (for example DTLS or a
- * vetted HMAC implementation) and an authorization policy. The verifier must
- * bind the claimed source endpoint to the returned principal. No built-in
- * cryptography is implied by CRC-32. */
-typedef int (*AgiUdpAuthenticate)(void *context,
-                                  const AgiWireMessage *message,
-                                  char *principal, size_t principal_capacity);
-typedef int (*AgiUdpAuthorize)(void *context, const char *principal,
-                               const char *source, const char *target,
-                               MessageType type);
-
 typedef struct {
     char endpoint_id[AGI_WIRE_ENDPOINT_ID_SIZE];
     char host[AGI_UDP_HOST_MAX];
@@ -38,9 +27,6 @@ typedef struct {
     int network_initialized;
     uint16_t bound_port;
     size_t peer_count;
-    AgiUdpAuthenticate authenticate;
-    AgiUdpAuthorize authorize;
-    void *security_context;
     AgiUdpPeer peers[AGI_UDP_MAX_PEERS];
 } AgiUdpTransport;
 
@@ -66,8 +52,8 @@ void agi_udp_transport_set_security(AgiUdpTransport *transport,
                                     AgiUdpAuthenticate authenticate,
                                     AgiUdpAuthorize authorize,
                                     void *security_context);
-/* Authenticates and authorizes every datagram, then enqueues it into the
- * local kernel mailbox. Fails closed when either callback is absent. */
+/* Raw UDP is never admitted to module mailboxes. This compatibility entry
+ * point always returns AGI_ERR_STATE; use the PQ-secure QUIC provider. */
 agi_status agi_udp_transport_poll_kernel(AgiUdpTransport *transport,
                                          long timeout_ms);
 agi_status agi_udp_transport_poll(AgiUdpTransport *transport,
