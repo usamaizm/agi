@@ -28,7 +28,7 @@ static int run_server(const char *port, const char *chain,
     connection = agi_pqc_quic_listener_accept(listener);
     assert(connection != NULL);
     assert(agi_pqc_quic_connection_identity(connection, &peer_identity) == 1);
-    assert(strcmp(peer_identity.node_id, "node.client.memory") == 0);
+    assert(strcmp(peer_identity.node_id, "node.client") == 0);
     stream = agi_pqc_quic_stream_accept(connection);
     assert(stream != NULL);
     assert(agi_pqc_quic_stream_receive(stream, &request, payload,
@@ -73,7 +73,7 @@ static int run_client(const char *port, const char *chain,
     static const char ping[] = "ping";
     assert(connection != NULL);
     assert(agi_pqc_quic_connection_identity(connection, &peer_identity) == 1);
-    assert(strcmp(peer_identity.node_id, "node.server.core") == 0);
+    assert(strcmp(peer_identity.node_id, "node.server") == 0);
     stream = agi_pqc_quic_stream_open(connection);
     assert(stream != NULL);
 
