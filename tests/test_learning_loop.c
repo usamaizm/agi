@@ -49,6 +49,9 @@ static void init_all(void)
     curiosity_init(curiosity_get());
     learning_init(learning_module_state());
     metacognition_init(metacognition_module_state());
+    /* Keep repeated cognitive-cycle tests independent of wall-clock speed.
+     * The dedicated expiry case below restores the production timeout. */
+    metacognition_module_state()->prediction_timeout_ms = 86400000;
     calibration_init(calibration_module_state());
 }
 
@@ -200,6 +203,7 @@ int main(void)
         init_all();
         teach(c, "rain", "wet");
         assert(c->prediction_pending);
+        m->prediction_timeout_ms = 60000;
         /* Age the single open entry past the 60 s timeout. */
         int found = 0;
         for (int i = 0; i < METACOGNITION_MAX_OPEN; i++) {
