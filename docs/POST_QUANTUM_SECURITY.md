@@ -1,6 +1,6 @@
 # Post-quantum security architecture
 
-Status: **mandatory production requirement; strict OpenSSL QUIC/TLS policy scaffold implemented; live transport integration and handshake verification pending**.
+Status: **mandatory production requirement; strict OpenSSL QUIC/TLS policy and first POSIX live transport slice implemented; end-to-end PQ handshake CI is the current gate**.
 
 AGI's network fabric must not rely on RSA, ECDSA, Ed25519, classical Diffie-Hellman, or classical-only TLS as its only protection. Post-quantum cryptography (PQC) is a release-blocking requirement for remote module traffic, not an optional plugin or a future optimization.
 
@@ -40,7 +40,9 @@ Use OpenSSL 3.5 LTS or later as the initial cryptographic and QUIC backend. Open
 
 The first implementation slice is `security/pqc_quic_tls.c` and `.h`. It creates native QUIC client/server TLS contexts and enforces singleton allow-lists for `X25519MLKEM768`, `mldsa65`, and `TLS_AES_256_GCM_SHA384`; QUIC's TLS 1.3-only protocol; mutual peer-certificate verification; mandatory AGI ALPN; no early data; and disabled session caching/tickets. The credential loader requires explicit PEM identity and trust files and rejects local identities that do not use ML-DSA-65 keys. Client helpers configure ALPN and DNS-SAN verification. Its post-handshake verifier checks the actual negotiated group, cipher, ALPN, peer ML-DSA-65 public key, peer handshake signature, and ML-DSA-65 keys/signatures throughout the verified certificate chain. The optional `make test-pqc` target generates ML-DSA-65 and RSA test identities, accepts the PQ identity, and proves that a classical RSA identity is rejected.
 
-This is a TLS policy layer, **not yet a working AGI QUIC transport**. It does not yet own UDP sockets, QUIC listeners/connections/streams, load node credentials or trust roots, bind certificate principals to endpoint IDs, or deliver authorized messages to the kernel. The current CI job verifies that the policy compiles and configures on OpenSSL 3.5; an end-to-end handshake test with generated ML-DSA identities and a classical-only rejection test are still required before any production claim.
+A first POSIX QUIC transport slice now exists in `security/pqc_quic_transport.c/.h`. It opens a UDP-backed OpenSSL QUIC listener or client connection, performs the mutual-authenticated handshake using the strict contexts, verifies the negotiated PQ profile before returning a connection, and uses one bidirectional QUIC stream per framed AGI wire message. The message envelope is length-prefixed and bounded; QUIC supplies reliable ordered delivery and authenticated encryption. A separate-process test generates ML-DSA-65 root, client, and server identities, exercises a request/response message exchange over a live QUIC connection, verifies that a client restricted to classical X25519 cannot connect to the hybrid-only server, and verifies that an RSA client identity is rejected even when the client retains hybrid key establishment.
+
+This is still **not production-ready remote module dispatch**. The transport currently provides POSIX socket lifecycle only; Windows socket lifecycle is fail-closed. Certificate identity-to-node/endpoint authorization, trust-root lifecycle/revocation, resource limits and timeouts, concurrent connection management, and negative live-handshake tests for classical-only peers remain required. The transport is not registered with the runtime provider registry and does not deliver messages into kernel mailboxes.
 
 Platforms without a supported OpenSSL 3.5+ build keep remote module ingress disabled. No classical-only fallback is permitted.
 
@@ -51,11 +53,12 @@ The current Ethernet UDP provider is a transport prototype, not a secure product
 Production module ingress must occur only after a PQ-authenticated QUIC session has been established, the actual negotiated profile has been checked, and the remote ML-DSA principal has been bound to authorized endpoint IDs.
 
 The remaining implementation sequence is:
-1. Build the QUIC socket/listener/connection and stream lifecycle around the strict TLS contexts; keep runtime remote ingress disabled until complete.
-2. Add credential loading, trust-root management, hostname/node identity checks, principal-to-endpoint authorization, certificate rotation/revocation, and replay/idempotency controls.
-3. Add independent-process handshake tests that assert `X25519MLKEM768`, ML-DSA-65 peer authentication, and the selected AEAD; prove that classical-only KEX/certificates and unauthorized endpoints are rejected before module dispatch.
-4. Add reliable message framing, backpressure, connection lifecycle, and bounded resource limits.
-5. Benchmark throughput, latency, CPU, memory, handshake sizes, and concurrent peers before choosing stream/datagram framing and hardware offload.
+1. Assert the negotiated group, signature scheme, cipher, and ALPN from both endpoints, and strengthen negative-handshake coverage with additional malformed/legacy certificate and identity cases.
+2. Add certificate identity-to-node/endpoint authorization, trust-root lifecycle and revocation/rotation, and principal/message/capability policy.
+3. Add bounded concurrent connection management, stream quotas, backpressure, deadlines/timeouts, replay/idempotency controls, and shutdown/recovery behavior.
+4. Port the socket lifecycle to Windows and add cross-platform PQC QUIC CI; platforms without the complete profile remain disabled.
+5. Integrate the secure provider with the interconnect registry and kernel ingress only after the authorization boundary is complete and tested.
+6. Benchmark throughput, latency, CPU, memory, handshake sizes, and concurrent peers before hardware offload.
 
 ## Standards and references
 

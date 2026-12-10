@@ -1,0 +1,313 @@
+#include "pqc_quic_transport.h"
+#include "pqc_quic_tls.h"
+
+#include <openssl/err.h>
+#include <stdio.h>
+#include <openssl/quic.h>
+#include <openssl/bio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#ifndef _WIN32
+#include <errno.h>
+#include <fcntl.h>
+#include <netdb.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+struct AgiPqcQuicListener {
+    SSL *ssl;
+};
+
+static int make_udp_socket(const char *host, const char *service, int passive) {
+    struct addrinfo hints, *results = NULL, *it;
+    int fd = -1, gai;
+    memset(&hints, 0, sizeof(hints));
+    hints.ai_family = AF_UNSPEC;
+    hints.ai_socktype = SOCK_DGRAM;
+    hints.ai_protocol = IPPROTO_UDP;
+    if (passive) hints.ai_flags = AI_PASSIVE;
+    gai = getaddrinfo(host, service, &hints, &results);
+    if (gai != 0) return -1;
+    for (it = results; it; it = it->ai_next) {
+        int flags;
+        fd = socket(it->ai_family, it->ai_socktype, it->ai_protocol);
+        if (fd < 0) continue;
+        flags = fcntl(fd, F_GETFL, 0);
+        if (flags < 0 || fcntl(fd, F_SETFL, flags | O_NONBLOCK) < 0) {
+            close(fd);
+            fd = -1;
+            continue;
+        }
+        if (passive) {
+            int one = 1;
+            (void)setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
+            if (bind(fd, it->ai_addr, it->ai_addrlen) == 0) break;
+        } else if (connect(fd, it->ai_addr, it->ai_addrlen) == 0) {
+            break;
+        }
+        close(fd);
+        fd = -1;
+    }
+    freeaddrinfo(results);
+    return fd;
+}
+
+AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *ctx,
+                                                const char *host,
+                                                const char *service) {
+    AgiPqcQuicListener *listener;
+    int fd;
+    if (!ctx || !service || !service[0] || !agi_pqc_quic_tls_supported())
+        return NULL;
+    fd = make_udp_socket(host, service, 1);
+    if (fd < 0) return NULL;
+    listener = (AgiPqcQuicListener *)calloc(1, sizeof(*listener));
+    if (!listener) {
+        close(fd);
+        return NULL;
+    }
+    listener->ssl = SSL_new_listener(ctx, 0);
+    if (!listener->ssl || SSL_set_fd(listener->ssl, fd) != 1 ||
+        SSL_set_blocking_mode(listener->ssl, 1) != 1 ||
+        SSL_listen(listener->ssl) != 1) {
+        if (listener->ssl) SSL_free(listener->ssl);
+        else close(fd);
+        free(listener);
+        return NULL;
+    }
+    return listener;
+}
+
+SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
+    SSL *connection;
+    if (!listener || !listener->ssl) return NULL;
+    ERR_clear_error();
+    connection = SSL_accept_connection(listener->ssl, 0);
+    if (!connection) return NULL;
+    /* The listener's accepted-connection defaults are inherited. Explicitly
+     * queue peer-created streams rather than binding the first as a default. */
+    if (SSL_set_incoming_stream_policy(connection,
+                                       SSL_INCOMING_STREAM_POLICY_ACCEPT, 0) != 1 ||
+        SSL_accept(connection) != 1 ||
+        !agi_pqc_quic_tls_verify_peer(connection)) {
+        fprintf(stderr, "AGI QUIC server handshake/profile failed\\n");
+        ERR_print_errors_fp(stderr);
+        SSL_free(connection);
+        return NULL;
+    }
+    return connection;
+}
+
+void agi_pqc_quic_listener_close(AgiPqcQuicListener *listener) {
+    if (!listener) return;
+    SSL_free(listener->ssl);
+    free(listener);
+}
+
+static BIO_ADDR *connected_peer_bio_addr(int fd) {
+    struct sockaddr_storage address;
+    socklen_t length = (socklen_t)sizeof(address);
+    BIO_ADDR *peer;
+    if (getpeername(fd, (struct sockaddr *)&address, &length) != 0)
+        return NULL;
+    peer = BIO_ADDR_new();
+    if (!peer) return NULL;
+    if (address.ss_family == AF_INET) {
+        const struct sockaddr_in *v4 = (const struct sockaddr_in *)&address;
+        if (!BIO_ADDR_rawmake(peer, AF_INET, &v4->sin_addr,
+                              sizeof(v4->sin_addr), v4->sin_port)) {
+            BIO_ADDR_free(peer);
+            return NULL;
+        }
+    } else if (address.ss_family == AF_INET6) {
+        const struct sockaddr_in6 *v6 = (const struct sockaddr_in6 *)&address;
+        if (v6->sin6_scope_id != 0 ||
+            !BIO_ADDR_rawmake(peer, AF_INET6, &v6->sin6_addr,
+                              sizeof(v6->sin6_addr), v6->sin6_port)) {
+            BIO_ADDR_free(peer);
+            return NULL;
+        }
+    } else {
+        BIO_ADDR_free(peer);
+        return NULL;
+    }
+    return peer;
+}
+
+SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
+                                const char *service, const char *peer_name) {
+    SSL *connection;
+    BIO_ADDR *peer_addr = NULL;
+    int fd, connect_result;
+    if (!ctx || !host || !host[0] || !service || !service[0] ||
+        !peer_name || !peer_name[0] || !agi_pqc_quic_tls_supported())
+        return NULL;
+    fd = make_udp_socket(host, service, 0);
+    if (fd < 0) return NULL;
+    peer_addr = connected_peer_bio_addr(fd);
+    if (!peer_addr) {
+        close(fd);
+        return NULL;
+    }
+    connection = SSL_new(ctx);
+    if (!connection) {
+        BIO_ADDR_free(peer_addr);
+        close(fd);
+        return NULL;
+    }
+    if (SSL_set_fd(connection, fd) != 1 ||
+        SSL_set1_initial_peer_addr(connection, peer_addr) != 1 ||
+        SSL_set_blocking_mode(connection, 1) != 1 ||
+        SSL_set_default_stream_mode(connection, SSL_DEFAULT_STREAM_MODE_NONE) != 1 ||
+        !agi_pqc_quic_tls_set_client_alpn(connection) ||
+        !agi_pqc_quic_tls_set_peer_name(connection, peer_name)) {
+        fprintf(stderr, "AGI QUIC client setup failed\\n");
+        ERR_print_errors_fp(stderr);
+        BIO_ADDR_free(peer_addr);
+        SSL_free(connection);
+        return NULL;
+    }
+    BIO_ADDR_free(peer_addr);
+    connect_result = SSL_connect(connection);
+    if (connect_result != 1) {
+        fprintf(stderr, "AGI QUIC SSL_connect failed (SSL_get_error=%d, verify=%ld)\\n",
+                SSL_get_error(connection, connect_result), SSL_get_verify_result(connection));
+        ERR_print_errors_fp(stderr);
+        SSL_free(connection);
+        return NULL;
+    }
+    if (!agi_pqc_quic_tls_verify_peer(connection)) {
+        fprintf(stderr, "AGI QUIC negotiated profile verification failed\\n");
+        ERR_print_errors_fp(stderr);
+        SSL_free(connection);
+        return NULL;
+    }
+    return connection;
+}
+
+void agi_pqc_quic_connection_close(SSL *connection) {
+    if (!connection) return;
+    SSL_free(connection);
+}
+
+static int ssl_write_all(SSL *ssl, const unsigned char *data, size_t size) {
+    size_t offset = 0;
+    while (offset < size) {
+        size_t written = 0;
+        if (SSL_write_ex(ssl, data + offset, size - offset, &written) != 1 ||
+            written == 0)
+            return 0;
+        offset += written;
+    }
+    return 1;
+}
+
+static int ssl_read_all(SSL *ssl, unsigned char *data, size_t size) {
+    size_t offset = 0;
+    while (offset < size) {
+        size_t received = 0;
+        if (SSL_read_ex(ssl, data + offset, size - offset, &received) != 1 ||
+            received == 0)
+            return 0;
+        offset += received;
+    }
+    return 1;
+}
+
+SSL *agi_pqc_quic_stream_open(SSL *connection) {
+    if (!connection || !SSL_is_init_finished(connection) ||
+        !agi_pqc_quic_tls_verify_peer(connection))
+        return NULL;
+    return SSL_new_stream(connection, 0);
+}
+
+SSL *agi_pqc_quic_stream_accept(SSL *connection) {
+    SSL *stream;
+    if (!connection || !SSL_is_init_finished(connection) ||
+        !agi_pqc_quic_tls_verify_peer(connection))
+        return NULL;
+    stream = SSL_accept_stream(connection, 0);
+    if (stream && SSL_get_stream_type(stream) != SSL_STREAM_TYPE_BIDI) {
+        (void)SSL_stream_reset(stream, NULL, 0);
+        SSL_free(stream);
+        return NULL;
+    }
+    return stream;
+}
+
+agi_status agi_pqc_quic_stream_send(SSL *stream,
+                                    const AgiWireMessage *message) {
+    unsigned char frame[4 + AGI_WIRE_MAX_DATAGRAM];
+    size_t encoded = 0;
+    if (!stream || !message) return AGI_ERR_INVALID;
+    if (agi_wire_encode(message, frame + 4, AGI_WIRE_MAX_DATAGRAM,
+                        &encoded) != AGI_OK)
+        return AGI_ERR_INVALID;
+    frame[0] = (unsigned char)(encoded >> 24);
+    frame[1] = (unsigned char)(encoded >> 16);
+    frame[2] = (unsigned char)(encoded >> 8);
+    frame[3] = (unsigned char)encoded;
+    if (!ssl_write_all(stream, frame, encoded + 4) ||
+        SSL_stream_conclude(stream, 0) != 1)
+        return AGI_ERR_IO;
+    return AGI_OK;
+}
+
+agi_status agi_pqc_quic_stream_receive(SSL *stream,
+                                       AgiWireMessage *message,
+                                       void *payload_buffer,
+                                       size_t payload_capacity) {
+    unsigned char frame[4 + AGI_WIRE_MAX_DATAGRAM];
+    uint32_t encoded;
+    AgiWireMessage decoded;
+    if (!stream || !message || (!payload_buffer && payload_capacity))
+        return AGI_ERR_INVALID;
+    if (!ssl_read_all(stream, frame, 4)) return AGI_ERR_IO;
+    encoded = ((uint32_t)frame[0] << 24) | ((uint32_t)frame[1] << 16) |
+              ((uint32_t)frame[2] << 8) | (uint32_t)frame[3];
+    if (encoded < AGI_WIRE_HEADER_SIZE || encoded > AGI_WIRE_MAX_DATAGRAM)
+        return AGI_ERR_INVALID;
+    if (!ssl_read_all(stream, frame + 4, encoded)) return AGI_ERR_IO;
+    if (agi_wire_decode(frame + 4, encoded, &decoded) != AGI_OK)
+        return AGI_ERR_IO;
+    if (decoded.payload_size > payload_capacity) return AGI_ERR_FULL;
+    if (decoded.payload_size)
+        memcpy(payload_buffer, decoded.payload, decoded.payload_size);
+    *message = decoded;
+    message->payload = payload_buffer;
+    return AGI_OK;
+}
+
+void agi_pqc_quic_stream_close(SSL *stream) {
+    SSL_free(stream);
+}
+
+#else
+
+struct AgiPqcQuicListener { int unavailable; };
+AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *ctx, const char *host,
+                                                const char *service) {
+    (void)ctx; (void)host; (void)service; return NULL;
+}
+SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
+    (void)listener; return NULL;
+}
+void agi_pqc_quic_listener_close(AgiPqcQuicListener *listener) { (void)listener; }
+SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
+                                  const char *service, const char *peer_name) {
+    (void)ctx; (void)host; (void)service; (void)peer_name; return NULL;
+}
+void agi_pqc_quic_connection_close(SSL *connection) { (void)connection; }
+SSL *agi_pqc_quic_stream_open(SSL *connection) { (void)connection; return NULL; }
+SSL *agi_pqc_quic_stream_accept(SSL *connection) { (void)connection; return NULL; }
+agi_status agi_pqc_quic_stream_send(SSL *stream, const AgiWireMessage *message) {
+    (void)stream; (void)message; return AGI_ERR_STATE;
+}
+agi_status agi_pqc_quic_stream_receive(SSL *stream, AgiWireMessage *message,
+                                       void *payload_buffer, size_t payload_capacity) {
+    (void)stream; (void)message; (void)payload_buffer; (void)payload_capacity;
+    return AGI_ERR_STATE;
+}
+void agi_pqc_quic_stream_close(SSL *stream) { (void)stream; }
+#endif
