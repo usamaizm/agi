@@ -241,7 +241,7 @@ check-self-containment:
 	python3 build_support/check_self_containment.py
 
 clean:
-	rm -f $(TARGET) agi.exe $(TEST_BINS) $(TEST_SMOKE_BIN) state.kb ltm.dat agi_log.txt knowledge.dat semantic_web.dat memory.dat wm.dat episodes.dat counterfactuals.dat knowledge_graph.dat learning.dat calibration.dat tests/test_pqc_quic_tls
+	rm -f $(TARGET) agi.exe $(TEST_BINS) $(TEST_SMOKE_BIN) state.kb ltm.dat agi_log.txt knowledge.dat semantic_web.dat memory.dat wm.dat episodes.dat counterfactuals.dat knowledge_graph.dat learning.dat calibration.dat tests/test_pqc_quic_tls tests/test_pqc_quic_transport
 	rm -rf build
 
 # Portable wire codec and real UDP loopback provider test.
