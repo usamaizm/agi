@@ -18,7 +18,7 @@ static void capture(void *ctx, const AgiWireMessage *m) {
     c->correlation = m->correlation_id;
     c->called++;
 }
-static int run_authenticated_dispatch(void) {
+static int run_raw_udp_ingress_blocked(void) {
     AgiUdpTransport sender, receiver;
     const char payload[] = "untrusted raw UDP";
     assert(agi_udp_transport_init(&sender) == AGI_OK);
