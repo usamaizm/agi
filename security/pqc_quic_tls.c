@@ -6,6 +6,7 @@
 #include <openssl/quic.h>
 #include <openssl/x509.h>
 #include <openssl/objects.h>
+#include <stdio.h>
 #include <string.h>
 
 static const unsigned char agi_alpn_wire[] = {
@@ -170,17 +171,31 @@ int agi_pqc_quic_tls_verify_peer(SSL *ssl) {
         !cipher || strcmp(SSL_CIPHER_get_name(cipher), AGI_PQC_QUIC_CIPHER) != 0 ||
         !alpn || alpn_len != sizeof(AGI_PQC_QUIC_ALPN) - 1 ||
         memcmp(alpn, AGI_PQC_QUIC_ALPN, alpn_len) != 0 ||
-        SSL_get_verify_result(ssl) != X509_V_OK)
+        SSL_get_verify_result(ssl) != X509_V_OK) {
+        fprintf(stderr, "PQC verify profile: version=%s group=%s signature=%s cipher=%s alpn_len=%u verify=%ld\\n",
+                version ? version : "(null)", group ? group : "(null)",
+                signature ? signature : "(null)",
+                cipher ? SSL_CIPHER_get_name(cipher) : "(null)",
+                alpn_len, SSL_get_verify_result(ssl));
         goto done;
+    }
 
     peer = SSL_get1_peer_certificate(ssl);
     if (!peer) goto done;
-    if (!is_mldsa65_certificate(peer)) goto done;
+    if (!is_mldsa65_certificate(peer)) {
+        fprintf(stderr, "PQC verify: peer leaf is not ML-DSA-65\\n");
+        goto done;
+    }
     verified_chain = SSL_get0_verified_chain(ssl);
-    if (!verified_chain || sk_X509_num(verified_chain) < 1) goto done;
+    if (!verified_chain || sk_X509_num(verified_chain) < 1) {
+        fprintf(stderr, "PQC verify: verified chain unavailable\\n");
+        goto done;
+    }
     for (chain_index = 0; chain_index < sk_X509_num(verified_chain); ++chain_index) {
-        if (!is_mldsa65_certificate(sk_X509_value(verified_chain, chain_index)))
+        if (!is_mldsa65_certificate(sk_X509_value(verified_chain, chain_index))) {
+            fprintf(stderr, "PQC verify: chain element %d is not ML-DSA-65\\n", chain_index);
             goto done;
+        }
     }
     ok = 1;
 
