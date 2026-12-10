@@ -146,6 +146,7 @@ AGI_SOURCES := \
     learning.c \
     learning_bridge.c \
     learning_evaluator.c \
+    learning_persistence.c \
     link.c \
     links.c \
     local_bus.c \
