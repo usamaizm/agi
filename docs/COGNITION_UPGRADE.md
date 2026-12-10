@@ -1,6 +1,6 @@
 # Cognition upgrade design — a thinking system for agi
 
-> **Implementation snapshot (2026-12-09, main `15a8ee3`):** the observation lifecycle and shared
+> **Implementation snapshot (2026-12-10, main `33daf19`):** the observation lifecycle and shared
 > `Cognition` singleton described below are implemented in the current source.
 > The broader architecture remains a research design, not an implemented
 > system. This document separates current behavior (§1) from target design and
@@ -44,7 +44,7 @@ shutdown save and startup load through the state-manager coordinator
 covers plans, behaviors, curiosity/learning-rate, and profile timings; only
 five bookkeeping fields are omitted (`perceptions`, `observation_pending`,
 `predictions_scored`, `predictions_correct`, `prediction_pending`,
-`cognition.h:113-119`). Consult `docs/PERSISTENCE.md` for the current
+`cognition.h:115-121`). Consult `docs/PERSISTENCE.md` for the current
 store-by-store behavior.
 
 ### 1.2 Observation lifecycle and cognition cycle
@@ -61,7 +61,7 @@ explicitly perceive an input and then run a cycle against the shared
 singleton. (The `-i`/`-a` switches were retired by PR #110.) This removes
 the old same-observation double-perception defect; it does not mean that the
 broader cognitive pipeline is complete. Remaining gaps include:
-- **Perception is two sscanf patterns.** `cognition_perceive` (`cognition.c:187ff`) recognizes exactly "X causes Y" and "X is Y" (single tokens each). Everything else is tokenized for attention novelty and otherwise ignored. Concepts cap at 128, relations at 96 (`cognition.h:13-14`), with silent drops when full.
+- **Perception is two sscanf patterns plus a typed-observation path.** `cognition_perceive` (`cognition.c:252`) recognizes exactly "X causes Y" and "X is Y" (single tokens each). Everything else is tokenized for attention novelty and otherwise ignored. A third perception path, typed sensor observations via `cognition_perceive_observation` (`cognition.c:312`), bypasses text parsing and also sets `observation_pending`. Concepts cap at 128, relations at 96 (`cognition.h:24-25`), with silent drops when full.
 - **Learning no longer strengthens without evidence.** `cognition_learn`
   registers a deterministic exploration candidate for the most-activated
   concept and explicitly does not treat repeated cycles as independent
@@ -102,7 +102,7 @@ broader cognitive pipeline is complete. Remaining gaps include:
 ### 1.5 The honest gaps, summarized
 
 1. One unified Cognition singleton; cognition state persisted on every shutdown save (only five bookkeeping fields omitted).
-2. Perception = two pattern matches over the current observation, perceived once per line (double-perception fixed by PR #56; `-i` retired by PR #110).
+2. Perception = two pattern matches over the current observation, perceived once per line (double-perception fixed by PR #56; `-i` retired by PR #110), plus typed sensor observations via `cognition_perceive_observation` (`cognition.c:312`).
 3. Confidence no longer rises without evidence: hypotheses start with neutral priors and are not strengthened by repetition; predictions are scored only on an explicit recorded outcome — though that scoring has no production callers yet, so production accuracy stays uncalibrated.
 4. Four unconnected knowledge stores (cognition relations, knowledge facts, semantic_web, kg triples) + world_model as a fifth; nothing crosses between them.
 5. Attention computes salience that gates nothing; working memory buffers what nothing reads.
@@ -161,7 +161,7 @@ Full notes with sources: `research-cog-architectures.md` and `research-memory-af
 `AGICore` model is archived; future belief and drive work must use typed,
 evidence-backed knowledge and measured affect. No module reaches into another's
 state via `*_module_state()` — signals only (per the nervous-system design).
-2. **Thinking rides the same pathways.** No separate thinking substrate and no by-fiat cycle: cognition fires when integrated signal crosses threshold. The stale-`last_observation` re-perception (`cognition.c:356`) is replaced by an honest, decaying self-stimulus from the heartbeat.
+2. **Thinking rides the same pathways.** No separate thinking substrate and no by-fiat cycle: cognition fires when integrated signal crosses threshold. The stale-`last_observation` re-perception is replaced by an honest, decaying self-stimulus from the heartbeat.
 3. **Beliefs carry provenance and confidence, or they don't exist.** Every stored claim records where it came from (perceived / taught / inferred-by-rule-X / consolidated-from-episode-Y), when, and with what confidence. Confidence is computed from evidence, never from generator fluency, and is scored against outcomes (calibration ledger).
 4. **The system can be wrong, and knows it.** Hypotheses get tested; predictions are scored against the future, not the present; contradiction decrements confidence; `ABSTAIN` is a first-class output.
 5. **Names must be earned.** Per `AGENTS.md`, no module is called reasoning/planning/theory-of-mind unless its mechanism does the thing and a test demonstrates it. The capability ledger (§3.7) is the enforcement mechanism.
@@ -186,7 +186,7 @@ Signal discipline (from the nervous-system design): messages integrate into per-
 
 **Episodic memory** (`episodic_memory.c`, fixed + extended)
 - Fast, append-only episode log (the hippocampal analog): every broadcast percept and every action outcome is recorded with timestamp, source, significance, and a *surprise tag* (|predicted − actual| at encode time).
-- Fix the index/ID confusion (`episodic_memory.c:98` vs `cognition.c:497`): recall returns episode IDs, and `cognition_episodic_recall` resolves by ID.
+- Fix the index/ID confusion (`episodic_memory.c:98` vs `cognition.c:971-994`): recall returns episode IDs, and `cognition_episodic_recall` resolves by ID.
 - Consolidation (§3.4) replays tagged episodes into long-term knowledge on the heartbeat; verbatim detail decays as gist is extracted, with provenance pointers retained.
 
 **Knowledge substrate** (`kg_*` wired in — §3.3)
@@ -322,7 +322,7 @@ Sequencing constraints: the nervous-system migration runs **handlers/senders →
 ### Phase 4 — Reasoning that can be wrong (with threshold gating → event loop)
 
 **PR C4.1 — Strength propagation in inference.** `inference.c` transitive closure computes inferred strength = product of hop strengths × decay; symmetry/categorization likewise record provenance `inferred:<rule>`.
-Status (2026-12-09): partially implemented — `cognition_reason` already computes inferred strength as product of hop strengths × 0.9 decay (`cognition.c:256-257`); `inference.c`/`semantic_web.c` still assign the flat `0.5f` default (`semantic_web.c:191`). The inference-side change remains open.
+Status (2026-12-09): partially implemented — `cognition_reason` already computes inferred strength as product of hop strengths × 0.9 decay (`cognition.c:461`); `inference.c`/`semantic_web.c` still assign the flat `0.5f` default (`semantic_web.c:490`). The inference-side change remains open.
 - Exit: a 2-hop inference's strength equals the formula (asserted numerically); no inferred triple has default 0.5 unless the formula yields it.
 - Tests: `tests/test_inference_strength.c`.
 
