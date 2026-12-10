@@ -160,7 +160,7 @@ int agi_pqc_quic_tls_verify_peer(SSL *ssl) {
 
     version = SSL_get_version(ssl);
     group = SSL_get0_group_name(ssl);
-    signature = SSL_get0_peer_signature_name(ssl);
+    if (SSL_get0_peer_signature_name(ssl, &signature) != 1) goto done;
     cipher = SSL_get_current_cipher(ssl);
     SSL_get0_alpn_selected(ssl, &alpn, &alpn_len);
 
