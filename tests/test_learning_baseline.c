@@ -204,7 +204,10 @@ int main(void)
         assert(strength_before == 0.5f);
         /* Appreciation starts at 0.5, where "bad" can move it, but
          * seed it with two "good" ratings first so the decrease is
-         * unambiguous (0.5 -> 0.7 -> 0.6). */
+         * unambiguous (0.5 -> 0.7 -> 0.6). Compare with a tolerance:
+         * 0.5f + 0.1f + 0.1f is not exactly 0.7f in binary floating
+         * point, so exact == fails even though the behaviour is
+         * correct (two +0.1f steps from 0.5). */
         cognition_handle_user_feedback(c, "feedback: good");
         cognition_handle_user_feedback(c, "feedback: good");
         float appreciation_before = cognition_get_appreciation(c);
