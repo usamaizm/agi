@@ -24,6 +24,13 @@ int agi_pqc_quic_tls_context_configure(SSL_CTX *ctx, int server);
 int agi_pqc_quic_tls_load_identity(SSL_CTX *ctx, const char *chain_file,
                                    const char *private_key_file,
                                    const char *trust_bundle_file);
+/* Strict trust mode: load an explicit PEM CRL and require revocation
+ * checking for every certificate in the verified chain. For trust-root
+ * rotation, build a new fully configured SSL_CTX/listener generation, route
+ * new sessions to it, then drain and close the old generation. */
+int agi_pqc_quic_tls_load_identity_with_crl(
+    SSL_CTX *ctx, const char *chain_file, const char *private_key_file,
+    const char *trust_bundle_file, const char *crl_file);
 
 /* Configure mandatory AGI ALPN and DNS-SAN peer-name verification on clients. */
 int agi_pqc_quic_tls_set_client_alpn(SSL *ssl);
