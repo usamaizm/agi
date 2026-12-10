@@ -1,6 +1,6 @@
 # Persistence — current application lifecycle
 
-**Verified against the current source on 2026-12-07.** The application
+**Verified against the current source on 2026-12-09 (main `15a8ee3`).** The application
 persistence coordinator is `state_manager.c`; the individual stores still
 own their formats and serializers. All default paths are relative to the
 process working directory.
@@ -8,8 +8,9 @@ process working directory.
 ## Stores saved by the application coordinator
 
 `state_manager_save()` writes nine stores. It is used by the interactive
-`save` command and by the shutdown paths for `./agi`, `./agi -i`, and
-`./agi -a`.
+`save` command and by the shutdown paths for all three launch modes
+(`--mode terminal`, `--mode reactor`, `--mode autonomous`). The experimental
+`-i` and `-a` switches were retired by PR #110.
 
 | Store | File | Format | Save path | Load path |
 |---|---|---|---|---|
@@ -43,9 +44,9 @@ sequentially, not as one cross-store transaction.
    graph. Semantic-web state is not explicitly reloaded by that command;
    long-term memory initialization is one-shot for the process.
 5. All three application modes save through `state_manager_save()` when
-   exiting. In `-a` mode this occurs after `agi_entry_point()` returns.
+   exiting. In autonomous mode this occurs after `agi_entry_point()` returns.
 
-The `-i`, `-a`, and `think.c` paths share the canonical cognition singleton.
+The `--mode terminal`, `--mode autonomous`, and `think.c` paths share the canonical cognition singleton. (The `-i`/`-a` switches were retired by PR #110.)
 The separate legacy `AGICore` beliefs/drives structure is not part of the
 cognition snapshot and is not persisted.
 

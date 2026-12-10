@@ -4,52 +4,57 @@
 
 ## Current project snapshot
 
-**Last updated:** 2026-12-09  
-**Default branch baseline observed:** `main` at `15a8ee39ce35edce507c59fe7e4b65ceff177c36`  
+**Last updated:** 2026-12-10  
+**Default branch baseline observed:** `main` at `c06a4af763633ea044dd09f647ed8a07ff3da264`  
 **Roadmap:** [AGI Development Roadmap](AGI_ROADMAP.md)
 
 ### Active work
 
 | Item | Current state | Evidence / next gate |
 |---|---|---|
-| Milestone A implementation | Draft PR open; not merged | [PR #113](https://github.com/usamaizm/agi/pull/113) |
-| Milestone A CI | Failing on commit `20635e1b5ac927cd05b985d8de8298654b49d37b` | Workflow run [#48437418951](https://github.com/usamaizm/agi/actions/runs/48437418951); diagnose the reactor test failure, correct the test or implementation based on evidence, rerun all required jobs |
-| Independent architecture review | Requested; acceptance not recorded here | Review handler-first startup, restart restoration, mailbox failure isolation, signal-driven shutdown, and sensor-to-working-memory behavior |
+| Milestone A implementation | Merged; milestone acceptance pending | [PR #113](https://github.com/usamaizm/agi/pull/113) merged at `67565f81fa805b6d2f4ab988cc73a5d3ed4be4db` |
+| Milestone A CI | Passed on implementation and merge commits | PR-head run [#48442054626](https://github.com/usamaizm/agi/actions/runs/48442054626) and merge-commit run [#48443051729](https://github.com/usamaizm/agi/actions/runs/48443051729) |
+| Independent architecture review | Not recorded; acceptance remains open | No submitted review is recorded on #113; review startup/restart ordering, mailbox failure isolation, shutdown, and sensor-to-working-memory behavior |
+| Milestone B implementation | Ready for independent review; branch synchronized with current main; not accepted | [PR #117](https://github.com/usamaizm/agi/pull/117), current head `5031c1afc631041fcd73b893f35a588b0beb1a7d` |
+| Milestone B CI | Passed on the corrected head; all seven CI jobs succeeded | [Run #48453364693](https://github.com/usamaizm/agi/actions/runs/48453364693). Earlier failed runs and fixes: [#48453157717](https://github.com/usamaizm/agi/actions/runs/48453157717), [#48452598968](https://github.com/usamaizm/agi/actions/runs/48452598968), and [#48448259034](https://github.com/usamaizm/agi/actions/runs/48448259034) |
 | Local build/test pause | Remains in force unless explicitly lifted | Do not run local builds or tests until the project owner explicitly authorizes it |
 
-**Important:** CI failure is not a passing result. The draft PR must not be merged on the basis of this tracker. Do not infer runtime correctness from the existence of tests or code.
+**Important:** CI success establishes that the workflow passed on the exact tested commit; it does not substitute for independent review or project-owner acceptance. PR #117 is ready for independent review; design review and project-owner acceptance remain pending.
 
 ## Milestone gates
 
 ### A — Runtime foundation
-**Status:** In progress; not accepted.
+**Status:** Implementation merged; milestone not accepted.
 
 - [x] Scoped implementation proposed and authorized.
-- [x] Draft implementation PR opened.
-- [ ] Resolve failing CI.
-- [ ] All required CI jobs pass on the final proposed commit.
-- [ ] Demonstrate periodic sensor event → sensor handler → working memory in reactor mode.
-- [ ] Demonstrate handler/subscription restoration after supervised sensor restart.
-- [ ] Verify malformed-message and mixed-mailbox behavior.
-- [ ] Verify signal-driven shutdown and persistence/cleanup behavior.
-- [ ] Independent review completed with findings resolved or explicitly accepted.
+- [x] Implementation PR merged.
+- [x] All required CI jobs passed on the PR head and merge commit.
+- [x] Periodic sensor activation and sensor-to-working-memory delivery covered by the merged implementation tests.
+- [x] Handler/subscription restoration after supervised sensor restart covered by the merged implementation tests.
+- [x] Malformed-message and mixed-mailbox behavior covered by the merged implementation tests.
+- [x] Signal-driven shutdown and persistence/cleanup behavior covered by the merged implementation tests.
+- [ ] Independent architecture review completed with findings resolved or explicitly accepted.
 - [ ] Project owner accepts Milestone A.
 
-**Current blockers:** Failing CI; end-to-end evidence and independent acceptance remain outstanding.
+**Current blockers:** Independent review and explicit project-owner acceptance. The implementation is merged and CI passed, but the milestone is not marked complete.
 
 ### B — Cognition integration
-**Status:** Planned; implementation not authorized.
+**Status:** Implementation PR ready for independent review; not accepted.
 
-**Prerequisites:** Milestone A accepted.
+**Prerequisites:** Milestone A implementation is merged, but Milestone A has not yet been formally accepted.
 
-**Design decisions still required:**
-- [ ] Specify typed observation schema and semantics.
-- [ ] Decide and document the typed observation → cognition bridge.
-- [ ] Define cognitive-cycle completion and measurable observables.
-- [ ] Define provenance, duplicate/stale event, and error semantics.
-- [ ] Review compatibility with existing cognition entry points.
+**Current implementation evidence:** [PR #117](https://github.com/usamaizm/agi/pull/117) proposes a typed sensor observation contract and a cognition message bridge. The branch is synchronized with `main` at `c06a4af`. The original `cognition_handle_message` link failure was fixed by linking cognition and its dependencies into `tests/test_harness`, while preserving the CLI test target from #115. The next CI run exposed a fixture issue: test-only sources exhausted the deliberately bounded eight-source dedup table before the end-to-end sensor case. The fixtures now reuse a source with increasing sequence numbers. On current head `5031c1a`, CI run #48453364693 passed all seven jobs, including build-and-test, offline-core, Windows, focused message/bus, evaluation, and AddressSanitizer/UndefinedBehaviorSanitizer.
 
-**Implementation gates:** To be written and approved after design review. No Milestone B implementation should begin solely because it is described in the roadmap.
+**Design/review gates still open:**
+- [ ] Review typed observation schema and semantics, including units, value representation, precision, and provenance.
+- [ ] Confirm the typed observation → cognition bridge and its compatibility with existing cognition entry points.
+- [ ] Define and verify cognitive-cycle completion and measurable observables.
+- [ ] Review duplicate, stale, malformed, and dropped-event behavior.
+- [ ] Complete independent code review and resolve findings.
+- [x] All required CI jobs passed on the current proposed commit (`5031c1a`).
+- [ ] Project owner accepts Milestone B.
+
+**Implementation caveat:** The current bridge validates precision but does not yet incorporate it into the cognitive state update; sensor values are reduced to a bounded activation proxy. Review whether that is sufficient for this milestone before acceptance.
 
 ### C — Knowledge and reasoning
 **Status:** Planned; implementation not authorized.

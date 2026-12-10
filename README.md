@@ -54,8 +54,8 @@ This repository is **not currently an AGI system**. It contains a C-based protot
 
 | Area | Current position |
 |---|---|
-| Knowledge representation | A bounded, tested knowledge-graph core, wired as a module; its persistence is not yet in the application path |
-| Runtime | A modular C kernel with an event-driven reactor loop and a first real message path (sensors → working memory), with lifecycle and transport tests |
+| Knowledge representation | A bounded, tested knowledge-graph core, wired as a module; persisted on every shutdown save (`kg_save`, `state_manager.c:224`) and loaded at startup (`knowledge_graph.c:386`) |
+| Runtime | A modular C kernel with an event-driven reactor loop and a first real message path (sensors → working memory): in reactor mode a periodic timer (1000 ms default, `AGI_SENSOR_INTERVAL_MS` override) delivers sensor samples to working memory (Milestone A, PR #113, main `67565f8`); cognition is not driven by this path yet |
 | Memory | A bounded persistent memory component; not a complete semantic or autobiographical memory |
 | Interactive learning | Exact-match taught rules; not open-ended machine learning |
 | Language integration | Provider-neutral interface; no model provider is configured by default |
