@@ -83,11 +83,21 @@ static int knowledge_commit_temp(FILE* file, const char* temporary,
 }
 
 int knowledge_save(KnowledgeState* k) {
-    if (!k || k->fact_count < 0 || k->fact_count > MAX_FACTS) return -1;
+    if (!k) return -1;
+    if (k->fact_count < 0 || k->fact_count > MAX_FACTS) {
+        /* A corrupt in-memory count must not destroy the good file on
+         * disk: refuse the save and mark the store dirty so a caller
+         * that reports persistence status can say so honestly. */
+        k->save_dirty = 1;
+        return -1;
+    }
 
     char* temporary = NULL;
     FILE* f = knowledge_open_temp(KNOWLEDGE_FILE, &temporary);
-    if (!f) return -1;
+    if (!f) {
+        k->save_dirty = 1;
+        return -1;
+    }
 
     int ok = fprintf(f, "%d\n", k->fact_count) >= 0;
     for (int i = 0; ok && i < k->fact_count; ++i) {
@@ -95,6 +105,10 @@ int knowledge_save(KnowledgeState* k) {
     }
     int result = knowledge_commit_temp(f, temporary, KNOWLEDGE_FILE, ok);
     free(temporary);
+    /* The rename is atomic, so a failed save leaves the previous good
+     * file on disk; the live facts stay in memory and the store is
+     * dirty until the next successful save persists them. */
+    k->save_dirty = (result == 0) ? 0 : 1;
     return result;
 }
 
@@ -370,19 +384,26 @@ void knowledge_cleanup(void* state) {
  * (no promotion path is defined yet — see the summary). A failed
  * mirror is reported on stderr and never breaks the legacy add; an
  * identical non-retracted taught assertion already present means the
- * mirror is skipped, so a fact is never mirrored twice. */
-static void knowledge_mirror_teach_fact(const char* fact) {
+ * mirror is skipped, so a fact is never mirrored twice.
+ *
+ * Teach/query slice: the mirror now returns its status instead of
+ * only printing to stderr — 0 when the rule is mirrored or an
+ * identical non-retracted assertion already exists, -1 when the rule
+ * cannot be split, its sides do not fit the assertion fields, or the
+ * canonical write fails. knowledge_add surfaces that as -2 so the
+ * teach path can report it honestly. */
+static int knowledge_mirror_teach_fact(const char* fact) {
     char condition[128] = {0};
     char result[128] = {0};
     if (!knowledge_split_rule(fact, condition, sizeof(condition),
-                              result, sizeof(result))) return;
+                              result, sizeof(result))) return -1;
     Assertion in;
     memset(&in, 0, sizeof(in));
     if (strlen(condition) >= sizeof(in.subject) ||
-        strlen(result) >= sizeof(in.object)) return;
+        strlen(result) >= sizeof(in.object)) return -1;
     Assertion existing[4];
     if (kg_assert_query_all(condition, "taught", result, -1,
-                            existing, 4) > 0) return;
+                            existing, 4) > 0) return 0;
     strcpy(in.subject, condition);
     strcpy(in.predicate, "taught");
     strcpy(in.object, result);
@@ -398,19 +419,25 @@ static void knowledge_mirror_teach_fact(const char* fact) {
     if (kg_assert_add(&in) < 0) {
         fprintf(stderr, "[Knowledge] teach: canonical mirror failed for '%s'\n",
                 fact);
+        return -1;
     }
+    return 0;
 }
 
-void knowledge_add(KnowledgeState* k, const char* fact, int source_module) {
-    if (!k || !fact || k->fact_count >= MAX_FACTS) return;
+int knowledge_add(KnowledgeState* k, const char* fact, int source_module) {
+    if (!k || !fact || k->fact_count >= MAX_FACTS) return -1;
 
-    if (knowledge_query(k, fact)) return;
+    /* Substring duplicate: adding "sky = blueberry" after "sky = blue"
+     * is a duplicate. knowledge_teach relies on this return to report
+     * duplicates without touching the canonical store. */
+    if (knowledge_query(k, fact)) return 1;
 
     safe_strcpy(k->facts[k->fact_count], fact, sizeof(k->facts[k->fact_count]));
     k->fact_count++;
 
+    int mirror_failed = 0;
     if (source_module == KNOWLEDGE_SOURCE_TEACH) {
-        knowledge_mirror_teach_fact(fact);
+        mirror_failed = (knowledge_mirror_teach_fact(fact) != 0);
     }
 
     if (source_module >= 0 && k->observation_count < MAX_KNOWLEDGE_OBSERVATIONS) {
@@ -420,6 +447,49 @@ void knowledge_add(KnowledgeState* k, const char* fact, int source_module) {
     if (k->fact_count % 10 == 0) {
         knowledge_save(k);
     }
+    return mirror_failed ? -2 : 0;
+}
+
+/* Teach a "condition = result" rule through the public teach path and
+ * persist it (teach/query validation slice). Returns a
+ * KnowledgeTeachStatus: OK means the fact is stored in memory,
+ * mirrored into the canonical store as PROPOSED, and saved to
+ * knowledge.dat and knowledge_graph.dat. On SAVE_FAILED the fact
+ * stays in memory and the legacy store is marked dirty (save_dirty);
+ * the caller must report the failure instead of confirming the rule
+ * — the old unconditional "I will remember" confirmation is gone. A
+ * duplicate changes nothing. The canonical mirror is attempted
+ * before saving; a mirror failure with successful saves still stores
+ * the legacy fact (MIRROR_FAILED). No promotion happens here: the
+ * mirrored fact stays PROPOSED. */
+int knowledge_teach(KnowledgeState* k, const char* fact) {
+    if (!k || !fact) return KNOWLEDGE_TEACH_INVALID;
+    char condition[128] = {0};
+    char result[128] = {0};
+    if (!knowledge_split_rule(fact, condition, sizeof(condition),
+                              result, sizeof(result))) {
+        return KNOWLEDGE_TEACH_INVALID;
+    }
+    /* The canonical assertion fields cap subject/object at 64 bytes; a
+     * rule whose sides do not fit cannot be mirrored, so it is not
+     * taught at all rather than half-taught. */
+    if (strlen(condition) >= 64 || strlen(result) >= 64) {
+        return KNOWLEDGE_TEACH_INVALID;
+    }
+    int added = knowledge_add(k, fact, KNOWLEDGE_SOURCE_TEACH);
+    if (added == 1) return KNOWLEDGE_TEACH_DUPLICATE;
+    if (added == -1) return KNOWLEDGE_TEACH_STORE_FULL;
+    /* Persist both stores the teach touches. A failure in either
+     * leaves the fact in memory (dirty); the next successful save
+     * persists it. The canonical save is attempted even when the
+     * legacy save failed, so one store's failure does not lose the
+     * other store's record. */
+    int save_failed = 0;
+    if (knowledge_save(k) != 0) save_failed = 1;
+    if (kg_save("knowledge_graph.dat") != 0) save_failed = 1;
+    if (save_failed) return KNOWLEDGE_TEACH_SAVE_FAILED;
+    if (added == -2) return KNOWLEDGE_TEACH_MIRROR_FAILED;
+    return KNOWLEDGE_TEACH_OK;
 }
 
 bool knowledge_query(KnowledgeState* k, const char* fact) {

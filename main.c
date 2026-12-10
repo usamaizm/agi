@@ -144,6 +144,12 @@ static void run_interactive(void) {
                 continue;
             }
 
+            /* Teach/query validation slice: teach: persists through
+             * knowledge_teach and reports honestly. The confirmation
+             * is printed only when the fact was stored, mirrored, and
+             * saved; a failed save is reported as a failure (the fact
+             * stays in memory, dirty) instead of the old unconditional
+             * confirmation. */
             if (strncmp(io->input, "teach:", 6) == 0) {
                 char* fact = io->input + 6;
                 while (*fact && isspace((unsigned char)*fact)) ++fact;
@@ -152,11 +158,23 @@ static void run_interactive(void) {
                 *fact_end = '\0';
 
                 KnowledgeState* k = knowledge_module_state();
-                if (k && *fact && strchr(fact, '=')) {
-                    knowledge_add(k, fact, KNOWLEDGE_SOURCE_TEACH);
-                    printf("[AGI] I will remember the complete rule: %s\n", fact);
-                } else {
+                if (!k || !*fact) {
                     printf("[AGI] Usage: teach: <condition> = <result>\n");
+                } else {
+                    int taught = knowledge_teach(k, fact);
+                    if (taught == KNOWLEDGE_TEACH_OK) {
+                        printf("[AGI] I will remember the complete rule: %s\n", fact);
+                    } else if (taught == KNOWLEDGE_TEACH_DUPLICATE) {
+                        printf("[AGI] I already know the rule: %s\n", fact);
+                    } else if (taught == KNOWLEDGE_TEACH_MIRROR_FAILED) {
+                        fprintf(stderr, "[AGI] I remembered the rule, but the canonical record failed: %s\n", fact);
+                    } else if (taught == KNOWLEDGE_TEACH_SAVE_FAILED) {
+                        fprintf(stderr, "[AGI] I could not save the rule: %s (held in memory only; it will be lost on restart)\n", fact);
+                    } else if (taught == KNOWLEDGE_TEACH_STORE_FULL) {
+                        fprintf(stderr, "[AGI] I cannot learn more right now (the knowledge store is full): %s\n", fact);
+                    } else {
+                        printf("[AGI] Usage: teach: <condition> = <result>\n");
+                    }
                 }
                 continue;
             }

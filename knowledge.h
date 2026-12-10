@@ -75,6 +75,13 @@ typedef struct {
     InferenceRule inferences[MAX_INFERENCES];
     float meta_learning_rate;
     int successful_inferences;
+    /* Set by knowledge_save: 1 when the latest save failed (the live
+     * facts are newer than knowledge.dat). Cleared by the next
+     * successful save. Teach/query slice: a failed save must be
+     * surfaced to the user instead of a false "I will remember"
+     * confirmation, and the fact is never silently dropped (dirty,
+     * not rollback — see docs/PERSISTENCE.md). */
+    int save_dirty;
 } KnowledgeState;
 
 void knowledge_init(void* state);
@@ -96,7 +103,35 @@ int knowledge_load_merge(KnowledgeState* k);
 int knowledge_split_rule(const char* fact, char* condition, size_t condition_size,
                          char* result, size_t result_size);
 
-void knowledge_add(KnowledgeState* k, const char* fact, int source_module);
+/* Status codes for knowledge_teach (teach/query validation slice).
+ * OK means the fact is stored in memory, mirrored into the canonical
+ * store as PROPOSED, and saved to knowledge.dat and
+ * knowledge_graph.dat. SAVE_FAILED means the fact is in memory (and
+ * the store is marked dirty via save_dirty) but a save failed — the
+ * caller must report the failure instead of confirming the rule.
+ * MIRROR_FAILED means the legacy fact is stored and saved but the
+ * canonical mirror failed — the rule is recallable through the legacy
+ * path but has no canonical candidate. DUPLICATE changes nothing. */
+typedef enum {
+    KNOWLEDGE_TEACH_OK = 0,
+    KNOWLEDGE_TEACH_DUPLICATE = 1,
+    KNOWLEDGE_TEACH_INVALID = 2,
+    KNOWLEDGE_TEACH_STORE_FULL = 3,
+    KNOWLEDGE_TEACH_SAVE_FAILED = 4,
+    KNOWLEDGE_TEACH_MIRROR_FAILED = 5
+} KnowledgeTeachStatus;
+
+/* Stores a fact in memory (skipping duplicates). Returns 0 on a
+ * stored fact, 1 if the fact was already present (nothing changed),
+ * -1 for a bad argument or a full store, and -2 if the fact was
+ * stored but its canonical mirror failed (teach source only; the
+ * legacy fact is still stored). knowledge_add saves the legacy file
+ * every 10 facts as a safety net, but that save is NOT the teach
+ * contract: callers that must confirm persistence should use
+ * knowledge_teach, which saves both stores and reports failure.
+ * NOTE: the duplicate check is a substring search (knowledge_query):
+ * adding "sky = blueberry" after "sky = blue" is a duplicate. */
+int knowledge_add(KnowledgeState* k, const char* fact, int source_module);
 int knowledge_save(KnowledgeState* k);
 bool knowledge_query(KnowledgeState* k, const char* fact);
 int knowledge_count(KnowledgeState* k);
@@ -114,5 +149,14 @@ int knowledge_infer(KnowledgeState* k);
 
 KnowledgeState* knowledge_module_state(void);
 Module* knowledge_module(void);
+
+/* Teach a "condition = result" rule through the public teach path and
+ * persist it (teach/query validation slice). Validates the rule shape,
+ * stores the fact, mirrors it into the canonical store as PROPOSED,
+ * and saves both stores; returns a KnowledgeTeachStatus. On
+ * SAVE_FAILED the fact stays in memory and the store is marked dirty
+ * (save_dirty); the next successful save persists it. No promotion
+ * happens here: the mirrored fact stays PROPOSED. */
+int knowledge_teach(KnowledgeState* k, const char* fact);
 
 #endif
