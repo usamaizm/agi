@@ -323,7 +323,7 @@ int main(void)
         assert(learning_train_pattern(l, 0, good_in, 2.0f, 0.1f) == -1);
         assert(learning_train_pattern(l, 99, good_in, 1.0f, 0.1f) == -1);
         assert(learning_train_pattern(l, -1, good_in, 1.0f, 0.1f) == -1);
-        assert(learning_train_pattern(NULL, good_in, 1.0f, 0.1f) == -1);
+        assert(learning_train_pattern(NULL, 0, good_in, 1.0f, 0.1f) == -1);
         assert(learning_adapt_rate(l, nanf("")) == -1);
         assert(learning_adapt_rate(l, 1.5f) == -1);
         assert(learning_adapt_rate(l, -0.1f) == -1);
