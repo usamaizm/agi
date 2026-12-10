@@ -3,6 +3,8 @@
 #include "pqc_quic_tls.h"
 
 #include <openssl/err.h>
+#include <openssl/crypto.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <openssl/quic.h>
 #include <openssl/bio.h>
@@ -19,6 +21,108 @@
 struct AgiPqcQuicListener {
     SSL *ssl;
 };
+
+#define AGI_PQC_QUIC_DEFAULT_STREAM_LIMIT 8u
+#define AGI_PQC_QUIC_MAX_STREAM_LIMIT 64u
+
+typedef struct {
+    atomic_uint references;
+    atomic_uint active_streams;
+    atomic_uint maximum_streams;
+} AgiPqcQuicConnectionState;
+
+static CRYPTO_ONCE agi_quic_ex_data_once = CRYPTO_ONCE_STATIC_INIT;
+static int agi_quic_connection_state_index = -1;
+static int agi_quic_stream_state_index = -1;
+
+static void connection_state_release(AgiPqcQuicConnectionState *state) {
+    if (state && atomic_fetch_sub_explicit(&state->references, 1,
+                                            memory_order_acq_rel) == 1)
+        free(state);
+}
+
+static void connection_state_free(void *parent, void *ptr,
+                                  CRYPTO_EX_DATA *data, int index,
+                                  long argl, void *argp) {
+    (void)parent; (void)data; (void)index; (void)argl; (void)argp;
+    connection_state_release((AgiPqcQuicConnectionState *)ptr);
+}
+
+static void stream_state_free(void *parent, void *ptr,
+                              CRYPTO_EX_DATA *data, int index,
+                              long argl, void *argp) {
+    AgiPqcQuicConnectionState *state = (AgiPqcQuicConnectionState *)ptr;
+    (void)parent; (void)data; (void)index; (void)argl; (void)argp;
+    if (state) {
+        (void)atomic_fetch_sub_explicit(&state->active_streams, 1,
+                                        memory_order_acq_rel);
+        connection_state_release(state);
+    }
+}
+
+static void initialize_quic_ex_data(void) {
+    agi_quic_connection_state_index =
+        SSL_get_ex_new_index(0, NULL, NULL, NULL, connection_state_free);
+    agi_quic_stream_state_index =
+        SSL_get_ex_new_index(0, NULL, NULL, NULL, stream_state_free);
+}
+
+static int connection_state_indices_ready(void) {
+    return CRYPTO_THREAD_run_once(&agi_quic_ex_data_once,
+                                  initialize_quic_ex_data) == 1 &&
+           agi_quic_connection_state_index >= 0 &&
+           agi_quic_stream_state_index >= 0;
+}
+
+static int connection_state_attach(SSL *connection) {
+    AgiPqcQuicConnectionState *state;
+    if (!connection || !connection_state_indices_ready() ||
+        SSL_get_ex_data(connection, agi_quic_connection_state_index))
+        return 0;
+    state = (AgiPqcQuicConnectionState *)calloc(1, sizeof(*state));
+    if (!state) return 0;
+    atomic_init(&state->references, 1);
+    atomic_init(&state->active_streams, 0);
+    atomic_init(&state->maximum_streams, AGI_PQC_QUIC_DEFAULT_STREAM_LIMIT);
+    if (SSL_set_ex_data(connection, agi_quic_connection_state_index,
+                        state) != 1) {
+        free(state);
+        return 0;
+    }
+    return 1;
+}
+
+static AgiPqcQuicConnectionState *connection_state_get(SSL *connection) {
+    if (!connection || !connection_state_indices_ready()) return NULL;
+    return (AgiPqcQuicConnectionState *)SSL_get_ex_data(
+        connection, agi_quic_connection_state_index);
+}
+
+static int connection_stream_reserve(SSL *connection, SSL *stream) {
+    AgiPqcQuicConnectionState *state = connection_state_get(connection);
+    unsigned int active, maximum;
+    if (!state || !stream) return 0;
+    active = atomic_load_explicit(&state->active_streams, memory_order_acquire);
+    for (;;) {
+        maximum = atomic_load_explicit(&state->maximum_streams,
+                                       memory_order_acquire);
+        if (active >= maximum || active >= AGI_PQC_QUIC_MAX_STREAM_LIMIT)
+            return 0;
+        if (atomic_compare_exchange_weak_explicit(
+                &state->active_streams, &active, active + 1,
+                memory_order_acq_rel, memory_order_acquire))
+            break;
+    }
+    (void)atomic_fetch_add_explicit(&state->references, 1,
+                                    memory_order_relaxed);
+    if (SSL_set_ex_data(stream, agi_quic_stream_state_index, state) != 1) {
+        (void)atomic_fetch_sub_explicit(&state->active_streams, 1,
+                                        memory_order_acq_rel);
+        connection_state_release(state);
+        return 0;
+    }
+    return 1;
+}
 
 static int make_udp_socket(const char *host, const char *service, int passive) {
     struct addrinfo hints, *results = NULL, *it;
@@ -91,7 +195,8 @@ SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
     if (SSL_set_incoming_stream_policy(connection,
                                        SSL_INCOMING_STREAM_POLICY_ACCEPT, 0) != 1 ||
         SSL_accept(connection) != 1 ||
-        !agi_pqc_quic_tls_verify_peer(connection)) {
+        !agi_pqc_quic_tls_verify_peer(connection) ||
+        !connection_state_attach(connection)) {
         fprintf(stderr, "AGI QUIC server handshake/profile failed\\n");
         ERR_print_errors_fp(stderr);
         SSL_free(connection);
@@ -178,7 +283,8 @@ SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
         SSL_free(connection);
         return NULL;
     }
-    if (!agi_pqc_quic_tls_verify_peer(connection)) {
+    if (!agi_pqc_quic_tls_verify_peer(connection) ||
+        !connection_state_attach(connection)) {
         fprintf(stderr, "AGI QUIC negotiated profile verification failed\\n");
         ERR_print_errors_fp(stderr);
         SSL_free(connection);
@@ -230,11 +336,36 @@ static int ssl_read_all(SSL *ssl, unsigned char *data, size_t size) {
     return 1;
 }
 
+int agi_pqc_quic_connection_set_stream_limit(SSL *connection,
+                                              unsigned int maximum) {
+    AgiPqcQuicConnectionState *state = connection_state_get(connection);
+    if (!state || maximum == 0 || maximum > AGI_PQC_QUIC_MAX_STREAM_LIMIT ||
+        atomic_load_explicit(&state->active_streams, memory_order_acquire) >
+            maximum)
+        return 0;
+    atomic_store_explicit(&state->maximum_streams, maximum,
+                          memory_order_release);
+    return 1;
+}
+
+unsigned int agi_pqc_quic_connection_active_streams(SSL *connection) {
+    AgiPqcQuicConnectionState *state = connection_state_get(connection);
+    return state ? atomic_load_explicit(&state->active_streams,
+                                        memory_order_acquire) : 0;
+}
+
 SSL *agi_pqc_quic_stream_open(SSL *connection) {
+    SSL *stream;
     if (!connection || !SSL_is_init_finished(connection) ||
         !agi_pqc_quic_tls_verify_peer(connection))
         return NULL;
-    return SSL_new_stream(connection, 0);
+    stream = SSL_new_stream(connection, 0);
+    if (!stream) return NULL;
+    if (!connection_stream_reserve(connection, stream)) {
+        SSL_free(stream);
+        return NULL;
+    }
+    return stream;
 }
 
 SSL *agi_pqc_quic_stream_accept(SSL *connection) {
@@ -243,7 +374,9 @@ SSL *agi_pqc_quic_stream_accept(SSL *connection) {
         !agi_pqc_quic_tls_verify_peer(connection))
         return NULL;
     stream = SSL_accept_stream(connection, 0);
-    if (stream && SSL_get_stream_type(stream) != SSL_STREAM_TYPE_BIDI) {
+    if (!stream) return NULL;
+    if (SSL_get_stream_type(stream) != SSL_STREAM_TYPE_BIDI ||
+        !connection_stream_reserve(connection, stream)) {
         (void)SSL_stream_reset(stream, NULL, 0);
         SSL_free(stream);
         return NULL;
@@ -317,6 +450,13 @@ void agi_pqc_quic_connection_close(SSL *connection) { (void)connection; }
 int agi_pqc_quic_connection_identity(SSL *connection,
                                      AgiPqcPeerIdentity *identity) {
     (void)connection; (void)identity; return 0;
+}
+int agi_pqc_quic_connection_set_stream_limit(SSL *connection,
+                                              unsigned int maximum) {
+    (void)connection; (void)maximum; return 0;
+}
+unsigned int agi_pqc_quic_connection_active_streams(SSL *connection) {
+    (void)connection; return 0;
 }
 SSL *agi_pqc_quic_stream_open(SSL *connection) { (void)connection; return NULL; }
 SSL *agi_pqc_quic_stream_accept(SSL *connection) { (void)connection; return NULL; }
