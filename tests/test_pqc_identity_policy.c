@@ -32,12 +32,13 @@ static X509 *load_certificate(const char *path) {
 }
 
 int main(int argc, char **argv) {
-    X509 *client_certificate, *server_certificate;
-    AgiPqcPeerIdentity client_identity, server_identity;
+    X509 *client_certificate, *server_certificate, *classical_certificate = NULL;
+    AgiPqcPeerIdentity client_identity, server_identity, rejected_identity;
 
-    assert(argc == 3);
+    assert(argc == 4);
     client_certificate = load_certificate(argv[1]);
     server_certificate = load_certificate(argv[2]);
+    classical_certificate = load_certificate(argv[3]);
 
     assert(agi_pqc_identity_from_certificate(client_certificate,
                                              &client_identity) == 1);
@@ -63,8 +64,12 @@ int main(int argc, char **argv) {
     assert(server_identity.endpoint_count == 1);
     assert(strcmp(server_identity.endpoint_ids[0], "node.server.core") == 0);
 
+    assert(agi_pqc_identity_from_certificate(classical_certificate,
+                                             &rejected_identity) == 0);
+
     X509_free(client_certificate);
     X509_free(server_certificate);
-    puts("test_pqc_identity_policy: certificate-bound node/endpoints and message policy OK");
+    X509_free(classical_certificate);
+    puts("test_pqc_identity_policy: ML-DSA SAN identity, endpoint, and message policy OK");
     return 0;
 }
