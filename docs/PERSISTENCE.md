@@ -15,7 +15,8 @@ process working directory.
 | Store | File | Format | Save path | Load path |
 |---|---|---|---|---|
 | Cognition | `cognition.dat` | Versioned binary snapshot (`AGICOGN1`, little-endian fields, payload checksum) | `state_manager_save` / `cognition_save` | `state_manager_load` / `cognition_load` |
-| Taught knowledge | `knowledge.dat` | Text, count followed by one fact per line | `state_manager_save` / `knowledge_save` | `knowledge_init` at startup; `state_manager_reload` for explicit reload |
+| Taught knowledge compatibility mirror | `knowledge.dat` | Text, count followed by one fact per line | `state_manager_save` / `knowledge_save` | `knowledge_init` at startup; `state_manager_reload` for explicit reload |
+| Canonical taught rules | `knowledge_graph.dat` | KG v2 typed assertions; `teach: condition = result` writes `condition implies result` with `SRC_USER_TEACH` / `ASSERT_TESTIMONIAL` provenance and confidence 0.5 | `state_manager_save` / `kg_save` | `knowledge_graph_init` during module initialization; explicit reload via `knowledge_graph_reload` |
 | General memory | `memory.dat` | Versioned text records (`AGI_MEMORY 1`) | `state_manager_save` / `memory_save` | `state_manager_load` / `memory_load` |
 | Working memory | `wm.dat` | Text | `state_manager_save` / `wm_save` | `state_manager_load` / `wm_load` |
 | Episodic memory | `episodes.dat` | Text | `state_manager_save` / `episodic_save` | `state_manager_load` / `episodic_load` |
