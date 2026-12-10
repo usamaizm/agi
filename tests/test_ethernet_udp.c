@@ -36,11 +36,11 @@ int main(void) {
     assert(memcmp(out.payload, payload, sizeof(payload)) == 0);
     encoded[encoded_size - 1] ^= 0x01;
     assert(agi_wire_decode(encoded, encoded_size, &out) == AGI_ERR_IO);
-    assert(agi_udp_transport_start(&a, "127.0.0.1", 0) == AGI_OK);
     assert(agi_udp_transport_start(&b, "127.0.0.1", 0) == AGI_OK);
     assert(agi_udp_transport_bound_port(&b) != 0);
     assert(agi_udp_transport_add_peer(&a, "node-b.reasoning", "127.0.0.1",
                                       agi_udp_transport_bound_port(&b)) == AGI_OK);
+    assert(agi_udp_transport_start(&a, "127.0.0.1", 0) == AGI_OK);
     assert(agi_udp_transport_send(&a, "node-a.memory", "node-b.reasoning",
                                   payload, sizeof(payload), MSG_REQUEST, 77) == AGI_OK);
     assert(agi_udp_transport_poll(&b, 1000, capture, &got) == AGI_OK);
