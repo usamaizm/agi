@@ -281,6 +281,8 @@ static int run_no_crl_policy(const char *port, const char *chain,
 
 int main(int argc, char **argv) {
     assert(agi_pqc_quic_tls_supported());
+    if (argc == 5 && strcmp(argv[1], "expire-crl") == 0)
+        return write_expired_crl(argv[2], argv[3], argv[4]) ? 0 : 1;
     if (argc == 6 && strcmp(argv[1], "no-crl") == 0)
         return run_no_crl_policy(argv[2], argv[3], argv[4], argv[5]);
     if (argc == 7 && strcmp(argv[1], "server") == 0)
