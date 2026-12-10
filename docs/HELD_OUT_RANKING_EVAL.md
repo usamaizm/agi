@@ -15,7 +15,7 @@ The input is a JSON object with:
 - `label_provenance`: description of how labels were created
 - `queries`: unique query records with `query_id`, `family`, `split`, `judgment_source`, non-empty `relevant_assertion_ids`, and ordered `retrieved` results
 - Each retrieved result has an `assertion_id` and a `provenance_trace` array
-- Optional `contradictions` records identify a query and the conflicting assertion IDs expected to remain visible, plus the IDs surfaced by the candidate
+- Optional `contradictions` records identify a query and the conflicting assertion IDs expected to remain visible, The evaluator derives surfaced IDs directly from the candidate's ordered `retrieved` list
 
 Duplicate query IDs, duplicate relevance labels, duplicate retrieved IDs, missing judgment provenance, and malformed traces are rejected. A suite with no held-out queries is rejected rather than assigned a zero score.
 
