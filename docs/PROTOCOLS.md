@@ -112,12 +112,13 @@ These layers have distinct responsibilities:
 
 `harness.c` / `harness.h` are the startup wiring point for the currently
 implemented integration paths. After module registration and initialization,
-`init.c` calls `harness_init()` and `harness_connect()`. The harness installs
-the real handlers for `working_memory`, `event_bus`, and `episodic_memory`;
-subscribes working memory to the three built-in queue/RSS/drop sensors;
-subscribes episodic memory to event-bus notifications; and declares the six
-current fabric routes (four intended nervous-system channels plus the two
-implemented message paths). Its status snapshot reports successful wiring and
+`init.c` calls `harness_init()` and `harness_connect()`. The harness installs the real handlers for `working_memory`, `event_bus`,
+`episodic_memory`, and `sensors`; installs cognition's typed observation
+handler as a separate fifth handler whose readiness does not affect the
+Milestone A connected predicate; subscribes working memory to the three
+built-in queue/RSS/drop sensors; subscribes episodic memory to event-bus
+notifications; and declares the nine current fabric routes (four intended
+nervous-system channels plus the five implemented message paths). Its status snapshot reports successful wiring and
 failures. Calls are idempotent within one process startup.
 
 The harness composes existing services; it is not another message queue or
@@ -142,11 +143,12 @@ wins.
 | `MSG_TIMER` | `uint32_t SENSORS_TIMER_MAGIC` for periodic sensor activation; other timers define their own payload | `timer.c` | `sensors` (validated activation) |
 | `MSG_ERROR` | string describing the failure | callers | `event_bus` (records as `ERROR_RAISED`) |
 | `MSG_SHUTDOWN` | none | — | reserved, unused |
+| `MSG_OBSERVATION` | `Observation` struct (`observation.h`) | `sensors.c` | `cognition` |
 | `MSG_NONE` | — | — | unused |
 
-Four modules currently install real handlers beyond the
-supervision default: `working_memory`, `event_bus`,
-`episodic_memory`, and `sensors`. Every other
+Five modules currently install real handlers beyond the
+supervision default: `working_memory`, `event_bus`, `episodic_memory`,
+`sensors`, and `cognition`. Every other
 module still uses the default handler, which rejects unhandled messages with a failure result. These modules do not implement message handling.
 That is the honest state of adoption; `NERVOUS_SYSTEM.md` §6.4
 gives the migration order for the rest.
@@ -216,16 +218,17 @@ Counters are in `KernelStats` (`router_allowed`,
 The signal type on the wire is the `MessageType` name
 (`"MSG_NOTIFY"` etc.).
 
-Seeded rules (`init.c`): `vision→cognition MSG_NOTIFY`,
+Harness-declared rules (`harness.c`): `vision→cognition MSG_NOTIFY`,
 `hearing→cognition MSG_NOTIFY`, `cognition→motor MSG_NOTIFY`,
-`evaluator→cognition *`, `sensors→working_memory MSG_NOTIFY`.
+`evaluator→cognition *`, `timer→sensors MSG_TIMER`, `system→sensors MSG_TIMER` (fallback),
+`sensors→working_memory MSG_NOTIFY`, and `sensors→cognition MSG_OBSERVATION`.
 Default-deny is not enforced anywhere yet; flipping it is a
 design decision, not a bug fix.
 
 ## 8. Not yet adopted (honest list)
 
-- Only `working_memory`, `event_bus`, `episodic_memory`, and
-  `sensors` have real handlers; all other modules still use the
+- Only `working_memory`, `event_bus`, `episodic_memory`, `sensors`, and
+  `cognition` have real handlers; all other modules still use the
   failure-returning default handler and report unhandled traffic.
 - The event-bus consumer receives payload text only; original event
   type and producer metadata are not encoded on the wire.
@@ -246,8 +249,11 @@ The default interval is 1000 ms; deployments may override it with the
 positive integer environment variable `AGI_SENSOR_INTERVAL_MS`. Invalid
 values fail closed: the reactor does not start sampling.
 
-The timer targets the sensor module port and carries the exact 32-bit
-`SENSORS_TIMER_MAGIC` payload. `sensors_handle_message()` accepts only
+The timer service sends from the registered `timer` module port when
+available; if no `timer` port is registered (for example, in an isolated
+harness), it falls back to the `system` source (port `-1`). Both paths target
+the sensor module port and carry the exact 32-bit `SENSORS_TIMER_MAGIC`
+payload. `sensors_handle_message()` accepts only
 `MSG_TIMER` with that payload. The existing `sensors_run()` autonomous
 callback performs sampling, and existing threshold subscriptions deliver
 changed readings to working memory as `MSG_NOTIFY` float payloads.
@@ -303,7 +309,9 @@ the receiver. A failed typed send (queue full) is dropped, never
 retried, never blocking, and never logged per-send; it is counted
 by the cognition port's drop counter (`port_dropped`) and visible as
 a `seq` gap. Sending is gated on the harness-verified cognition
-handler: `harness_cognition_observations_ready()` (see below).
+handler: `harness_cognition_observations_ready()` (see below). The harness also declares the `sensors → cognition`
+`MSG_OBSERVATION` fabric route, so typed sends are accounted as an
+intended connection rather than an undeclared migration send.
 
 `cognition_handle_message()` validates before touching cognition
 state; any failure returns -1 (a supervised failure under the §7
