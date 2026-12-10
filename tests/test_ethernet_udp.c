@@ -2,6 +2,7 @@
 #include "interconnect_wire.h"
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 typedef struct { int called; char payload[64]; uint64_t correlation; } Capture;
@@ -24,6 +25,8 @@ static int run_loopback(void) {
     uint8_t encoded[AGI_WIRE_MAX_DATAGRAM];
     size_t encoded_size = 0;
     AgiWireMessage in, out;
+    InterconnectRequirements requirements = { INTERCONNECT_CAP_MESSAGES | INTERCONNECT_CAP_REMOTE, 0u, AGI_WIRE_VERSION, 0, 0 };
+    InterconnectSelection selected;
     assert(agi_udp_transport_init(&a) == AGI_OK);
     assert(agi_udp_transport_init(&b) == AGI_OK);
     memset(&in, 0, sizeof(in));
@@ -40,11 +43,17 @@ static int run_loopback(void) {
     assert(agi_udp_transport_add_peer(&a, "node-b.reasoning", "127.0.0.1",
                                       agi_udp_transport_bound_port(&b)) == AGI_OK);
     assert(agi_udp_transport_start(&a, "127.0.0.1", 0) == AGI_OK);
-    assert(agi_udp_transport_send(&a, "node-a.memory", "node-b.reasoning",
-                                  payload, sizeof(payload), MSG_REQUEST, 77) == AGI_OK);
+    interconnect_reset();
+    assert(agi_udp_transport_register_provider(&a, "agi-ethernet-udp-test", 50) == AGI_OK);
+    assert(interconnect_send_auto(&requirements, "node-a.memory", "node-b.reasoning",
+                                  payload, sizeof(payload), MSG_REQUEST, 77,
+                                  &selected) == AGI_OK);
+    assert(selected.transport == INTERCONNECT_TRANSPORT_ETHERNET);
     assert(agi_udp_transport_poll(&b, 1000, capture, &got) == AGI_OK);
     assert(got.called == 1 && got.correlation == 77);
     assert(strcmp(got.payload, payload) == 0);
+    assert(interconnect_unregister_provider("agi-ethernet-udp-test") == AGI_OK);
+    interconnect_reset();
     agi_udp_transport_stop(&a); agi_udp_transport_stop(&b);
     return 0;
 }
