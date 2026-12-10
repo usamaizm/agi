@@ -685,27 +685,48 @@ static int parse_v2_record(char *line) {
     return append_assertion(&a);
 }
 
+/* Portable space-delimited tokenizer for the persisted dispute record.
+ * Unlike strtok_r, this needs no POSIX extension and is available to MSVC. */
+static char *kg_next_space_token(char **cursor) {
+    if (!cursor || !*cursor) return NULL;
+    char *p = *cursor;
+    while (*p == ' ') ++p;
+    if (*p == '\0') {
+        *cursor = NULL;
+        return NULL;
+    }
+    char *token = p;
+    while (*p && *p != ' ') ++p;
+    if (*p) {
+        *p++ = '\0';
+        *cursor = p;
+    } else {
+        *cursor = NULL;
+    }
+    return token;
+}
+
 /* Parse one "# DISPUTE <a> <b> <class> <detected_at>" line. Both ids
  * must already be loaded assertions; a dispute with itself is invalid. */
 static int parse_dispute_line(char *line) {
-    char *save = NULL;
-    char *tok = strtok_r(line, " ", &save);
+    char *cursor = line;
+    char *tok = kg_next_space_token(&cursor);
     if (!tok || strcmp(tok, "#") != 0) return -1;
-    tok = strtok_r(NULL, " ", &save);
+    tok = kg_next_space_token(&cursor);
     if (!tok || strcmp(tok, "DISPUTE") != 0) return -1;
     uint64_t a, b;
     int64_t conflict_class, detected_at;
-    tok = strtok_r(NULL, " ", &save);
+    tok = kg_next_space_token(&cursor);
     if (!tok || parse_u64(tok, &a) != 0 || a == 0) return -1;
-    tok = strtok_r(NULL, " ", &save);
+    tok = kg_next_space_token(&cursor);
     if (!tok || parse_u64(tok, &b) != 0 || b == 0) return -1;
-    tok = strtok_r(NULL, " ", &save);
+    tok = kg_next_space_token(&cursor);
     if (!tok || parse_i64(tok, &conflict_class) != 0 ||
         conflict_class < DISPUTE_FUNCTIONAL || conflict_class > DISPUTE_EVIDENCE)
         return -1;
-    tok = strtok_r(NULL, " ", &save);
+    tok = kg_next_space_token(&cursor);
     if (!tok || parse_i64(tok, &detected_at) != 0 || detected_at < 0) return -1;
-    if (strtok_r(NULL, " ", &save) != NULL) return -1; /* trailing junk */
+    if (kg_next_space_token(&cursor) != NULL) return -1; /* trailing junk */
     if (a == b) return -1;
     if (!find_assertion(a) || !find_assertion(b)) return -1;
     if (dispute_count >= KG_MAX_DISPUTES) return -1;
