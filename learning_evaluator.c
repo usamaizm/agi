@@ -6,7 +6,9 @@ void learning_evaluator_init(LearningEvaluator *e, size_t min_samples,
                              double min_improvement) {
     if (!e) return;
     memset(e, 0, sizeof(*e));
-    e->min_samples = min_samples ? min_samples : 1;
+    e->min_samples = min_samples > LEARNING_EVAL_MAX
+                         ? LEARNING_EVAL_MAX
+                         : (min_samples ? min_samples : 1);
     e->min_improvement =
         isfinite(min_improvement) && min_improvement >= 0.0
             ? min_improvement : 0.0;
@@ -31,7 +33,8 @@ bool learning_evaluator_add(LearningEvaluator *e, double baseline,
 LearningDecision learning_evaluator_decide(const LearningEvaluator *e,
                                            double *out) {
     if (out) *out = 0.0;
-    if (!e || !e->count || e->count < e->min_samples ||
+    if (!e || !e->count || e->count > LEARNING_EVAL_MAX ||
+        e->min_samples > LEARNING_EVAL_MAX || e->count < e->min_samples ||
         !isfinite(e->min_improvement) || e->min_improvement < 0.0 ||
         !isfinite(e->max_regression) || e->max_regression < 0.0)
         return LEARNING_HOLD;
