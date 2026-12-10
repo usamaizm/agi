@@ -174,6 +174,32 @@ int kernel_send_typed(int from_port, const char* to_module, const void* data, si
     return result;
 }
 
+int kernel_send_remote_typed(const char* remote_source,
+                             const char* remote_principal,
+                             const char* to_module, const void* data,
+                             size_t size, MessageType type,
+                             uintptr_t user_data) {
+    int to_port;
+    int result;
+    if (!remote_source || !remote_source[0] ||
+        strlen(remote_source) >= 32 ||
+        !remote_principal || !remote_principal[0] ||
+        strlen(remote_principal) >= 64 ||
+        !to_module || !to_module[0] ||
+        size > MAX_MESSAGE_SIZE || (size > 0 && !data) ||
+        type <= MSG_NONE || type > MSG_OBSERVATION) return -1;
+    to_port = port_find(get_port_manager(), to_module);
+    if (to_port < 0) return -1;
+    result = port_send_remote_typed(get_port_manager(), to_port, data, size,
+                                    type, user_data, remote_source,
+                                    remote_principal);
+    if (result == 0) {
+        stats.total_messages++;
+        port_notify(get_port_manager(), to_port);
+    }
+    return result;
+}
+
 int kernel_broadcast(int from_port, const void* data, size_t size) {
     int sent = 0;
     for (int i = 0; i < module_count; i++) {

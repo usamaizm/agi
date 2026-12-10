@@ -42,6 +42,13 @@ int kernel_unregister_module(const char* name);
 int kernel_send(int from_port, const char* to_module, const void* data, size_t size, MessageType type);
 /* Like kernel_send(), with an opaque uintptr_t value copied into Message.user_data. */
 int kernel_send_typed(int from_port, const char* to_module, const void* data, size_t size, MessageType type, uintptr_t user_data);
+/* Trusted ingress only: caller must authenticate and authorize the remote
+ * principal before invoking this function. The identity is retained in Message. */
+int kernel_send_remote_typed(const char* remote_source,
+                             const char* remote_principal,
+                             const char* to_module, const void* data,
+                             size_t size, MessageType type,
+                             uintptr_t user_data);
 /* Send to all registered ports except from_port; returns successful send count. */
 int kernel_broadcast(int from_port, const void* data, size_t size);
 /* Queue a non-blocking wake token. It activates run_autonomous without a domain message. */

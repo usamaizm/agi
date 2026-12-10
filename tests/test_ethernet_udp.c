@@ -1,5 +1,6 @@
 #include "ethernet_udp.h"
 #include "interconnect_wire.h"
+#include "kernel.h"
 #include <assert.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +19,88 @@ static void capture(void *ctx, const AgiWireMessage *m) {
     c->correlation = m->correlation_id;
     c->called++;
 }
+static int remote_handler_calls;
+static int remote_handler(const Message *message) {
+    remote_handler_calls++;
+    assert(message->is_remote == 1);
+    assert(strcmp(message->remote_source, "node-a.memory") == 0);
+    assert(strcmp(message->remote_principal, "node-a-principal") == 0);
+    assert(message->from_port == -2);
+    assert(message->type == MSG_REQUEST);
+    assert(message->size == sizeof("hello over UDP/IP"));
+    assert(memcmp(message->data, "hello over UDP/IP", message->size) == 0);
+    return 0;
+}
+static int authenticate_test_peer(void *ctx, const AgiWireMessage *message,
+                                  char *principal, size_t capacity) {
+    (void)ctx;
+    if (strcmp(message->source, "node-a.memory") != 0 ||
+        capacity < sizeof("node-a-principal")) return 0;
+    strcpy(principal, "node-a-principal");
+    return 1;
+}
+static int authorize_test_peer(void *ctx, const char *principal,
+                               const char *source, const char *target,
+                               MessageType type) {
+    (void)ctx;
+    return strcmp(principal, "node-a-principal") == 0 &&
+           strcmp(source, "node-a.memory") == 0 &&
+           strcmp(target, "reasoning") == 0 && type == MSG_REQUEST;
+}
+static int reject_test_peer(void *ctx, const char *principal,
+                            const char *source, const char *target,
+                            MessageType type) {
+    (void)ctx; (void)principal; (void)source; (void)target; (void)type;
+    return 0;
+}
+static int run_authenticated_dispatch(void) {
+    AgiUdpTransport sender, receiver;
+    KernelModule module = {0};
+    const char payload[] = "hello over UDP/IP";
+    assert(kernel_init() == 0);
+    module.handle_message = remote_handler;
+    module.priority = 1;
+    assert(kernel_register_module("reasoning", &module) >= 0);
+    assert(agi_udp_transport_init(&sender) == AGI_OK);
+    assert(agi_udp_transport_init(&receiver) == AGI_OK);
+    assert(agi_udp_transport_start(&receiver, "127.0.0.1", 0) == AGI_OK);
+    assert(agi_udp_transport_add_peer(&sender, "reasoning", "127.0.0.1",
+                                      agi_udp_transport_bound_port(&receiver)) == AGI_OK);
+    assert(agi_udp_transport_start(&sender, "127.0.0.1", 0) == AGI_OK);
+    agi_udp_transport_set_security(&receiver, authenticate_test_peer,
+                                   authorize_test_peer, NULL);
+    assert(agi_udp_transport_send(&sender, "node-a.memory", "reasoning",
+                                  payload, sizeof(payload), MSG_REQUEST, 91) == AGI_OK);
+    remote_handler_calls = 0;
+    assert(agi_udp_transport_poll_kernel(&receiver, 1000) == AGI_OK);
+    assert(kernel_poll_once(0) == 0);
+    assert(remote_handler_calls == 1);
+    /* A rejected authorization policy must prevent enqueue. */
+    agi_udp_transport_set_security(&receiver, authenticate_test_peer,
+                                   reject_test_peer, NULL);
+    assert(agi_udp_transport_send(&sender, "node-a.memory", "reasoning",
+                                  payload, sizeof(payload), MSG_REQUEST, 92) == AGI_OK);
+    assert(agi_udp_transport_poll_kernel(&receiver, 1000) == AGI_ERR_INVALID);
+    assert(kernel_get_stats()->total_messages == 1);
+    /* A forged source identity must fail the verifier. */
+    assert(agi_udp_transport_send(&sender, "node-x.spoofed", "reasoning",
+                                  payload, sizeof(payload), MSG_REQUEST, 93) == AGI_OK);
+    agi_udp_transport_set_security(&receiver, authenticate_test_peer,
+                                   authorize_test_peer, NULL);
+    assert(agi_udp_transport_poll_kernel(&receiver, 1000) == AGI_ERR_IO);
+    /* Missing authentication policy is a closed failure, never a bypass. */
+    agi_udp_transport_set_security(&receiver, NULL, NULL, NULL);
+    assert(agi_udp_transport_send(&sender, "node-a.memory", "reasoning",
+                                  payload, sizeof(payload), MSG_REQUEST, 94) == AGI_OK);
+    assert(agi_udp_transport_poll_kernel(&receiver, 1000) == AGI_ERR_STATE);
+    assert(kernel_get_stats()->total_messages == 1);
+    agi_udp_transport_stop(&sender);
+    agi_udp_transport_stop(&receiver);
+    kernel_shutdown();
+    port_manager_destroy(get_port_manager());
+    return 0;
+}
+
 static int run_loopback(void) {
     AgiUdpTransport a, b;
     Capture got = {0};
@@ -96,6 +179,7 @@ int main(int argc, char **argv) {
     if (argc == 3 && strcmp(argv[1], "--sender") == 0)
         return run_sender(strtoul(argv[2], NULL, 10));
     assert(run_loopback() == 0);
+    assert(run_authenticated_dispatch() == 0);
     puts("test_ethernet_udp: OK");
     return 0;
 }
