@@ -377,6 +377,13 @@ int cognition_handle_message(const Message* msg) {
         msg->size != sizeof(Observation)) {
         return -1;
     }
+    /* Observations are a sensor-only protocol. Router rules are still
+     * advisory during migration, so authenticate the producer at the
+     * handler boundary instead of trusting the payload's source string. */
+    PortManager* pm = get_port_manager();
+    int sensors_port = pm ? port_find(pm, "sensors") : -1;
+    if (sensors_port < 0 || msg->from_port != sensors_port) return -1;
+
     /* Copy out of the payload (the sensors pattern) rather than
      * casting the byte array: the copy is alignment-safe on every
      * target the repo builds for. */
