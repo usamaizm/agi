@@ -85,6 +85,12 @@ int main(void) {
         assert(strcmp(r.help_topic, "modules") == 0);
     }
     {
+        char *argv[] = {"agi", "help", "modules", "list"};
+        AppCliRequest r = parse(4, argv, 0);
+        assert(r.action == APP_CLI_HELP);
+        assert(strcmp(r.help_topic, "modules list") == 0);
+    }
+    {
         char *argv[] = {"agi", "run"};
         (void)parse(2, argv, -1);
     }
