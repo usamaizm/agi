@@ -1,4 +1,5 @@
 #include "reasoning.h"
+#include "knowledge_graph.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -295,6 +296,114 @@ int reasoning_verify_hypothesis(ReasoningState* r, int hypothesis_index) {
     h->verified = support_count > 0 && support >= threshold &&
                   support > contradiction && contradiction < 0.2f;
     return h->verified ? 0 : -1;
+}
+
+/* Milestone C (design §7.2): consult the canonical assertion store
+ * about "<subject> <predicate> <object>". Supporting assertions become
+ * supports=1 evidence (weight = assertion confidence); negated twins
+ * ("NOT <predicate>") and functional-conflict twins (same subject and
+ * predicate, different object, for is_a/means) become supports=-1
+ * evidence. The hypothesis is verified with the inherited thresholds
+ * (unchanged); a verified hypothesis is recorded as an
+ * AdvancedConclusion via reasoning_deduct. Reads the store; writes
+ * only reasoning state. No matching assertions means not verified,
+ * no conclusion, premise_count 0. */
+#define REASONING_CONSULT_MAX_EVIDENCE 16
+
+int reasoning_consult_query(ReasoningState* r, const char* subject,
+                            const char* predicate, const char* object,
+                            ReasoningAnswer* out) {
+    if (!r || !subject || !predicate || !object || !out ||
+        subject[0] == '\0' || predicate[0] == '\0' || object[0] == '\0' ||
+        strlen(subject) >= 64 || strlen(predicate) >= 32 ||
+        strlen(object) >= 64) return -1;
+
+    memset(out, 0, sizeof(*out));
+    out->verified = 0;
+    out->conclusion_index = -1;
+    out->premise_count = 0;
+    out->support = 0.0f;
+    out->contradiction = 0.0f;
+
+    /* (a) Supporting assertions plus their contradicting twins. A
+     * failed store query is treated as no matches for that leg; the
+     * consult still runs on whatever evidence was assembled. */
+    Assertion supporting[REASONING_CONSULT_MAX_EVIDENCE];
+    Assertion contradicting[REASONING_CONSULT_MAX_EVIDENCE];
+    int support_count = kg_assert_query_all(subject, predicate, object,
+                                            -1, supporting,
+                                            REASONING_CONSULT_MAX_EVIDENCE);
+    if (support_count < 0) support_count = 0;
+
+    int contra_count = 0;
+    char not_predicate[40];
+    snprintf(not_predicate, sizeof(not_predicate), "NOT %s", predicate);
+    int neg_count = kg_assert_query_all(subject, not_predicate, object,
+                                        -1, contradicting,
+                                        REASONING_CONSULT_MAX_EVIDENCE);
+    if (neg_count < 0) neg_count = 0;
+    contra_count = neg_count;
+
+    if (strcmp(predicate, "is_a") == 0 || strcmp(predicate, "means") == 0) {
+        Assertion same[REASONING_CONSULT_MAX_EVIDENCE];
+        int same_count = kg_assert_query_all(subject, predicate, NULL,
+                                             -1, same,
+                                             REASONING_CONSULT_MAX_EVIDENCE);
+        if (same_count < 0) same_count = 0;
+        for (int i = 0; i < same_count &&
+             contra_count < REASONING_CONSULT_MAX_EVIDENCE; ++i) {
+            if (strcmp(same[i].object, object) == 0) continue;
+            contradicting[contra_count++] = same[i];
+        }
+    }
+
+    /* (b) Hypothesis "<subject> <predicate> <object>" at 0.5. */
+    char claim[64];
+    snprintf(claim, sizeof(claim), "%s %s %s", subject, predicate, object);
+    int hyp = reasoning_add_hypothesis(r, claim, 0.5f);
+    if (hyp < 0) return -1;
+
+    /* (c) Attach supporting evidence (weight = assertion confidence)
+     * and contradicting evidence (supports=-1). Only evidence that
+     * was actually attached contributes to the answer sums and to the
+     * premise list. */
+    for (int i = 0; i < support_count; ++i) {
+        float weight = clamp_probability(supporting[i].confidence);
+        char description[64];
+        snprintf(description, sizeof(description), "assert#%llu: %s %s %s",
+                 (unsigned long long)supporting[i].id,
+                 supporting[i].subject, supporting[i].predicate,
+                 supporting[i].object);
+        if (reasoning_add_evidence_for_hypothesis(r, hyp, description,
+                                                  weight, true) < 0) continue;
+        out->support += weight;
+        if (out->premise_count < 8)
+            out->premise_ids[out->premise_count++] = supporting[i].id;
+    }
+    for (int i = 0; i < contra_count; ++i) {
+        float weight = clamp_probability(contradicting[i].confidence);
+        char description[64];
+        snprintf(description, sizeof(description), "assert#%llu: %s %s %s",
+                 (unsigned long long)contradicting[i].id,
+                 contradicting[i].subject, contradicting[i].predicate,
+                 contradicting[i].object);
+        if (reasoning_add_evidence_for_hypothesis(r, hyp, description,
+                                                  weight, false) < 0) continue;
+        out->contradiction += weight;
+    }
+
+    /* (d) Verify with the inherited thresholds, unchanged. */
+    out->verified = (reasoning_verify_hypothesis(r, hyp) == 0) ? 1 : 0;
+
+    /* (e) If verified, record an AdvancedConclusion whose
+     * source_hypothesis points at this hypothesis. */
+    if (out->verified) {
+        if (reasoning_deduct(r, hyp) == 0)
+            out->conclusion_index = r->adv_conclusion_count - 1;
+        else
+            out->conclusion_index = -1;
+    }
+    return 0;
 }
 
 int reasoning_deduct(ReasoningState* r, int hypothesis_index) {
