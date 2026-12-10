@@ -177,7 +177,7 @@ static void test_repeated_source_is_not_independent(void) {
     Assertion first = mk("water", "boils_at", "100C", 0.4f);
     strcpy(first.source_id, "source-a");
     add(first);
-    Assertion repeat = mk("water", "boils_at", "100C", 0.4f);
+    Assertion repeat = mk("water", "boils_at", "100C", 0.5f);
     strcpy(repeat.source_id, "source-a");
     add(repeat);
 
@@ -185,11 +185,11 @@ static void test_repeated_source_is_not_independent(void) {
     assert(reasoning_consult_query(&r, "water", "boils_at", "100C", &ans) == 0);
     assert(ans.verified == 0);
     assert(ans.conclusion_index == -1);
-    assert(fabsf(ans.support - 0.4f) < 0.0001f);
+    assert(fabsf(ans.support - 0.5f) < 0.0001f);
     assert(ans.premise_count == 1);
 
     /* A genuinely independent source can add corroboration. */
-    Assertion independent = mk("water", "boils_at", "100C", 0.4f);
+    Assertion independent = mk("water", "boils_at", "100C", 0.3f);
     strcpy(independent.source_id, "source-b");
     add(independent);
     assert(reasoning_consult_query(&r, "water", "boils_at", "100C", &ans) == 0);
