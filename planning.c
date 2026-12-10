@@ -90,13 +90,11 @@ int planning_next_action(char* output, int output_size) {
 }
 
 void planning_mark_complete(int plan_idx) {
-    if (plan_idx < 0 || plan_idx >= state.plan_count) return;
-    learning_plan* plan = &state.plans[plan_idx];
-    if (plan->status != PLAN_ACTIVE) return;
-    plan->step_offered = 0;
-    plan->active = 0;
-    plan->status = PLAN_COMPLETED;
-    state.plans_completed++;
+    /* Compatibility shim only. Completion is exclusively driven by
+     * planning_mark_step_result() after every step has been offered and
+     * explicitly reported successful. This legacy API has no outcome
+     * evidence, so it must never transition a plan. */
+    (void)plan_idx;
 }
 
 int planning_mark_step_result(int plan_idx, bool succeeded) {
