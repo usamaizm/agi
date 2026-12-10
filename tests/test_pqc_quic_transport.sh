@@ -93,7 +93,8 @@ cat "$tmp_dir/revoked-client.crt" "$tmp_dir/ca.crt" \
 openssl ca -batch -config "$tmp_dir/ca.cnf" \
     -revoke "$tmp_dir/revoked-client.crt"
 openssl ca -gencrl -batch -config "$tmp_dir/ca.cnf" -out "$tmp_dir/ca.crl"
-openssl crl -in "$tmp_dir/ca.crl" -noout -text | grep -q 'Revoked Certificates'
+revoked_serial="$(openssl x509 -in "$tmp_dir/revoked-client.crt" -noout -serial | cut -d= -f2)"
+openssl crl -in "$tmp_dir/ca.crl" -noout -text | grep -Fq "$revoked_serial"
 
 "$binary" server "$port" "$tmp_dir/server-chain.pem" \
     "$tmp_dir/server.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl" >"$tmp_dir/server.log" 2>&1 &
@@ -106,6 +107,25 @@ fi
 if ! timeout 30s "$binary" client "$port" "$tmp_dir/client-chain.pem" \
     "$tmp_dir/client.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl"; then
     cat "$tmp_dir/server.log" >&2
+    exit 1
+fi
+wait "$server_pid"
+server_pid=
+
+# A valid ML-DSA certificate whose serial is present in the CRL must not
+# complete mutual authentication. The server's handshake result is decisive.
+"$binary" reject-server "$port" "$tmp_dir/server-chain.pem" \
+    "$tmp_dir/server.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl" >"$tmp_dir/revoked-server.log" 2>&1 &
+server_pid=$!
+sleep 1
+if ! kill -0 "$server_pid" 2>/dev/null; then
+    cat "$tmp_dir/revoked-server.log" >&2
+    exit 1
+fi
+if ! timeout 30s "$binary" revoked-client "$port" \
+    "$tmp_dir/revoked-client-chain.pem" "$tmp_dir/revoked-client.key" \
+    "$tmp_dir/ca.crt" "$tmp_dir/ca.crl"; then
+    cat "$tmp_dir/revoked-server.log" >&2
     exit 1
 fi
 wait "$server_pid"
