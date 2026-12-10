@@ -271,11 +271,14 @@ int learning_restore_pattern(LearningState* l,
 }
 
 int learning_acquire_skill(LearningState* l, const char* name) {
-    if (!l || !name || l->skill_count >= MAX_SKILLS) return -1;
+    if (!l || !name || !name[0] ||
+        strlen(name) >= sizeof(l->skills[0].name) ||
+        l->skill_count < 0 || l->skill_count >= MAX_SKILLS) return -1;
+    for (int i = 0; i < l->skill_count; i++)
+        if (strcmp(l->skills[i].name, name) == 0) return -1;
 
     Skill* s = &l->skills[l->skill_count++];
-    strncpy(s->name, name, 23);
-    s->name[23] = '\0';
+    memcpy(s->name, name, strlen(name) + 1);
     s->proficiency = 0.1f;
     s->usage_count = 0;
     s->last_practiced = time(NULL);
@@ -290,14 +293,10 @@ int learning_practice_skill(LearningState* l, const char* name) {
 
     for (int i = 0; i < l->skill_count; i++) {
         if (strcmp(l->skills[i].name, name) == 0) {
+            if (l->skills[i].usage_count == INT_MAX) return -1;
+            /* Practice is recorded, not treated as evidence of mastery. */
             l->skills[i].usage_count++;
-            l->skills[i].proficiency += l->learning_rate * (1.0f - l->skills[i].proficiency);
             l->skills[i].last_practiced = time(NULL);
-
-            if (l->skills[i].proficiency > 0.8f) {
-                l->skills[i].learned = true;
-            }
-
             return 0;
         }
     }
