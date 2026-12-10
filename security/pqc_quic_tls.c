@@ -130,14 +130,41 @@ int agi_pqc_quic_tls_set_crl_policy(SSL_CTX *ctx,
 int agi_pqc_quic_tls_has_crl_policy(const SSL_CTX *ctx) {
     X509_STORE *store;
     X509_VERIFY_PARAM *parameters;
+    STACK_OF(X509_OBJECT) *objects;
     unsigned long flags;
+    int index, crl_count = 0;
     if (!ctx) return 0;
     store = SSL_CTX_get_cert_store((SSL_CTX *)ctx);
     parameters = store ? X509_STORE_get0_param(store) : NULL;
     if (!parameters) return 0;
     flags = X509_VERIFY_PARAM_get_flags(parameters);
-    return (flags & (X509_V_FLAG_CRL_CHECK | X509_V_FLAG_CRL_CHECK_ALL)) ==
-           (X509_V_FLAG_CRL_CHECK | X509_V_FLAG_CRL_CHECK_ALL);
+    if ((flags & (X509_V_FLAG_CRL_CHECK | X509_V_FLAG_CRL_CHECK_ALL)) !=
+        (X509_V_FLAG_CRL_CHECK | X509_V_FLAG_CRL_CHECK_ALL))
+        return 0;
+
+    /* Refuse to publish a QUIC listener/client from a context whose loaded
+     * CRLs are already expired or not-yet-valid. OpenSSL also checks CRL
+     * validity during each certificate verification; this is an early
+     * configuration gate, not a substitute for periodic refresh. */
+    objects = X509_STORE_get0_objects(store);
+    if (!objects) return 0;
+    for (index = 0; index < sk_X509_OBJECT_num(objects); ++index) {
+        X509_OBJECT *object = sk_X509_OBJECT_value(objects, index);
+        const X509_CRL *crl;
+        const ASN1_TIME *last_update, *next_update;
+        if (!object || X509_OBJECT_get_type(object) != X509_LU_CRL)
+            continue;
+        crl = X509_OBJECT_get0_X509_CRL(object);
+        if (!crl) return 0;
+        last_update = X509_CRL_get0_lastUpdate(crl);
+        next_update = X509_CRL_get0_nextUpdate(crl);
+        if (!last_update || !next_update ||
+            X509_cmp_current_time(last_update) > 0 ||
+            X509_cmp_current_time(next_update) < 0)
+            return 0;
+        ++crl_count;
+    }
+    return crl_count > 0;
 }
 
 int agi_pqc_quic_tls_load_identity_with_crl(
