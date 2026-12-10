@@ -250,7 +250,7 @@ tests/test_ethernet_udp: tests/test_ethernet_udp.c ethernet_udp.c interconnect_w
 
 # Optional PQC/QUIC TLS policy test. Requires OpenSSL 3.5+ (native QUIC API).
 test-pqc: tests/test_pqc_quic_tls
-	./tests/test_pqc_quic_tls
+	sh tests/test_pqc_quic_tls.sh ./tests/test_pqc_quic_tls
 
 tests/test_pqc_quic_tls: tests/test_pqc_quic_tls.c security/pqc_quic_tls.c security/pqc_quic_tls.h
 	$(CC) $(CPPFLAGS) -Isecurity $(CFLAGS) $< security/pqc_quic_tls.c -o $@ $$(pkg-config --cflags --libs openssl)
