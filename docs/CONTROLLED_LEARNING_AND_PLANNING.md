@@ -19,7 +19,7 @@ A learning update requires an explicit supervised target supplied by a caller. A
 - Training is explicit; module ticks never train, decay, or emit control actions. Skill practice increments an audit counter only and does not infer proficiency or mastery.
 - The learning rate is finite and bounded; weights and bias are clamped to [-1,1].
 - Invalid/non-finite input, target, or rate is rejected without changing model state.
-- A checkpoint captures the exact pattern parameters and can restore them; checkpoint restore is explicit.
+- A checkpoint captures weights, bias, training accuracy, and sample count, and can restore that complete pattern state; checkpoint restore is explicit.
 - Evaluation uses paired baseline/candidate measurements. Promotion requires the minimum sample count, the configured mean improvement, and no per-case regression worse than the configured tolerance. A mean cannot hide a catastrophic regression.
 - Evaluation does not itself mutate or deploy a model. A caller records the decision and obtains human review before treating a candidate as trusted.
 
