@@ -27,8 +27,10 @@ void module_create(Module *module, const char *name, void *state,
     (void)cleanup;
 }
 
+static int emitted_actions = 0;
+
 SystemContext* agi_context(void) {
-    return NULL;
+    return (SystemContext*)1; /* emit_action is stubbed and never dereferences it */
 }
 
 void emit_action(SystemContext* ctx, int type, float value, int module_id) {
@@ -36,6 +38,7 @@ void emit_action(SystemContext* ctx, int type, float value, int module_id) {
     (void)type;
     (void)value;
     (void)module_id;
+    emitted_actions++;
 }
 
 static void test_disputed_concept_not_settled(void) {
@@ -117,20 +120,6 @@ static void test_fallback_skips_disputed(void) {
     kg_cleanup();
 }
 
-
-static int emitted_actions = 0;
-
-SystemContext* agi_context(void) {
-    return (SystemContext*)1; /* emit_action is stubbed and never dereferences it */
-}
-
-void emit_action(SystemContext* ctx, int type, float value, int module_id) {
-    (void)ctx;
-    (void)type;
-    (void)value;
-    (void)module_id;
-    emitted_actions++;
-}
 
 static void test_tick_is_observational(void) {
     SemanticMemoryState sm;
