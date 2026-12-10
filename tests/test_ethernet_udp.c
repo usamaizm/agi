@@ -19,10 +19,7 @@ static void capture(void *ctx, const AgiWireMessage *m) {
     c->correlation = m->correlation_id;
     c->called++;
 }
-typedef struct { int called; } RemoteCapture;
 static int remote_handler(const Message *message) {
-    RemoteCapture *capture = (RemoteCapture *)NULL;
-    (void)capture;
     assert(message->is_remote == 1);
     assert(strcmp(message->remote_source, "node-a.memory") == 0);
     assert(strcmp(message->remote_principal, "node-a-principal") == 0);
@@ -57,7 +54,6 @@ static int reject_test_peer(void *ctx, const char *principal,
 static int run_authenticated_dispatch(void) {
     AgiUdpTransport sender, receiver;
     KernelModule module = {0};
-    RemoteCapture capture = {0};
     const char payload[] = "hello over UDP/IP";
     assert(kernel_init() == 0);
     module.handle_message = remote_handler;
@@ -84,7 +80,6 @@ static int run_authenticated_dispatch(void) {
     assert(kernel_get_stats()->total_messages == 1);
     agi_udp_transport_stop(&sender);
     agi_udp_transport_stop(&receiver);
-    kernel_shutdown();
     kernel_shutdown();
     port_manager_destroy(get_port_manager());
     return 0;
