@@ -19,7 +19,9 @@ static void capture(void *ctx, const AgiWireMessage *m) {
     c->correlation = m->correlation_id;
     c->called++;
 }
+static int remote_handler_calls;
 static int remote_handler(const Message *message) {
+    remote_handler_calls++;
     assert(message->is_remote == 1);
     assert(strcmp(message->remote_source, "node-a.memory") == 0);
     assert(strcmp(message->remote_principal, "node-a-principal") == 0);
@@ -66,14 +68,16 @@ static int run_authenticated_dispatch(void) {
                                       agi_udp_transport_bound_port(&receiver)) == AGI_OK);
     assert(agi_udp_transport_start(&sender, "127.0.0.1", 0) == AGI_OK);
     agi_udp_transport_set_security(&receiver, authenticate_test_peer,
-                                   authorize_test_peer, &capture);
+                                   authorize_test_peer, NULL);
     assert(agi_udp_transport_send(&sender, "node-a.memory", "reasoning",
                                   payload, sizeof(payload), MSG_REQUEST, 91) == AGI_OK);
+    remote_handler_calls = 0;
     assert(agi_udp_transport_poll_kernel(&receiver, 1000) == AGI_OK);
     assert(kernel_poll_once(0) == 0);
+    assert(remote_handler_calls == 1);
     /* A rejected authorization policy must prevent enqueue. */
     agi_udp_transport_set_security(&receiver, authenticate_test_peer,
-                                   reject_test_peer, &capture);
+                                   reject_test_peer, NULL);
     assert(agi_udp_transport_send(&sender, "node-a.memory", "reasoning",
                                   payload, sizeof(payload), MSG_REQUEST, 92) == AGI_OK);
     assert(agi_udp_transport_poll_kernel(&receiver, 1000) == AGI_ERR_INVALID);
