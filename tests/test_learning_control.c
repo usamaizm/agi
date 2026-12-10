@@ -48,6 +48,8 @@ int main(void) {
 
     assert(learning_restore_pattern(&state, &checkpoint) == 0);
     assert(state.patterns[0].bias == checkpoint.bias);
+    assert(state.patterns[0].accuracy == checkpoint.accuracy);
+    assert(state.patterns[0].sample_count == checkpoint.sample_count);
     assert(memcmp(state.patterns[0].weights, checkpoint.weights,
                   sizeof(checkpoint.weights)) == 0);
     assert(learning_pattern_predict(&state, 0, positive, &probability) == 0);
