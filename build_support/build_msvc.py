@@ -120,7 +120,7 @@ def build(root=ROOT):
         objects = [str((object_dir / Path(name).with_suffix(".obj").name).relative_to(root))
                    for name in names]
         print("Linking agi.exe")
-        subprocess.run([linker, "/nologo", f"/OUT:{target}", *objects],
+        subprocess.run([linker, "/nologo", f"/OUT:{target}", *objects, "ws2_32.lib"],
                        cwd=root, check=True)
     else:
         print("agi.exe is up to date; no compilation or link required.")
