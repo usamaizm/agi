@@ -32,7 +32,19 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 - [ ] Separate interfaces from experimental implementations.
 - [ ] Add focused unit and contract tests before modules enter the supported build.
 
-## Stage 1A — Standards-based communications fabric\n\nThe detailed sequence, wire contract, security requirements, performance methodology, and exit criteria are maintained in [Communications implementation roadmap](docs/COMMUNICATIONS_IMPLEMENTATION_ROADMAP.md). This is a planned workstream; do not mark transport or hardware capabilities complete without implementation and test evidence.\n\n- [ ] Define stable node/endpoint identity and a versioned, portable wire envelope.\n- [ ] Implement and test a UDP/IP provider between independent AGI processes.\n- [ ] Add explicit delivery classes, bounded reliability, flow control, discovery, and peer authorization.\n- [ ] Migrate real module workflows onto the transport-independent endpoint API.\n- [ ] Benchmark latency percentiles, throughput, CPU cost, loss, and recovery.\n- [ ] Add optional TCP/QUIC and RoCEv2 only when supported and justified by measured workloads.\n- [ ] Add PCIe, CXL, and UCIe hardware providers only against real target hardware and conformance evidence.\n\n## Stage 2 — Introspection and capability inventory
+## Stage 1A — Standards-based communications fabric
+
+The detailed sequence, wire contract, security requirements, performance methodology, and exit criteria are maintained in [Communications implementation roadmap](docs/COMMUNICATIONS_IMPLEMENTATION_ROADMAP.md). This is a planned workstream; do not mark transport or hardware capabilities complete without implementation and test evidence.
+
+- [ ] Define stable node/endpoint identity and a versioned, portable wire envelope.
+- [ ] Implement and test a UDP/IP provider between independent AGI processes.
+- [ ] Add explicit delivery classes, bounded reliability, flow control, discovery, and peer authorization.
+- [ ] Migrate real module workflows onto the transport-independent endpoint API.
+- [ ] Benchmark latency percentiles, throughput, CPU cost, loss, and recovery.
+- [ ] Add optional TCP/QUIC and RoCEv2 only when supported and justified by measured workloads.
+- [ ] Add PCIe, CXL, and UCIe hardware providers only against real target hardware and conformance evidence.
+
+## Stage 2 — Introspection and capability inventory
 
 - [x] Define a versioned JSON Schema for module manifests (runtime manifest validation remains open).
 - [x] Generated module index (MODULES.md) with build-time freshness gate (issue #17, 2026-12-06).
