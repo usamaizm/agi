@@ -474,6 +474,13 @@ user-facing query path is the `ask: <subject> <predicate> <object>`
 REPL command, which queues a query for the next reason step; `recall`
 stays for episodes + verbatim memory.
 
+The `teach: <condition> = <result>` command writes a typed canonical
+assertion (`condition implies result`) with user-testimonial provenance;
+`knowledge.dat` remains a compatibility mirror. A single taught rule is
+recorded at confidence 0.5 and is not sufficient by itself to cross the
+reasoning verification threshold. Teaching records what the user reported;
+it does not silently convert testimony into independently verified fact.
+
 Sensor promotion (Milestone B handoff): a sensor-derived concept
 with activation >= 0.8 for 3 consecutive reason steps AND a causal
 or property relation about that sensor is proposed as a canonical
