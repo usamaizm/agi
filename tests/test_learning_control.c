@@ -21,12 +21,19 @@ int main(void) {
     assert(learning_checkpoint_pattern(&state, 0, &checkpoint) == 0);
 
     const float positive[8] = {1, 0, 0, 0, 0, 0, 0, 0};
+    float probability = 0.0f;
+    assert(learning_pattern_predict(&state, 0, positive, &probability) == 0);
+    assert(probability == 0.5f);
     assert(learning_train_pattern(&state, 0, positive, 1.0f, 0.1f) == 0);
+    assert(learning_pattern_predict(&state, 0, positive, &probability) == 0);
+    assert(probability > 0.5f);
     assert(state.patterns[0].weights[0] > 0.0f);
     assert(state.patterns[0].sample_count == 1);
 
     const float before_negative = state.patterns[0].weights[0];
     assert(learning_train_pattern(&state, 0, positive, 0.0f, 0.1f) == 0);
+    assert(learning_pattern_predict(&state, 0, positive, &probability) == 0);
+    assert(probability < 0.5f);
     assert(state.patterns[0].weights[0] < before_negative);
     assert(state.patterns[0].sample_count == 2);
 
