@@ -1164,28 +1164,17 @@ agi_status agi_pqc_quic_stream_receive(SSL *stream,
     timeout_ms = stream_timeout_ms(stream);
     if (!state || !timeout_ms || !deadline_start(&deadline, timeout_ms))
         return AGI_ERR_IO;
-    if (!ssl_read_all_deadline(stream, frame, 4, &deadline)) {
-        fprintf(stderr, "QUIC receive failed reading frame prefix\\n");
+    if (!ssl_read_all_deadline(stream, frame, 4, &deadline))
         return AGI_ERR_IO;
-    }
     encoded = ((uint32_t)frame[0] << 24) | ((uint32_t)frame[1] << 16) |
               ((uint32_t)frame[2] << 8) | (uint32_t)frame[3];
     if (encoded < AGI_WIRE_HEADER_SIZE || encoded > AGI_WIRE_MAX_DATAGRAM)
         return AGI_ERR_INVALID;
-    if (!tenant_bytes_consume(state, encoded, &deadline)) {
-        fprintf(stderr, "QUIC receive failed tenant byte budget (%u bytes)\\n",
-                (unsigned)encoded);
+    if (!tenant_bytes_consume(state, encoded, &deadline) ||
+        !ssl_read_all_deadline(stream, frame + 4, encoded, &deadline))
         return AGI_ERR_IO;
-    }
-    if (!ssl_read_all_deadline(stream, frame + 4, encoded, &deadline)) {
-        fprintf(stderr, "QUIC receive failed reading %u-byte frame\\n",
-                (unsigned)encoded);
+    if (agi_wire_decode(frame + 4, encoded, &decoded) != AGI_OK)
         return AGI_ERR_IO;
-    }
-    if (agi_wire_decode(frame + 4, encoded, &decoded) != AGI_OK) {
-        fprintf(stderr, "QUIC receive failed wire decode\\n");
-        return AGI_ERR_IO;
-    }
     if (decoded.payload_size > payload_capacity) return AGI_ERR_FULL;
     {
         agi_status replay_status = replay_window_check_and_record(
