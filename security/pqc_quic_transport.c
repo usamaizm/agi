@@ -556,10 +556,6 @@ unsigned int agi_pqc_quic_listener_active_tenant_connections(
     return active;
 }
 
-int agi_pqc_quic_listener_set_handshake_timeout(
-    AgiPqcQuicListener *listener, unsigned int timeout_ms) {
-    (void)listener; (void)timeout_ms; return 0;
-}
 int agi_pqc_quic_listener_begin_drain(AgiPqcQuicListener *listener) {
     if (!listener || !listener->state) return 0;
     atomic_store_explicit(&listener->state->draining, 1u,
