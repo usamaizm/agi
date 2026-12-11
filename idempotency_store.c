@@ -208,6 +208,15 @@ void idempotency_store_close(IdempotencyStore *store) {
     store_unlock(store);
 }
 
+bool idempotency_store_is_durable(IdempotencyStore *store) {
+    bool ready;
+    if (!store) return false;
+    store_lock(store);
+    ready = store->journal_enabled && store->journal.rejected == 0;
+    store_unlock(store);
+    return ready;
+}
+
 IdempotencyDecision idempotency_begin(
     IdempotencyStore *store, const char *key, const char *fingerprint) {
     IdempotencyDecision decision = IDEMPOTENCY_CONFLICT;
