@@ -6,6 +6,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 static int g_seen_revoked_certificate;
 
@@ -56,6 +57,9 @@ static int run_server(const char *port, const char *chain,
     assert(agi_pqc_quic_listener_active_tenant_connections(
         listener, "tenant.unknown") == 0);
     assert(agi_pqc_quic_connection_set_stream_limit(connection, 1) == 1);
+    assert(agi_pqc_quic_connection_set_io_timeout(connection, 100) == 1);
+    assert(agi_pqc_quic_connection_set_io_timeout(connection, 0) == 0);
+    assert(agi_pqc_quic_connection_set_io_timeout(connection, 60001) == 0);
     stream = agi_pqc_quic_stream_accept(connection);
     assert(stream != NULL);
     assert(agi_pqc_quic_connection_active_streams(connection) == 1);
@@ -84,6 +88,13 @@ static int run_server(const char *port, const char *chain,
 
     agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_active_streams(connection) == 0);
+    /* A peer-created stream with an incomplete frame must time out on the
+     * absolute stream receive deadline instead of blocking indefinitely. */
+    stream = agi_pqc_quic_stream_accept(connection);
+    assert(stream != NULL);
+    assert(agi_pqc_quic_stream_receive(stream, &request, payload,
+                                       sizeof(payload)) == AGI_ERR_IO);
+    agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_listener_begin_drain(listener) == 1);
     assert(agi_pqc_quic_listener_is_draining(listener) == 1);
     assert(agi_pqc_quic_listener_accept(listener) == NULL);
@@ -145,6 +156,18 @@ static int run_client(const char *port, const char *chain,
 
     agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_active_streams(connection) == 0);
+    /* Let the server exercise its empty-accept deadline before creating
+     * the next stream, avoiding a race between accept and stream creation. */
+    { struct timespec pause = {0, 300000000L}; nanosleep(&pause, NULL); }
+    /* Send an incomplete frame prefix so the server accepts the stream but
+     * remains blocked waiting for the rest of the length header. */
+    stream = agi_pqc_quic_stream_open(connection);
+    assert(stream != NULL);
+    assert(SSL_set_blocking_mode(stream, 1) == 1);
+    { size_t written = 0; assert(SSL_write_ex(stream, "x", 1, &written) == 1);
+      assert(written == 1); }
+    { struct timespec pause = {0, 300000000L}; nanosleep(&pause, NULL); }
+    agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_set_stream_limit(connection, 65) == 0);
     agi_pqc_quic_connection_close(connection);
     SSL_CTX_free(ctx);
