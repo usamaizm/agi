@@ -25,6 +25,11 @@ int agi_pqc_quic_listener_begin_drain(AgiPqcQuicListener *listener);
 int agi_pqc_quic_listener_is_draining(AgiPqcQuicListener *listener);
 /* Bounds listener wait and each accepted peer's handshake. Defaults to 5000 ms;
  * valid values are 1..60000 ms. */
+/* Bounds the wait for a new QUIC Initial (default 5000 ms). */
+int agi_pqc_quic_listener_set_accept_timeout(
+    AgiPqcQuicListener *listener, unsigned int timeout_ms);
+/* Bounds TLS-over-QUIC authentication after a peer Initial is accepted
+ * (default 5000 ms). */
 int agi_pqc_quic_listener_set_handshake_timeout(
     AgiPqcQuicListener *listener, unsigned int timeout_ms);
 void agi_pqc_quic_listener_close(AgiPqcQuicListener *listener);
