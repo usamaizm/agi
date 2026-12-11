@@ -900,7 +900,7 @@ static int ssl_read_all_deadline(SSL *ssl, unsigned char *data,
             int error = SSL_get_error(ssl, result);
             uint64_t events = error == SSL_ERROR_WANT_READ ? SSL_POLL_EVENT_R :
                               error == SSL_ERROR_WANT_WRITE ? SSL_POLL_EVENT_W : 0;
-            if (!events || !stream_wait(ssl, events, &deadline)) return 0;
+            if (!events || !stream_wait(ssl, events, deadline)) return 0;
         }
     }
     return 1;
