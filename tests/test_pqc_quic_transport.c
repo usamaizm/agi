@@ -156,10 +156,12 @@ static int run_client(const char *port, const char *chain,
 
     agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_active_streams(connection) == 0);
-    /* Open an intentionally idle stream; the server-side receive deadline
-     * must expire before this peer closes the stream. */
+    /* Send an incomplete frame prefix so the server accepts the stream but
+     * remains blocked waiting for the rest of the length header. */
     stream = agi_pqc_quic_stream_open(connection);
     assert(stream != NULL);
+    { size_t written = 0; assert(SSL_write_ex(stream, "x", 1, &written) == 1);
+      assert(written == 1); }
     { struct timespec pause = {0, 300000000L}; nanosleep(&pause, NULL); }
     agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_set_stream_limit(connection, 65) == 0);
