@@ -1146,6 +1146,11 @@ agi_status agi_pqc_quic_stream_receive(SSL *stream,
     if (agi_wire_decode(frame + 4, encoded, &decoded) != AGI_OK)
         return AGI_ERR_IO;
     if (decoded.payload_size > payload_capacity) return AGI_ERR_FULL;
+    {
+        agi_status replay_status = replay_window_check_and_record(
+            state, &decoded, frame + 4, encoded);
+        if (replay_status != AGI_OK) return replay_status;
+    }
     if (decoded.payload_size)
         memcpy(payload_buffer, decoded.payload, decoded.payload_size);
     *message = decoded;
