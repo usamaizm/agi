@@ -5,6 +5,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#ifndef _WIN32
 #include <pthread.h>
 typedef struct {
     IdempotencyStore *store;
@@ -16,6 +17,7 @@ static void *idempotency_begin_thread(void *context) {
     arg->decision = idempotency_begin(arg->store, "parallel-key", "same-body");
     return NULL;
 }
+#endif
 
 int main(void){
  CircuitBreaker cb;assert(circuit_breaker_init(&cb,2,100));
@@ -35,6 +37,7 @@ int main(void){
  assert(idempotency_begin(&is,"request-1","payload-A")==IDEMPOTENCY_REPLAY);
  IdempotencyEntry copied;assert(idempotency_get_copy(&is,"request-1",&copied));
  assert(copied.status==IDEMPOTENCY_SUCCEEDED&&strcmp(copied.result,"result-1")==0);
+#ifndef _WIN32
  IdempotencyStore concurrent;idempotency_store_init(&concurrent);
  pthread_t workers[16];IdempotencyThreadArg args[16];size_t new_count=0,in_progress_count=0;
  for(size_t i=0;i<16;i++){args[i].store=&concurrent;args[i].decision=IDEMPOTENCY_CONFLICT;
@@ -43,6 +46,7 @@ int main(void){
    if(args[i].decision==IDEMPOTENCY_NEW)new_count++;
    else if(args[i].decision==IDEMPOTENCY_IN_PROGRESS)in_progress_count++;}
  assert(new_count==1&&in_progress_count==15);
+#endif
  TraceContext tr;assert(trace_context_init(&tr,"trace-abc"));
  uint32_t root=trace_span_start(&tr,0,"request",100);
  uint32_t child=trace_span_start(&tr,root,"tool-call",115);
