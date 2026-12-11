@@ -25,6 +25,10 @@ typedef struct {
     char tenant_id[AGI_PQC_IDENTITY_ID_SIZE];
     unsigned int active_connections;
     unsigned int maximum_connections;
+    uint64_t byte_rate_per_second;
+    uint64_t byte_burst;
+    uint64_t byte_tokens;
+    uint64_t byte_refill_ns;
     int configured;
 } AgiPqcQuicTenantQuota;
 
@@ -508,6 +512,50 @@ unsigned int agi_pqc_quic_listener_active_connections(
                              memory_order_acquire) : 0;
 }
 
+int agi_pqc_quic_listener_set_tenant_byte_rate_limit(
+    AgiPqcQuicListener *listener, const char *tenant_id,
+    uint64_t bytes_per_second, uint64_t burst_bytes) {
+    unsigned int i, free_slot = AGI_PQC_QUIC_MAX_TENANTS;
+    struct timespec now;
+    uint64_t now_ns;
+    if (!listener || !listener->state || !tenant_id || !tenant_id[0] ||
+        strlen(tenant_id) >= AGI_PQC_IDENTITY_ID_SIZE ||
+        bytes_per_second > 1073741824ULL ||
+        (bytes_per_second == 0 && burst_bytes != 0) ||
+        (bytes_per_second != 0 &&
+         (burst_bytes == 0 || burst_bytes > 16777216ULL)) ||
+        clock_gettime(CLOCK_MONOTONIC, &now) != 0 ||
+        !CRYPTO_THREAD_write_lock(listener->state->tenant_lock)) return 0;
+    now_ns = (uint64_t)now.tv_sec * 1000000000ULL + (uint64_t)now.tv_nsec;
+    for (i = 0; i < AGI_PQC_QUIC_MAX_TENANTS; ++i) {
+        AgiPqcQuicTenantQuota *slot = &listener->state->tenants[i];
+        if (slot->configured && strcmp(slot->tenant_id, tenant_id) == 0)
+            break;
+        if (!slot->configured && free_slot == AGI_PQC_QUIC_MAX_TENANTS)
+            free_slot = i;
+    }
+    if (i == AGI_PQC_QUIC_MAX_TENANTS) {
+        if (free_slot == AGI_PQC_QUIC_MAX_TENANTS) goto fail;
+        i = free_slot;
+        memset(&listener->state->tenants[i], 0,
+               sizeof(listener->state->tenants[i]));
+        memcpy(listener->state->tenants[i].tenant_id, tenant_id,
+               strlen(tenant_id) + 1);
+        listener->state->tenants[i].maximum_connections =
+            AGI_PQC_QUIC_DEFAULT_TENANT_LIMIT;
+        listener->state->tenants[i].configured = 1;
+    }
+    listener->state->tenants[i].byte_rate_per_second = bytes_per_second;
+    listener->state->tenants[i].byte_burst = burst_bytes;
+    listener->state->tenants[i].byte_tokens = burst_bytes;
+    listener->state->tenants[i].byte_refill_ns = now_ns;
+    CRYPTO_THREAD_unlock(listener->state->tenant_lock);
+    return 1;
+fail:
+    CRYPTO_THREAD_unlock(listener->state->tenant_lock);
+    return 0;
+}
+
 int agi_pqc_quic_listener_set_tenant_connection_limit(
     AgiPqcQuicListener *listener, const char *tenant_id,
     unsigned int maximum) {
@@ -739,6 +787,72 @@ static int stream_wait(SSL *ssl, uint64_t events,
     return (item.revents & events) != 0;
 }
 
+static int tenant_bytes_consume(AgiPqcQuicConnectionState *state,
+                                 uint64_t bytes,
+                                 const AgiPqcDeadline *deadline) {
+    AgiPqcQuicTenantQuota *quota;
+    if (!state || !state->listener_state || state->tenant_slot < 0)
+        return 1;
+    quota = &state->listener_state->tenants[state->tenant_slot];
+    for (;;) {
+        struct timespec now;
+        uint64_t now_ns, elapsed, refill, deficit, wait_ns;
+        struct timeval remaining;
+        struct timespec pause;
+        if (clock_gettime(CLOCK_MONOTONIC, &now) != 0 ||
+            !deadline_remaining(deadline, &remaining) ||
+            !CRYPTO_THREAD_write_lock(state->listener_state->tenant_lock))
+            return 0;
+        now_ns = (uint64_t)now.tv_sec * 1000000000ULL +
+                 (uint64_t)now.tv_nsec;
+        if (quota->byte_rate_per_second == 0) {
+            CRYPTO_THREAD_unlock(state->listener_state->tenant_lock);
+            return 1;
+        }
+        elapsed = now_ns > quota->byte_refill_ns ?
+                  now_ns - quota->byte_refill_ns : 0;
+        if (elapsed > UINT64_MAX / quota->byte_rate_per_second)
+            refill = quota->byte_burst;
+        else
+            refill = (elapsed * quota->byte_rate_per_second) / 1000000000ULL;
+        if (refill >= quota->byte_burst -
+                      (quota->byte_tokens > quota->byte_burst ?
+                       quota->byte_burst : quota->byte_tokens))
+            quota->byte_tokens = quota->byte_burst;
+        else
+            quota->byte_tokens += refill;
+        quota->byte_refill_ns = now_ns;
+        if (quota->byte_tokens >= bytes) {
+            quota->byte_tokens -= bytes;
+            CRYPTO_THREAD_unlock(state->listener_state->tenant_lock);
+            return 1;
+        }
+        deficit = bytes - quota->byte_tokens;
+        wait_ns = (deficit * 1000000000ULL +
+                   quota->byte_rate_per_second - 1) /
+                  quota->byte_rate_per_second;
+        CRYPTO_THREAD_unlock(state->listener_state->tenant_lock);
+        {
+            uint64_t remaining_ns =
+                (uint64_t)remaining.tv_sec * 1000000000ULL +
+                (uint64_t)remaining.tv_usec * 1000ULL;
+            if (wait_ns >= remaining_ns) return 0;
+        }
+        if (wait_ns > 10000000ULL) wait_ns = 10000000ULL;
+        pause.tv_sec = (time_t)(wait_ns / 1000000000ULL);
+        pause.tv_nsec = (long)(wait_ns % 1000000000ULL);
+        while (nanosleep(&pause, &pause) != 0 && errno == EINTR) {
+            if (!deadline_remaining(deadline, &remaining)) return 0;
+        }
+    }
+}
+
+static AgiPqcQuicConnectionState *stream_connection_state(SSL *stream) {
+    if (!stream || !connection_state_indices_ready()) return NULL;
+    return (AgiPqcQuicConnectionState *)SSL_get_ex_data(
+        stream, agi_quic_stream_state_index);
+}
+
 static unsigned int stream_timeout_ms(SSL *stream) {
     AgiPqcQuicConnectionState *state;
     if (!connection_state_indices_ready()) return 0;
@@ -748,11 +862,11 @@ static unsigned int stream_timeout_ms(SSL *stream) {
                                         memory_order_acquire) : 0;
 }
 
-static int ssl_write_all(SSL *ssl, const unsigned char *data, size_t size) {
+static int ssl_write_all_deadline(SSL *ssl, const unsigned char *data,
+                                    size_t size,
+                                    const AgiPqcDeadline *deadline) {
     size_t offset = 0;
-    AgiPqcDeadline deadline;
-    unsigned int timeout_ms = stream_timeout_ms(ssl);
-    if (!timeout_ms || !deadline_start(&deadline, timeout_ms)) return 0;
+    if (!deadline) return 0;
     while (offset < size) {
         size_t written = 0;
         int result = SSL_write_ex(ssl, data + offset, size - offset, &written);
@@ -764,17 +878,17 @@ static int ssl_write_all(SSL *ssl, const unsigned char *data, size_t size) {
             int error = SSL_get_error(ssl, result);
             uint64_t events = error == SSL_ERROR_WANT_READ ? SSL_POLL_EVENT_R :
                               error == SSL_ERROR_WANT_WRITE ? SSL_POLL_EVENT_W : 0;
-            if (!events || !stream_wait(ssl, events, &deadline)) return 0;
+            if (!events || !stream_wait(ssl, events, deadline)) return 0;
         }
     }
     return 1;
 }
 
-static int ssl_read_all(SSL *ssl, unsigned char *data, size_t size) {
+static int ssl_read_all_deadline(SSL *ssl, unsigned char *data,
+                                   size_t size,
+                                   const AgiPqcDeadline *deadline) {
     size_t offset = 0;
-    AgiPqcDeadline deadline;
-    unsigned int timeout_ms = stream_timeout_ms(ssl);
-    if (!timeout_ms || !deadline_start(&deadline, timeout_ms)) return 0;
+    if (!deadline) return 0;
     while (offset < size) {
         size_t received = 0;
         int result = SSL_read_ex(ssl, data + offset, size - offset, &received);
@@ -869,7 +983,14 @@ agi_status agi_pqc_quic_stream_send(SSL *stream,
                                     const AgiWireMessage *message) {
     unsigned char frame[4 + AGI_WIRE_MAX_DATAGRAM];
     size_t encoded = 0;
+    AgiPqcDeadline deadline;
+    AgiPqcQuicConnectionState *state;
+    unsigned int timeout_ms;
     if (!stream || !message) return AGI_ERR_INVALID;
+    state = stream_connection_state(stream);
+    timeout_ms = stream_timeout_ms(stream);
+    if (!state || !timeout_ms || !deadline_start(&deadline, timeout_ms))
+        return AGI_ERR_IO;
     if (agi_wire_encode(message, frame + 4, AGI_WIRE_MAX_DATAGRAM,
                         &encoded) != AGI_OK)
         return AGI_ERR_INVALID;
@@ -877,7 +998,8 @@ agi_status agi_pqc_quic_stream_send(SSL *stream,
     frame[1] = (unsigned char)(encoded >> 16);
     frame[2] = (unsigned char)(encoded >> 8);
     frame[3] = (unsigned char)encoded;
-    if (!ssl_write_all(stream, frame, encoded + 4) ||
+    if (!tenant_bytes_consume(state, encoded, &deadline) ||
+        !ssl_write_all_deadline(stream, frame, encoded + 4, &deadline) ||
         SSL_stream_conclude(stream, 0) != 1)
         return AGI_ERR_IO;
     return AGI_OK;
@@ -890,14 +1012,23 @@ agi_status agi_pqc_quic_stream_receive(SSL *stream,
     unsigned char frame[4 + AGI_WIRE_MAX_DATAGRAM];
     uint32_t encoded;
     AgiWireMessage decoded;
+    AgiPqcDeadline deadline;
+    AgiPqcQuicConnectionState *state;
+    unsigned int timeout_ms;
     if (!stream || !message || (!payload_buffer && payload_capacity))
         return AGI_ERR_INVALID;
-    if (!ssl_read_all(stream, frame, 4)) return AGI_ERR_IO;
+    state = stream_connection_state(stream);
+    timeout_ms = stream_timeout_ms(stream);
+    if (!state || !timeout_ms || !deadline_start(&deadline, timeout_ms))
+        return AGI_ERR_IO;
+    if (!ssl_read_all_deadline(stream, frame, 4, &deadline)) return AGI_ERR_IO;
     encoded = ((uint32_t)frame[0] << 24) | ((uint32_t)frame[1] << 16) |
               ((uint32_t)frame[2] << 8) | (uint32_t)frame[3];
     if (encoded < AGI_WIRE_HEADER_SIZE || encoded > AGI_WIRE_MAX_DATAGRAM)
         return AGI_ERR_INVALID;
-    if (!ssl_read_all(stream, frame + 4, encoded)) return AGI_ERR_IO;
+    if (!tenant_bytes_consume(state, encoded, &deadline) ||
+        !ssl_read_all_deadline(stream, frame + 4, encoded, &deadline))
+        return AGI_ERR_IO;
     if (agi_wire_decode(frame + 4, encoded, &decoded) != AGI_OK)
         return AGI_ERR_IO;
     if (decoded.payload_size > payload_capacity) return AGI_ERR_FULL;
