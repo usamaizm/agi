@@ -32,7 +32,9 @@ static void store_unlock(IdempotencyStore *store) {
 
 void idempotency_store_init(IdempotencyStore *store) {
     if (!store) return;
-    memset(store, 0, sizeof(*store));
+    memset(store->entries, 0, sizeof(store->entries));
+    store->count = 0;
+    store->rejected = 0;
     atomic_flag_clear_explicit(&store->lock, memory_order_release);
 }
 
