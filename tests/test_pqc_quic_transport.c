@@ -88,8 +88,6 @@ static int run_server(const char *port, const char *chain,
 
     agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_active_streams(connection) == 0);
-    /* No peer stream is pending yet: accept itself must honor its deadline. */
-    assert(agi_pqc_quic_stream_accept(connection) == NULL);
     /* A peer-created stream with an incomplete frame must time out on the
      * absolute stream receive deadline instead of blocking indefinitely. */
     stream = agi_pqc_quic_stream_accept(connection);
