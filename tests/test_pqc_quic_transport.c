@@ -95,6 +95,8 @@ static int run_server(const char *port, const char *chain,
     assert(agi_pqc_quic_stream_receive(stream, &request, payload,
                                        sizeof(payload)) == AGI_ERR_IO);
     agi_pqc_quic_stream_close(stream);
+    /* With no further peer stream pending, accept itself is also bounded. */
+    assert(agi_pqc_quic_stream_accept(connection) == NULL);
     assert(agi_pqc_quic_listener_begin_drain(listener) == 1);
     assert(agi_pqc_quic_listener_is_draining(listener) == 1);
     assert(agi_pqc_quic_listener_accept(listener) == NULL);
