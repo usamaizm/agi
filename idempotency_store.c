@@ -2,9 +2,22 @@
 
 #include <string.h>
 
+static bool bounded_length(const char *value, size_t capacity,
+                            size_t *length) {
+    size_t i;
+    if (!value) return false;
+    for (i = 0; i < capacity; ++i) {
+        if (value[i] == '\0') {
+            if (length) *length = i;
+            return true;
+        }
+    }
+    return false;
+}
+
 static bool valid(const char *value, size_t capacity) {
-    return value && value[0] != '\0' &&
-           memchr(value, '\0', capacity) != NULL;
+    size_t length = 0;
+    return bounded_length(value, capacity, &length) && length != 0;
 }
 
 static void store_lock(IdempotencyStore *store) {
@@ -70,7 +83,7 @@ bool idempotency_finish(
     if (!store) return false;
     store_lock(store);
     if (!valid(key, IDEMPOTENCY_KEY) ||
-        !result || !memchr(result, '\0', IDEMPOTENCY_RESULT))
+        !bounded_length(result, IDEMPOTENCY_RESULT, NULL))
         goto done;
     for (i = 0; i < store->count; ++i) {
         IdempotencyEntry *entry = &store->entries[i];
