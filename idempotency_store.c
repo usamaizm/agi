@@ -1,7 +1,105 @@
 #include "idempotency_store.h"
+
 #include <string.h>
-static int valid(const char*s,size_t n){return s&&s[0]&&strlen(s)<n;}
-void idempotency_store_init(IdempotencyStore*s){if(s)memset(s,0,sizeof(*s));}
-const IdempotencyEntry*idempotency_get(const IdempotencyStore*s,const char*k){if(!s||!k)return NULL;for(size_t i=0;i<s->count;i++)if(!strcmp(s->entries[i].key,k))return &s->entries[i];return NULL;}
-IdempotencyDecision idempotency_begin(IdempotencyStore*s,const char*k,const char*f){if(!s||!valid(k,IDEMPOTENCY_KEY)||!valid(f,IDEMPOTENCY_FINGERPRINT)){if(s)s->rejected++;return IDEMPOTENCY_CONFLICT;}for(size_t i=0;i<s->count;i++)if(!strcmp(s->entries[i].key,k)){IdempotencyEntry*e=&s->entries[i];if(strcmp(e->fingerprint,f)){s->rejected++;return IDEMPOTENCY_CONFLICT;}return e->status==IDEMPOTENCY_PENDING?IDEMPOTENCY_IN_PROGRESS:IDEMPOTENCY_REPLAY;}if(s->count==IDEMPOTENCY_CAPACITY){s->rejected++;return IDEMPOTENCY_FULL;}IdempotencyEntry*e=&s->entries[s->count++];memset(e,0,sizeof(*e));memcpy(e->key,k,strlen(k)+1);memcpy(e->fingerprint,f,strlen(f)+1);e->status=IDEMPOTENCY_PENDING;return IDEMPOTENCY_NEW;}
-bool idempotency_finish(IdempotencyStore*s,const char*k,bool ok,const char*r){if(!s||!k||!r||strlen(r)>=IDEMPOTENCY_RESULT)return false;for(size_t i=0;i<s->count;i++)if(!strcmp(s->entries[i].key,k)){IdempotencyEntry*e=&s->entries[i];if(e->status!=IDEMPOTENCY_PENDING)return false;memcpy(e->result,r,strlen(r)+1);e->status=ok?IDEMPOTENCY_SUCCEEDED:IDEMPOTENCY_FAILED;return true;}return false;}
+
+static bool valid(const char *value, size_t capacity) {
+    return value && value[0] != '\0' &&
+           memchr(value, '\0', capacity) != NULL;
+}
+
+static void store_lock(IdempotencyStore *store) {
+    while (atomic_flag_test_and_set_explicit(&store->lock,
+                                              memory_order_acquire)) {
+    }
+}
+
+static void store_unlock(IdempotencyStore *store) {
+    atomic_flag_clear_explicit(&store->lock, memory_order_release);
+}
+
+void idempotency_store_init(IdempotencyStore *store) {
+    if (!store) return;
+    memset(store, 0, sizeof(*store));
+    atomic_flag_clear_explicit(&store->lock, memory_order_release);
+}
+
+IdempotencyDecision idempotency_begin(
+    IdempotencyStore *store, const char *key, const char *fingerprint) {
+    size_t i;
+    IdempotencyDecision decision = IDEMPOTENCY_CONFLICT;
+    if (!store) return IDEMPOTENCY_CONFLICT;
+    store_lock(store);
+    if (!valid(key, IDEMPOTENCY_KEY) ||
+        !valid(fingerprint, IDEMPOTENCY_FINGERPRINT)) {
+        store->rejected++;
+        goto done;
+    }
+    for (i = 0; i < store->count; ++i) {
+        IdempotencyEntry *entry = &store->entries[i];
+        if (strcmp(entry->key, key) != 0) continue;
+        if (strcmp(entry->fingerprint, fingerprint) != 0) {
+            store->rejected++;
+            goto done;
+        }
+        decision = entry->status == IDEMPOTENCY_PENDING ?
+                   IDEMPOTENCY_IN_PROGRESS : IDEMPOTENCY_REPLAY;
+        goto done;
+    }
+    if (store->count == IDEMPOTENCY_CAPACITY) {
+        store->rejected++;
+        decision = IDEMPOTENCY_FULL;
+        goto done;
+    }
+    {
+        IdempotencyEntry *entry = &store->entries[store->count++];
+        memset(entry, 0, sizeof(*entry));
+        memcpy(entry->key, key, strlen(key) + 1);
+        memcpy(entry->fingerprint, fingerprint, strlen(fingerprint) + 1);
+        entry->status = IDEMPOTENCY_PENDING;
+    }
+    decision = IDEMPOTENCY_NEW;
+done:
+    store_unlock(store);
+    return decision;
+}
+
+bool idempotency_finish(
+    IdempotencyStore *store, const char *key, bool success, const char *result) {
+    size_t i;
+    bool finished = false;
+    if (!store) return false;
+    store_lock(store);
+    if (!valid(key, IDEMPOTENCY_KEY) ||
+        !result || !memchr(result, '\0', IDEMPOTENCY_RESULT))
+        goto done;
+    for (i = 0; i < store->count; ++i) {
+        IdempotencyEntry *entry = &store->entries[i];
+        if (strcmp(entry->key, key) != 0) continue;
+        if (entry->status != IDEMPOTENCY_PENDING) break;
+        memcpy(entry->result, result, strlen(result) + 1);
+        entry->status = success ? IDEMPOTENCY_SUCCEEDED : IDEMPOTENCY_FAILED;
+        finished = true;
+        break;
+    }
+done:
+    store_unlock(store);
+    return finished;
+}
+
+bool idempotency_get_copy(
+    IdempotencyStore *store, const char *key, IdempotencyEntry *entry) {
+    size_t i;
+    bool found = false;
+    if (!store || !entry) return false;
+    store_lock(store);
+    if (!valid(key, IDEMPOTENCY_KEY)) goto done;
+    for (i = 0; i < store->count; ++i) {
+        if (strcmp(store->entries[i].key, key) != 0) continue;
+        *entry = store->entries[i];
+        found = true;
+        break;
+    }
+done:
+    store_unlock(store);
+    return found;
+}
