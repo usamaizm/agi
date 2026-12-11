@@ -5,6 +5,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "durable_journal.h"
 
 #define IDEMPOTENCY_CAPACITY 128
 #define IDEMPOTENCY_KEY 448
@@ -16,7 +17,8 @@ typedef enum {
     IDEMPOTENCY_IN_PROGRESS,
     IDEMPOTENCY_REPLAY,
     IDEMPOTENCY_CONFLICT,
-    IDEMPOTENCY_FULL
+    IDEMPOTENCY_FULL,
+    IDEMPOTENCY_IO_ERROR
 } IdempotencyDecision;
 
 typedef enum {
@@ -37,10 +39,15 @@ typedef struct {
     size_t count;
     uint64_t rejected;
     atomic_bool lock;
+    bool journal_enabled;
+    DurableJournal journal;
 } IdempotencyStore;
 
 /* Initialize before sharing the store with worker threads. */
 void idempotency_store_init(IdempotencyStore *store);
+/* Open a private, append-only journal and restore pending/completed entries. */
+bool idempotency_store_open(IdempotencyStore *store, const char *journal_path);
+void idempotency_store_close(IdempotencyStore *store);
 IdempotencyDecision idempotency_begin(
     IdempotencyStore *store, const char *key, const char *fingerprint);
 bool idempotency_finish(
