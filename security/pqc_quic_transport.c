@@ -19,10 +19,22 @@
 #include <unistd.h>
 
 typedef struct {
+    char tenant_id[AGI_PQC_IDENTITY_ID_SIZE];
+    unsigned int active_connections;
+    unsigned int maximum_connections;
+    int configured;
+} AgiPqcQuicTenantQuota;
+
+#define AGI_PQC_QUIC_MAX_TENANTS 64u
+#define AGI_PQC_QUIC_DEFAULT_TENANT_LIMIT 16u
+
+typedef struct {
     atomic_uint references;
     atomic_uint active_connections;
     atomic_uint maximum_connections;
     atomic_uint draining;
+    CRYPTO_RWLOCK *tenant_lock;
+    AgiPqcQuicTenantQuota tenants[AGI_PQC_QUIC_MAX_TENANTS];
 } AgiPqcQuicListenerState;
 
 struct AgiPqcQuicListener {
@@ -38,6 +50,7 @@ typedef struct {
     atomic_uint active_streams;
     atomic_uint maximum_streams;
     AgiPqcQuicListenerState *listener_state;
+    int tenant_slot;
 } AgiPqcQuicConnectionState;
 
 static CRYPTO_ONCE agi_quic_ex_data_once = CRYPTO_ONCE_STATIC_INIT;
@@ -46,8 +59,10 @@ static int agi_quic_stream_state_index = -1;
 
 static void listener_state_release(AgiPqcQuicListenerState *state) {
     if (state && atomic_fetch_sub_explicit(&state->references, 1,
-                                            memory_order_acq_rel) == 1)
+                                            memory_order_acq_rel) == 1) {
+        CRYPTO_THREAD_lock_free(state->tenant_lock);
         free(state);
+    }
 }
 
 static void listener_connection_release(AgiPqcQuicListenerState *state) {
@@ -76,9 +91,52 @@ static int listener_connection_reserve(AgiPqcQuicListenerState *state) {
     }
 }
 
+static void tenant_connection_release(AgiPqcQuicListenerState *listener,
+                                      int tenant_slot) {
+    if (!listener || tenant_slot < 0 ||
+        tenant_slot >= (int)AGI_PQC_QUIC_MAX_TENANTS ||
+        !CRYPTO_THREAD_write_lock(listener->tenant_lock)) return;
+    if (listener->tenants[tenant_slot].active_connections > 0)
+        --listener->tenants[tenant_slot].active_connections;
+    CRYPTO_THREAD_unlock(listener->tenant_lock);
+}
+
+static int tenant_connection_reserve(AgiPqcQuicListenerState *listener,
+                                     const char *tenant_id) {
+    unsigned int i, free_slot = AGI_PQC_QUIC_MAX_TENANTS;
+    int result = -1;
+    if (!listener || !tenant_id || !tenant_id[0] ||
+        strlen(tenant_id) >= AGI_PQC_IDENTITY_ID_SIZE ||
+        !CRYPTO_THREAD_write_lock(listener->tenant_lock)) return -1;
+    for (i = 0; i < AGI_PQC_QUIC_MAX_TENANTS; ++i) {
+        AgiPqcQuicTenantQuota *slot = &listener->tenants[i];
+        if (slot->configured && strcmp(slot->tenant_id, tenant_id) == 0) {
+            if (slot->active_connections < slot->maximum_connections) {
+                ++slot->active_connections;
+                result = (int)i;
+            }
+            goto done;
+        }
+        if (!slot->configured && free_slot == AGI_PQC_QUIC_MAX_TENANTS)
+            free_slot = i;
+    }
+    if (free_slot < AGI_PQC_QUIC_MAX_TENANTS) {
+        AgiPqcQuicTenantQuota *slot = &listener->tenants[free_slot];
+        memcpy(slot->tenant_id, tenant_id, strlen(tenant_id) + 1);
+        slot->maximum_connections = AGI_PQC_QUIC_DEFAULT_TENANT_LIMIT;
+        slot->active_connections = 1;
+        slot->configured = 1;
+        result = (int)free_slot;
+    }
+done:
+    CRYPTO_THREAD_unlock(listener->tenant_lock);
+    return result;
+}
+
 static void connection_state_release(AgiPqcQuicConnectionState *state) {
     if (state && atomic_fetch_sub_explicit(&state->references, 1,
                                             memory_order_acq_rel) == 1) {
+        tenant_connection_release(state->listener_state, state->tenant_slot);
         listener_connection_release(state->listener_state);
         free(state);
     }
@@ -118,19 +176,26 @@ static int connection_state_indices_ready(void) {
 }
 
 static int connection_state_attach(SSL *connection,
-                                   AgiPqcQuicListenerState *listener_state) {
+                                   AgiPqcQuicListenerState *listener_state,
+                                   const char *tenant_id) {
     AgiPqcQuicConnectionState *state;
     if (!connection || !connection_state_indices_ready() ||
         SSL_get_ex_data(connection, agi_quic_connection_state_index))
         return 0;
     state = (AgiPqcQuicConnectionState *)calloc(1, sizeof(*state));
     if (!state) return 0;
+    state->tenant_slot = -1;
+    if (listener_state) {
+        state->tenant_slot = tenant_connection_reserve(listener_state, tenant_id);
+        if (state->tenant_slot < 0) { free(state); return 0; }
+    }
     atomic_init(&state->references, 1);
     atomic_init(&state->active_streams, 0);
     atomic_init(&state->maximum_streams, AGI_PQC_QUIC_DEFAULT_STREAM_LIMIT);
     state->listener_state = listener_state;
     if (SSL_set_ex_data(connection, agi_quic_connection_state_index,
                         state) != 1) {
+        tenant_connection_release(listener_state, state->tenant_slot);
         free(state);
         return 0;
     }
@@ -229,6 +294,13 @@ AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *ctx,
     atomic_init(&listener->state->active_connections, 0);
     atomic_init(&listener->state->maximum_connections, 64u);
     atomic_init(&listener->state->draining, 0u);
+    listener->state->tenant_lock = CRYPTO_THREAD_lock_new();
+    if (!listener->state->tenant_lock) {
+        listener_state_release(listener->state);
+        close(fd);
+        free(listener);
+        return NULL;
+    }
     listener->ssl = SSL_new_listener(ctx, 0);
     if (!listener->ssl || SSL_set_fd(listener->ssl, fd) != 1 ||
         SSL_set_blocking_mode(listener->ssl, 1) != 1 ||
@@ -263,16 +335,21 @@ SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
     }
     /* The listener's accepted-connection defaults are inherited. Explicitly
      * queue peer-created streams rather than binding the first as a default. */
-    if (SSL_set_incoming_stream_policy(connection,
-                                       SSL_INCOMING_STREAM_POLICY_ACCEPT, 0) != 1 ||
-        SSL_accept(connection) != 1 ||
-        !agi_pqc_quic_tls_verify_peer(connection) ||
-        !connection_state_attach(connection, listener->state)) {
+    {
+        AgiPqcPeerIdentity peer_identity;
+        if (SSL_set_incoming_stream_policy(connection,
+                                           SSL_INCOMING_STREAM_POLICY_ACCEPT, 0) != 1 ||
+            SSL_accept(connection) != 1 ||
+            !agi_pqc_quic_tls_verify_peer(connection) ||
+            !agi_pqc_quic_connection_identity(connection, &peer_identity) ||
+            !connection_state_attach(connection, listener->state,
+                                     peer_identity.tenant_id)) {
         fprintf(stderr, "AGI QUIC server handshake/profile failed\\n");
         ERR_print_errors_fp(stderr);
         listener_connection_release(listener->state);
         SSL_free(connection);
         return NULL;
+        }
     }
     return connection;
 }
@@ -293,6 +370,54 @@ unsigned int agi_pqc_quic_listener_active_connections(
     return listener && listener->state ?
         atomic_load_explicit(&listener->state->active_connections,
                              memory_order_acquire) : 0;
+}
+
+int agi_pqc_quic_listener_set_tenant_connection_limit(
+    AgiPqcQuicListener *listener, const char *tenant_id,
+    unsigned int maximum) {
+    unsigned int i, free_slot = AGI_PQC_QUIC_MAX_TENANTS;
+    if (!listener || !listener->state || !tenant_id || !tenant_id[0] ||
+        strlen(tenant_id) >= AGI_PQC_IDENTITY_ID_SIZE || maximum == 0 ||
+        maximum > 1024u ||
+        !CRYPTO_THREAD_write_lock(listener->state->tenant_lock)) return 0;
+    for (i = 0; i < AGI_PQC_QUIC_MAX_TENANTS; ++i) {
+        AgiPqcQuicTenantQuota *slot = &listener->state->tenants[i];
+        if (slot->configured && strcmp(slot->tenant_id, tenant_id) == 0) {
+            if (slot->active_connections > maximum) goto fail;
+            slot->maximum_connections = maximum;
+            CRYPTO_THREAD_unlock(listener->state->tenant_lock);
+            return 1;
+        }
+        if (!slot->configured && free_slot == AGI_PQC_QUIC_MAX_TENANTS)
+            free_slot = i;
+    }
+    if (free_slot == AGI_PQC_QUIC_MAX_TENANTS) goto fail;
+    memcpy(listener->state->tenants[free_slot].tenant_id, tenant_id,
+           strlen(tenant_id) + 1);
+    listener->state->tenants[free_slot].maximum_connections = maximum;
+    listener->state->tenants[free_slot].active_connections = 0;
+    listener->state->tenants[free_slot].configured = 1;
+    CRYPTO_THREAD_unlock(listener->state->tenant_lock);
+    return 1;
+fail:
+    CRYPTO_THREAD_unlock(listener->state->tenant_lock);
+    return 0;
+}
+
+unsigned int agi_pqc_quic_listener_active_tenant_connections(
+    AgiPqcQuicListener *listener, const char *tenant_id) {
+    unsigned int i, active = 0;
+    if (!listener || !listener->state || !tenant_id || !tenant_id[0] ||
+        !CRYPTO_THREAD_read_lock(listener->state->tenant_lock)) return 0;
+    for (i = 0; i < AGI_PQC_QUIC_MAX_TENANTS; ++i) {
+        AgiPqcQuicTenantQuota *slot = &listener->state->tenants[i];
+        if (slot->configured && strcmp(slot->tenant_id, tenant_id) == 0) {
+            active = slot->active_connections;
+            break;
+        }
+    }
+    CRYPTO_THREAD_unlock(listener->state->tenant_lock);
+    return active;
 }
 
 int agi_pqc_quic_listener_begin_drain(AgiPqcQuicListener *listener) {
@@ -389,7 +514,7 @@ SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
         return NULL;
     }
     if (!agi_pqc_quic_tls_verify_peer(connection) ||
-        !connection_state_attach(connection, NULL)) {
+        !connection_state_attach(connection, NULL, NULL)) {
         fprintf(stderr, "AGI QUIC negotiated profile verification failed\\n");
         ERR_print_errors_fp(stderr);
         SSL_free(connection);
@@ -547,6 +672,8 @@ SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
     (void)listener; return NULL;
 }
 int agi_pqc_quic_listener_begin_drain(AgiPqcQuicListener *listener) { (void)listener; return 0; }
+int agi_pqc_quic_listener_set_tenant_connection_limit(AgiPqcQuicListener *listener, const char *tenant_id, unsigned int maximum) { (void)listener; (void)tenant_id; (void)maximum; return 0; }
+unsigned int agi_pqc_quic_listener_active_tenant_connections(AgiPqcQuicListener *listener, const char *tenant_id) { (void)listener; (void)tenant_id; return 0; }
 int agi_pqc_quic_listener_is_draining(AgiPqcQuicListener *listener) { (void)listener; return 0; }
 void agi_pqc_quic_listener_close(AgiPqcQuicListener *listener) { (void)listener; }
 int agi_pqc_quic_listener_set_connection_limit(
