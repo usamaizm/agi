@@ -88,15 +88,15 @@ static int run_server(const char *port, const char *chain,
 
     agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_active_streams(connection) == 0);
-    /* A peer-created stream with no payload must time out on the absolute
-     * stream receive deadline instead of blocking the server indefinitely. */
+    /* No peer stream is pending yet: accept itself must honor its deadline. */
+    assert(agi_pqc_quic_stream_accept(connection) == NULL);
+    /* A peer-created stream with an incomplete frame must time out on the
+     * absolute stream receive deadline instead of blocking indefinitely. */
     stream = agi_pqc_quic_stream_accept(connection);
     assert(stream != NULL);
     assert(agi_pqc_quic_stream_receive(stream, &request, payload,
                                        sizeof(payload)) == AGI_ERR_IO);
     agi_pqc_quic_stream_close(stream);
-    /* With no further peer stream pending, accept itself is also bounded. */
-    assert(agi_pqc_quic_stream_accept(connection) == NULL);
     assert(agi_pqc_quic_listener_begin_drain(listener) == 1);
     assert(agi_pqc_quic_listener_is_draining(listener) == 1);
     assert(agi_pqc_quic_listener_accept(listener) == NULL);
@@ -158,6 +158,9 @@ static int run_client(const char *port, const char *chain,
 
     agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_active_streams(connection) == 0);
+    /* Let the server exercise its empty-accept deadline before creating
+     * the next stream, avoiding a race between accept and stream creation. */
+    { struct timespec pause = {0, 300000000L}; nanosleep(&pause, NULL); }
     /* Send an incomplete frame prefix so the server accepts the stream but
      * remains blocked waiting for the rest of the length header. */
     stream = agi_pqc_quic_stream_open(connection);
