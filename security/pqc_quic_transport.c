@@ -1061,6 +1061,13 @@ int agi_pqc_quic_listener_set_handshake_timeout(
 int agi_pqc_quic_listener_begin_drain(AgiPqcQuicListener *listener) { (void)listener; return 0; }
 int agi_pqc_quic_listener_set_tenant_connection_limit(AgiPqcQuicListener *listener, const char *tenant_id, unsigned int maximum) { (void)listener; (void)tenant_id; (void)maximum; return 0; }
 unsigned int agi_pqc_quic_listener_active_tenant_connections(AgiPqcQuicListener *listener, const char *tenant_id) { (void)listener; (void)tenant_id; return 0; }
+int agi_pqc_quic_listener_set_tenant_byte_rate_limit(
+    AgiPqcQuicListener *listener, const char *tenant_id,
+    uint64_t bytes_per_second, uint64_t burst_bytes) {
+    (void)listener; (void)tenant_id; (void)bytes_per_second;
+    (void)burst_bytes; return 0;
+}
+
 int agi_pqc_quic_listener_is_draining(AgiPqcQuicListener *listener) { (void)listener; return 0; }
 void agi_pqc_quic_listener_close(AgiPqcQuicListener *listener) { (void)listener; }
 int agi_pqc_quic_listener_set_connection_limit(
