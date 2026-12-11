@@ -111,6 +111,17 @@ static int run_stalled_handshake_client(
             assert(SSL_handle_events(connection) == 1);
         }
     }
+    {
+        struct pollfd readable;
+        int poll_result;
+        readable.fd = fd;
+        readable.events = POLLIN;
+        readable.revents = 0;
+        poll_result = poll(&readable, 1, 2500);
+        assert(poll_result == 1 && (readable.revents & POLLIN) != 0);
+    }
+    /* A server flight proves the Initial was accepted. Leave that response
+     * unread so the peer never sends its certificate/Finished flight. */
     /* Keep the UDP peer alive while the server's finite handshake deadline
      * expires, without sending the remainder of the handshake. */
     while (nanosleep(&pause, &pause) != 0 && errno == EINTR) {}
