@@ -21,13 +21,15 @@ static bool valid(const char *value, size_t capacity) {
 }
 
 static void store_lock(IdempotencyStore *store) {
-    while (atomic_flag_test_and_set_explicit(&store->lock,
-                                              memory_order_acquire)) {
-    }
+    bool expected = false;
+    while (!atomic_compare_exchange_weak_explicit(
+        &store->lock, &expected, true,
+        memory_order_acquire, memory_order_relaxed))
+        expected = false;
 }
 
 static void store_unlock(IdempotencyStore *store) {
-    atomic_flag_clear_explicit(&store->lock, memory_order_release);
+    atomic_store_explicit(&store->lock, false, memory_order_release);
 }
 
 void idempotency_store_init(IdempotencyStore *store) {
@@ -35,7 +37,7 @@ void idempotency_store_init(IdempotencyStore *store) {
     memset(store->entries, 0, sizeof(store->entries));
     store->count = 0;
     store->rejected = 0;
-    atomic_flag_clear_explicit(&store->lock, memory_order_release);
+    atomic_init(&store->lock, false);
 }
 
 IdempotencyDecision idempotency_begin(
