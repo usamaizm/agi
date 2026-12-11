@@ -40,13 +40,11 @@ static int run_stalled_handshake_server(
     SSL_CTX *ctx = load_context(1, chain, key, trust, crl);
     AgiPqcQuicListener *listener =
         agi_pqc_quic_listener_open(ctx, "127.0.0.1", port);
-    struct timespec start, finish, startup_delay = {1, 0};
+    struct timespec start, finish;
     long elapsed_ms;
     assert(listener != NULL);
+    assert(agi_pqc_quic_listener_set_accept_timeout(listener, 5000) == 1);
     assert(agi_pqc_quic_listener_set_handshake_timeout(listener, 100) == 1);
-    /* Allow the test peer to send a valid QUIC Initial, then stall before
-     * the server begins accepting the pending connection. */
-    while (nanosleep(&startup_delay, &startup_delay) != 0 && errno == EINTR) {}
     assert(clock_gettime(CLOCK_MONOTONIC, &start) == 0);
     assert(agi_pqc_quic_listener_accept(listener) == NULL);
     assert(clock_gettime(CLOCK_MONOTONIC, &finish) == 0);
@@ -390,9 +388,9 @@ static int run_accept_timeout(const char *port, const char *chain,
     struct timespec start, finish;
     long elapsed_ms;
     assert(listener != NULL);
-    assert(agi_pqc_quic_listener_set_handshake_timeout(listener, 100) == 1);
-    assert(agi_pqc_quic_listener_set_handshake_timeout(listener, 0) == 0);
-    assert(agi_pqc_quic_listener_set_handshake_timeout(listener, 60001) == 0);
+    assert(agi_pqc_quic_listener_set_accept_timeout(listener, 100) == 1);
+    assert(agi_pqc_quic_listener_set_accept_timeout(listener, 0) == 0);
+    assert(agi_pqc_quic_listener_set_accept_timeout(listener, 60001) == 0);
     assert(clock_gettime(CLOCK_MONOTONIC, &start) == 0);
     assert(agi_pqc_quic_listener_accept(listener) == NULL);
     assert(clock_gettime(CLOCK_MONOTONIC, &finish) == 0);
