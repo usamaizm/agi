@@ -98,8 +98,14 @@ static int run_server(const char *port, const char *chain,
      * changed content is a conflict. Both must be rejected before dispatch. */
     stream = agi_pqc_quic_stream_accept(connection);
     assert(stream != NULL);
-    assert(agi_pqc_quic_stream_receive(stream, &request, payload,
-                                       sizeof(payload)) == AGI_ERR_STATE);
+    {
+        agi_status replay_status = agi_pqc_quic_stream_receive(
+            stream, &request, payload, sizeof(payload));
+        if (replay_status != AGI_ERR_STATE)
+            fprintf(stderr, "duplicate replay status: %s (%d)\\n",
+                    agi_status_str(replay_status), (int)replay_status);
+        assert(replay_status == AGI_ERR_STATE);
+    }
     agi_pqc_quic_stream_close(stream);
     stream = agi_pqc_quic_stream_accept(connection);
     assert(stream != NULL);
