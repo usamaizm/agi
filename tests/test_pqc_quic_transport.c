@@ -91,6 +91,10 @@ static int run_server(const char *port, const char *chain,
     response.payload = pong;
     response.payload_size = sizeof(pong) - 1;
     assert(agi_pqc_quic_stream_send(stream, &response) == AGI_OK);
+    /* The preceding exchange already verifies rate backpressure. Reset the
+     * bucket so subsequent replay assertions isolate sequence handling. */
+    assert(agi_pqc_quic_listener_set_tenant_byte_rate_limit(
+        listener, "tenant.alpha", 1073741824ULL, 1200) == 1);
 
     agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_active_streams(connection) == 0);
