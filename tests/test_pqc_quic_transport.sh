@@ -117,7 +117,10 @@ if ! wait "$server_pid"; then
     exit 1
 fi
 server_pid=
-grep -Fq "AGI QUIC server handshake/profile failed" "$tmp_dir/stalled-server.log"
+if ! grep -Fq "AGI QUIC server handshake/profile failed" "$tmp_dir/stalled-server.log"; then
+    cat "$tmp_dir/stalled-server.log" >&2
+    exit 1
+fi
 
 "$binary" server "$port" "$tmp_dir/server-chain.pem" \
     "$tmp_dir/server.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl" >"$tmp_dir/server.log" 2>&1 &
