@@ -129,9 +129,9 @@ static int sync_parent_directory(const char *path) {
     if (!slash) {
         strcpy(directory, ".");
     } else if (slash == directory) {
-        slash[1] = '\\0';
+        slash[1] = '\0';
     } else {
-        *slash = '\\0';
+        *slash = '\0';
     }
 #ifdef O_DIRECTORY
     fd = open(directory, O_RDONLY | O_DIRECTORY);
@@ -236,11 +236,11 @@ size_t durable_journal_replay(DurableJournal *journal,
         unsigned char payload[JOURNAL_PAYLOAD_MAX];
         size_t line_length = strlen(line), i;
         int offset = 0, valid = 1;
-        if (line_length == 0 || line[line_length - 1] != '\\n') {
+        if (line_length == 0 || line[line_length - 1] != '\n') {
             journal->rejected++;
             break;
         }
-        line[--line_length] = '\\0';
+        line[--line_length] = '\0';
         if (sscanf(line, "%llu %u %u %x %n",
                    &sequence, &type, &length, &stored_hash, &offset) != 4 ||
             sequence != expected || length > JOURNAL_PAYLOAD_MAX ||
