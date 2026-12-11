@@ -60,7 +60,7 @@ static int agi_quic_stream_state_index = -1;
 static void listener_state_release(AgiPqcQuicListenerState *state) {
     if (state && atomic_fetch_sub_explicit(&state->references, 1,
                                             memory_order_acq_rel) == 1) {
-        CRYPTO_THREAD_lock_free(state->tenant_lock);
+        if (state->tenant_lock) CRYPTO_THREAD_lock_free(state->tenant_lock);
         free(state);
     }
 }
@@ -344,11 +344,11 @@ SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
             !agi_pqc_quic_connection_identity(connection, &peer_identity) ||
             !connection_state_attach(connection, listener->state,
                                      peer_identity.tenant_id)) {
-        fprintf(stderr, "AGI QUIC server handshake/profile failed\\n");
-        ERR_print_errors_fp(stderr);
-        listener_connection_release(listener->state);
-        SSL_free(connection);
-        return NULL;
+            fprintf(stderr, "AGI QUIC server handshake/profile failed\\n");
+            ERR_print_errors_fp(stderr);
+            listener_connection_release(listener->state);
+            SSL_free(connection);
+            return NULL;
         }
     }
     return connection;
