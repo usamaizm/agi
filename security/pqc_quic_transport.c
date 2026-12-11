@@ -556,6 +556,10 @@ unsigned int agi_pqc_quic_listener_active_tenant_connections(
     return active;
 }
 
+int agi_pqc_quic_listener_set_handshake_timeout(
+    AgiPqcQuicListener *listener, unsigned int timeout_ms) {
+    (void)listener; (void)timeout_ms; return 0;
+}
 int agi_pqc_quic_listener_begin_drain(AgiPqcQuicListener *listener) {
     if (!listener || !listener->state) return 0;
     atomic_store_explicit(&listener->state->draining, 1u,
@@ -935,6 +939,12 @@ int agi_pqc_quic_listener_set_connection_limit(
 unsigned int agi_pqc_quic_listener_active_connections(
     AgiPqcQuicListener *listener) {
     (void)listener; return 0;
+}
+SSL *agi_pqc_quic_client_connect_with_timeout(
+    SSL_CTX *ctx, const char *host, const char *service,
+    const char *peer_name, unsigned int timeout_ms) {
+    (void)ctx; (void)host; (void)service; (void)peer_name;
+    (void)timeout_ms; return NULL;
 }
 SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
                                   const char *service, const char *peer_name) {
