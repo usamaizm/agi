@@ -152,15 +152,19 @@ int agi_pqc_quic_tls_has_crl_policy(const SSL_CTX *ctx) {
         X509_OBJECT *object = sk_X509_OBJECT_value(objects, index);
         const X509_CRL *crl;
         const ASN1_TIME *last_update, *next_update;
+        int last_cmp, next_cmp;
         if (!object || X509_OBJECT_get_type(object) != X509_LU_CRL)
             continue;
         crl = X509_OBJECT_get0_X509_CRL(object);
         if (!crl) return 0;
         last_update = X509_CRL_get0_lastUpdate(crl);
         next_update = X509_CRL_get0_nextUpdate(crl);
-        if (!last_update || !next_update ||
-            X509_cmp_current_time(last_update) > 0 ||
-            X509_cmp_current_time(next_update) < 0)
+        if (!last_update || !next_update) return 0;
+        last_cmp = X509_cmp_current_time(last_update);
+        next_cmp = X509_cmp_current_time(next_update);
+        /* OpenSSL returns zero when an ASN.1 time cannot be compared.
+         * Treat malformed/unparseable validity bounds as invalid, too. */
+        if (last_cmp == 0 || next_cmp == 0 || last_cmp > 0 || next_cmp < 0)
             return 0;
         ++crl_count;
     }
