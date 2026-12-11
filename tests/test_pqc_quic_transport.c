@@ -162,6 +162,7 @@ static int run_client(const char *port, const char *chain,
      * remains blocked waiting for the rest of the length header. */
     stream = agi_pqc_quic_stream_open(connection);
     assert(stream != NULL);
+    assert(SSL_set_blocking_mode(stream, 1) == 1);
     { size_t written = 0; assert(SSL_write_ex(stream, "x", 1, &written) == 1);
       assert(written == 1); }
     { struct timespec pause = {0, 300000000L}; nanosleep(&pause, NULL); }
