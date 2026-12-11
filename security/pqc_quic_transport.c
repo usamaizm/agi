@@ -4,6 +4,7 @@
 
 #include <openssl/err.h>
 #include <openssl/crypto.h>
+#include <openssl/evp.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <openssl/quic.h>
@@ -34,6 +35,17 @@ typedef struct {
 
 #define AGI_PQC_QUIC_MAX_TENANTS 64u
 #define AGI_PQC_QUIC_DEFAULT_TENANT_LIMIT 16u
+#define AGI_PQC_QUIC_REPLAY_CAPACITY 1024u
+#define AGI_PQC_QUIC_REPLAY_TTL_NS 600000000000ULL
+
+typedef struct {
+    char tenant_id[AGI_PQC_IDENTITY_ID_SIZE];
+    char node_id[AGI_PQC_IDENTITY_ID_SIZE];
+    char source[AGI_WIRE_ENDPOINT_ID_SIZE];
+    uint64_t sequence;
+    unsigned char fingerprint[EVP_MAX_MD_SIZE];
+    uint64_t expires_ns;
+} AgiPqcQuicReplayEntry;
 
 typedef struct {
     atomic_uint references;
@@ -43,6 +55,7 @@ typedef struct {
     atomic_uint handshake_timeout_ms;
     CRYPTO_RWLOCK *tenant_lock;
     AgiPqcQuicTenantQuota tenants[AGI_PQC_QUIC_MAX_TENANTS];
+    AgiPqcQuicReplayEntry replay[AGI_PQC_QUIC_REPLAY_CAPACITY];
 } AgiPqcQuicListenerState;
 
 struct AgiPqcQuicListener {
@@ -63,6 +76,7 @@ typedef struct {
     atomic_uint io_timeout_ms;
     AgiPqcQuicListenerState *listener_state;
     int tenant_slot;
+    char peer_node_id[AGI_PQC_IDENTITY_ID_SIZE];
 } AgiPqcQuicConnectionState;
 
 static CRYPTO_ONCE agi_quic_ex_data_once = CRYPTO_ONCE_STATIC_INIT;
@@ -189,7 +203,8 @@ static int connection_state_indices_ready(void) {
 
 static int connection_state_attach(SSL *connection,
                                    AgiPqcQuicListenerState *listener_state,
-                                   const char *tenant_id) {
+                                   const char *tenant_id,
+                                   const char *peer_node_id) {
     AgiPqcQuicConnectionState *state;
     if (!connection || !connection_state_indices_ready() ||
         SSL_get_ex_data(connection, agi_quic_connection_state_index))
@@ -206,6 +221,14 @@ static int connection_state_attach(SSL *connection,
     atomic_init(&state->maximum_streams, AGI_PQC_QUIC_DEFAULT_STREAM_LIMIT);
     atomic_init(&state->io_timeout_ms, AGI_PQC_QUIC_DEFAULT_IO_TIMEOUT_MS);
     state->listener_state = listener_state;
+    if (peer_node_id) {
+        if (strlen(peer_node_id) >= sizeof(state->peer_node_id)) {
+            tenant_connection_release(listener_state, state->tenant_slot);
+            free(state);
+            return 0;
+        }
+        memcpy(state->peer_node_id, peer_node_id, strlen(peer_node_id) + 1);
+    }
     if (SSL_set_ex_data(connection, agi_quic_connection_state_index,
                         state) != 1) {
         tenant_connection_release(listener_state, state->tenant_slot);
@@ -474,7 +497,8 @@ SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
             !agi_pqc_quic_tls_verify_peer(connection) ||
             !agi_pqc_quic_connection_identity(connection, &peer_identity) ||
             !connection_state_attach(connection, listener->state,
-                                     peer_identity.tenant_id)) {
+                                     peer_identity.tenant_id,
+                                     peer_identity.node_id)) {
             fprintf(stderr, "AGI QUIC server handshake/profile failed\\n");
             ERR_print_errors_fp(stderr);
             listener_connection_release(listener->state);
@@ -700,7 +724,7 @@ SSL *agi_pqc_quic_client_connect_with_timeout(
         return NULL;
     }
     if (!agi_pqc_quic_tls_verify_peer(connection) ||
-        !connection_state_attach(connection, NULL, NULL) ||
+        !connection_state_attach(connection, NULL, NULL, NULL) ||
         SSL_set_blocking_mode(connection, 0) != 1) {
         fprintf(stderr, "AGI QUIC negotiated profile verification failed\\n");
         ERR_print_errors_fp(stderr);
