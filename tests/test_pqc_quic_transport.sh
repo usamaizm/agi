@@ -100,6 +100,24 @@ openssl crl -in "$tmp_dir/ca.crl" -noout -text | grep -Fq "$revoked_serial"
 "$binary" accept-timeout "$port" "$tmp_dir/server-chain.pem" \
     "$tmp_dir/server.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl"
 
+# A valid QUIC Initial followed by silence must not hold the listener
+# or reserve an authenticated connection beyond the handshake deadline.
+"$binary" stalled-server "$port" "$tmp_dir/server-chain.pem" \
+    "$tmp_dir/server.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl" \
+    >"$tmp_dir/stalled-server.log" 2>&1 &
+server_pid=$!
+sleep 0.2
+if ! timeout 10s "$binary" stalled-client "$port" "$tmp_dir/client-chain.pem" \
+    "$tmp_dir/client.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl"; then
+    cat "$tmp_dir/stalled-server.log" >&2
+    exit 1
+fi
+if ! wait "$server_pid"; then
+    cat "$tmp_dir/stalled-server.log" >&2
+    exit 1
+fi
+server_pid=
+
 "$binary" server "$port" "$tmp_dir/server-chain.pem" \
     "$tmp_dir/server.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl" >"$tmp_dir/server.log" 2>&1 &
 server_pid=$!
@@ -188,4 +206,4 @@ if ! timeout 30s "$binary" classical-signature-client "$port" \
 fi
 wait "$server_pid"
 server_pid=
-printf '%s\n' "test_pqc_quic_transport: PQ exchange, revoked-leaf rejection, and classical downgrade rejection OK"
+printf '%s\n' "test_pqc_quic_transport: PQ exchange, stalled-handshake deadline, revoked-leaf rejection, and classical downgrade rejection OK"
