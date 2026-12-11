@@ -53,8 +53,6 @@ static int run_stalled_handshake_server(
     assert(elapsed_ms >= 50 && elapsed_ms < 1500);
     assert(agi_pqc_quic_listener_active_connections(listener) == 0);
     agi_pqc_quic_listener_close(listener);
-    idempotency_store_close(&idempotency);
-    remove(journal_path);
     SSL_CTX_free(ctx);
     return 0;
 }
@@ -286,6 +284,8 @@ static int run_server(const char *port, const char *chain,
     assert(agi_pqc_quic_listener_active_tenant_connections(
         listener, "tenant.alpha") == 0);
     agi_pqc_quic_listener_close(listener);
+    idempotency_store_close(&idempotency);
+    remove(journal_path);
     SSL_CTX_free(ctx);
     return 0;
 }
