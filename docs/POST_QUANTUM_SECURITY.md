@@ -56,7 +56,7 @@ Production module ingress must occur only after a PQ-authenticated QUIC session 
 
 The remaining implementation sequence is:
 1. Automate CRL refresh/monitoring, add revoked-intermediate coverage, and complete immutable SSL_CTX/listener generation rollover orchestration; the current stack includes freshness gating, an expired-CRL test, and a graceful-drain primitive.
-2. Expand handshake failure-injection and shutdown/recovery coverage; listener/stream deadlines, per-tenant connection and byte-rate quotas, bounded transport replay detection, and graceful drain have initial implementations and live integration tests. Durable idempotency remains an application-layer requirement.
+2. Expand handshake failure-injection and shutdown/recovery coverage; listener/stream deadlines, per-tenant connection and byte-rate quotas, bounded transport replay detection, and graceful drain have initial implementations and live integration tests. The action gateway now has thread-safe, requester/operation-scoped in-memory idempotency; durable crash recovery and certificate-identity binding remain required.
 3. Port the socket lifecycle to Windows and add cross-platform PQC QUIC CI; platforms without the complete profile remain disabled.
 4. Integrate the secure provider with the interconnect registry and kernel ingress only after all authorization and lifecycle gates are complete and tested.
 5. Benchmark throughput, latency, CPU, memory, handshake sizes, and concurrent peers before hardware offload.
@@ -83,6 +83,10 @@ The listener no longer blocks indefinitely while waiting for a new connection. I
 ### Per-tenant byte-rate backpressure
 
 Each authenticated tenant may be assigned an aggregate ingress-plus-egress byte token bucket. The default is unlimited until an operator configures a rate; a configured rate is bounded to 1 byte/s..1 GiB/s with a burst of 1 byte..16 MiB. The bucket is shared across that tenant's authenticated connections, so opening additional sessions does not multiply its configured allowance. Message bytes are charged before application payload transmission and before the receiver reads the declared frame body. When tokens are unavailable, the operation waits for refill only within the same absolute stream I/O deadline; if the budget cannot become available in time, the operation fails with the existing I/O status. The receive path reads only the bounded frame length before charging, and wire-frame maximums remain enforced. A frame larger than the configured burst is rejected immediately because the bucket can never accumulate enough tokens for it. This is byte-rate backpressure, not a compute quota, and operators must choose rates/bursts appropriate to their largest permitted message and workload.
+
+### Application idempotency
+
+The action gateway now scopes idempotency keys by requester, action, resource, and caller-supplied key, preventing unrelated principals or operations from sharing a result namespace. The bounded in-memory store serializes begin/finish/lookups with a portable atomic lock and returns copied entries rather than exposing pointers after unlocking. Its current capacity is 128 entries. This is not yet durable: entries have no expiry/eviction policy and are lost on process restart. The requester value is supplied by the caller and is not yet automatically derived from the QUIC certificate identity. A durable, crash-recoverable journal and an authenticated identity adapter remain required before remote state-changing dispatch can be enabled.
 
 ### QUIC stream I/O deadlines
 
