@@ -78,6 +78,9 @@ typedef struct {
     AgiPqcQuicListenerState *listener_state;
     int tenant_slot;
     char peer_node_id[AGI_PQC_IDENTITY_ID_SIZE];
+    char peer_endpoints[AGI_PQC_IDENTITY_MAX_ENDPOINTS]
+                       [AGI_PQC_IDENTITY_ID_SIZE];
+    size_t peer_endpoint_count;
 } AgiPqcQuicConnectionState;
 
 static CRYPTO_ONCE agi_quic_ex_data_once = CRYPTO_ONCE_STATIC_INIT;
@@ -204,8 +207,7 @@ static int connection_state_indices_ready(void) {
 
 static int connection_state_attach(SSL *connection,
                                    AgiPqcQuicListenerState *listener_state,
-                                   const char *tenant_id,
-                                   const char *peer_node_id) {
+                                   const AgiPqcPeerIdentity *peer_identity) {
     AgiPqcQuicConnectionState *state;
     if (!connection || !connection_state_indices_ready() ||
         SSL_get_ex_data(connection, agi_quic_connection_state_index))
@@ -214,7 +216,14 @@ static int connection_state_attach(SSL *connection,
     if (!state) return 0;
     state->tenant_slot = -1;
     if (listener_state) {
-        state->tenant_slot = tenant_connection_reserve(listener_state, tenant_id);
+        if (!peer_identity || !peer_identity->node_id[0] ||
+            peer_identity->endpoint_count == 0 ||
+            peer_identity->endpoint_count > AGI_PQC_IDENTITY_MAX_ENDPOINTS) {
+            free(state);
+            return 0;
+        }
+        state->tenant_slot = tenant_connection_reserve(
+            listener_state, peer_identity->tenant_id);
         if (state->tenant_slot < 0) { free(state); return 0; }
     }
     atomic_init(&state->references, 1);
@@ -222,13 +231,26 @@ static int connection_state_attach(SSL *connection,
     atomic_init(&state->maximum_streams, AGI_PQC_QUIC_DEFAULT_STREAM_LIMIT);
     atomic_init(&state->io_timeout_ms, AGI_PQC_QUIC_DEFAULT_IO_TIMEOUT_MS);
     state->listener_state = listener_state;
-    if (peer_node_id) {
-        if (strlen(peer_node_id) >= sizeof(state->peer_node_id)) {
+    if (peer_identity) {
+        size_t i;
+        if (strlen(peer_identity->node_id) >= sizeof(state->peer_node_id)) {
             tenant_connection_release(listener_state, state->tenant_slot);
             free(state);
             return 0;
         }
-        memcpy(state->peer_node_id, peer_node_id, strlen(peer_node_id) + 1);
+        memcpy(state->peer_node_id, peer_identity->node_id,
+               strlen(peer_identity->node_id) + 1);
+        state->peer_endpoint_count = peer_identity->endpoint_count;
+        for (i = 0; i < peer_identity->endpoint_count; ++i) {
+            if (strlen(peer_identity->endpoint_ids[i]) >=
+                sizeof(state->peer_endpoints[i])) {
+                tenant_connection_release(listener_state, state->tenant_slot);
+                free(state);
+                return 0;
+            }
+            memcpy(state->peer_endpoints[i], peer_identity->endpoint_ids[i],
+                   strlen(peer_identity->endpoint_ids[i]) + 1);
+        }
     }
     if (SSL_set_ex_data(connection, agi_quic_connection_state_index,
                         state) != 1) {
@@ -498,8 +520,7 @@ SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
             !agi_pqc_quic_tls_verify_peer(connection) ||
             !agi_pqc_quic_connection_identity(connection, &peer_identity) ||
             !connection_state_attach(connection, listener->state,
-                                     peer_identity.tenant_id,
-                                     peer_identity.node_id)) {
+                                     &peer_identity)) {
             fprintf(stderr, "AGI QUIC server handshake/profile failed\\n");
             ERR_print_errors_fp(stderr);
             listener_connection_release(listener->state);
@@ -725,7 +746,7 @@ SSL *agi_pqc_quic_client_connect_with_timeout(
         return NULL;
     }
     if (!agi_pqc_quic_tls_verify_peer(connection) ||
-        !connection_state_attach(connection, NULL, NULL, NULL) ||
+        !connection_state_attach(connection, NULL, NULL) ||
         SSL_set_blocking_mode(connection, 0) != 1) {
         fprintf(stderr, "AGI QUIC negotiated profile verification failed\\n");
         ERR_print_errors_fp(stderr);
