@@ -157,7 +157,8 @@ static int run_server(const char *port, const char *chain,
     PermissionManager permissions;
     SandboxPolicy sandbox;
     IdempotencyStore idempotency;
-    ActionGateway gateway;
+    ActionGateway gateway, volatile_gateway;
+    IdempotencyStore volatile_idempotency;
     uint64_t now_ms = 100;
     int executed = 0;
     const char *journal_path = "test-pqc-action-gateway.journal";
@@ -172,6 +173,9 @@ static int run_server(const char *port, const char *chain,
     assert(idempotency_store_open(&idempotency, journal_path));
     action_gateway_init(&gateway, &permissions, &sandbox, NULL, NULL, NULL,
                         &idempotency, NULL, &now_ms);
+    idempotency_store_init(&volatile_idempotency);
+    action_gateway_init(&volatile_gateway, &permissions, &sandbox,
+                        NULL, NULL, NULL, &volatile_idempotency, NULL, &now_ms);
     assert(agi_pqc_quic_listener_active_connections(listener) == 0);
     assert(agi_pqc_quic_listener_set_connection_limit(listener, 1) == 1);
     assert(agi_pqc_quic_listener_set_connection_limit(listener, 0) == 0);
@@ -211,6 +215,12 @@ static int run_server(const char *port, const char *chain,
     assert(strcmp(request.target, "node.server.core") == 0);
     assert(request.payload_size == 4);
     assert(memcmp(payload, "ping", 4) == 0);
+    /* Remote action execution requires a crash-recoverable idempotency
+     * store; an in-memory-only gateway is rejected before authorization. */
+    assert(!agi_pqc_action_gateway_execute(
+        connection, &volatile_gateway, &request, &policy,
+        PERMISSION_WRITE, "message.invoke", "file", 0, 0.0,
+        execute_pqc_action, &executed, action_result, sizeof(action_result)));
     /* Reject a wrong capability, tenant, and source claim before any
      * action is invoked. The valid path derives requester from the cert. */
     {
