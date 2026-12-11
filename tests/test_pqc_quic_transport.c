@@ -57,14 +57,29 @@ static int run_server(const char *port, const char *chain,
     assert(agi_pqc_quic_listener_active_tenant_connections(
         listener, "tenant.unknown") == 0);
     assert(agi_pqc_quic_connection_set_stream_limit(connection, 1) == 1);
-    assert(agi_pqc_quic_connection_set_io_timeout(connection, 100) == 1);
+    assert(agi_pqc_quic_connection_set_io_timeout(connection, 500) == 1);
     assert(agi_pqc_quic_connection_set_io_timeout(connection, 0) == 0);
     assert(agi_pqc_quic_connection_set_io_timeout(connection, 60001) == 0);
+    assert(agi_pqc_quic_listener_set_tenant_byte_rate_limit(
+        listener, "tenant.alpha", 1000, 1) == 1);
+    assert(agi_pqc_quic_listener_set_tenant_byte_rate_limit(
+        listener, "tenant.alpha", 0, 1) == 0);
+    assert(agi_pqc_quic_listener_set_tenant_byte_rate_limit(
+        listener, "tenant.alpha", 1000, 16777217) == 0);
     stream = agi_pqc_quic_stream_accept(connection);
     assert(stream != NULL);
     assert(agi_pqc_quic_connection_active_streams(connection) == 1);
-    assert(agi_pqc_quic_stream_receive(stream, &request, payload,
-                                       sizeof(payload)) == AGI_OK);
+    {
+        struct timespec started, finished;
+        long elapsed_ms;
+        assert(clock_gettime(CLOCK_MONOTONIC, &started) == 0);
+        assert(agi_pqc_quic_stream_receive(stream, &request, payload,
+                                           sizeof(payload)) == AGI_OK);
+        assert(clock_gettime(CLOCK_MONOTONIC, &finished) == 0);
+        elapsed_ms = (long)(finished.tv_sec - started.tv_sec) * 1000L +
+                     (finished.tv_nsec - started.tv_nsec) / 1000000L;
+        assert(elapsed_ms >= 50 && elapsed_ms < 500);
+    }
     assert(request.message_type == MSG_REQUEST);
     assert(strcmp(request.source, "node.client.memory") == 0);
     assert(strcmp(request.target, "node.server.core") == 0);
