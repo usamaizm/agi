@@ -926,6 +926,17 @@ static agi_status replay_window_check_and_record(
         state->tenant_slot >= (int)AGI_PQC_QUIC_MAX_TENANTS ||
         state->peer_node_id[0] == '\0')
         return AGI_ERR_STATE;
+    {
+        size_t i;
+        int source_authorized = 0;
+        for (i = 0; i < state->peer_endpoint_count; ++i) {
+            if (strcmp(state->peer_endpoints[i], message->source) == 0) {
+                source_authorized = 1;
+                break;
+            }
+        }
+        if (!source_authorized) return AGI_ERR_INVALID;
+    }
     if (EVP_Digest(encoded, encoded_size, fingerprint, &fingerprint_size,
                    EVP_sha256(), NULL) != 1 ||
         fingerprint_size != 32u ||
