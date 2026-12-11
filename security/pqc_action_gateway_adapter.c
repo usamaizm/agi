@@ -20,21 +20,23 @@ static int message_fingerprint(const AgiWireMessage *message,
     unsigned int digest_size = 0;
     size_t encoded_size = 0;
     size_t i;
+    int ok = 0;
     if (agi_wire_encode(message, encoded, sizeof(encoded),
                         &encoded_size) != AGI_OK ||
         EVP_Digest(encoded, encoded_size, digest, &digest_size,
                    EVP_sha256(), NULL) != 1 ||
         digest_size != 32u)
-        return 0;
+        goto done;
     for (i = 0; i < digest_size; ++i) {
-        if (snprintf(output + i * 2, 3, "%02x", digest[i]) != 2) {
-            OPENSSL_cleanse(digest, sizeof(digest));
-            return 0;
-        }
+        if (snprintf(output + i * 2, 3, "%02x", digest[i]) != 2)
+            goto done;
     }
     output[64] = '\0';
+    ok = 1;
+done:
+    OPENSSL_cleanse(encoded, sizeof(encoded));
     OPENSSL_cleanse(digest, sizeof(digest));
-    return 1;
+    return ok;
 }
 
 bool agi_pqc_action_gateway_execute(
