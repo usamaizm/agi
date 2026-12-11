@@ -147,6 +147,7 @@ size_t durable_journal_replay(DurableJournal *journal,
     FILE *file;
     size_t count = 0;
     uint64_t expected = 1;
+    char line[JOURNAL_PAYLOAD_MAX * 2 + 128];
     if (!journal || !journal->path[0]) return 0;
     journal_lock(journal);
     file = fopen(journal->path, "rb");
@@ -155,29 +156,33 @@ size_t durable_journal_replay(DurableJournal *journal,
         journal_unlock(journal);
         return 0;
     }
-    for (;;) {
+    while (fgets(line, sizeof(line), file) != NULL) {
         unsigned long long sequence = 0;
         unsigned int type = 0, length = 0, stored_hash = 0;
         unsigned char payload[JOURNAL_PAYLOAD_MAX];
-        unsigned int i;
-        int parsed = fscanf(file, "%llu %u %u %x ",
-                            &sequence, &type, &length, &stored_hash);
-        int valid = 1;
-        if (parsed == EOF) break;
-        if (parsed != 4 || sequence != expected ||
-            length > JOURNAL_PAYLOAD_MAX) {
+        size_t line_length = strlen(line), i;
+        int offset = 0, valid = 1;
+        if (line_length == 0 || line[line_length - 1] != '\\n') {
+            journal->rejected++;
+            break;
+        }
+        line[--line_length] = '\\0';
+        if (sscanf(line, "%llu %u %u %x %n",
+                   &sequence, &type, &length, &stored_hash, &offset) != 4 ||
+            sequence != expected || length > JOURNAL_PAYLOAD_MAX ||
+            offset < 0 || line_length - (size_t)offset != (size_t)length * 2) {
             journal->rejected++;
             break;
         }
         for (i = 0; i < length; ++i) {
-            unsigned int byte;
-            if (fscanf(file, "%2x", &byte) != 1) {
+            unsigned int byte = 0;
+            if (sscanf(line + offset + (i * 2), "%2x", &byte) != 1) {
                 valid = 0;
                 break;
             }
             payload[i] = (unsigned char)byte;
         }
-        if (!valid || fgetc(file) != '\n' ||
+        if (!valid ||
             hash_record((uint64_t)sequence, (uint32_t)type,
                         payload, length) != (uint32_t)stored_hash) {
             journal->rejected++;
@@ -191,6 +196,7 @@ size_t durable_journal_replay(DurableJournal *journal,
         count++;
         expected++;
     }
+    if (ferror(file)) journal->rejected++;
     if (fclose(file) != 0) journal->rejected++;
     journal->next_sequence = expected;
     journal->records_written = count;
