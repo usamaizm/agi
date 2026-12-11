@@ -699,14 +699,16 @@ SSL *agi_pqc_quic_stream_open(SSL *connection) {
 
 SSL *agi_pqc_quic_stream_accept(SSL *connection) {
     SSL *stream;
+    AgiPqcQuicConnectionState *connection_state;
     if (!connection || !SSL_is_init_finished(connection) ||
         !agi_pqc_quic_tls_verify_peer(connection))
         return NULL;
+    connection_state = connection_state_get(connection);
+    if (!connection_state) return NULL;
     {
         AgiPqcDeadline deadline;
         unsigned int timeout_ms = atomic_load_explicit(
-            &connection_state_get(connection)->io_timeout_ms,
-            memory_order_acquire);
+            &connection_state->io_timeout_ms, memory_order_acquire);
         if (!deadline_start(&deadline, timeout_ms)) return NULL;
         for (;;) {
             stream = SSL_accept_stream(connection, 0);
