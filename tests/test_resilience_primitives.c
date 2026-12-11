@@ -38,6 +38,21 @@ int main(void){
  IdempotencyEntry copied;assert(idempotency_get_copy(&is,"request-1",&copied));
  assert(copied.status==IDEMPOTENCY_SUCCEEDED&&strcmp(copied.result,"result-1")==0);
 #ifndef _WIN32
+ const char *journal_path="test-idempotency-store.journal";remove(journal_path);
+ IdempotencyStore persisted;assert(idempotency_store_open(&persisted,journal_path));
+ assert(idempotency_begin(&persisted,"durable-key","body-v1")==IDEMPOTENCY_NEW);
+ assert(idempotency_finish(&persisted,"durable-key",true,"durable-result"));
+ assert(idempotency_begin(&persisted,"pending-key","body-v2")==IDEMPOTENCY_NEW);
+ idempotency_store_close(&persisted);
+ IdempotencyStore restored;assert(idempotency_store_open(&restored,journal_path));
+ assert(idempotency_begin(&restored,"durable-key","body-v1")==IDEMPOTENCY_REPLAY);
+ assert(idempotency_begin(&restored,"pending-key","body-v2")==IDEMPOTENCY_IN_PROGRESS);
+ IdempotencyEntry durable_copy;assert(idempotency_get_copy(&restored,"durable-key",&durable_copy));
+ assert(durable_copy.status==IDEMPOTENCY_SUCCEEDED&&strcmp(durable_copy.result,"durable-result")==0);
+ idempotency_store_close(&restored);
+ {FILE *tail=fopen(journal_path,"ab");assert(tail);assert(fputs("partial-record",tail)>=0);assert(fclose(tail)==0);}
+ IdempotencyStore corrupted;assert(!idempotency_store_open(&corrupted,journal_path));
+ remove(journal_path);
  IdempotencyStore concurrent;idempotency_store_init(&concurrent);
  pthread_t workers[16];IdempotencyThreadArg args[16];size_t new_count=0,in_progress_count=0;
  for(size_t i=0;i<16;i++){args[i].store=&concurrent;args[i].decision=IDEMPOTENCY_CONFLICT;
