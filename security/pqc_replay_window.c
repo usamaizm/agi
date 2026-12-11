@@ -48,12 +48,12 @@ static int peer_source_authorized(const AgiPqcPeerIdentity *peer,
                                   const char *source) {
     size_t i;
     if (!peer || !source || !source[0] ||
-        !memchr(source, '\\0', AGI_WIRE_ENDPOINT_ID_SIZE) ||
+        !memchr(source, '\0', AGI_WIRE_ENDPOINT_ID_SIZE) ||
         peer->endpoint_count == 0 ||
         peer->endpoint_count > AGI_PQC_IDENTITY_MAX_ENDPOINTS)
         return 0;
     for (i = 0; i < peer->endpoint_count; ++i) {
-        if (!memchr(peer->endpoint_ids[i], '\\0',
+        if (!memchr(peer->endpoint_ids[i], '\0',
                     sizeof(peer->endpoint_ids[i])))
             return 0;
         if (strcmp(peer->endpoint_ids[i], source) == 0) return 1;
@@ -74,8 +74,8 @@ agi_status agi_pqc_replay_window_check_and_record(
 
     if (!window || !peer || !message || !encoded || encoded_size == 0 ||
         encoded_size > AGI_WIRE_MAX_DATAGRAM ||
-        !memchr(peer->tenant_id, '\\0', sizeof(peer->tenant_id)) ||
-        !memchr(peer->node_id, '\\0', sizeof(peer->node_id)) ||
+        !memchr(peer->tenant_id, '\0', sizeof(peer->tenant_id)) ||
+        !memchr(peer->node_id, '\0', sizeof(peer->node_id)) ||
         !peer->tenant_id[0] || !peer->node_id[0] ||
         message->sequence == 0 ||
         !peer_source_authorized(peer, message->source))
