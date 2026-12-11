@@ -54,7 +54,11 @@ static int create_private_file(const char *path) {
     }
     return fd;
 #else
-    int fd = open(path, O_CREAT | O_RDWR | O_APPEND, 0600);
+    int flags = O_CREAT | O_RDWR | O_APPEND;
+#ifdef O_NOFOLLOW
+    flags |= O_NOFOLLOW;
+#endif
+    int fd = open(path, flags, 0600);
     if (fd >= 0 && fchmod(fd, 0600) != 0) {
         close(fd);
         return -1;
@@ -84,7 +88,13 @@ static FILE *open_append_stream(const char *path) {
     if (fd < 0) return NULL;
     file = _fdopen(fd, "ab");
 #else
-    fd = open(path, O_CREAT | O_WRONLY | O_APPEND, 0600);
+    {
+        int flags = O_CREAT | O_WRONLY | O_APPEND;
+#ifdef O_NOFOLLOW
+        flags |= O_NOFOLLOW;
+#endif
+        fd = open(path, flags, 0600);
+    }
     if (fd >= 0 && fchmod(fd, 0600) != 0) {
         close(fd);
         return NULL;
@@ -108,8 +118,38 @@ static int sync_stream(FILE *file) {
 #endif
 }
 
+#ifndef _WIN32
+static int sync_parent_directory(const char *path) {
+    char directory[256];
+    char *slash;
+    int fd, result;
+    if (!path || strlen(path) >= sizeof(directory)) return 0;
+    memcpy(directory, path, strlen(path) + 1);
+    slash = strrchr(directory, '/');
+    if (!slash) {
+        strcpy(directory, ".");
+    } else if (slash == directory) {
+        slash[1] = '\\0';
+    } else {
+        *slash = '\\0';
+    }
+#ifdef O_DIRECTORY
+    fd = open(directory, O_RDONLY | O_DIRECTORY);
+#else
+    fd = open(directory, O_RDONLY);
+#endif
+    if (fd < 0) return 0;
+    result = fsync(fd) == 0;
+    if (close(fd) != 0) result = 0;
+    return result;
+}
+#endif
+
 bool durable_journal_open(DurableJournal *journal, const char *path) {
     int fd;
+#ifndef _WIN32
+    int existed;
+#endif
     if (!journal || !path || !path[0] ||
         strlen(path) >= sizeof(journal->path))
         return false;
@@ -119,9 +159,15 @@ bool durable_journal_open(DurableJournal *journal, const char *path) {
     journal->records_written = 0;
     journal->rejected = 0;
     atomic_init(&journal->lock, false);
+#ifndef _WIN32
+    existed = access(path, F_OK) == 0;
+#endif
     fd = create_private_file(path);
     if (fd < 0) return false;
     if (close_file_descriptor(fd) != 0) return false;
+#ifndef _WIN32
+    if (!existed && !sync_parent_directory(path)) return false;
+#endif
     (void)durable_journal_replay(journal, NULL, NULL);
     return journal->rejected == 0;
 }
