@@ -94,6 +94,18 @@ static int run_server(const char *port, const char *chain,
 
     agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_active_streams(connection) == 0);
+    /* Exact duplicate sequence+content is a replay; sequence reuse with
+     * changed content is a conflict. Both must be rejected before dispatch. */
+    stream = agi_pqc_quic_stream_accept(connection);
+    assert(stream != NULL);
+    assert(agi_pqc_quic_stream_receive(stream, &request, payload,
+                                       sizeof(payload)) == AGI_ERR_STATE);
+    agi_pqc_quic_stream_close(stream);
+    stream = agi_pqc_quic_stream_accept(connection);
+    assert(stream != NULL);
+    assert(agi_pqc_quic_stream_receive(stream, &request, payload,
+                                       sizeof(payload)) == AGI_ERR_INVALID);
+    agi_pqc_quic_stream_close(stream);
     /* A peer-created stream with an incomplete frame must time out on the
      * absolute stream receive deadline instead of blocking indefinitely. */
     stream = agi_pqc_quic_stream_accept(connection);
@@ -171,9 +183,20 @@ static int run_client(const char *port, const char *chain,
 
     agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_active_streams(connection) == 0);
-    /* Let the server exercise its empty-accept deadline before creating
-     * the next stream, avoiding a race between accept and stream creation. */
-    { struct timespec pause = {0, 300000000L}; nanosleep(&pause, NULL); }
+    stream = agi_pqc_quic_stream_open(connection);
+    assert(stream != NULL);
+    assert(agi_pqc_quic_stream_send(stream, &request) == AGI_OK);
+    agi_pqc_quic_stream_close(stream);
+    {
+        AgiWireMessage conflicting = request;
+        static const char altered[] = "evil";
+        conflicting.payload = altered;
+        conflicting.payload_size = sizeof(altered) - 1;
+        stream = agi_pqc_quic_stream_open(connection);
+        assert(stream != NULL);
+        assert(agi_pqc_quic_stream_send(stream, &conflicting) == AGI_OK);
+        agi_pqc_quic_stream_close(stream);
+    }
     /* Send an incomplete frame prefix so the server accepts the stream but
      * remains blocked waiting for the rest of the length header. */
     stream = agi_pqc_quic_stream_open(connection);
