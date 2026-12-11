@@ -92,11 +92,17 @@ static int run_stalled_handshake_client(
     assert(agi_pqc_quic_tls_set_client_alpn(connection) == 1);
     assert(agi_pqc_quic_tls_set_peer_name(connection, "agi-server.test") == 1);
     BIO_ADDR_free(peer);
-    result = SSL_connect(connection);
-    assert(result != 1);
-    error = SSL_get_error(connection, result);
-    assert(error == SSL_ERROR_WANT_READ || error == SSL_ERROR_WANT_WRITE);
-    assert(SSL_handle_events(connection) == 1);
+    {
+        int attempt;
+        for (attempt = 0; attempt < 3; ++attempt) {
+            result = SSL_connect(connection);
+            assert(result != 1);
+            error = SSL_get_error(connection, result);
+            assert(error == SSL_ERROR_WANT_READ ||
+                   error == SSL_ERROR_WANT_WRITE);
+            assert(SSL_handle_events(connection) == 1);
+        }
+    }
     /* Keep the UDP peer alive while the server's finite handshake deadline
      * expires, without sending the remainder of the handshake. */
     while (nanosleep(&pause, &pause) != 0 && errno == EINTR) {}
