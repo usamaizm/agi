@@ -402,6 +402,8 @@ AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *ctx,
     atomic_init(&listener->state->active_connections, 0);
     atomic_init(&listener->state->maximum_connections, 64u);
     atomic_init(&listener->state->draining, 0u);
+    atomic_init(&listener->state->handshake_timeout_ms,
+                AGI_PQC_QUIC_DEFAULT_HANDSHAKE_TIMEOUT_MS);
     listener->state->tenant_lock = CRYPTO_THREAD_lock_new();
     if (!listener->state->tenant_lock) {
         listener_state_release(listener->state);
@@ -411,7 +413,7 @@ AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *ctx,
     }
     listener->ssl = SSL_new_listener(ctx, 0);
     if (!listener->ssl || SSL_set_fd(listener->ssl, fd) != 1 ||
-        SSL_set_blocking_mode(listener->ssl, 1) != 1 ||
+        SSL_set_blocking_mode(listener->ssl, 0) != 1 ||
         SSL_listen(listener->ssl) != 1) {
         if (listener->ssl) SSL_free(listener->ssl);
         else close(fd);
@@ -423,36 +425,52 @@ AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *ctx,
 }
 
 SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
-    SSL *connection;
+    SSL *connection = NULL;
+    AgiPqcHandshakeDeadline deadline;
+    unsigned int timeout_ms;
     int reserved;
     if (!listener || !listener->ssl ||
         atomic_load_explicit(&listener->state->draining,
                              memory_order_acquire)) return NULL;
-    ERR_clear_error();
-    connection = SSL_accept_connection(listener->ssl, 0);
-    if (!connection) return NULL;
+    timeout_ms = atomic_load_explicit(&listener->state->handshake_timeout_ms,
+                                      memory_order_acquire);
+    if (!handshake_deadline_start(&deadline, timeout_ms)) return NULL;
+    for (;;) {
+        SSL_POLL_ITEM item;
+        struct timeval timeout;
+        size_t ready = 0;
+        int remaining_ms;
+        ERR_clear_error();
+        connection = SSL_accept_connection(listener->ssl,
+                                             SSL_ACCEPT_CONNECTION_NO_BLOCK);
+        if (connection) break;
+        if (!handshake_remaining_ms(&deadline, &remaining_ms)) return NULL;
+        timeout.tv_sec = remaining_ms / 1000;
+        timeout.tv_usec = (remaining_ms % 1000) * 1000;
+        memset(&item, 0, sizeof(item));
+        item.desc = SSL_as_poll_descriptor(listener->ssl);
+        item.events = SSL_POLL_EVENT_IC | SSL_POLL_EVENT_EL;
+        if (SSL_poll(&item, 1, sizeof(item), &timeout, 0, &ready) != 1 ||
+            ready == 0 || (item.revents & SSL_POLL_EVENT_EL) != 0)
+            return NULL;
+    }
     reserved = listener_connection_reserve(listener->state);
     if (!reserved ||
         atomic_load_explicit(&listener->state->draining,
                              memory_order_acquire)) {
-        /* A drain may race with accept; never complete a new handshake once
-         * the generation has entered draining state. */
         if (reserved) listener_connection_release(listener->state);
         SSL_free(connection);
         return NULL;
     }
-    /* The listener's accepted-connection defaults are inherited. Explicitly
-     * queue peer-created streams rather than binding the first as a default. */
     {
         AgiPqcPeerIdentity peer_identity;
         if (SSL_set_incoming_stream_policy(connection,
                                            SSL_INCOMING_STREAM_POLICY_ACCEPT, 0) != 1 ||
-            SSL_accept(connection) != 1 ||
+            !quic_handshake_until(connection, 0, timeout_ms) ||
             !agi_pqc_quic_tls_verify_peer(connection) ||
             !agi_pqc_quic_connection_identity(connection, &peer_identity) ||
             !connection_state_attach(connection, listener->state,
-                                     peer_identity.tenant_id) ||
-            SSL_set_blocking_mode(connection, 0) != 1) {
+                                     peer_identity.tenant_id)) {
             fprintf(stderr, "AGI QUIC server handshake/profile failed\\n");
             ERR_print_errors_fp(stderr);
             listener_connection_release(listener->state);
@@ -461,6 +479,15 @@ SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
         }
     }
     return connection;
+}
+
+int agi_pqc_quic_listener_set_handshake_timeout(
+    AgiPqcQuicListener *listener, unsigned int timeout_ms) {
+    if (!listener || !listener->state || timeout_ms == 0 ||
+        timeout_ms > 60000u) return 0;
+    atomic_store_explicit(&listener->state->handshake_timeout_ms, timeout_ms,
+                          memory_order_release);
+    return 1;
 }
 
 int agi_pqc_quic_listener_set_connection_limit(
@@ -579,13 +606,15 @@ static BIO_ADDR *connected_peer_bio_addr(int fd) {
     return peer;
 }
 
-SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
-                                const char *service, const char *peer_name) {
+SSL *agi_pqc_quic_client_connect_with_timeout(
+    SSL_CTX *ctx, const char *host, const char *service,
+    const char *peer_name, unsigned int timeout_ms) {
     SSL *connection;
     BIO_ADDR *peer_addr = NULL;
     int fd, connect_result;
     if (!ctx || !host || !host[0] || !service || !service[0] ||
-        !peer_name || !peer_name[0] || !agi_pqc_quic_tls_supported() ||
+        !peer_name || !peer_name[0] || timeout_ms == 0 || timeout_ms > 60000u ||
+        !agi_pqc_quic_tls_supported() ||
         !agi_pqc_quic_tls_has_crl_policy(ctx))
         return NULL;
     fd = make_udp_socket(host, service, 0);
@@ -603,7 +632,7 @@ SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
     }
     if (SSL_set_fd(connection, fd) != 1 ||
         SSL_set1_initial_peer_addr(connection, peer_addr) != 1 ||
-        SSL_set_blocking_mode(connection, 1) != 1 ||
+        SSL_set_blocking_mode(connection, 0) != 1 ||
         SSL_set_default_stream_mode(connection, SSL_DEFAULT_STREAM_MODE_NONE) != 1 ||
         !agi_pqc_quic_tls_set_client_alpn(connection) ||
         !agi_pqc_quic_tls_set_peer_name(connection, peer_name)) {
@@ -614,10 +643,10 @@ SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
         return NULL;
     }
     BIO_ADDR_free(peer_addr);
-    connect_result = SSL_connect(connection);
+    connect_result = quic_handshake_until(connection, 1, timeout_ms);
     if (connect_result != 1) {
-        fprintf(stderr, "AGI QUIC SSL_connect failed (SSL_get_error=%d, verify=%ld)\\n",
-                SSL_get_error(connection, connect_result), SSL_get_verify_result(connection));
+        fprintf(stderr, "AGI QUIC client handshake timed out or failed (verify=%ld)\\n",
+                SSL_get_verify_result(connection));
         ERR_print_errors_fp(stderr);
         SSL_free(connection);
         return NULL;
@@ -631,6 +660,13 @@ SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
         return NULL;
     }
     return connection;
+}
+
+SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
+                                const char *service, const char *peer_name) {
+    return agi_pqc_quic_client_connect_with_timeout(
+        ctx, host, service, peer_name,
+        AGI_PQC_QUIC_DEFAULT_HANDSHAKE_TIMEOUT_MS);
 }
 
 void agi_pqc_quic_connection_close(SSL *connection) {
