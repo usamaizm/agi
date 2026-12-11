@@ -1,5 +1,8 @@
 #include "pqc_quic_tls.h"
 #include "pqc_quic_transport.h"
+#include "pqc_action_gateway_adapter.h"
+#include "permission_manager.h"
+#include "sandbox.h"
 
 #include <openssl/x509_vfy.h>
 #include <openssl/bio.h>
