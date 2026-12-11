@@ -54,6 +54,10 @@ int agi_pqc_quic_connection_identity(SSL *connection,
 int agi_pqc_quic_connection_set_stream_limit(SSL *connection,
                                               unsigned int maximum);
 unsigned int agi_pqc_quic_connection_active_streams(SSL *connection);
+/* Absolute deadline for each stream accept/send/receive operation. Defaults
+ * to 5000 ms; valid configured range is 1..60000 ms. */
+int agi_pqc_quic_connection_set_io_timeout(SSL *connection,
+                                            unsigned int timeout_ms);
 
 /* Each message occupies one bidirectional QUIC stream. The stream carries a
  * 32-bit network-order envelope length followed by the AGI wire envelope.
