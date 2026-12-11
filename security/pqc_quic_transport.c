@@ -11,10 +11,10 @@
 #include <stdlib.h>
 #include <time.h>
 #include <sys/time.h>
-#include <poll.h>
 #include <string.h>
 
 #ifndef _WIN32
+#include <poll.h>
 #include <errno.h>
 #include <fcntl.h>
 #include <netdb.h>
