@@ -7,6 +7,7 @@
 #include <string.h>
 #ifndef _WIN32
 #include <pthread.h>
+#include <sys/stat.h>
 typedef struct {
     IdempotencyStore *store;
     IdempotencyDecision decision;
@@ -40,6 +41,10 @@ int main(void){
 #ifndef _WIN32
  const char *journal_path="test-idempotency-store.journal";remove(journal_path);
  IdempotencyStore persisted;assert(idempotency_store_open(&persisted,journal_path));
+#ifndef _WIN32
+ struct stat journal_stat;assert(stat(journal_path,&journal_stat)==0);
+ assert((journal_stat.st_mode&0777)==0600);
+#endif
  assert(idempotency_begin(&persisted,"durable-key","body-v1")==IDEMPOTENCY_NEW);
  assert(idempotency_finish(&persisted,"durable-key",true,"durable-result"));
  assert(idempotency_begin(&persisted,"pending-key","body-v2")==IDEMPOTENCY_NEW);
