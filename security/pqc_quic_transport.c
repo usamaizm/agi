@@ -845,10 +845,14 @@ static int tenant_bytes_consume(AgiPqcQuicConnectionState *state,
         if (wait_ns > 10000000ULL) wait_ns = 10000000ULL;
         pause.tv_sec = (time_t)(wait_ns / 1000000000ULL);
         pause.tv_nsec = (long)(wait_ns % 1000000000ULL);
-        if (nanosleep(&pause, &pause) != 0 && errno != EINTR)
-            return 0;
-        if (errno == EINTR && !deadline_remaining(deadline, &remaining))
-            return 0;
+        {
+            int sleep_result = nanosleep(&pause, &pause);
+            if (sleep_result != 0) {
+                if (errno != EINTR ||
+                    !deadline_remaining(deadline, &remaining))
+                    return 0;
+            }
+        }
     }
 }
 
