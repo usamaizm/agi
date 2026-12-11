@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <time.h>
 #include <sys/time.h>
+#include <poll.h>
 #include <string.h>
 
 #ifndef _WIN32
@@ -35,6 +36,7 @@ typedef struct {
     atomic_uint active_connections;
     atomic_uint maximum_connections;
     atomic_uint draining;
+    atomic_uint handshake_timeout_ms;
     CRYPTO_RWLOCK *tenant_lock;
     AgiPqcQuicTenantQuota tenants[AGI_PQC_QUIC_MAX_TENANTS];
 } AgiPqcQuicListenerState;
@@ -47,6 +49,7 @@ struct AgiPqcQuicListener {
 #define AGI_PQC_QUIC_DEFAULT_STREAM_LIMIT 8u
 #define AGI_PQC_QUIC_MAX_STREAM_LIMIT 64u
 #define AGI_PQC_QUIC_DEFAULT_IO_TIMEOUT_MS 5000u
+#define AGI_PQC_QUIC_DEFAULT_HANDSHAKE_TIMEOUT_MS 5000u
 #define AGI_PQC_QUIC_MAX_IO_TIMEOUT_MS 60000u
 
 typedef struct {
@@ -238,6 +241,105 @@ static int connection_stream_reserve(SSL *connection, SSL *stream) {
         return 0;
     }
     return 1;
+}
+
+typedef struct {
+    struct timespec expires;
+} AgiPqcHandshakeDeadline;
+
+static int handshake_deadline_start(AgiPqcHandshakeDeadline *deadline,
+                                    unsigned int timeout_ms) {
+    if (!deadline || timeout_ms == 0 || timeout_ms > 60000u ||
+        clock_gettime(CLOCK_MONOTONIC, &deadline->expires) != 0)
+        return 0;
+    deadline->expires.tv_sec += (time_t)(timeout_ms / 1000u);
+    deadline->expires.tv_nsec += (long)(timeout_ms % 1000u) * 1000000L;
+    if (deadline->expires.tv_nsec >= 1000000000L) {
+        ++deadline->expires.tv_sec;
+        deadline->expires.tv_nsec -= 1000000000L;
+    }
+    return 1;
+}
+
+static int handshake_remaining_ms(const AgiPqcHandshakeDeadline *deadline,
+                                  int *remaining_ms) {
+    struct timespec now;
+    int64_t ns;
+    if (!deadline || !remaining_ms ||
+        clock_gettime(CLOCK_MONOTONIC, &now) != 0)
+        return 0;
+    ns = (int64_t)(deadline->expires.tv_sec - now.tv_sec) * 1000000000LL +
+         (int64_t)deadline->expires.tv_nsec - (int64_t)now.tv_nsec;
+    if (ns <= 0) return 0;
+    *remaining_ms = (int)((ns + 999999LL) / 1000000LL);
+    return 1;
+}
+
+static int quic_handshake_wait(SSL *ssl,
+                               const AgiPqcHandshakeDeadline *deadline) {
+    BIO_POLL_DESCRIPTOR rd, wd;
+    struct pollfd fds[2];
+    struct timeval event_timeout;
+    int event_infinite = 1, timeout_ms, count = 0, result;
+    int want_read, want_write;
+    memset(&rd, 0, sizeof(rd));
+    memset(&wd, 0, sizeof(wd));
+    want_read = SSL_net_read_desired(ssl);
+    want_write = SSL_net_write_desired(ssl);
+    if (want_read) {
+        if (!SSL_get_rpoll_descriptor(ssl, &rd) ||
+            rd.type != BIO_POLL_DESCRIPTOR_TYPE_SOCK_FD ||
+            rd.value.fd < 0) return 0;
+        fds[count].fd = rd.value.fd;
+        fds[count].events = POLLIN;
+        fds[count].revents = 0;
+        ++count;
+    }
+    if (want_write) {
+        int index = -1;
+        if (!SSL_get_wpoll_descriptor(ssl, &wd) ||
+            wd.type != BIO_POLL_DESCRIPTOR_TYPE_SOCK_FD ||
+            wd.value.fd < 0) return 0;
+        if (count > 0 && fds[0].fd == wd.value.fd) index = 0;
+        if (index >= 0) fds[index].events |= POLLOUT;
+        else {
+            fds[count].fd = wd.value.fd;
+            fds[count].events = POLLOUT;
+            fds[count].revents = 0;
+            ++count;
+        }
+    }
+    if (!handshake_remaining_ms(deadline, &timeout_ms)) return 0;
+    if (SSL_get_event_timeout(ssl, &event_timeout, &event_infinite) != 1)
+        return 0;
+    if (!event_infinite) {
+        int timer_ms = (int)(event_timeout.tv_sec * 1000 +
+                             (event_timeout.tv_usec + 999) / 1000);
+        if (timer_ms < timeout_ms) timeout_ms = timer_ms;
+    }
+    do {
+        result = poll(fds, (nfds_t)count, timeout_ms);
+    } while (result < 0 && errno == EINTR);
+    if (result < 0) return 0;
+    if (!handshake_remaining_ms(deadline, &timeout_ms)) return 0;
+    return SSL_handle_events(ssl) == 1;
+}
+
+static int quic_handshake_until(SSL *ssl, int client,
+                                unsigned int timeout_ms) {
+    AgiPqcHandshakeDeadline deadline;
+    if (!ssl || !handshake_deadline_start(&deadline, timeout_ms) ||
+        SSL_set_blocking_mode(ssl, 0) != 1)
+        return 0;
+    for (;;) {
+        int result = client ? SSL_connect(ssl) : SSL_do_handshake(ssl);
+        int error;
+        if (result == 1) return 1;
+        error = SSL_get_error(ssl, result);
+        if (error != SSL_ERROR_WANT_READ && error != SSL_ERROR_WANT_WRITE)
+            return 0;
+        if (!quic_handshake_wait(ssl, &deadline)) return 0;
+    }
 }
 
 static int make_udp_socket(const char *host, const char *service, int passive) {
