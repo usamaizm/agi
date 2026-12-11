@@ -4,6 +4,7 @@
 #include "trace_context.h"
 #include <assert.h>
 #include <stdio.h>
+#include <string.h>
 #include <pthread.h>
 typedef struct {
     IdempotencyStore *store;
