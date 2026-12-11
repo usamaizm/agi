@@ -1,5 +1,6 @@
 #include "action_gateway.h"
 
+#include <stdio.h>
 #include <string.h>
 
 void action_gateway_init(
@@ -25,6 +26,38 @@ void action_gateway_init(
     gateway->idempotency = idempotency;
     gateway->trace = trace;
     gateway->now_ms = now_ms;
+}
+
+static bool scoped_idempotency_key(
+    const ActionGatewayRequest *request, char *output, size_t output_size) {
+    const char *parts[4];
+    size_t i, offset = 0;
+    if (!request || !output || output_size == 0) return false;
+    parts[0] = request->requester;
+    parts[1] = request->action;
+    parts[2] = request->resource;
+    parts[3] = request->idempotency_key;
+    for (i = 0; i < 4; ++i) {
+        size_t length;
+        int prefix_length;
+        if (!parts[i] || !parts[i][0]) return false;
+        length = strlen(parts[i]);
+        if ((i < 3 && length >= ACTION_GATEWAY_TEXT) ||
+            (i == 3 && length >= 80))
+            return false;
+        prefix_length = snprintf(output + offset, output_size - offset,
+                                 "%zu:", length);
+        if (prefix_length < 0 ||
+            (size_t)prefix_length >= output_size - offset)
+            return false;
+        offset += (size_t)prefix_length;
+        if (length + 2 > output_size - offset) return false;
+        memcpy(output + offset, parts[i], length);
+        offset += length;
+        output[offset++] = '|';
+    }
+    output[offset - 1] = '\0';
+    return true;
 }
 
 static bool deny(ActionGateway *gateway) {
@@ -86,22 +119,24 @@ bool action_gateway_execute(
         return deny(gateway);
     }
 
+    char scoped_key[IDEMPOTENCY_KEY];
     if (gateway->idempotency) {
-        if (!request->idempotency_key || !request->fingerprint) {
+        IdempotencyEntry entry;
+        if (!request->fingerprint ||
+            !scoped_idempotency_key(request, scoped_key, sizeof(scoped_key))) {
             return deny(gateway);
         }
 
         const IdempotencyDecision decision =
-            idempotency_begin(gateway->idempotency, request->idempotency_key,
+            idempotency_begin(gateway->idempotency, scoped_key,
                               request->fingerprint);
         if (decision == IDEMPOTENCY_REPLAY) {
-            const IdempotencyEntry *entry =
-                idempotency_get(gateway->idempotency, request->idempotency_key);
-            if (!entry || entry->status != IDEMPOTENCY_SUCCEEDED ||
-                strlen(entry->result) >= result_size) {
+            if (!idempotency_get_copy(gateway->idempotency, scoped_key, &entry) ||
+                entry.status != IDEMPOTENCY_SUCCEEDED ||
+                strlen(entry.result) >= result_size) {
                 return deny(gateway);
             }
-            memcpy(result, entry->result, strlen(entry->result) + 1);
+            memcpy(result, entry.result, strlen(entry.result) + 1);
             gateway->replayed++;
             return true;
         }
@@ -127,7 +162,7 @@ bool action_gateway_execute(
         }
     }
     if (gateway->idempotency) {
-        idempotency_finish(gateway->idempotency, request->idempotency_key,
+        idempotency_finish(gateway->idempotency, scoped_key,
                            status == 0, status == 0 ? result : "");
     }
 
