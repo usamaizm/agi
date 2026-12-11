@@ -923,6 +923,10 @@ SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
     (void)listener; return NULL;
 }
 int agi_pqc_quic_connection_set_io_timeout(SSL *connection, unsigned int timeout_ms) { (void)connection; (void)timeout_ms; return 0; }
+int agi_pqc_quic_listener_set_handshake_timeout(
+    AgiPqcQuicListener *listener, unsigned int timeout_ms) {
+    (void)listener; (void)timeout_ms; return 0;
+}
 int agi_pqc_quic_listener_begin_drain(AgiPqcQuicListener *listener) { (void)listener; return 0; }
 int agi_pqc_quic_listener_set_tenant_connection_limit(AgiPqcQuicListener *listener, const char *tenant_id, unsigned int maximum) { (void)listener; (void)tenant_id; (void)maximum; return 0; }
 unsigned int agi_pqc_quic_listener_active_tenant_connections(AgiPqcQuicListener *listener, const char *tenant_id) { (void)listener; (void)tenant_id; return 0; }
