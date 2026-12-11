@@ -96,6 +96,10 @@ openssl ca -gencrl -batch -config "$tmp_dir/ca.cnf" -out "$tmp_dir/ca.crl"
 revoked_serial="$(openssl x509 -in "$tmp_dir/revoked-client.crt" -noout -serial | cut -d= -f2)"
 openssl crl -in "$tmp_dir/ca.crl" -noout -text | grep -Fq "$revoked_serial"
 
+# An idle listener must return within its configured accept deadline.
+"$binary" accept-timeout "$port" "$tmp_dir/server-chain.pem" \
+    "$tmp_dir/server.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl"
+
 "$binary" server "$port" "$tmp_dir/server-chain.pem" \
     "$tmp_dir/server.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl" >"$tmp_dir/server.log" 2>&1 &
 server_pid=$!
