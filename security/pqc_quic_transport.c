@@ -900,10 +900,7 @@ static agi_status replay_window_check_and_record(
     if (!state || !message || !encoded || encoded_size == 0)
         return AGI_ERR_INVALID;
     if (!state->listener_state) return AGI_OK;
-    if (message->sequence == 0) {
-        return message->delivery_class == AGI_DELIVERY_BEST_EFFORT ?
-               AGI_OK : AGI_ERR_INVALID;
-    }
+    if (message->sequence == 0) return AGI_ERR_INVALID;
     if (state->tenant_slot < 0 ||
         state->tenant_slot >= (int)AGI_PQC_QUIC_MAX_TENANTS ||
         state->peer_node_id[0] == '\0')
