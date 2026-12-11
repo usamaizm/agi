@@ -96,6 +96,7 @@ static int run_stalled_handshake_client(
     assert(result != 1);
     error = SSL_get_error(connection, result);
     assert(error == SSL_ERROR_WANT_READ || error == SSL_ERROR_WANT_WRITE);
+    assert(SSL_handle_events(connection) == 1);
     /* Keep the UDP peer alive while the server's finite handshake deadline
      * expires, without sending the remainder of the handshake. */
     while (nanosleep(&pause, &pause) != 0 && errno == EINTR) {}
