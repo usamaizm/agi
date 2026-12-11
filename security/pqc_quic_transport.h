@@ -43,6 +43,12 @@ int agi_pqc_quic_listener_set_tenant_connection_limit(
     unsigned int maximum);
 unsigned int agi_pqc_quic_listener_active_tenant_connections(
     AgiPqcQuicListener *listener, const char *tenant_id);
+/* Optional aggregate ingress+egress byte token bucket per tenant. A zero
+ * rate with zero burst disables limiting; otherwise rate is 1..1 GiB/s and
+ * burst is 1..16 MiB. Consumption waits only within each stream I/O deadline. */
+int agi_pqc_quic_listener_set_tenant_byte_rate_limit(
+    AgiPqcQuicListener *listener, const char *tenant_id,
+    uint64_t bytes_per_second, uint64_t burst_bytes);
 
 SSL *agi_pqc_quic_client_connect(SSL_CTX *client_ctx,
                                   const char *host,
