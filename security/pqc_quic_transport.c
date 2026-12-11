@@ -886,6 +886,86 @@ static AgiPqcQuicConnectionState *stream_connection_state(SSL *stream) {
         stream, agi_quic_stream_state_index);
 }
 
+static agi_status replay_window_check_and_record(
+    AgiPqcQuicConnectionState *state, const AgiWireMessage *message,
+    const unsigned char *encoded, size_t encoded_size) {
+    unsigned char fingerprint[EVP_MAX_MD_SIZE];
+    unsigned int fingerprint_size = 0;
+    struct timespec now;
+    uint64_t now_ns, expires_ns;
+    unsigned int i, free_slot = AGI_PQC_QUIC_REPLAY_CAPACITY;
+    unsigned int tenant_entries = 0;
+    const char *tenant_id;
+    if (!state || !message || !encoded || encoded_size == 0)
+        return AGI_ERR_INVALID;
+    if (!state->listener_state) return AGI_OK;
+    if (message->sequence == 0) {
+        return message->delivery_class == AGI_DELIVERY_BEST_EFFORT ?
+               AGI_OK : AGI_ERR_INVALID;
+    }
+    if (state->tenant_slot < 0 ||
+        state->tenant_slot >= (int)AGI_PQC_QUIC_MAX_TENANTS ||
+        state->peer_node_id[0] == '\0')
+        return AGI_ERR_STATE;
+    if (EVP_Digest(encoded, encoded_size, fingerprint, &fingerprint_size,
+                   EVP_sha256(), NULL) != 1 ||
+        fingerprint_size != 32u ||
+        clock_gettime(CLOCK_MONOTONIC, &now) != 0)
+        return AGI_ERR_STATE;
+    now_ns = (uint64_t)now.tv_sec * 1000000000ULL +
+             (uint64_t)now.tv_nsec;
+    if (now_ns > UINT64_MAX - AGI_PQC_QUIC_REPLAY_TTL_NS)
+        return AGI_ERR_STATE;
+    expires_ns = now_ns + AGI_PQC_QUIC_REPLAY_TTL_NS;
+    if (!CRYPTO_THREAD_write_lock(state->listener_state->tenant_lock))
+        return AGI_ERR_STATE;
+    tenant_id = state->listener_state->tenants[state->tenant_slot].tenant_id;
+    for (i = 0; i < AGI_PQC_QUIC_REPLAY_CAPACITY; ++i) {
+        AgiPqcQuicReplayEntry *entry =
+            &state->listener_state->replay[i];
+        if (entry->expires_ns != 0 && entry->expires_ns <= now_ns)
+            memset(entry, 0, sizeof(*entry));
+        if (entry->expires_ns == 0) {
+            if (free_slot == AGI_PQC_QUIC_REPLAY_CAPACITY)
+                free_slot = i;
+            continue;
+        }
+        if (strcmp(entry->tenant_id, tenant_id) == 0)
+            ++tenant_entries;
+        if (entry->sequence == message->sequence &&
+            strcmp(entry->tenant_id, tenant_id) == 0 &&
+            strcmp(entry->node_id, state->peer_node_id) == 0 &&
+            strcmp(entry->source, message->source) == 0) {
+            agi_status result =
+                CRYPTO_memcmp(entry->fingerprint, fingerprint, 32u) == 0 ?
+                AGI_ERR_STATE : AGI_ERR_INVALID;
+            CRYPTO_THREAD_unlock(state->listener_state->tenant_lock);
+            OPENSSL_cleanse(fingerprint, sizeof(fingerprint));
+            return result;
+        }
+    }
+    if (free_slot == AGI_PQC_QUIC_REPLAY_CAPACITY ||
+        tenant_entries >= AGI_PQC_QUIC_REPLAY_PER_TENANT) {
+        CRYPTO_THREAD_unlock(state->listener_state->tenant_lock);
+        OPENSSL_cleanse(fingerprint, sizeof(fingerprint));
+        return AGI_ERR_FULL;
+    }
+    {
+        AgiPqcQuicReplayEntry *entry =
+            &state->listener_state->replay[free_slot];
+        memcpy(entry->tenant_id, tenant_id, strlen(tenant_id) + 1);
+        memcpy(entry->node_id, state->peer_node_id,
+               strlen(state->peer_node_id) + 1);
+        memcpy(entry->source, message->source, strlen(message->source) + 1);
+        entry->sequence = message->sequence;
+        memcpy(entry->fingerprint, fingerprint, 32u);
+        entry->expires_ns = expires_ns;
+    }
+    CRYPTO_THREAD_unlock(state->listener_state->tenant_lock);
+    OPENSSL_cleanse(fingerprint, sizeof(fingerprint));
+    return AGI_OK;
+}
+
 static unsigned int stream_timeout_ms(SSL *stream) {
     AgiPqcQuicConnectionState *state;
     if (!connection_state_indices_ready()) return 0;
