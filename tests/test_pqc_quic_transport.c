@@ -25,6 +25,32 @@ static SSL_CTX *load_context(int server, const char *chain,
     return ctx;
 }
 
+static void send_replay_ack(SSL *stream, uint64_t sequence,
+                             uint64_t correlation_id) {
+    static const char rejected[] = "rejected";
+    AgiWireMessage acknowledgement;
+    memset(&acknowledgement, 0, sizeof(acknowledgement));
+    acknowledgement.message_type = MSG_RESPONSE;
+    acknowledgement.delivery_class = AGI_DELIVERY_RELIABLE;
+    acknowledgement.sequence = sequence;
+    acknowledgement.correlation_id = correlation_id;
+    strcpy(acknowledgement.source, "node.server.core");
+    strcpy(acknowledgement.target, "node.client.memory");
+    acknowledgement.payload = rejected;
+    acknowledgement.payload_size = sizeof(rejected) - 1;
+    assert(agi_pqc_quic_stream_send(stream, &acknowledgement) == AGI_OK);
+}
+
+static void receive_replay_ack(SSL *stream, AgiWireMessage *response,
+                               unsigned char *payload, size_t capacity) {
+    static const char rejected[] = "rejected";
+    assert(agi_pqc_quic_stream_receive(stream, response, payload,
+                                       capacity) == AGI_OK);
+    assert(response->message_type == MSG_RESPONSE);
+    assert(response->payload_size == sizeof(rejected) - 1);
+    assert(memcmp(payload, rejected, sizeof(rejected) - 1) == 0);
+}
+
 static int run_server(const char *port, const char *chain,
                       const char *key, const char *trust, const char *crl) {
     SSL_CTX *ctx = load_context(1, chain, key, trust, crl);
@@ -110,16 +136,19 @@ static int run_server(const char *port, const char *chain,
                     agi_status_str(replay_status), (int)replay_status);
         assert(replay_status == AGI_ERR_STATE);
     }
+    send_replay_ack(stream, request.sequence, request.correlation_id);
     agi_pqc_quic_stream_close(stream);
     stream = agi_pqc_quic_stream_accept(connection);
     assert(stream != NULL);
     assert(agi_pqc_quic_stream_receive(stream, &request, payload,
                                        sizeof(payload)) == AGI_ERR_INVALID);
+    send_replay_ack(stream, 41, 9001);
     agi_pqc_quic_stream_close(stream);
     stream = agi_pqc_quic_stream_accept(connection);
     assert(stream != NULL);
     assert(agi_pqc_quic_stream_receive(stream, &request, payload,
                                        sizeof(payload)) == AGI_ERR_INVALID);
+    send_replay_ack(stream, 0, 9001);
     agi_pqc_quic_stream_close(stream);
     /* A peer-created stream with an incomplete frame must time out on the
      * absolute stream receive deadline instead of blocking indefinitely. */
@@ -201,6 +230,7 @@ static int run_client(const char *port, const char *chain,
     stream = agi_pqc_quic_stream_open(connection);
     assert(stream != NULL);
     assert(agi_pqc_quic_stream_send(stream, &request) == AGI_OK);
+    receive_replay_ack(stream, &response, payload, sizeof(payload));
     agi_pqc_quic_stream_close(stream);
     {
         AgiWireMessage conflicting = request;
@@ -210,6 +240,7 @@ static int run_client(const char *port, const char *chain,
         stream = agi_pqc_quic_stream_open(connection);
         assert(stream != NULL);
         assert(agi_pqc_quic_stream_send(stream, &conflicting) == AGI_OK);
+        receive_replay_ack(stream, &response, payload, sizeof(payload));
         agi_pqc_quic_stream_close(stream);
     }
     {
@@ -218,6 +249,7 @@ static int run_client(const char *port, const char *chain,
         stream = agi_pqc_quic_stream_open(connection);
         assert(stream != NULL);
         assert(agi_pqc_quic_stream_send(stream, &missing_sequence) == AGI_OK);
+        receive_replay_ack(stream, &response, payload, sizeof(payload));
         agi_pqc_quic_stream_close(stream);
     }
     /* Send an incomplete frame prefix so the server accepts the stream but
