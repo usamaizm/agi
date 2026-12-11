@@ -36,7 +36,7 @@ typedef struct {
     IdempotencyEntry entries[IDEMPOTENCY_CAPACITY];
     size_t count;
     uint64_t rejected;
-    atomic_flag lock;
+    atomic_bool lock;
 } IdempotencyStore;
 
 /* Initialize before sharing the store with worker threads. */
