@@ -20,7 +20,8 @@ typedef bool (*JournalReplayFn)(
     void *context, uint64_t sequence, uint32_t type,
     const unsigned char *payload, size_t length);
 
-/* Creates or opens a process-exclusive journal with owner-only permissions. */
+/* Creates or opens a single-writer journal; POSIX files are restricted to 0600.
+ * Windows deployments must apply an appropriate filesystem ACL externally. */
 bool durable_journal_open(DurableJournal *journal, const char *path);
 bool durable_journal_append(
     DurableJournal *journal, uint32_t type,
