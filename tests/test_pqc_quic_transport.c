@@ -106,6 +106,11 @@ static int run_server(const char *port, const char *chain,
     assert(agi_pqc_quic_stream_receive(stream, &request, payload,
                                        sizeof(payload)) == AGI_ERR_INVALID);
     agi_pqc_quic_stream_close(stream);
+    stream = agi_pqc_quic_stream_accept(connection);
+    assert(stream != NULL);
+    assert(agi_pqc_quic_stream_receive(stream, &request, payload,
+                                       sizeof(payload)) == AGI_ERR_INVALID);
+    agi_pqc_quic_stream_close(stream);
     /* A peer-created stream with an incomplete frame must time out on the
      * absolute stream receive deadline instead of blocking indefinitely. */
     stream = agi_pqc_quic_stream_accept(connection);
@@ -195,6 +200,14 @@ static int run_client(const char *port, const char *chain,
         stream = agi_pqc_quic_stream_open(connection);
         assert(stream != NULL);
         assert(agi_pqc_quic_stream_send(stream, &conflicting) == AGI_OK);
+        agi_pqc_quic_stream_close(stream);
+    }
+    {
+        AgiWireMessage missing_sequence = request;
+        missing_sequence.sequence = 0;
+        stream = agi_pqc_quic_stream_open(connection);
+        assert(stream != NULL);
+        assert(agi_pqc_quic_stream_send(stream, &missing_sequence) == AGI_OK);
         agi_pqc_quic_stream_close(stream);
     }
     /* Send an incomplete frame prefix so the server accepts the stream but
