@@ -69,3 +69,8 @@ The remaining implementation sequence is:
 - IETF RFC 10024 — PQ/T hybrid key agreement for TLS 1.3: https://www.rfc-editor.org/rfc/rfc10024
 - IETF RFC 9881 — ML-DSA in X.509 PKI: https://www.rfc-editor.org/rfc/rfc9881
 - OpenSSL post-quantum support: https://docs.openssl.org/3.5/
+
+
+### Per-tenant connection isolation
+
+The QUIC listener enforces both a global concurrent-connection ceiling and a tenant-specific ceiling after the peer certificate has been validated and its tenant URI SAN parsed. Tenant quotas are held in a bounded 64-entry table; a tenant first seen without an explicit setting receives a default limit of 16. Operators can configure a tenant limit from 1 to 1024 before accepting sessions. A full tenant table rejects additional previously unseen tenants rather than bypassing isolation. Tenant occupancy is released when the authenticated connection object is destroyed. These are concurrent-session quotas, not byte-rate or compute quotas.
