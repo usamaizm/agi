@@ -91,7 +91,6 @@ static int run_server(const char *port, const char *chain,
     response.payload = pong;
     response.payload_size = sizeof(pong) - 1;
     assert(agi_pqc_quic_stream_send(stream, &response) == AGI_OK);
-
     agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_active_streams(connection) == 0);
     /* A peer-created stream with an incomplete frame must time out on the
@@ -171,8 +170,8 @@ static int run_client(const char *port, const char *chain,
 
     agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_active_streams(connection) == 0);
-    /* Let the server exercise its empty-accept deadline before creating
-     * the next stream, avoiding a race between accept and stream creation. */
+    /* Let the server begin its bounded accept wait before creating the
+     * next stream, avoiding a race between accept and stream creation. */
     { struct timespec pause = {0, 300000000L}; nanosleep(&pause, NULL); }
     /* Send an incomplete frame prefix so the server accepts the stream but
      * remains blocked waiting for the rest of the length header. */

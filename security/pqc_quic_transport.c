@@ -1,6 +1,7 @@
 #include "pqc_quic_transport.h"
 #include "pqc_identity_policy.h"
 #include "pqc_quic_tls.h"
+#include "pqc_replay_window.h"
 
 #include <openssl/err.h>
 #include <openssl/crypto.h>
@@ -43,6 +44,7 @@ typedef struct {
     atomic_uint handshake_timeout_ms;
     CRYPTO_RWLOCK *tenant_lock;
     AgiPqcQuicTenantQuota tenants[AGI_PQC_QUIC_MAX_TENANTS];
+    AgiPqcReplayWindow *replay_window;
 } AgiPqcQuicListenerState;
 
 struct AgiPqcQuicListener {
@@ -63,6 +65,8 @@ typedef struct {
     atomic_uint io_timeout_ms;
     AgiPqcQuicListenerState *listener_state;
     int tenant_slot;
+    AgiPqcPeerIdentity peer_identity;
+    int has_peer_identity;
 } AgiPqcQuicConnectionState;
 
 static CRYPTO_ONCE agi_quic_ex_data_once = CRYPTO_ONCE_STATIC_INIT;
@@ -73,6 +77,7 @@ static void listener_state_release(AgiPqcQuicListenerState *state) {
     if (state && atomic_fetch_sub_explicit(&state->references, 1,
                                             memory_order_acq_rel) == 1) {
         if (state->tenant_lock) CRYPTO_THREAD_lock_free(state->tenant_lock);
+        agi_pqc_replay_window_free(state->replay_window);
         free(state);
     }
 }
@@ -189,7 +194,7 @@ static int connection_state_indices_ready(void) {
 
 static int connection_state_attach(SSL *connection,
                                    AgiPqcQuicListenerState *listener_state,
-                                   const char *tenant_id) {
+                                   const AgiPqcPeerIdentity *peer_identity) {
     AgiPqcQuicConnectionState *state;
     if (!connection || !connection_state_indices_ready() ||
         SSL_get_ex_data(connection, agi_quic_connection_state_index))
@@ -198,7 +203,14 @@ static int connection_state_attach(SSL *connection,
     if (!state) return 0;
     state->tenant_slot = -1;
     if (listener_state) {
-        state->tenant_slot = tenant_connection_reserve(listener_state, tenant_id);
+        if (!peer_identity || !peer_identity->node_id[0] ||
+            peer_identity->endpoint_count == 0 ||
+            peer_identity->endpoint_count > AGI_PQC_IDENTITY_MAX_ENDPOINTS) {
+            free(state);
+            return 0;
+        }
+        state->tenant_slot = tenant_connection_reserve(
+            listener_state, peer_identity->tenant_id);
         if (state->tenant_slot < 0) { free(state); return 0; }
     }
     atomic_init(&state->references, 1);
@@ -206,6 +218,10 @@ static int connection_state_attach(SSL *connection,
     atomic_init(&state->maximum_streams, AGI_PQC_QUIC_DEFAULT_STREAM_LIMIT);
     atomic_init(&state->io_timeout_ms, AGI_PQC_QUIC_DEFAULT_IO_TIMEOUT_MS);
     state->listener_state = listener_state;
+    if (peer_identity) {
+        state->peer_identity = *peer_identity;
+        state->has_peer_identity = 1;
+    }
     if (SSL_set_ex_data(connection, agi_quic_connection_state_index,
                         state) != 1) {
         tenant_connection_release(listener_state, state->tenant_slot);
@@ -409,7 +425,8 @@ AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *ctx,
     atomic_init(&listener->state->handshake_timeout_ms,
                 AGI_PQC_QUIC_DEFAULT_HANDSHAKE_TIMEOUT_MS);
     listener->state->tenant_lock = CRYPTO_THREAD_lock_new();
-    if (!listener->state->tenant_lock) {
+    listener->state->replay_window = agi_pqc_replay_window_new();
+    if (!listener->state->tenant_lock || !listener->state->replay_window) {
         listener_state_release(listener->state);
         close(fd);
         free(listener);
@@ -474,7 +491,7 @@ SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
             !agi_pqc_quic_tls_verify_peer(connection) ||
             !agi_pqc_quic_connection_identity(connection, &peer_identity) ||
             !connection_state_attach(connection, listener->state,
-                                     peer_identity.tenant_id)) {
+                                     &peer_identity)) {
             fprintf(stderr, "AGI QUIC server handshake/profile failed\\n");
             ERR_print_errors_fp(stderr);
             listener_connection_release(listener->state);
@@ -1030,7 +1047,8 @@ agi_status agi_pqc_quic_stream_receive(SSL *stream,
     timeout_ms = stream_timeout_ms(stream);
     if (!state || !timeout_ms || !deadline_start(&deadline, timeout_ms))
         return AGI_ERR_IO;
-    if (!ssl_read_all_deadline(stream, frame, 4, &deadline)) return AGI_ERR_IO;
+    if (!ssl_read_all_deadline(stream, frame, 4, &deadline))
+        return AGI_ERR_IO;
     encoded = ((uint32_t)frame[0] << 24) | ((uint32_t)frame[1] << 16) |
               ((uint32_t)frame[2] << 8) | (uint32_t)frame[3];
     if (encoded < AGI_WIRE_HEADER_SIZE || encoded > AGI_WIRE_MAX_DATAGRAM)
@@ -1041,6 +1059,14 @@ agi_status agi_pqc_quic_stream_receive(SSL *stream,
     if (agi_wire_decode(frame + 4, encoded, &decoded) != AGI_OK)
         return AGI_ERR_IO;
     if (decoded.payload_size > payload_capacity) return AGI_ERR_FULL;
+    if (state->listener_state) {
+        agi_status replay_status;
+        if (!state->has_peer_identity) return AGI_ERR_STATE;
+        replay_status = agi_pqc_replay_window_check_and_record(
+            state->listener_state->replay_window, &state->peer_identity,
+            &decoded, frame + 4, encoded);
+        if (replay_status != AGI_OK) return replay_status;
+    }
     if (decoded.payload_size)
         memcpy(payload_buffer, decoded.payload, decoded.payload_size);
     *message = decoded;
