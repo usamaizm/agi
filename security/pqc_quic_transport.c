@@ -809,6 +809,10 @@ static int tenant_bytes_consume(AgiPqcQuicConnectionState *state,
             CRYPTO_THREAD_unlock(state->listener_state->tenant_lock);
             return 1;
         }
+        if (bytes > quota->byte_burst) {
+            CRYPTO_THREAD_unlock(state->listener_state->tenant_lock);
+            return 0;
+        }
         elapsed = now_ns > quota->byte_refill_ns ?
                   now_ns - quota->byte_refill_ns : 0;
         if (elapsed > UINT64_MAX / quota->byte_rate_per_second)
@@ -841,9 +845,10 @@ static int tenant_bytes_consume(AgiPqcQuicConnectionState *state,
         if (wait_ns > 10000000ULL) wait_ns = 10000000ULL;
         pause.tv_sec = (time_t)(wait_ns / 1000000000ULL);
         pause.tv_nsec = (long)(wait_ns % 1000000000ULL);
-        while (nanosleep(&pause, &pause) != 0 && errno == EINTR) {
-            if (!deadline_remaining(deadline, &remaining)) return 0;
-        }
+        if (nanosleep(&pause, &pause) != 0 && errno != EINTR)
+            return 0;
+        if (errno == EINTR && !deadline_remaining(deadline, &remaining))
+            return 0;
     }
 }
 
