@@ -6,6 +6,7 @@
 #include <assert.h>
 #include <stdio.h>
 #include <string.h>
+#include <time.h>
 
 static int g_seen_revoked_certificate;
 
@@ -56,6 +57,9 @@ static int run_server(const char *port, const char *chain,
     assert(agi_pqc_quic_listener_active_tenant_connections(
         listener, "tenant.unknown") == 0);
     assert(agi_pqc_quic_connection_set_stream_limit(connection, 1) == 1);
+    assert(agi_pqc_quic_connection_set_io_timeout(connection, 100) == 1);
+    assert(agi_pqc_quic_connection_set_io_timeout(connection, 0) == 0);
+    assert(agi_pqc_quic_connection_set_io_timeout(connection, 60001) == 0);
     stream = agi_pqc_quic_stream_accept(connection);
     assert(stream != NULL);
     assert(agi_pqc_quic_connection_active_streams(connection) == 1);
@@ -84,6 +88,13 @@ static int run_server(const char *port, const char *chain,
 
     agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_active_streams(connection) == 0);
+    /* A peer-created stream with no payload must time out on the absolute
+     * stream receive deadline instead of blocking the server indefinitely. */
+    stream = agi_pqc_quic_stream_accept(connection);
+    assert(stream != NULL);
+    assert(agi_pqc_quic_stream_receive(stream, &request, payload,
+                                       sizeof(payload)) == AGI_ERR_IO);
+    agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_listener_begin_drain(listener) == 1);
     assert(agi_pqc_quic_listener_is_draining(listener) == 1);
     assert(agi_pqc_quic_listener_accept(listener) == NULL);
@@ -145,6 +156,12 @@ static int run_client(const char *port, const char *chain,
 
     agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_active_streams(connection) == 0);
+    /* Open an intentionally idle stream; the server-side receive deadline
+     * must expire before this peer closes the stream. */
+    stream = agi_pqc_quic_stream_open(connection);
+    assert(stream != NULL);
+    { struct timespec pause = {0, 300000000L}; nanosleep(&pause, NULL); }
+    agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_set_stream_limit(connection, 65) == 0);
     agi_pqc_quic_connection_close(connection);
     SSL_CTX_free(ctx);
