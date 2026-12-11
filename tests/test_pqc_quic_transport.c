@@ -12,6 +12,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <netinet/in.h>
+#include <poll.h>
 #include <arpa/inet.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -100,6 +101,13 @@ static int run_stalled_handshake_client(
             error = SSL_get_error(connection, result);
             assert(error == SSL_ERROR_WANT_READ ||
                    error == SSL_ERROR_WANT_WRITE);
+            {
+                struct pollfd writable;
+                writable.fd = fd;
+                writable.events = POLLOUT;
+                writable.revents = 0;
+                assert(poll(&writable, 1, 100) >= 0);
+            }
             assert(SSL_handle_events(connection) == 1);
         }
     }
