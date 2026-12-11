@@ -84,6 +84,23 @@ static void test_action_gateway(void) {
     assert(strcmp(result, "ok") == 0);
     assert(gateway.replayed == 1);
 
+    /* The same caller-supplied key is isolated by authenticated requester and
+     * operation scope; it must not replay another principal's result. */
+    ActionGatewayRequest other_requester = request;
+    other_requester.requester = "other-principal";
+    assert(action_gateway_execute(&gateway, &other_requester, execute_action,
+                                  NULL, result, sizeof(result)));
+    assert(gateway.executed == 2);
+    ActionGatewayRequest other_action = request;
+    other_action.action = "write-alternate";
+    assert(action_gateway_execute(&gateway, &other_action, execute_action,
+                                  NULL, result, sizeof(result)));
+    assert(gateway.executed == 3);
+    ActionGatewayRequest conflicting = request;
+    conflicting.fingerprint = "different-payload";
+    assert(!action_gateway_execute(&gateway, &conflicting, execute_action,
+                                   NULL, result, sizeof(result)));
+
     ActionGatewayRequest sensitive = {
         PERMISSION_EXECUTE, "test", "execute", "file", NULL, NULL, 0, 0
     };
