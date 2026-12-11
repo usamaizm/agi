@@ -1,10 +1,10 @@
 #include "pqc_quic_transport.h"
 #include "pqc_identity_policy.h"
 #include "pqc_quic_tls.h"
+#include "pqc_replay_window.h"
 
 #include <openssl/err.h>
 #include <openssl/crypto.h>
-#include <openssl/evp.h>
 #include <stdatomic.h>
 #include <stdio.h>
 #include <openssl/quic.h>
@@ -35,18 +35,6 @@ typedef struct {
 
 #define AGI_PQC_QUIC_MAX_TENANTS 64u
 #define AGI_PQC_QUIC_DEFAULT_TENANT_LIMIT 16u
-#define AGI_PQC_QUIC_REPLAY_CAPACITY 1024u
-#define AGI_PQC_QUIC_REPLAY_PER_TENANT 64u
-#define AGI_PQC_QUIC_REPLAY_TTL_NS 600000000000ULL
-
-typedef struct {
-    char tenant_id[AGI_PQC_IDENTITY_ID_SIZE];
-    char node_id[AGI_PQC_IDENTITY_ID_SIZE];
-    char source[AGI_WIRE_ENDPOINT_ID_SIZE];
-    uint64_t sequence;
-    unsigned char fingerprint[EVP_MAX_MD_SIZE];
-    uint64_t expires_ns;
-} AgiPqcQuicReplayEntry;
 
 typedef struct {
     atomic_uint references;
@@ -56,7 +44,7 @@ typedef struct {
     atomic_uint handshake_timeout_ms;
     CRYPTO_RWLOCK *tenant_lock;
     AgiPqcQuicTenantQuota tenants[AGI_PQC_QUIC_MAX_TENANTS];
-    AgiPqcQuicReplayEntry replay[AGI_PQC_QUIC_REPLAY_CAPACITY];
+    AgiPqcReplayWindow *replay_window;
 } AgiPqcQuicListenerState;
 
 struct AgiPqcQuicListener {
@@ -77,10 +65,8 @@ typedef struct {
     atomic_uint io_timeout_ms;
     AgiPqcQuicListenerState *listener_state;
     int tenant_slot;
-    char peer_node_id[AGI_PQC_IDENTITY_ID_SIZE];
-    char peer_endpoints[AGI_PQC_IDENTITY_MAX_ENDPOINTS]
-                       [AGI_PQC_IDENTITY_ID_SIZE];
-    size_t peer_endpoint_count;
+    AgiPqcPeerIdentity peer_identity;
+    int has_peer_identity;
 } AgiPqcQuicConnectionState;
 
 static CRYPTO_ONCE agi_quic_ex_data_once = CRYPTO_ONCE_STATIC_INIT;
@@ -91,6 +77,7 @@ static void listener_state_release(AgiPqcQuicListenerState *state) {
     if (state && atomic_fetch_sub_explicit(&state->references, 1,
                                             memory_order_acq_rel) == 1) {
         if (state->tenant_lock) CRYPTO_THREAD_lock_free(state->tenant_lock);
+        agi_pqc_replay_window_free(state->replay_window);
         free(state);
     }
 }
@@ -232,25 +219,8 @@ static int connection_state_attach(SSL *connection,
     atomic_init(&state->io_timeout_ms, AGI_PQC_QUIC_DEFAULT_IO_TIMEOUT_MS);
     state->listener_state = listener_state;
     if (peer_identity) {
-        size_t i;
-        if (strlen(peer_identity->node_id) >= sizeof(state->peer_node_id)) {
-            tenant_connection_release(listener_state, state->tenant_slot);
-            free(state);
-            return 0;
-        }
-        memcpy(state->peer_node_id, peer_identity->node_id,
-               strlen(peer_identity->node_id) + 1);
-        state->peer_endpoint_count = peer_identity->endpoint_count;
-        for (i = 0; i < peer_identity->endpoint_count; ++i) {
-            if (strlen(peer_identity->endpoint_ids[i]) >=
-                sizeof(state->peer_endpoints[i])) {
-                tenant_connection_release(listener_state, state->tenant_slot);
-                free(state);
-                return 0;
-            }
-            memcpy(state->peer_endpoints[i], peer_identity->endpoint_ids[i],
-                   strlen(peer_identity->endpoint_ids[i]) + 1);
-        }
+        state->peer_identity = *peer_identity;
+        state->has_peer_identity = 1;
     }
     if (SSL_set_ex_data(connection, agi_quic_connection_state_index,
                         state) != 1) {
@@ -455,7 +425,8 @@ AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *ctx,
     atomic_init(&listener->state->handshake_timeout_ms,
                 AGI_PQC_QUIC_DEFAULT_HANDSHAKE_TIMEOUT_MS);
     listener->state->tenant_lock = CRYPTO_THREAD_lock_new();
-    if (!listener->state->tenant_lock) {
+    listener->state->replay_window = agi_pqc_replay_window_new();
+    if (!listener->state->tenant_lock || !listener->state->replay_window) {
         listener_state_release(listener->state);
         close(fd);
         free(listener);
@@ -908,94 +879,6 @@ static AgiPqcQuicConnectionState *stream_connection_state(SSL *stream) {
         stream, agi_quic_stream_state_index);
 }
 
-static agi_status replay_window_check_and_record(
-    AgiPqcQuicConnectionState *state, const AgiWireMessage *message,
-    const unsigned char *encoded, size_t encoded_size) {
-    unsigned char fingerprint[EVP_MAX_MD_SIZE];
-    unsigned int fingerprint_size = 0;
-    struct timespec now;
-    uint64_t now_ns, expires_ns;
-    unsigned int i, free_slot = AGI_PQC_QUIC_REPLAY_CAPACITY;
-    unsigned int tenant_entries = 0;
-    const char *tenant_id;
-    if (!state || !message || !encoded || encoded_size == 0)
-        return AGI_ERR_INVALID;
-    if (!state->listener_state) return AGI_OK;
-    if (message->sequence == 0) return AGI_ERR_INVALID;
-    if (state->tenant_slot < 0 ||
-        state->tenant_slot >= (int)AGI_PQC_QUIC_MAX_TENANTS ||
-        state->peer_node_id[0] == '\0')
-        return AGI_ERR_STATE;
-    {
-        size_t i;
-        int source_authorized = 0;
-        for (i = 0; i < state->peer_endpoint_count; ++i) {
-            if (strcmp(state->peer_endpoints[i], message->source) == 0) {
-                source_authorized = 1;
-                break;
-            }
-        }
-        if (!source_authorized) return AGI_ERR_INVALID;
-    }
-    if (EVP_Digest(encoded, encoded_size, fingerprint, &fingerprint_size,
-                   EVP_sha256(), NULL) != 1 ||
-        fingerprint_size != 32u ||
-        clock_gettime(CLOCK_MONOTONIC, &now) != 0)
-        return AGI_ERR_STATE;
-    now_ns = (uint64_t)now.tv_sec * 1000000000ULL +
-             (uint64_t)now.tv_nsec;
-    if (now_ns > UINT64_MAX - AGI_PQC_QUIC_REPLAY_TTL_NS)
-        return AGI_ERR_STATE;
-    expires_ns = now_ns + AGI_PQC_QUIC_REPLAY_TTL_NS;
-    if (!CRYPTO_THREAD_write_lock(state->listener_state->tenant_lock))
-        return AGI_ERR_STATE;
-    tenant_id = state->listener_state->tenants[state->tenant_slot].tenant_id;
-    for (i = 0; i < AGI_PQC_QUIC_REPLAY_CAPACITY; ++i) {
-        AgiPqcQuicReplayEntry *entry =
-            &state->listener_state->replay[i];
-        if (entry->expires_ns != 0 && entry->expires_ns <= now_ns)
-            memset(entry, 0, sizeof(*entry));
-        if (entry->expires_ns == 0) {
-            if (free_slot == AGI_PQC_QUIC_REPLAY_CAPACITY)
-                free_slot = i;
-            continue;
-        }
-        if (strcmp(entry->tenant_id, tenant_id) == 0)
-            ++tenant_entries;
-        if (entry->sequence == message->sequence &&
-            strcmp(entry->tenant_id, tenant_id) == 0 &&
-            strcmp(entry->node_id, state->peer_node_id) == 0 &&
-            strcmp(entry->source, message->source) == 0) {
-            agi_status result =
-                CRYPTO_memcmp(entry->fingerprint, fingerprint, 32u) == 0 ?
-                AGI_ERR_STATE : AGI_ERR_INVALID;
-            CRYPTO_THREAD_unlock(state->listener_state->tenant_lock);
-            OPENSSL_cleanse(fingerprint, sizeof(fingerprint));
-            return result;
-        }
-    }
-    if (free_slot == AGI_PQC_QUIC_REPLAY_CAPACITY ||
-        tenant_entries >= AGI_PQC_QUIC_REPLAY_PER_TENANT) {
-        CRYPTO_THREAD_unlock(state->listener_state->tenant_lock);
-        OPENSSL_cleanse(fingerprint, sizeof(fingerprint));
-        return AGI_ERR_FULL;
-    }
-    {
-        AgiPqcQuicReplayEntry *entry =
-            &state->listener_state->replay[free_slot];
-        memcpy(entry->tenant_id, tenant_id, strlen(tenant_id) + 1);
-        memcpy(entry->node_id, state->peer_node_id,
-               strlen(state->peer_node_id) + 1);
-        memcpy(entry->source, message->source, strlen(message->source) + 1);
-        entry->sequence = message->sequence;
-        memcpy(entry->fingerprint, fingerprint, 32u);
-        entry->expires_ns = expires_ns;
-    }
-    CRYPTO_THREAD_unlock(state->listener_state->tenant_lock);
-    OPENSSL_cleanse(fingerprint, sizeof(fingerprint));
-    return AGI_OK;
-}
-
 static unsigned int stream_timeout_ms(SSL *stream) {
     AgiPqcQuicConnectionState *state;
     if (!connection_state_indices_ready()) return 0;
@@ -1176,9 +1059,12 @@ agi_status agi_pqc_quic_stream_receive(SSL *stream,
     if (agi_wire_decode(frame + 4, encoded, &decoded) != AGI_OK)
         return AGI_ERR_IO;
     if (decoded.payload_size > payload_capacity) return AGI_ERR_FULL;
-    {
-        agi_status replay_status = replay_window_check_and_record(
-            state, &decoded, frame + 4, encoded);
+    if (state->listener_state) {
+        agi_status replay_status;
+        if (!state->has_peer_identity) return AGI_ERR_STATE;
+        replay_status = agi_pqc_replay_window_check_and_record(
+            state->listener_state->replay_window, &state->peer_identity,
+            &decoded, frame + 4, encoded);
         if (replay_status != AGI_OK) return replay_status;
     }
     if (decoded.payload_size)
