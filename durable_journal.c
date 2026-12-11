@@ -71,6 +71,34 @@ static int close_file_descriptor(int fd) {
 #endif
 }
 
+static FILE *open_append_stream(const char *path) {
+    int fd;
+    FILE *file;
+#ifdef _WIN32
+    fd = _open(path, _O_CREAT | _O_WRONLY | _O_APPEND,
+               _S_IREAD | _S_IWRITE);
+    if (fd >= 0 && _chmod(path, _S_IREAD | _S_IWRITE) != 0) {
+        _close(fd);
+        return NULL;
+    }
+    if (fd < 0) return NULL;
+    file = _fdopen(fd, "ab");
+#else
+    fd = open(path, O_CREAT | O_WRONLY | O_APPEND, 0600);
+    if (fd >= 0 && fchmod(fd, 0600) != 0) {
+        close(fd);
+        return NULL;
+    }
+    if (fd < 0) return NULL;
+    file = fdopen(fd, "ab");
+#endif
+    if (!file) {
+        close_file_descriptor(fd);
+        return NULL;
+    }
+    return file;
+}
+
 static int sync_stream(FILE *file) {
     if (fflush(file) != 0) return 0;
 #ifdef _WIN32
@@ -114,7 +142,7 @@ bool durable_journal_append(DurableJournal *journal, uint32_t type,
         journal_unlock(journal);
         return false;
     }
-    file = fopen(journal->path, "ab");
+    file = open_append_stream(journal->path);
     if (!file) {
         journal->rejected++;
         journal_unlock(journal);
