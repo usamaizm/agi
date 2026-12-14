@@ -297,7 +297,6 @@ AGI_SOURCES := \
     test.c \
     tests.c \
     theory_of_mind.c \
-    think.c \
     thinking.c \
     time_module.c \
     timer.c \
