@@ -33,7 +33,6 @@
 #include "intuition.h"
 #include "confusion.h"
 #include "consolidation.h"
-#include "thinking.h"
 #include "gut.h"
 
 #include "learning.h"
