@@ -559,6 +559,26 @@ int main(void) {
     assert(c->perceptions > perc_before);
     assert(find_concept(c, "g_probe") != NULL);
 
+    /* Periodic timer wakeups run agency work even when no new observation
+     * arrives. The handler accepts only the private timer signal from the
+     * timer service (system fallback in this isolated test harness). */
+    cognition_init(c);
+    attention_init(attention_module_state());
+    cognition_perceive(c, "agency causes initiative");
+    cognition_cycle(c);
+    assert(c->goal_count == 1 && c->agency_enabled == 1);
+    assert(harness_start_periodic_agency() == 0);
+    uint32_t agency_payload = COGNITION_AGENCY_TIMER_MAGIC;
+    assert(kernel_send(-1, "cognition", &agency_payload,
+                       sizeof(agency_payload), MSG_TIMER) == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(c->agency_actions == 1 && c->plans[0].current_step == 1);
+    assert(kernel_send(-1, "cognition", &agency_payload,
+                       sizeof(agency_payload), MSG_TIMER) == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(c->agency_actions == 2 && c->plans[0].status == 2);
+    harness_stop_periodic_agency();
+
     kernel_shutdown();
     printf("test_cognition_observation: OK\n");
     return 0;
