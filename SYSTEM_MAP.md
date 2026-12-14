@@ -56,7 +56,7 @@ The runtime plumbing is centered on:
 - port.c / port.h — in-process message queues and wakeup coordination.
 - interconnect.c / interconnect.h — processor-independent provider registry with runtime capability/version selection and fallback policy.
 - interconnect_wire.c / interconnect_wire.h — versioned network-byte-order message envelope and CRC-32 validation.
-- ethernet_udp.c / ethernet_udp.h — optional UDP/IP provider with explicit peer configuration, receive polling, and registry integration; not automatically wired into application startup.
+- ethernet_udp.c / ethernet_udp.h — optional UDP/IP provider with explicit peer configuration, registry integration, and fail-closed authenticated receive-to-kernel dispatch; not automatically wired into application startup.
 - router.c / router.h — source/target/signal routing policy and counters.
 - timer.c / timer.h and clock.c / clock.h — monotonic time and deadline work.
 - module_registry.c / module_registry.h and x_macros.h — module inventory,

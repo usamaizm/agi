@@ -18,6 +18,25 @@ static void capture(void *ctx, const AgiWireMessage *m) {
     c->correlation = m->correlation_id;
     c->called++;
 }
+static int run_raw_udp_ingress_blocked(void) {
+    AgiUdpTransport sender, receiver;
+    const char payload[] = "untrusted raw UDP";
+    assert(agi_udp_transport_init(&sender) == AGI_OK);
+    assert(agi_udp_transport_init(&receiver) == AGI_OK);
+    assert(agi_udp_transport_start(&receiver, "127.0.0.1", 0) == AGI_OK);
+    assert(agi_udp_transport_add_peer(&sender, "reasoning", "127.0.0.1",
+                                      agi_udp_transport_bound_port(&receiver)) == AGI_OK);
+    assert(agi_udp_transport_start(&sender, "127.0.0.1", 0) == AGI_OK);
+    assert(agi_udp_transport_send(&sender, "node-a.memory", "reasoning",
+                                  payload, sizeof(payload), MSG_REQUEST, 91) == AGI_OK);
+    /* Even legacy callers cannot promote a plaintext datagram into a kernel
+     * mailbox. The secure QUIC provider is the only future ingress route. */
+    assert(agi_udp_transport_poll_kernel(&receiver, 1000) == AGI_ERR_STATE);
+    agi_udp_transport_stop(&sender);
+    agi_udp_transport_stop(&receiver);
+    return 0;
+}
+
 static int run_loopback(void) {
     AgiUdpTransport a, b;
     Capture got = {0};
@@ -25,8 +44,6 @@ static int run_loopback(void) {
     uint8_t encoded[AGI_WIRE_MAX_DATAGRAM];
     size_t encoded_size = 0;
     AgiWireMessage in, out;
-    InterconnectRequirements requirements = { INTERCONNECT_CAP_MESSAGES | INTERCONNECT_CAP_REMOTE, 0u, AGI_WIRE_VERSION, 0, 0 };
-    InterconnectSelection selected;
     assert(agi_udp_transport_init(&a) == AGI_OK);
     assert(agi_udp_transport_init(&b) == AGI_OK);
     memset(&in, 0, sizeof(in));
@@ -43,17 +60,14 @@ static int run_loopback(void) {
     assert(agi_udp_transport_add_peer(&a, "node-b.reasoning", "127.0.0.1",
                                       agi_udp_transport_bound_port(&b)) == AGI_OK);
     assert(agi_udp_transport_start(&a, "127.0.0.1", 0) == AGI_OK);
-    interconnect_reset();
-    assert(agi_udp_transport_register_provider(&a, "agi-ethernet-udp-test", 50) == AGI_OK);
-    assert(interconnect_send_auto(&requirements, "node-a.memory", "node-b.reasoning",
-                                  payload, sizeof(payload), MSG_REQUEST, 77,
-                                  &selected) == AGI_OK);
-    assert(selected.transport == INTERCONNECT_TRANSPORT_ETHERNET);
+    assert(agi_udp_transport_register_provider(&a, "agi-ethernet-udp-test", 50)
+           == AGI_ERR_STATE);
+    assert(agi_udp_transport_send(&a, "node-a.memory", "node-b.reasoning",
+                                  payload, sizeof(payload), MSG_REQUEST, 77)
+           == AGI_OK);
     assert(agi_udp_transport_poll(&b, 1000, capture, &got) == AGI_OK);
     assert(got.called == 1 && got.correlation == 77);
     assert(strcmp(got.payload, payload) == 0);
-    assert(interconnect_unregister_provider("agi-ethernet-udp-test") == AGI_OK);
-    interconnect_reset();
     agi_udp_transport_stop(&a); agi_udp_transport_stop(&b);
     return 0;
 }
@@ -96,6 +110,7 @@ int main(int argc, char **argv) {
     if (argc == 3 && strcmp(argv[1], "--sender") == 0)
         return run_sender(strtoul(argv[2], NULL, 10));
     assert(run_loopback() == 0);
+    assert(run_raw_udp_ingress_blocked() == 0);
     puts("test_ethernet_udp: OK");
     return 0;
 }

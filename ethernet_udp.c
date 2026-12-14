@@ -216,18 +216,22 @@ agi_status agi_udp_transport_poll(AgiUdpTransport *t, long timeout_ms,
     handler(ctx, &message);
     return AGI_OK;
 }
+agi_status agi_udp_transport_poll_kernel(AgiUdpTransport *t,
+                                         long timeout_ms) {
+    (void)timeout_ms;
+    if (!t || !t->started) return AGI_ERR_STATE;
+    /* A callback over plaintext UDP is not a secure transport. Keep this
+     * legacy symbol fail-closed so raw datagrams cannot reach module mailboxes. */
+    return AGI_ERR_STATE;
+}
+
 agi_status agi_udp_transport_register_provider(AgiUdpTransport *t,
                                                 const char *name,
                                                 int priority) {
-    InterconnectCapabilities caps;
-    agi_status status;
-    if (!t || !t->started || !name) return AGI_ERR_STATE;
-    memset(&caps, 0, sizeof(caps));
-    caps.flags = INTERCONNECT_CAP_MESSAGES | INTERCONNECT_CAP_REMOTE;
-    caps.protocol_revision = AGI_WIRE_VERSION;
-    caps.max_payload_bytes = AGI_WIRE_MAX_PAYLOAD;
-    status = interconnect_register_provider(name, INTERCONNECT_TRANSPORT_ETHERNET,
-                                             priority, caps,
-                                             agi_udp_transport_send, t);
-    return status;
+    (void)name;
+    (void)priority;
+    /* Plain UDP is a test/prototype transport only. Never advertise it to
+     * the runtime provider registry as a remote production capability. */
+    (void)t;
+    return AGI_ERR_STATE;
 }

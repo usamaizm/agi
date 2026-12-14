@@ -32,7 +32,6 @@ typedef struct {
 
 typedef void (*AgiUdpMessageHandler)(void *context,
                                      const AgiWireMessage *message);
-
 /* Bind host may be an IPv4/IPv6 literal or hostname; NULL/empty means wildcard. */
 agi_status agi_udp_transport_init(AgiUdpTransport *transport);
 agi_status agi_udp_transport_add_peer(AgiUdpTransport *transport,
@@ -49,10 +48,15 @@ agi_status agi_udp_transport_send(void *context, const char *source,
 /* Wait up to timeout_ms (-1 means indefinitely) for one datagram.
  * The handler runs synchronously; its payload pointer is valid only
  * until the handler returns. */
+/* Compatibility stub; always returns AGI_ERR_STATE. */
+agi_status agi_udp_transport_poll_kernel(AgiUdpTransport *transport,
+                                         long timeout_ms);
 agi_status agi_udp_transport_poll(AgiUdpTransport *transport,
                                   long timeout_ms,
                                   AgiUdpMessageHandler handler,
                                   void *handler_context);
+/* Retained for source compatibility; always returns AGI_ERR_STATE because
+ * raw UDP is not an eligible runtime remote provider. */
 agi_status agi_udp_transport_register_provider(AgiUdpTransport *transport,
                                                 const char *provider_name,
                                                 int priority);
