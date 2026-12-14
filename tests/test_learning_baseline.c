@@ -394,6 +394,16 @@ int main(void)
         assert(cognition_agency_deliberate(c, &choice) == 0);
         assert(choice.reason == COG_AGENCY_DELIBERATION_NO_CANDIDATE);
         assert(choice.selected_index == -1);
+
+        c->concept_count = 1;
+        strcpy(c->concepts[0].name, "unfounded");
+        c->concepts[0].activation = 0.0f;
+        c->concepts[0].last_observed = c->cycles;
+        c->curiosity_level = 0.0f;
+        c->relation_count = 0;
+        assert(cognition_agency_deliberate(c, &choice) == 0);
+        assert(choice.reason == COG_AGENCY_DELIBERATION_LOW_CONFIDENCE);
+        assert(choice.selected_index == -1);
     }
 
     /* Brier baseline: -1.0 on an empty calibration ledger. The
