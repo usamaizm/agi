@@ -97,11 +97,12 @@ it — so this is a design position, not a measured result.
 changes. **Open for agents; pending a real measurement.
 Revisit trigger: measured latency or load, not speculation.**
 
-**Implementation status (2026-12-09):** this discussion records the earlier
-architecture problem, not current runtime behavior. The `--mode terminal`,
-`--mode autonomous`, and `think.c` paths now share the module-owned
-`Cognition` singleton, and the cognition cycle no longer re-perceives a
-stored observation. The legacy `AGICore` model has since been retired from
+**Implementation status (2026-12-14):** this discussion records the earlier
+architecture problem, not current runtime behavior. The `--mode terminal`
+and `--mode autonomous` paths share the module-owned `Cognition` singleton,
+and the cognition cycle no longer re-perceives a stored observation. The
+redundant `think.c` adapter and pseudo-thought `thinking.c` runtime module
+were subsequently removed. The legacy `AGICore` model has since been retired from
 runtime and archived. The experimental `-i` and `-a` switches were retired
 outright by PR #110 (rejected as unknown arguments); `-a`'s function is
 preserved as `--mode autonomous`. See
