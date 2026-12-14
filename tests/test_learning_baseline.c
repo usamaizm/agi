@@ -253,7 +253,27 @@ int main(void)
         for (int i = 0; i < c->goal_count; ++i)
             if (c->goals[i].active) ++active_goals;
         assert(active_goals == 1);
-        printf("AGENCY: evidence-driven goal proposals and deterministic selection\n");
+        assert(c->agency_enabled == 1 && c->agency_budget == 4);
+
+        /* The scheduler's no-input path advances one bounded internal
+         * action. Both steps are read-only evidence inspection/evaluation. */
+        cognition_run(c);
+        assert(c->plans[0].current_step == 1);
+        assert(c->agency_actions == 1 && c->agency_budget == 3);
+        assert(cognition_agency_tick(c) == 1);
+        assert(c->plans[0].status == 2);
+        assert(c->goals[0].status == 2 && c->goals[0].active == 0);
+
+        /* The next pending goal is selected and pursued without another
+         * user observation, but only within the remaining action budget. */
+        assert(cognition_agency_tick(c) == 1);
+        assert(c->plan_count == 2 && c->plans[1].current_step == 1);
+        assert(cognition_agency_tick(c) == 1);
+        assert(c->plans[1].status == 2 && c->goals[1].status == 2);
+        assert(c->agency_budget == 0 && c->agency_enabled == 0);
+        assert(cognition_agency_tick(c) == 0);
+        cognition_agency_disable(c);
+        printf("AGENCY: bounded initiative, internal evidence actions, verified lifecycle, and exhaustion\n");
     }
 
     /* Brier baseline: -1.0 on an empty calibration ledger. The
