@@ -86,8 +86,6 @@ typedef struct {
     long created;
     int current_step;
     int status; /* 0 none, 1 active, 2 completed, 3 failed, 4 cancelled */
-    int step_offered;
-    unsigned long long offer_token;
 } CognPlan;
 
 typedef struct {
@@ -132,7 +130,6 @@ typedef struct {
     int agency_enabled;
     int agency_budget;
     int agency_actions;
-    unsigned long long agency_next_token;
     bool observation_pending;
     float appreciation;
 
