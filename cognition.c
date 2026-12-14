@@ -1016,12 +1016,32 @@ int cognition_agency_tick(Cognition* c) {
                       subject, c->last_observation,
                       (node && node->definition[0]) ? node->definition : "unavailable",
                       node ? node->edge_count : 0);
+        int episodes_before = cognition_episodic_count(c);
         cognition_record_episodic(c, evidence, 0.5f);
-        succeeded = concept_idx >= 0 && c->last_observation[0] != '\0';
+        const EpisodicMemoryEntry* recorded =
+            episodic_memory_latest(episodic_memory_module_state());
+        succeeded = concept_idx >= 0 && c->last_observation[0] != '\0' &&
+                    cognition_episodic_count(c) > episodes_before &&
+                    recorded && strcmp(recorded->source, "cognition") == 0 &&
+                    strstr(recorded->event, subject) != NULL;
     } else if (plan->current_step == 1) {
+        int relation_evidence = 0;
+        for (int i = 0; i < c->relation_count; ++i) {
+            if (strcmp(c->relations[i].from, subject) == 0 ||
+                strcmp(c->relations[i].to, subject) == 0) {
+                relation_evidence = 1;
+                break;
+            }
+        }
+        int node_idx = semantic_web_find(subject);
+        const web_node* node = node_idx >= 0 ? semantic_web_node(node_idx) : NULL;
+        int graph_evidence = node &&
+            (node->definition[0] != '\0' || node->edge_count > 0);
+        int sensor_evidence = strncmp(c->last_observation, "sensor:", 7) == 0 &&
+                              strstr(c->last_observation, subject) != NULL;
         succeeded = concept_idx >= 0 &&
                     c->concepts[concept_idx].last_observed >= 0 &&
-                    c->last_observation[0] != '\0';
+                    (relation_evidence || graph_evidence || sensor_evidence);
     }
     c->agency_budget--;
     if (c->agency_actions < INT_MAX) c->agency_actions++;
