@@ -198,8 +198,9 @@ static void test_durable_journal(void) {
         FILE *file;
         char line[128];
         size_t line_length;
+        remove("test-journal-malformed.tmp");
         assert(durable_journal_open(&journal, "test-journal-malformed.tmp"));
-        assert(durable_journal_append(&journal, 7, "\\0", 1));
+        assert(durable_journal_append(&journal, 7, "\0", 1));
         file = fopen("test-journal-malformed.tmp", "r+");
         assert(file != NULL);
         assert(fgets(line, sizeof(line), file) != NULL);
