@@ -58,9 +58,6 @@ unsigned long long planning_offer_token(int plan_idx);
  * state unchanged: no step advance, no status change, no counter
  * change. A rejected outcome never completes or fails a plan. */
 int planning_mark_step_result(int plan_idx, unsigned long long offer_token, bool succeeded);
-/* Deprecated compatibility shim: does not complete a plan because it
- * carries no per-step outcome evidence. Use planning_mark_step_result(). */
-void planning_mark_complete(int plan_idx);
 int planning_cancel(int plan_idx);
 
 #endif

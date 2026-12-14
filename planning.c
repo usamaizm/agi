@@ -108,14 +108,6 @@ unsigned long long planning_offer_token(int plan_idx) {
     return plan->offer_token;
 }
 
-void planning_mark_complete(int plan_idx) {
-    /* Compatibility shim only. Completion is exclusively driven by
-     * planning_mark_step_result() after every step has been offered and
-     * explicitly reported successful. This legacy API has no outcome
-     * evidence, so it must never transition a plan. */
-    (void)plan_idx;
-}
-
 int planning_mark_step_result(int plan_idx, unsigned long long offer_token, bool succeeded) {
     if (plan_idx < 0 || plan_idx >= state.plan_count) return -1;
     learning_plan* plan = &state.plans[plan_idx];
