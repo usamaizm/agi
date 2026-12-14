@@ -1134,7 +1134,11 @@ int cognition_agency_tick(Cognition* c) {
         cognition_record_episodic(c, evidence, 0.5f);
         const EpisodicMemoryEntry* recorded =
             episodic_memory_latest(episodic_memory_module_state());
-        succeeded = concept_idx >= 0 && c->last_observation[0] != '\0' &&
+        int relation_evidence = cognition_agency_has_relation(c, subject);
+        int graph_evidence = node &&
+            (node->definition[0] != '\0' || node->edge_count > 0);
+        succeeded = concept_idx >= 0 &&
+                    (c->last_observation[0] != '\0' || relation_evidence || graph_evidence) &&
                     cognition_episodic_count(c) > episodes_before &&
                     recorded && strcmp(recorded->source, "cognition") == 0 &&
                     strstr(recorded->event, subject) != NULL;
@@ -1165,9 +1169,7 @@ int cognition_agency_tick(Cognition* c) {
                     sensor_evidence = 1;
             }
         }
-        succeeded = concept_idx >= 0 &&
-                    c->concepts[concept_idx].last_observed >= 0 &&
-                    recorded_evidence &&
+        succeeded = concept_idx >= 0 && recorded_evidence &&
                     (relation_evidence || graph_evidence || sensor_evidence);
     }
     c->agency_budget--;
