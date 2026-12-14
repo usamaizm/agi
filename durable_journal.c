@@ -249,12 +249,18 @@ size_t durable_journal_replay(DurableJournal *journal,
             break;
         }
         for (i = 0; i < length; ++i) {
-            unsigned int byte = 0;
-            if (sscanf(line + offset + (i * 2), "%2x", &byte) != 1) {
-                valid = 0;
-                break;
-            }
-            payload[i] = (unsigned char)byte;
+            const char high = line[offset + (i * 2)];
+            const char low = line[offset + (i * 2) + 1];
+            int high_nibble, low_nibble;
+            if (high >= '0' && high <= '9') high_nibble = high - '0';
+            else if (high >= 'a' && high <= 'f') high_nibble = high - 'a' + 10;
+            else if (high >= 'A' && high <= 'F') high_nibble = high - 'A' + 10;
+            else { valid = 0; break; }
+            if (low >= '0' && low <= '9') low_nibble = low - '0';
+            else if (low >= 'a' && low <= 'f') low_nibble = low - 'a' + 10;
+            else if (low >= 'A' && low <= 'F') low_nibble = low - 'A' + 10;
+            else { valid = 0; break; }
+            payload[i] = (unsigned char)((high_nibble << 4) | low_nibble);
         }
         if (!valid ||
             hash_record((uint64_t)sequence, (uint32_t)type,
