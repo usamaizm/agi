@@ -2,11 +2,20 @@
 #include "pqc_quic_transport.h"
 
 #include <openssl/x509_vfy.h>
+#include <openssl/bio.h>
 
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <arpa/inet.h>
+#include <sys/socket.h>
+#include <unistd.h>
 
 static int g_seen_revoked_certificate;
 
@@ -23,6 +32,100 @@ static SSL_CTX *load_context(int server, const char *chain,
     assert(ctx != NULL);
     assert(agi_pqc_quic_tls_load_identity_with_crl(ctx, chain, key, trust, crl) == 1);
     return ctx;
+}
+
+static int run_stalled_handshake_server(
+    const char *port, const char *chain, const char *key,
+    const char *trust, const char *crl) {
+    SSL_CTX *ctx = load_context(1, chain, key, trust, crl);
+    AgiPqcQuicListener *listener =
+        agi_pqc_quic_listener_open(ctx, "127.0.0.1", port);
+    struct timespec start, finish;
+    long elapsed_ms;
+    assert(listener != NULL);
+    assert(agi_pqc_quic_listener_set_accept_timeout(listener, 5000) == 1);
+    assert(agi_pqc_quic_listener_set_handshake_timeout(listener, 100) == 1);
+    assert(clock_gettime(CLOCK_MONOTONIC, &start) == 0);
+    assert(agi_pqc_quic_listener_accept(listener) == NULL);
+    assert(clock_gettime(CLOCK_MONOTONIC, &finish) == 0);
+    elapsed_ms = (long)(finish.tv_sec - start.tv_sec) * 1000L +
+                 (finish.tv_nsec - start.tv_nsec) / 1000000L;
+    assert(elapsed_ms >= 50 && elapsed_ms < 1500);
+    assert(agi_pqc_quic_listener_active_connections(listener) == 0);
+    agi_pqc_quic_listener_close(listener);
+    SSL_CTX_free(ctx);
+    return 0;
+}
+
+static int run_stalled_handshake_client(
+    const char *port, const char *chain, const char *key,
+    const char *trust, const char *crl) {
+    SSL_CTX *ctx = load_context(0, chain, key, trust, crl);
+    struct sockaddr_in address;
+    BIO_ADDR *peer = NULL;
+    SSL *connection = NULL;
+    struct timespec pause = {1, 500000000L};
+    long port_number = strtol(port, NULL, 10);
+    int fd, flags, result, error;
+    assert(port_number > 0 && port_number <= 65535);
+    fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
+    assert(fd >= 0);
+    flags = fcntl(fd, F_GETFL, 0);
+    assert(flags >= 0 && fcntl(fd, F_SETFL, flags | O_NONBLOCK) == 0);
+    memset(&address, 0, sizeof(address));
+    address.sin_family = AF_INET;
+    address.sin_port = htons((uint16_t)port_number);
+    assert(inet_pton(AF_INET, "127.0.0.1", &address.sin_addr) == 1);
+    assert(connect(fd, (struct sockaddr *)&address, sizeof(address)) == 0);
+    peer = BIO_ADDR_new();
+    assert(peer != NULL);
+    assert(BIO_ADDR_rawmake(peer, AF_INET, &address.sin_addr,
+                            sizeof(address.sin_addr), address.sin_port) == 1);
+    connection = SSL_new(ctx);
+    assert(connection != NULL);
+    assert(SSL_set_fd(connection, fd) == 1);
+    assert(SSL_set1_initial_peer_addr(connection, peer) == 1);
+    assert(SSL_set_blocking_mode(connection, 0) == 1);
+    assert(SSL_set_default_stream_mode(
+        connection, SSL_DEFAULT_STREAM_MODE_NONE) == 1);
+    assert(agi_pqc_quic_tls_set_client_alpn(connection) == 1);
+    assert(agi_pqc_quic_tls_set_peer_name(connection, "agi-server.test") == 1);
+    BIO_ADDR_free(peer);
+    {
+        int attempt;
+        for (attempt = 0; attempt < 3; ++attempt) {
+            result = SSL_connect(connection);
+            assert(result != 1);
+            error = SSL_get_error(connection, result);
+            assert(error == SSL_ERROR_WANT_READ ||
+                   error == SSL_ERROR_WANT_WRITE);
+            {
+                struct pollfd writable;
+                writable.fd = fd;
+                writable.events = POLLOUT;
+                writable.revents = 0;
+                assert(poll(&writable, 1, 100) >= 0);
+            }
+            assert(SSL_handle_events(connection) == 1);
+        }
+    }
+    {
+        struct pollfd readable;
+        int poll_result;
+        readable.fd = fd;
+        readable.events = POLLIN;
+        readable.revents = 0;
+        poll_result = poll(&readable, 1, 2500);
+        assert(poll_result == 1 && (readable.revents & POLLIN) != 0);
+    }
+    /* A server flight proves the Initial was accepted. Leave that response
+     * unread so the peer never sends its certificate/Finished flight. */
+    /* Keep the UDP peer alive while the server's finite handshake deadline
+     * expires, without sending the remainder of the handshake. */
+    while (nanosleep(&pause, &pause) != 0 && errno == EINTR) {}
+    SSL_free(connection);
+    SSL_CTX_free(ctx);
+    return 0;
 }
 
 static int run_server(const char *port, const char *chain,
@@ -285,9 +388,9 @@ static int run_accept_timeout(const char *port, const char *chain,
     struct timespec start, finish;
     long elapsed_ms;
     assert(listener != NULL);
-    assert(agi_pqc_quic_listener_set_handshake_timeout(listener, 100) == 1);
-    assert(agi_pqc_quic_listener_set_handshake_timeout(listener, 0) == 0);
-    assert(agi_pqc_quic_listener_set_handshake_timeout(listener, 60001) == 0);
+    assert(agi_pqc_quic_listener_set_accept_timeout(listener, 100) == 1);
+    assert(agi_pqc_quic_listener_set_accept_timeout(listener, 0) == 0);
+    assert(agi_pqc_quic_listener_set_accept_timeout(listener, 60001) == 0);
     assert(clock_gettime(CLOCK_MONOTONIC, &start) == 0);
     assert(agi_pqc_quic_listener_accept(listener) == NULL);
     assert(clock_gettime(CLOCK_MONOTONIC, &finish) == 0);
@@ -322,6 +425,10 @@ int main(int argc, char **argv) {
         return run_server(argv[2], argv[3], argv[4], argv[5], argv[6]);
     if (argc == 7 && strcmp(argv[1], "accept-timeout") == 0)
         return run_accept_timeout(argv[2], argv[3], argv[4], argv[5], argv[6]);
+    if (argc == 7 && strcmp(argv[1], "stalled-server") == 0)
+        return run_stalled_handshake_server(argv[2], argv[3], argv[4], argv[5], argv[6]);
+    if (argc == 7 && strcmp(argv[1], "stalled-client") == 0)
+        return run_stalled_handshake_client(argv[2], argv[3], argv[4], argv[5], argv[6]);
     if (argc == 7 && strcmp(argv[1], "client") == 0)
         return run_client(argv[2], argv[3], argv[4], argv[5], argv[6]);
     if (argc == 7 && strcmp(argv[1], "reject-server") == 0)

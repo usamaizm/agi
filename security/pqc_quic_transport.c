@@ -41,6 +41,7 @@ typedef struct {
     atomic_uint active_connections;
     atomic_uint maximum_connections;
     atomic_uint draining;
+    atomic_uint accept_timeout_ms;
     atomic_uint handshake_timeout_ms;
     CRYPTO_RWLOCK *tenant_lock;
     AgiPqcQuicTenantQuota tenants[AGI_PQC_QUIC_MAX_TENANTS];
@@ -422,6 +423,8 @@ AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *ctx,
     atomic_init(&listener->state->active_connections, 0);
     atomic_init(&listener->state->maximum_connections, 64u);
     atomic_init(&listener->state->draining, 0u);
+    atomic_init(&listener->state->accept_timeout_ms,
+                AGI_PQC_QUIC_DEFAULT_HANDSHAKE_TIMEOUT_MS);
     atomic_init(&listener->state->handshake_timeout_ms,
                 AGI_PQC_QUIC_DEFAULT_HANDSHAKE_TIMEOUT_MS);
     listener->state->tenant_lock = CRYPTO_THREAD_lock_new();
@@ -448,14 +451,16 @@ AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *ctx,
 SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
     SSL *connection = NULL;
     AgiPqcHandshakeDeadline deadline;
-    unsigned int timeout_ms;
+    unsigned int accept_timeout_ms, handshake_timeout_ms;
     int reserved;
     if (!listener || !listener->ssl ||
         atomic_load_explicit(&listener->state->draining,
                              memory_order_acquire)) return NULL;
-    timeout_ms = atomic_load_explicit(&listener->state->handshake_timeout_ms,
-                                      memory_order_acquire);
-    if (!handshake_deadline_start(&deadline, timeout_ms)) return NULL;
+    accept_timeout_ms = atomic_load_explicit(
+        &listener->state->accept_timeout_ms, memory_order_acquire);
+    handshake_timeout_ms = atomic_load_explicit(
+        &listener->state->handshake_timeout_ms, memory_order_acquire);
+    if (!handshake_deadline_start(&deadline, accept_timeout_ms)) return NULL;
     for (;;) {
         SSL_POLL_ITEM item;
         struct timeval timeout;
@@ -487,7 +492,7 @@ SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
         AgiPqcPeerIdentity peer_identity;
         if (SSL_set_incoming_stream_policy(connection,
                                            SSL_INCOMING_STREAM_POLICY_ACCEPT, 0) != 1 ||
-            !quic_handshake_until(connection, 0, timeout_ms) ||
+            !quic_handshake_until(connection, 0, handshake_timeout_ms) ||
             !agi_pqc_quic_tls_verify_peer(connection) ||
             !agi_pqc_quic_connection_identity(connection, &peer_identity) ||
             !connection_state_attach(connection, listener->state,
@@ -500,6 +505,15 @@ SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
         }
     }
     return connection;
+}
+
+int agi_pqc_quic_listener_set_accept_timeout(
+    AgiPqcQuicListener *listener, unsigned int timeout_ms) {
+    if (!listener || !listener->state || timeout_ms == 0 ||
+        timeout_ms > 60000u) return 0;
+    atomic_store_explicit(&listener->state->accept_timeout_ms, timeout_ms,
+                          memory_order_release);
+    return 1;
 }
 
 int agi_pqc_quic_listener_set_handshake_timeout(
@@ -1089,6 +1103,10 @@ SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
     (void)listener; return NULL;
 }
 int agi_pqc_quic_connection_set_io_timeout(SSL *connection, unsigned int timeout_ms) { (void)connection; (void)timeout_ms; return 0; }
+int agi_pqc_quic_listener_set_accept_timeout(
+    AgiPqcQuicListener *listener, unsigned int timeout_ms) {
+    (void)listener; (void)timeout_ms; return 0;
+}
 int agi_pqc_quic_listener_set_handshake_timeout(
     AgiPqcQuicListener *listener, unsigned int timeout_ms) {
     (void)listener; (void)timeout_ms; return 0;
