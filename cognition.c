@@ -137,7 +137,6 @@ void cognition_init(void* state) {
     c->agency_enabled = 0;
     c->agency_budget = 0;
     c->agency_actions = 0;
-    c->agency_next_token = 1;
 }
 
 static void add_concept(Cognition* c, const char* name, PerceptType type) {
@@ -605,8 +604,6 @@ void cognition_plan(Cognition* c) {
     plan->created = c->cycles;
     plan->current_step = 0;
     plan->status = 1;
-    plan->step_offered = 0;
-    plan->offer_token = 0;
     c->plan_count++;
 }
 
@@ -930,10 +927,6 @@ void cognition_run(void* state) {
 void cognition_agency_disable(Cognition* c) {
     if (!c) return;
     c->agency_enabled = 0;
-    for (int i = 0; i < c->plan_count && i < MAX_PLANS; ++i) {
-        c->plans[i].step_offered = 0;
-        c->plans[i].offer_token = 0;
-    }
 }
 
 static int cognition_agency_find_concept(const Cognition* c, const char* name) {
