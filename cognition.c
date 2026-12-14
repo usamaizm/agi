@@ -1101,6 +1101,123 @@ int cognition_agency_reject_goal(Cognition* c, int goal_index) {
     return 0;
 }
 
+int cognition_agency_review_goal(const Cognition* c, int goal_index,
+                                  CognAgencyGoalReview* review) {
+    if (!c || !review || c->concept_count < 0 ||
+        c->concept_count > MAX_CONCEPTS || c->relation_count < 0 ||
+        c->relation_count > MAX_RELATIONS || c->hypo_count < 0 ||
+        c->hypo_count > MAX_HYPOS || c->goal_count < 0 ||
+        c->goal_count > MAX_PLANS || goal_index < 0 ||
+        goal_index >= c->goal_count || c->goals[goal_index].status != 1 ||
+        !c->goals[goal_index].active) return -1;
+
+    memset(review, 0, sizeof(*review));
+    review->goal_index = goal_index;
+    review->decision = COG_AGENCY_REVIEW_INSUFFICIENT_EVIDENCE;
+    const char* subject = c->goals[goal_index].goal_text;
+    if (strncmp(subject, "Investigate ", 12) == 0) subject += 12;
+    if (!subject[0]) return -1;
+
+    const Concept* concept = NULL;
+    for (int i = 0; i < c->concept_count; ++i) {
+        if (strcmp(c->concepts[i].name, subject) == 0) {
+            concept = &c->concepts[i];
+            break;
+        }
+    }
+
+    float relation_total = 0.0f;
+    int relation_count = 0;
+    for (int i = 0; i < c->relation_count; ++i) {
+        const Relation* relation = &c->relations[i];
+        if (strcmp(relation->from, subject) != 0 &&
+            strcmp(relation->to, subject) != 0) continue;
+        if (isfinite(relation->strength) && relation->strength > 0.0f) {
+            relation_total += fminf(1.0f, relation->strength);
+            relation_count++;
+        }
+    }
+    for (int i = 0; i < c->hypo_count; ++i) {
+        const Hypothesis* hypothesis = &c->hypotheses[i];
+        if (!strstr(hypothesis->hypothesis, subject)) continue;
+        if (hypothesis->supporting > 0 &&
+            review->supporting_evidence <= INT_MAX - hypothesis->supporting)
+            review->supporting_evidence += hypothesis->supporting;
+        if (hypothesis->contradicting > 0 &&
+            review->contradicting_evidence <= INT_MAX - hypothesis->contradicting)
+            review->contradicting_evidence += hypothesis->contradicting;
+    }
+
+    if (!concept && relation_count == 0 &&
+        review->supporting_evidence == 0 &&
+        review->contradicting_evidence == 0) return 0;
+
+    float activation = 0.5f;
+    if (concept && isfinite(concept->activation))
+        activation = fmaxf(0.0f, fminf(1.0f, concept->activation));
+    float relation_support = relation_count > 0
+        ? relation_total / (float)relation_count : 0.0f;
+    int total = review->supporting_evidence + review->contradicting_evidence;
+    float hypothesis_balance = total > 0
+        ? (float)review->supporting_evidence / (float)total : 0.5f;
+    review->evidence_score = 0.50f * activation +
+                             0.25f * relation_support +
+                             0.25f * hypothesis_balance;
+    review->revised_priority = fmaxf(0.0f, fminf(1.0f,
+                                                  review->evidence_score));
+
+    if (review->contradicting_evidence >= 2 &&
+        review->contradicting_evidence >
+            review->supporting_evidence + 1) {
+        review->decision = COG_AGENCY_REVIEW_ABANDON;
+    } else if (review->contradicting_evidence >
+                   review->supporting_evidence ||
+               fabsf(review->revised_priority -
+                     c->goals[goal_index].priority) >= 0.20f) {
+        review->decision = COG_AGENCY_REVIEW_REVISE;
+    } else {
+        review->decision = COG_AGENCY_REVIEW_CONTINUE;
+    }
+    return 0;
+}
+
+int cognition_agency_apply_goal_review(Cognition* c,
+                                       const CognAgencyGoalReview* review) {
+    if (!c || !review || review->goal_index < 0 ||
+        review->goal_index >= c->goal_count ||
+        c->goals[review->goal_index].status != 1 ||
+        !c->goals[review->goal_index].active ||
+        !isfinite(review->revised_priority) ||
+        review->revised_priority < 0.0f ||
+        review->revised_priority > 1.0f) return -1;
+
+    CognGoal* goal = &c->goals[review->goal_index];
+    if (review->decision == COG_AGENCY_REVIEW_CONTINUE) return 0;
+    if (review->decision == COG_AGENCY_REVIEW_REVISE) {
+        goal->priority = review->revised_priority;
+        return 1;
+    }
+    if (review->decision != COG_AGENCY_REVIEW_ABANDON) return -1;
+
+    goal->status = 4;
+    goal->active = 0;
+    if (review->goal_index < c->plan_count &&
+        c->plans[review->goal_index].status == 1)
+        c->plans[review->goal_index].status = 4;
+
+    int best = -1;
+    for (int i = 0; i < c->goal_count; ++i) {
+        if (c->goals[i].status != 0) continue;
+        if (best < 0 || c->goals[i].priority > c->goals[best].priority)
+            best = i;
+    }
+    if (best >= 0) {
+        c->goals[best].status = 1;
+        c->goals[best].active = 1;
+    }
+    return 2;
+}
+
 static int cognition_agency_has_goal(const Cognition* c, const char* concept) {
     if (!c || !concept) return 0;
     for (int i = 0; i < c->goal_count; ++i) {
