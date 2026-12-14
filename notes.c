@@ -1,6 +1,7 @@
 #include "notes.h"
 #include "knowledge.h"
 #include <stdio.h>
+#include <string.h>
 #include <time.h>
 
 static NotesState notes_state = {0};
