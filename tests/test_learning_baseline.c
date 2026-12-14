@@ -259,7 +259,7 @@ int main(void)
          * action. Both steps are read-only evidence inspection/evaluation. */
         cognition_run(c);
         assert(c->plans[0].current_step == 1);
-        assert(c->agency_actions == 1 && c->agency_budget == 3);
+        assert(c->agency_actions == 1 && c->agency_budget == 7);
         assert(cognition_agency_tick(c) == 1);
         assert(c->plans[0].status == 2);
         assert(c->goals[0].status == 2 && c->goals[0].active == 0);
