@@ -13,6 +13,7 @@
  * (correct), right after prediction_accuracy; a v1 payload is
  * the v2 payload with those 8 bytes removed (23,692 bytes). */
 #define COG_TEST_HEADER_LEN 20
+#define COG_TEST_V3_PAYLOAD_LEN 23904
 #define COG_TEST_V2_PAYLOAD_LEN 23700
 #define COG_TEST_V1_PAYLOAD_LEN 23692
 #define COG_TEST_COUNTER_OFF 23596
@@ -71,10 +72,16 @@ int main(void) {
     strcpy(source.goals[0].goal_text, "learn physics");
     source.goals[0].priority = 0.9f;
     source.goals[0].active = 1;
+    source.goals[0].status = 1;
     source.plan_count = 1;
     source.plans[0].step_count = 1;
     strcpy(source.plans[0].steps[0].step_text, "observe");
     source.plans[0].steps[0].value = 0.5f;
+    source.plans[0].current_step = 1;
+    source.plans[0].status = 1;
+    source.agency_enabled = 1;
+    source.agency_budget = 5;
+    source.agency_actions = 3;
     source.behavior_count = 1;
     strcpy(source.behaviors[0].action, "explore");
     source.behaviors[0].utility = 0.7f;
@@ -91,7 +98,10 @@ int main(void) {
     assert(restored.hypo_count == 1);
     assert(strcmp(restored.hypotheses[0].hypothesis, "mass causes gravity") == 0);
     assert(restored.goal_count == 1 && restored.goals[0].active == 1);
+    assert(restored.goals[0].status == 1);
     assert(restored.plan_count == 1 && restored.plans[0].step_count == 1);
+    assert(restored.plans[0].current_step == 1 && restored.plans[0].status == 1);
+    assert(restored.agency_enabled == 1 && restored.agency_budget == 5 && restored.agency_actions == 3);
     assert(strcmp(restored.plans[0].steps[0].step_text, "observe") == 0);
     assert(restored.behavior_count == 1);
     assert(restored.cycles == 42);
@@ -106,14 +116,28 @@ int main(void) {
      * the v2 file: remove the 8 counter bytes, set version 1, fix
      * the length, and recompute the checksum. */
     {
-        unsigned char v2[COG_TEST_HEADER_LEN + COG_TEST_V2_PAYLOAD_LEN];
+        unsigned char v3[COG_TEST_HEADER_LEN + COG_TEST_V3_PAYLOAD_LEN];
         FILE *rf = fopen("test-cognition.dat", "rb");
         assert(rf != NULL);
-        assert(fread(v2, 1, sizeof v2, rf) == sizeof v2);
+        assert(fread(v3, 1, sizeof v3, rf) == sizeof v3);
         assert(fclose(rf) == 0);
-        assert(memcmp(v2, "AGICOGN1", 8) == 0);
-        assert(test_get_u32(v2 + 8) == 2);
-        assert(test_get_u32(v2 + 12) == COG_TEST_V2_PAYLOAD_LEN);
+        assert(memcmp(v3, "AGICOGN1", 8) == 0);
+        assert(test_get_u32(v3 + 8) == 3);
+        assert(test_get_u32(v3 + 12) == COG_TEST_V3_PAYLOAD_LEN);
+        unsigned char v2[COG_TEST_HEADER_LEN + COG_TEST_V2_PAYLOAD_LEN];
+        memcpy(v2, v3, COG_TEST_HEADER_LEN);
+        test_put_u32(v2 + 8, 2);
+        test_put_u32(v2 + 12, COG_TEST_V2_PAYLOAD_LEN);
+        memcpy(v2 + COG_TEST_HEADER_LEN, v3 + COG_TEST_HEADER_LEN, COG_TEST_V2_PAYLOAD_LEN);
+        test_put_u32(v2 + 16, test_fnv1a(v2 + COG_TEST_HEADER_LEN, COG_TEST_V2_PAYLOAD_LEN));
+        FILE *v2f = fopen("test-cognition-v2.dat", "wb");
+        assert(v2f != NULL);
+        assert(fwrite(v2, 1, sizeof v2, v2f) == sizeof v2);
+        assert(fclose(v2f) == 0);
+        memset(&restored, 0xA5, sizeof restored);
+        assert(cognition_load(&restored, "test-cognition-v2.dat") == 0);
+        assert(restored.agency_enabled == 0 && restored.agency_budget == 0);
+        assert(restored.goals[0].status == 1 && restored.plans[0].current_step == 0);
         unsigned char v1[COG_TEST_HEADER_LEN + COG_TEST_V1_PAYLOAD_LEN];
         memcpy(v1, v2, COG_TEST_HEADER_LEN);
         test_put_u32(v1 + 8, 1);
@@ -135,6 +159,7 @@ int main(void) {
         assert(restored.cycles == 42);
         assert(restored.curiosity_level > 0.72f && restored.curiosity_level < 0.74f);
         remove("test-cognition-v1.dat");
+        remove("test-cognition-v2.dat");
     }
 
     before = restored;
