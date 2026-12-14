@@ -110,6 +110,7 @@ static void run_interactive(AppRuntimeMode mode) {
                 printf("       help           - Show this help\n");
                 printf("       quit           - Exit the chat\n");
                 printf("       stats          - Show cognitive statistics\n");
+                printf("       safety         - Show safety policy configuration (not enforcement)\n");
                 printf("       beliefs        - Show current hypotheses and observed relations\n");
                 printf("       drives         - Show available motivational indicators\n");
                 printf("       microstats     - Show kernel statistics\n");
@@ -140,21 +141,21 @@ static void run_interactive(AppRuntimeMode mode) {
             if (strcmp(io->input, "safety") == 0) {
                 SafetyState* safety = safety_module_state();
                 if (safety) {
-                    printf("=========================================\\n");
-                    printf("  SAFETY POLICY CONFIGURATION\\n");
-                    printf("=========================================\\n");
-                    printf("  Enforcement:   NOT CONNECTED\\n");
-                    printf("  These flags are configuration only; runtime operations do not consult them.\\n");
-                    printf("  Policy enabled: %s (configuration flag only)\\n", safety->enabled ? "YES" : "NO");
-                    printf("  Max curiosity:  %.0f%%\\n", safety->max_curiosity * 100);
-                    printf("  Max learning:   %.0f%%\\n", safety->max_learning_rate * 100);
-                    printf("  Max concepts:   %d\\n", safety->max_concepts);
-                    printf("  Max relations:  %d\\n", safety->max_relations);
-                    printf("  Recorded violations: %d\\n", safety->violations);
-                    printf("  Self-modify configured: %s\\n", safety->allow_self_modification ? "ON" : "OFF");
-                    printf("  Network configured:     %s\\n", safety->allow_network_access ? "ON" : "OFF");
-                    printf("  File-write configured:  %s\\n", safety->allow_file_write ? "ON" : "OFF");
-                    printf("=========================================\\n");
+                    printf("=========================================\n");
+                    printf("  SAFETY POLICY CONFIGURATION\n");
+                    printf("=========================================\n");
+                    printf("  Enforcement:   NOT CONNECTED\n");
+                    printf("  These flags are configuration only; runtime operations do not consult them.\n");
+                    printf("  Policy enabled: %s (configuration flag only)\n", safety->enabled ? "YES" : "NO");
+                    printf("  Max curiosity:  %.0f%%\n", safety->max_curiosity * 100);
+                    printf("  Max learning:   %.0f%%\n", safety->max_learning_rate * 100);
+                    printf("  Max concepts:   %d\n", safety->max_concepts);
+                    printf("  Max relations:  %d\n", safety->max_relations);
+                    printf("  Recorded violations: %d\n", safety->violations);
+                    printf("  Self-modify configured: %s\n", safety->allow_self_modification ? "ON" : "OFF");
+                    printf("  Network configured:     %s\n", safety->allow_network_access ? "ON" : "OFF");
+                    printf("  File-write configured:  %s\n", safety->allow_file_write ? "ON" : "OFF");
+                    printf("=========================================\n");
                 }
                 continue;
             }
