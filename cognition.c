@@ -134,6 +134,10 @@ void cognition_init(void* state) {
     c->observation_pending = false;
     c->appreciation = 0.5f;
     c->cycles = 0;
+    c->agency_enabled = 0;
+    c->agency_budget = 0;
+    c->agency_actions = 0;
+    c->agency_next_token = 1;
 }
 
 static void add_concept(Cognition* c, const char* name, PerceptType type) {
@@ -545,7 +549,10 @@ void cognition_goal(Cognition* c) {
                 safe_strcpy(goal->goal_text, proposed, sizeof(goal->goal_text));
                 goal->priority = fmaxf(0.0f, fminf(1.0f, candidate_score));
                 goal->created = c->cycles;
-                goal->active = 0; /* proposal, not an executed action */
+                goal->active = 0;
+                goal->status = 0;
+                c->agency_budget = c->agency_budget <= 62 ? c->agency_budget + 2 : 64;
+                c->agency_enabled = 1;
             }
         }
     }
@@ -563,12 +570,15 @@ void cognition_goal(Cognition* c) {
             if (best < 0 || c->goals[i].priority > c->goals[best].priority)
                 best = i;
         }
-        if (best >= 0) c->goals[best].active = 1;
+        if (best >= 0) {
+            c->goals[best].active = 1;
+            c->goals[best].status = 1;
+        }
     }
 }
 
 void cognition_plan(Cognition* c) {
-    if (!c || c->plan_count != 0 || c->goal_count <= 0) return;
+    if (!c || c->plan_count < 0 || c->plan_count >= MAX_PLANS || c->goal_count <= 0) return;
 
     int active = -1;
     for (int i = 0; i < c->goal_count; ++i) {
@@ -579,7 +589,8 @@ void cognition_plan(Cognition* c) {
     }
     if (active < 0) return;
 
-    CognPlan* plan = &c->plans[0];
+    if (active != c->plan_count) return;
+    CognPlan* plan = &c->plans[c->plan_count];
     memset(plan, 0, sizeof(*plan));
     const char* subject = c->goals[active].goal_text;
     if (strncmp(subject, "Investigate ", 12) == 0) subject += 12;
@@ -592,7 +603,11 @@ void cognition_plan(Cognition* c) {
     plan->steps[1].value = c->goals[active].priority;
     plan->expected_value = c->goals[active].priority;
     plan->created = c->cycles;
-    c->plan_count = 1;
+    plan->current_step = 0;
+    plan->status = 1;
+    plan->step_offered = 0;
+    plan->offer_token = 0;
+    c->plan_count++;
 }
 
 void cognition_act(Cognition* c) {
@@ -907,7 +922,97 @@ static void cognition_promote_sensor_concepts(Cognition* c) {
 }
 void cognition_run(void* state) {
     Cognition* c = (Cognition*)state;
-    if (c && c->observation_pending) cognition_cycle(c);
+    if (!c) return;
+    if (c->observation_pending) cognition_cycle(c);
+    (void)cognition_agency_tick(c);
+}
+
+void cognition_agency_disable(Cognition* c) {
+    if (!c) return;
+    c->agency_enabled = 0;
+    for (int i = 0; i < c->plan_count && i < MAX_PLANS; ++i) {
+        c->plans[i].step_offered = 0;
+        c->plans[i].offer_token = 0;
+    }
+}
+
+static int cognition_agency_find_concept(const Cognition* c, const char* name) {
+    if (!c || !name) return -1;
+    for (int i = 0; i < c->concept_count; ++i)
+        if (strcmp(c->concepts[i].name, name) == 0) return i;
+    return -1;
+}
+
+int cognition_agency_tick(Cognition* c) {
+    if (!c || c->goal_count < 0 || c->goal_count > MAX_PLANS ||
+        c->plan_count < 0 || c->plan_count > MAX_PLANS) return -1;
+    if (!c->agency_enabled || c->agency_budget <= 0) {
+        c->agency_enabled = 0;
+        return 0;
+    }
+    int goal_idx = -1;
+    for (int i = 0; i < c->goal_count; ++i)
+        if (c->goals[i].status == 1 && c->goals[i].active) {
+            goal_idx = i;
+            break;
+        }
+    if (goal_idx < 0) {
+        int best = -1;
+        for (int i = 0; i < c->goal_count; ++i) {
+            if (c->goals[i].status != 0) continue;
+            if (best < 0 || c->goals[i].priority > c->goals[best].priority)
+                best = i;
+        }
+        if (best < 0) {
+            c->agency_enabled = 0;
+            return 0;
+        }
+        c->goals[best].status = 1;
+        c->goals[best].active = 1;
+        goal_idx = best;
+    }
+    if (goal_idx >= c->plan_count) cognition_plan(c);
+    if (goal_idx >= c->plan_count) return 0;
+    CognPlan* plan = &c->plans[goal_idx];
+    if (plan->status != 1 || plan->current_step < 0 ||
+        plan->current_step >= plan->step_count) return 0;
+
+    const char* subject = c->goals[goal_idx].goal_text;
+    if (strncmp(subject, "Investigate ", 12) == 0) subject += 12;
+    int concept_idx = cognition_agency_find_concept(c, subject);
+    int succeeded = 0;
+    if (plan->current_step == 0) {
+        int node_idx = semantic_web_find(subject);
+        const web_node* node = node_idx >= 0 ? semantic_web_node(node_idx) : NULL;
+        char evidence[256];
+        safe_snprintf(evidence, sizeof(evidence),
+                      "Agency evidence for %.40s: observation=%.80s; graph_definition=%s; graph_edges=%d",
+                      subject, c->last_observation,
+                      (node && node->definition[0]) ? node->definition : "unavailable",
+                      node ? node->edge_count : 0);
+        cognition_record_episodic(c, evidence, 0.5f);
+        succeeded = concept_idx >= 0 && c->last_observation[0] != '\0';
+    } else if (plan->current_step == 1) {
+        succeeded = concept_idx >= 0 &&
+                    c->concepts[concept_idx].last_observed >= 0 &&
+                    c->last_observation[0] != '\0';
+    }
+    c->agency_budget--;
+    if (c->agency_actions < INT_MAX) c->agency_actions++;
+    if (!succeeded) {
+        plan->status = 3;
+        c->goals[goal_idx].status = 3;
+        c->goals[goal_idx].active = 0;
+    } else {
+        plan->current_step++;
+        if (plan->current_step >= plan->step_count) {
+            plan->status = 2;
+            c->goals[goal_idx].status = 2;
+            c->goals[goal_idx].active = 0;
+        }
+    }
+    if (c->agency_budget <= 0) c->agency_enabled = 0;
+    return 1;
 }
 
 void cognition_cycle(Cognition* c) {
