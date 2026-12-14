@@ -573,7 +573,7 @@ void cognition_goal(Cognition* c) {
                 goal->active = 0;
                 goal->status = 0;
                 if (!c->agency_paused) {
-                    c->agency_budget = c->agency_budget <= 62 ? c->agency_budget + 2 : 64;
+                    c->agency_budget = c->agency_budget <= 60 ? c->agency_budget + 4 : 64;
                     c->agency_enabled = 1;
                 }
             }
@@ -970,6 +970,58 @@ static int cognition_agency_find_concept(const Cognition* c, const char* name) {
     return -1;
 }
 
+static int cognition_agency_has_goal(const Cognition* c, const char* concept) {
+    if (!c || !concept) return 0;
+    for (int i = 0; i < c->goal_count; ++i) {
+        const char* subject = c->goals[i].goal_text;
+        if (strncmp(subject, "Investigate ", 12) == 0) subject += 12;
+        if (strcmp(subject, concept) == 0) return 1;
+    }
+    return 0;
+}
+
+static int cognition_agency_has_relation(const Cognition* c, const char* concept) {
+    if (!c || !concept) return 0;
+    for (int i = 0; i < c->relation_count; ++i)
+        if (strcmp(c->relations[i].from, concept) == 0 ||
+            strcmp(c->relations[i].to, concept) == 0) return 1;
+    return 0;
+}
+
+/* When observed goals are exhausted, spend only already-granted action
+ * credits to pursue an unexamined endpoint of a known relation. This is a
+ * self-generated goal: it is selected from the agent's own knowledge state,
+ * not copied from the latest user input. */
+static int cognition_agency_propose_internal_goal(Cognition* c) {
+    if (!c || c->goal_count < 0 || c->goal_count >= MAX_PLANS ||
+        c->agency_budget < 2) return -1;
+    int best = -1;
+    float best_score = -1.0f;
+    for (int i = 0; i < c->concept_count; ++i) {
+        const Concept* concept = &c->concepts[i];
+        if (!concept->name[0] || cognition_agency_has_goal(c, concept->name) ||
+            !cognition_agency_has_relation(c, concept->name) ||
+            !isfinite(concept->activation) || concept->activation < 0.0f ||
+            concept->activation > 1.0f) continue;
+        float score = 0.6f * concept->activation +
+                      0.4f * fminf(1.0f, fmaxf(0.0f, c->curiosity_level));
+        if (score > best_score) {
+            best = i;
+            best_score = score;
+        }
+    }
+    if (best < 0) return -1;
+    CognGoal* goal = &c->goals[c->goal_count];
+    memset(goal, 0, sizeof(*goal));
+    safe_snprintf(goal->goal_text, sizeof(goal->goal_text),
+                  "Investigate %.48s", c->concepts[best].name);
+    goal->priority = fmaxf(0.0f, fminf(1.0f, best_score));
+    goal->created = c->cycles;
+    goal->active = 1;
+    goal->status = 1;
+    return c->goal_count++;
+}
+
 int cognition_agency_tick(Cognition* c) {
     if (!c || c->goal_count < 0 || c->goal_count > MAX_PLANS ||
         c->plan_count < 0 || c->plan_count > MAX_PLANS) return -1;
@@ -990,12 +1042,15 @@ int cognition_agency_tick(Cognition* c) {
             if (best < 0 || c->goals[i].priority > c->goals[best].priority)
                 best = i;
         }
+        if (best < 0) best = cognition_agency_propose_internal_goal(c);
         if (best < 0) {
             c->agency_enabled = 0;
             return 0;
         }
-        c->goals[best].status = 1;
-        c->goals[best].active = 1;
+        if (c->goals[best].status == 0) {
+            c->goals[best].status = 1;
+            c->goals[best].active = 1;
+        }
         goal_idx = best;
     }
     if (goal_idx >= c->plan_count) cognition_plan(c);
@@ -1003,6 +1058,10 @@ int cognition_agency_tick(Cognition* c) {
     CognPlan* plan = &c->plans[goal_idx];
     if (plan->status != 1 || plan->current_step < 0 ||
         plan->current_step >= plan->step_count) return 0;
+    if (c->agency_budget < plan->step_count - plan->current_step) {
+        c->agency_enabled = 0;
+        return 0;
+    }
 
     const char* subject = c->goals[goal_idx].goal_text;
     if (strncmp(subject, "Investigate ", 12) == 0) subject += 12;
