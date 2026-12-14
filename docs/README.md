@@ -12,6 +12,7 @@ The repository has one public entry point ([README](../README.md)) and focused r
 | Verified compliance findings and remaining gaps | [Self-containment audit](SELF_CONTAINMENT_AUDIT.md) |
 | Current execution paths and source ownership | [System map](../SYSTEM_MAP.md) |
 | Current message, timer, scheduler, and router behavior | [Protocols](PROTOCOLS.md) |
+| Required post-quantum cryptography profile for network peers | [Post-quantum security](POST_QUANTUM_SECURITY.md) |
 | State ownership and persistence | [Persistence](PERSISTENCE.md) |
 | Evidence for current capability claims | [Evaluation](../EVALUATION.md) |
 | Dated project-wide assessment and audit history | [Project assessment](PROJECT_ASSESSMENT.md) |

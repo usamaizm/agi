@@ -41,6 +41,9 @@ typedef struct {
     time_t timestamp; /* wall-clock seconds */
     uintptr_t user_data;
     int64_t ts_ns;    /* monotonic nanoseconds at enqueue; for latency measurement */
+    int is_remote;     /* set only by the authenticated remote-ingress API */
+    char remote_source[32];
+    char remote_principal[64];
 } Message;
 
 typedef struct Port Port;
@@ -84,6 +87,12 @@ int port_find(PortManager* pm, const char* name);
 int port_send(PortManager* pm, int from_port, int to_port, const void* data, size_t size, MessageType type);
 /* Like port_send(), also preserving the opaque user_data field. */
 int port_send_typed(PortManager* pm, int from_port, int to_port, const void* data, size_t size, MessageType type, uintptr_t user_data);
+/* Enqueue a message after the network ingress has authenticated and authorized
+ * its principal/source/target tuple. Local from_port remains -2 (remote). */
+int port_send_remote_typed(PortManager* pm, int to_port, const void* data,
+                           size_t size, MessageType type, uintptr_t user_data,
+                           const char* remote_source,
+                           const char* remote_principal);
 int port_broadcast(PortManager* pm, int from_port, const void* data, size_t size, MessageType type);
 /* Remove the oldest queued message; 0 on success, -1 when empty/invalid. */
 int port_receive(PortManager* pm, int port, Message* msg);

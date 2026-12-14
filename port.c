@@ -314,7 +314,8 @@ int port_find(PortManager* pm, const char* name) {
 
 static int port_send_internal(PortManager* pm, int from_port, int to_port,
                               const void* data, size_t size, MessageType type,
-                              uintptr_t user_data) {
+                              uintptr_t user_data, const char* remote_source,
+                              const char* remote_principal) {
     if (!pm || size > MAX_MESSAGE_SIZE || (size > 0 && !data) ||
         !pm->manager_lock_handle) return -1;
 
@@ -343,6 +344,13 @@ static int port_send_internal(PortManager* pm, int from_port, int to_port,
     message->type = type;
     message->timestamp = time(NULL);
     message->user_data = user_data;
+    message->is_remote = remote_source != NULL && remote_principal != NULL;
+    message->remote_source[0] = '\0';
+    message->remote_principal[0] = '\0';
+    if (message->is_remote) {
+        strncpy(message->remote_source, remote_source, sizeof(message->remote_source) - 1);
+        strncpy(message->remote_principal, remote_principal, sizeof(message->remote_principal) - 1);
+    }
     message->ts_ns = clock_now_ns();
     port->queue_tail = (port->queue_tail + 1) % MAX_MESSAGES;
     ++port->message_count;
@@ -362,12 +370,12 @@ static int port_send_internal(PortManager* pm, int from_port, int to_port,
 
 int port_send(PortManager* pm, int from_port, int to_port, const void* data,
               size_t size, MessageType type) {
-    return port_send_internal(pm, from_port, to_port, data, size, type, 0);
+    return port_send_internal(pm, from_port, to_port, data, size, type, 0, NULL, NULL);
 }
 
 int port_send_typed(PortManager* pm, int from_port, int to_port, const void* data,
                     size_t size, MessageType type, uintptr_t user_data) {
-    return port_send_internal(pm, from_port, to_port, data, size, type, user_data);
+    return port_send_internal(pm, from_port, to_port, data, size, type, user_data, NULL, NULL);
 }
 
 int port_broadcast(PortManager* pm, int from_port, const void* data, size_t size,
@@ -542,4 +550,16 @@ void port_notify(PortManager* pm, int port_id) {
     }
     if (port_handle) wait_handle_signal(port_handle);
     wait_handle_signal(pm->global_wait_handle);
+}
+
+int port_send_remote_typed(PortManager* pm, int to_port, const void* data,
+                           size_t size, MessageType type, uintptr_t user_data,
+                           const char* remote_source,
+                           const char* remote_principal) {
+    if (!remote_source || !remote_source[0] ||
+        strlen(remote_source) >= sizeof(((Message*)0)->remote_source) ||
+        !remote_principal || !remote_principal[0] ||
+        strlen(remote_principal) >= sizeof(((Message*)0)->remote_principal)) return -1;
+    return port_send_internal(pm, -2, to_port, data, size, type, user_data,
+                              remote_source, remote_principal);
 }

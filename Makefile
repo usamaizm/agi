@@ -245,5 +245,5 @@ clean:
 	rm -rf build
 
 # Portable wire codec and real UDP loopback provider test.
-tests/test_ethernet_udp: tests/test_ethernet_udp.c ethernet_udp.c interconnect_wire.c interconnect.c ethernet_udp.h interconnect_wire.h interconnect.h port.h error.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_ethernet_udp.c ethernet_udp.c interconnect_wire.c interconnect.c -o $@ $(LDLIBS)
+tests/test_ethernet_udp: tests/test_ethernet_udp.c ethernet_udp.c interconnect_wire.c interconnect.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c ethernet_udp.h interconnect_wire.h interconnect.h port.h kernel.h error.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_ethernet_udp.c ethernet_udp.c interconnect_wire.c interconnect.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c -o $@ $(LDLIBS)

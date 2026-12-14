@@ -10,12 +10,12 @@ the ground truth for what actually runs.
 
 The application runtime's default and only automatically wired transport remains the in-process port queues (`port.c`). Every module owns one bounded queue; sends copy payloads into that queue and wake the reactor.
 
-An optional Ethernet UDP provider now exists in `ethernet_udp.c/.h`, backed by the portable versioned codec in `interconnect_wire.c/.h`. It sends real UDP/IP datagrams between independent processes, resolves explicitly configured endpoint-to-host/port peers, and can register with the provider registry. It is not yet started by application startup and does not automatically dispatch remote messages into the module runtime: an embedding runtime must own its lifecycle and receive callback. UDP currently provides best-effort datagram delivery only. See [Ethernet UDP provider](ETHERNET_UDP_PROVIDER.md) for exact limits and tests.
+An optional raw Ethernet UDP prototype exists in `ethernet_udp.c/.h`, backed by `interconnect_wire.c/.h`. It sends datagrams between independent processes but is not encrypted and is not a production-secure remote module transport. `agi_udp_transport_poll_kernel()` is only a guarded integration seam; its callbacks are not a substitute for cryptography. Production inter-node communication is blocked until a QUIC/TLS 1.3 provider enforces hybrid X25519MLKEM768 key establishment and ML-DSA-65 peer authentication, with no classical-only downgrade. See [Post-quantum security](POST_QUANTUM_SECURITY.md) and [Ethernet UDP provider](ETHERNET_UDP_PROVIDER.md).
 
 Message envelope (`Message`, `port.h`): `from_port`, `to_port`,
 `type`, `size`, `data[MAX_MESSAGE_SIZE]`, `timestamp` (seconds),
 `ts_ns` (monotonic nanoseconds, for latency measurement),
-`user_data` (correlation word, see §3). A send to a full queue is
+`user_data` (correlation word, see §3), and remote-ingress metadata (`is_remote`, `remote_source`, `remote_principal`). The current test-seam remote messages use `from_port == -2`; that value is not a local module port. This metadata does not itself prove cryptographic authentication. A send to a full queue is
 refused and counted (`port_dropped`).
 
 An optional capability-driven provider registry now exists in `interconnect.c/.h`, alongside the original path adapter API. Providers advertise transport class, capabilities, protocol revision, payload limits, and priority. Callers can explicitly permit legacy/software paths; `interconnect_send_auto` falls back to lower-priority providers only on unavailable/not-ready results. No physical hardware provider is shipped. Startup registers the existing in-process bus as a low-priority software fallback; the UDP provider is opt-in and must be explicitly configured and registered. See [Hardware fabric](HARDWARE_FABRIC.md) for architecture, compatibility policy, and implementation limits.
