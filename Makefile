@@ -9,7 +9,7 @@ SOURCES := $(AGI_SOURCES)
 OBJECT_DIR := build/obj
 OBJECTS := $(patsubst %.c,$(OBJECT_DIR)/%.o,$(SOURCES))
 DEPFILES := $(OBJECTS:.o=.d)
-TEST_BINS := tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_drive tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_integer tests/test_episodic_recall tests/test_bus_fabric tests/test_attention tests/test_app_cli tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_cognition_observation tests/test_harness tests/test_values tests/test_simulation_guards tests/test_interconnect tests/test_ucie_simulator tests/test_ucie_software_fabric tests/test_shared_memory tests/test_shared_memory_os tests/test_knowledge_assertions tests/test_knowledge_graph tests/test_knowledge_retrieval tests/test_reasoning_query tests/test_knowledge_persistence tests/test_semantic_web tests/test_inference tests/test_semantic_memory_cache tests/test_semantic_negation tests/test_learning_control tests/test_planning_lifecycle tests/test_goal_lifecycle tests/test_learning_baseline tests/test_learning_loop tests/test_learning_store tests/test_migration tests/test_knowledge_merge
+TEST_BINS := tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_drive tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_integer tests/test_episodic_recall tests/test_bus_fabric tests/test_attention tests/test_app_cli tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_cognition_observation tests/test_harness tests/test_values tests/test_simulation_guards tests/test_interconnect tests/test_ucie_simulator tests/test_ucie_software_fabric tests/test_shared_memory tests/test_shared_memory_os tests/test_knowledge_assertions tests/test_knowledge_graph tests/test_knowledge_retrieval tests/test_reasoning_query tests/test_knowledge_persistence tests/test_semantic_web tests/test_inference tests/test_semantic_memory_cache tests/test_semantic_negation tests/test_learning_control tests/test_planning_lifecycle tests/test_goal_lifecycle tests/test_learning_baseline tests/test_learning_loop tests/test_learning_store tests/test_migration tests/test_knowledge_merge tests/test_ethernet_udp
 TEST_SMOKE_BIN := tests/test_smoke
 
 .PHONY: all test clean check-source-manifest check-self-containment
@@ -31,6 +31,7 @@ test: check-source-manifest check-self-containment $(TEST_BINS) $(TEST_SMOKE_BIN
 		echo "==> $$test_bin"; \
 		./$$test_bin; \
 	done
+	python3 tests/test_ethernet_udp_process.py
 
 tests/test_knowledge_graph: tests/test_knowledge_graph.c knowledge_graph.c knowledge_graph.h
 	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_knowledge_graph.c knowledge_graph.c -o $@
@@ -242,3 +243,7 @@ check-self-containment:
 clean:
 	rm -f $(TARGET) agi.exe $(TEST_BINS) $(TEST_SMOKE_BIN) state.kb ltm.dat agi_log.txt knowledge.dat semantic_web.dat memory.dat wm.dat episodes.dat counterfactuals.dat knowledge_graph.dat learning.dat calibration.dat
 	rm -rf build
+
+# Portable wire codec and real UDP loopback provider test.
+tests/test_ethernet_udp: tests/test_ethernet_udp.c ethernet_udp.c interconnect_wire.c interconnect.c ethernet_udp.h interconnect_wire.h interconnect.h port.h error.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_ethernet_udp.c ethernet_udp.c interconnect_wire.c interconnect.c -o $@ $(LDLIBS)
