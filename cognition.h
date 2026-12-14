@@ -223,13 +223,9 @@ void cognition_cycle(Cognition* c);
 /* Bounded internal agency: each tick performs at most one read-only
  * knowledge action. New evidence replenishes a finite action budget.
  * Outcomes are recorded internally only after the operation succeeds. */
-typedef int (*CognAgencyExecutor)(void* context, const char* action,
-                                    const char* resource, char* result,
-                                    size_t result_size);
-bool cognition_agency_execute_action(Cognition* c, PermissionAction permission,
-                                     const char* action, const char* resource,
-                                     CognAgencyExecutor executor, void* context,
-                                     char* result, size_t result_size);
+bool cognition_agency_action_is_allowed(PermissionAction permission,
+                                         const char* action,
+                                         const char* resource);
 int cognition_agency_tick(Cognition* c);
 /* Propose a goal from existing cognition/graph state without replenishing
  * the finite action budget. Requires at least two remaining credits. */
