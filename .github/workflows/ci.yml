@@ -162,3 +162,18 @@ jobs:
             timer.c clock.c module.c context.c port.c router.c \
             -o /tmp/test_bus_fabric_san -lm -pthread -fsanitize=address,undefined
           /tmp/test_bus_fabric_san
+
+  pqc-openssl-35:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install OpenSSL 3.5 development toolchain
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ca-certificates git build-essential pkg-config libssl-dev
+          openssl version
+          pkg-config --modversion openssl
+          pkg-config --atleast-version=3.5.0 openssl
+      - name: Build and test strict PQC QUIC TLS policy
+        run: make test-pqc
