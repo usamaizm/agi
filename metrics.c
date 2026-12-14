@@ -1,7 +1,5 @@
 #include "metrics.h"
-#include "context.h"
 #include <string.h>
-#include <stdlib.h>
 
 static MetricsState state = {0};
 
@@ -12,12 +10,8 @@ void metrics_init(void* state_ptr) {
 }
 
 void metrics_run(void* state_ptr) {
-    MetricsState* ms = (MetricsState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!ms || !ctx) return;
-    if (ms->metric_count > 0 && rand() % 100 < 15) {
-        emit_action(ctx, ACTION_REWARD, 0.02f, 0);
-    }
+    /* Metric collection is observational; a populated registry is not success. */
+    (void)state_ptr;
 }
 
 void metrics_cleanup(void* state_ptr) {
@@ -59,4 +53,3 @@ Module* metrics_module(void) {
     }
     return &m;
 }
-

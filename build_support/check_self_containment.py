@@ -91,9 +91,18 @@ def main():
                 failures.append(f"{filename}:{name} must return {status}")
             if re.search(r"\breturn\s+0\s*;", body):
                 failures.append(f"{filename}:{name} must not report success")
-    # These logging modules are observational; their run callbacks must not turn
-    # diagnostic volume into stochastic reward signals.
-    for filename, function in (("log.c", "log_run"), ("logs.c", "logs_run"), ("logging.c", "logging_run_module")):
+    # Logging and metadata callbacks are observational. Presence/counts of
+    # stored diagnostics, metrics, snapshots, or inventory entries are not
+    # evidence of task success and must never synthesize reward.
+    observational_callbacks = (
+        ("log.c", "log_run"),
+        ("logs.c", "logs_run"),
+        ("logging.c", "logging_run_module"),
+        ("metrics.c", "metrics_run"),
+        ("snapshot.c", "snapshot_run"),
+        ("module_manifest.c", "module_manifest_run"),
+    )
+    for filename, function in observational_callbacks:
         source = (ROOT / filename).read_text(encoding="utf-8")
         try:
             body = function_body(source, function)
@@ -101,7 +110,7 @@ def main():
             failures.append(f"{filename}: {error}")
             continue
         if re.search(r"\b(?:context_add_reward|emit_action|rand)\s*\(", body) or "ACTION_REWARD" in body:
-            failures.append(f"{filename}:{function} must not synthesize reward from logging activity")
+            failures.append(f"{filename}:{function} must not synthesize reward from observational state")
 
     registry = (ROOT / "module_registry.c").read_text(encoding="utf-8")
     try:
@@ -127,7 +136,7 @@ def main():
         for failure in failures:
             print(failure, file=sys.stderr)
         return 1
-    print("Self-containment transport guards passed.")
+    print("Self-containment transport and signal-integrity guards passed.")
     return 0
 
 
