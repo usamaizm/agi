@@ -256,18 +256,18 @@ int harness_start_periodic_agency(void) {
     const int64_t default_interval_ms = 1000;
     int64_t interval_ms = default_interval_ms;
     const char* configured = getenv("AGI_AGENCY_INTERVAL_MS");
-    if (configured && configured[0] != '\\0') {
+    if (configured && configured[0] != '\0') {
         char* end = NULL;
         errno = 0;
         long long parsed = strtoll(configured, &end, 10);
-        if (errno == ERANGE || end == configured || *end != '\\0' || parsed <= 0) {
-            fprintf(stderr, "[Harness] AGI_AGENCY_INTERVAL_MS must be a positive integer.\\n");
+        if (errno == ERANGE || end == configured || *end != '\0' || parsed <= 0) {
+            fprintf(stderr, "[Harness] AGI_AGENCY_INTERVAL_MS must be a positive integer.\n");
             return -1;
         }
         interval_ms = (int64_t)parsed;
     }
     if (!cognition_observations_ready || kernel_get_port("cognition") < 0) {
-        fprintf(stderr, "[Harness] Refusing to arm agency timer before cognition handler readiness.\\n");
+        fprintf(stderr, "[Harness] Refusing to arm agency timer before cognition handler readiness.\n");
         return -1;
     }
     if (agency_timer_id > 0) return 0;
@@ -275,11 +275,11 @@ int harness_start_periodic_agency(void) {
     int timer_id = timer_set_periodic(interval_ms, kernel_get_port("cognition"),
                                       &payload, sizeof(payload));
     if (timer_id <= 0) {
-        fprintf(stderr, "[Harness] Could not arm periodic agency timer.\\n");
+        fprintf(stderr, "[Harness] Could not arm periodic agency timer.\n");
         return -1;
     }
     agency_timer_id = timer_id;
-    fprintf(stderr, "[Harness] Bounded autonomous agency enabled (interval=%lld ms).\\n",
+    fprintf(stderr, "[Harness] Bounded autonomous agency enabled (interval=%lld ms).\n",
             (long long)interval_ms);
     return 0;
 }
