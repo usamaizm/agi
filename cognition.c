@@ -1199,7 +1199,7 @@ static int cognition_agency_action_pair_allowed(PermissionAction permission,
           strcmp(resource, "cognition:local-knowledge") == 0));
 }
 
-bool cognition_agency_action_is_allowed(PermissionAction permission,
+bool cognition_agency_action_is_allowlisted(PermissionAction permission,
                                         const char* action,
                                         const char* resource) {
     CognAgencyGatewayState* state = &cognition_agency_gateway_state;
@@ -1214,7 +1214,7 @@ static bool cognition_agency_execute_action(
     char* result, size_t result_size) {
     if (!c || !executor || !result || result_size == 0) return false;
     CognAgencyGatewayState* state = &cognition_agency_gateway_state;
-    if (!cognition_agency_action_is_allowed(permission, action, resource)) {
+    if (!cognition_agency_action_is_allowlisted(permission, action, resource)) {
         if (c->agency_gateway_denied < UINT64_MAX) c->agency_gateway_denied++;
         if (state->gateway.denied < UINT64_MAX) state->gateway.denied++;
         return false;
