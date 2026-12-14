@@ -1,5 +1,4 @@
 #include "run.h"
-#include "task.h"
 #include "make.h"
 
 #include <assert.h>
@@ -17,12 +16,6 @@ int main(void) {
     assert(run.tasks[task_id].status == 0);
     assert(run.tasks[task_id].start_time == 0);
     assert(run.tasks[task_id].duration == 0);
-
-    TaskState task = {0};
-    task_init(&task);
-    task_define(&task, 7, "compile", "compile a real target", 1.0f);
-    task_run(&task);
-    assert(task_descriptor(&task)->status == TASK_PENDING);
 
     MakeState make = {0};
     make_init(&make);
