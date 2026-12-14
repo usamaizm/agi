@@ -531,7 +531,15 @@ void cognition_goal(Cognition* c) {
     float candidate_score = -1.0f;
     for (int i = 0; i < c->concept_count; ++i) {
         const Concept* concept = &c->concepts[i];
-        if (concept->last_observed < c->cycles - 1 ||
+        /* Text perceptions timestamp in cognition cycles; typed sensor
+         * perceptions timestamp in wall-clock milliseconds. Recognize the
+         * latter only when the current trace names that sensor source. */
+        int recent_text = concept->last_observed >= c->cycles - 1 &&
+                          concept->last_observed <= c->cycles;
+        int recent_sensor = concept->last_observed > c->cycles &&
+                            c->last_observation[0] != '\0' &&
+                            strstr(c->last_observation, concept->name) != NULL;
+        if ((!recent_text && !recent_sensor) ||
             !isfinite(concept->activation) ||
             concept->activation < 0.0f || concept->activation > 1.0f)
             continue;
