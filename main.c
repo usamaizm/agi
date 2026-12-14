@@ -150,6 +150,9 @@ static void run_interactive(AppRuntimeMode mode) {
                        cog->agency_paused ? "paused" : "resumable",
                        cog->agency_budget, cog->agency_actions,
                        cog->goal_count, cog->plan_count);
+                printf("  gateway calls=%llu denied=%llu\n",
+                       (unsigned long long)cog->agency_gateway_executed,
+                       (unsigned long long)cog->agency_gateway_denied);
                 printf("  decision history=%d latest-sequence=%llu\n",
                        cog->agency_decision_count,
                        (unsigned long long)cog->agency_decision_sequence);
