@@ -13,7 +13,7 @@
  * (correct), right after prediction_accuracy; a v1 payload is
  * the v2 payload with those 8 bytes removed (23,692 bytes). */
 #define COG_TEST_HEADER_LEN 20
-#define COG_TEST_V3_PAYLOAD_LEN 23904
+#define COG_TEST_V3_PAYLOAD_LEN 23908
 #define COG_TEST_V2_PAYLOAD_LEN 23700
 #define COG_TEST_V1_PAYLOAD_LEN 23692
 #define COG_TEST_COUNTER_OFF 23596
@@ -80,6 +80,7 @@ int main(void) {
     source.plans[0].current_step = 1;
     source.plans[0].status = 1;
     source.agency_enabled = 1;
+    source.agency_paused = 0;
     source.agency_budget = 5;
     source.agency_actions = 3;
     source.behavior_count = 1;
@@ -101,7 +102,7 @@ int main(void) {
     assert(restored.goals[0].status == 1);
     assert(restored.plan_count == 1 && restored.plans[0].step_count == 1);
     assert(restored.plans[0].current_step == 1 && restored.plans[0].status == 1);
-    assert(restored.agency_enabled == 1 && restored.agency_budget == 5 && restored.agency_actions == 3);
+    assert(restored.agency_enabled == 1 && restored.agency_paused == 0 && restored.agency_budget == 5 && restored.agency_actions == 3);
     assert(strcmp(restored.plans[0].steps[0].step_text, "observe") == 0);
     assert(restored.behavior_count == 1);
     assert(restored.cycles == 42);
