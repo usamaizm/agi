@@ -192,6 +192,28 @@ static void test_durable_journal(void) {
     assert(durable_journal_replay(&journal, replay_record, &replayed) == 1);
     assert(replayed == 1);
     remove("test-journal.tmp");
+
+    /* A two-character payload byte must contain two valid hex digits. */
+    {
+        FILE *file;
+        char line[128];
+        size_t line_length;
+        assert(durable_journal_open(&journal, "test-journal-malformed.tmp"));
+        assert(durable_journal_append(&journal, 7, "\\0", 1));
+        file = fopen("test-journal-malformed.tmp", "r+");
+        assert(file != NULL);
+        assert(fgets(line, sizeof(line), file) != NULL);
+        line_length = strlen(line);
+        assert(line_length >= 3 && line[line_length - 3] == '0' &&
+               line[line_length - 2] == '0');
+        line[line_length - 2] = 'g';
+        rewind(file);
+        assert(fputs(line, file) >= 0);
+        assert(fclose(file) == 0);
+        assert(durable_journal_replay(&journal, NULL, NULL) == 0);
+        assert(journal.rejected > 0);
+        remove("test-journal-malformed.tmp");
+    }
 }
 
 int main(void) {
