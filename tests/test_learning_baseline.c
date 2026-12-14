@@ -442,9 +442,29 @@ int main(void)
         c->hypotheses[0].contradicting = 0;
 
         CognAgencyGoalReview review;
+        int saved_concepts = c->concept_count;
+        int saved_relations = c->relation_count;
+        int saved_hypotheses = c->hypo_count;
+        c->concept_count = c->relation_count = c->hypo_count = 0;
+        assert(cognition_agency_review_goal(c, 0, &review) == 0);
+        assert(review.decision == COG_AGENCY_REVIEW_INSUFFICIENT_EVIDENCE);
+        assert(c->goals[0].status == 1); /* silence is not contradiction */
+        c->concept_count = saved_concepts;
+        c->relation_count = saved_relations;
+        c->hypo_count = saved_hypotheses;
+
         assert(cognition_agency_review_goal(c, 0, &review) == 0);
         assert(review.decision == COG_AGENCY_REVIEW_CONTINUE);
         assert(c->goals[0].status == 1 && c->plans[0].status == 1);
+
+        c->concepts[0].activation = 0.1f;
+        c->relations[0].strength = 0.1f;
+        assert(cognition_agency_review_goal(c, 0, &review) == 0);
+        assert(review.decision == COG_AGENCY_REVIEW_REVISE);
+        assert(cognition_agency_apply_goal_review(c, &review) == 1);
+        assert(c->goals[0].priority < 0.8f);
+        c->concepts[0].activation = 0.9f;
+        c->relations[0].strength = 0.9f;
 
         c->hypotheses[0].supporting = 0;
         c->hypotheses[0].contradicting = 3;
