@@ -167,7 +167,11 @@ static int valid(Cognition *c) {
        c->behavior_count<0||c->behavior_count>MAX_BEHAVIORS||
        c->agency_decision_count<0||c->agency_decision_count>COG_AGENCY_DECISION_HISTORY||
        c->agency_decision_next<0||c->agency_decision_next>=COG_AGENCY_DECISION_HISTORY||
-       c->agency_decision_sequence>(uint64_t)INT64_MAX) return 0;
+       c->agency_decision_sequence>(uint64_t)INT64_MAX||
+       (c->agency_decision_count<COG_AGENCY_DECISION_HISTORY &&
+        c->agency_decision_next!=c->agency_decision_count)||
+       (c->agency_decision_count<COG_AGENCY_DECISION_HISTORY &&
+        c->agency_decision_sequence!=(uint64_t)c->agency_decision_count)) return 0;
     if(c->agency_enabled<0||c->agency_enabled>1||c->agency_paused<0||c->agency_paused>1||c->agency_budget<0||c->agency_budget>64||c->agency_actions<0) return 0;
     if(c->predictions_scored<0||c->predictions_correct<0||
        c->predictions_correct>c->predictions_scored) return 0;
