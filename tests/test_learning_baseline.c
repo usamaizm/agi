@@ -293,10 +293,16 @@ int main(void)
         latest_decision = (c->agency_decision_next + COG_AGENCY_DECISION_HISTORY - 1) % COG_AGENCY_DECISION_HISTORY;
         assert(c->agency_decisions[latest_decision].kind == COG_AGENCY_DECISION_ABSTAIN);
         assert(c->agency_decisions[latest_decision].reason == COG_AGENCY_REASON_NO_BUDGET);
+        int decision_count_after_budget_abstain = c->agency_decision_count;
+        assert(cognition_agency_tick(c) == 0);
+        assert(c->agency_decision_count == decision_count_after_budget_abstain);
         cognition_agency_disable(c);
         assert(cognition_agency_tick(c) == 0);
         latest_decision = (c->agency_decision_next + COG_AGENCY_DECISION_HISTORY - 1) % COG_AGENCY_DECISION_HISTORY;
         assert(c->agency_decisions[latest_decision].reason == COG_AGENCY_REASON_PAUSED);
+        int decision_count_after_pause = c->agency_decision_count;
+        assert(cognition_agency_tick(c) == 0);
+        assert(c->agency_decision_count == decision_count_after_pause);
         cognition_goal(c); /* terminal goals must not be resurrected */
         for (int i = 0; i < 4; ++i) assert(c->goals[i].status == 2);
         assert(cognition_agency_tick(NULL) == -1);
