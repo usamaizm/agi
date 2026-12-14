@@ -1126,7 +1126,7 @@ static void cognition_agency_record_decision(
     decision->step_index = step_index;
     decision->budget_before = budget_before;
     decision->budget_after = c->agency_budget;
-    if (c->agency_decision_sequence < UINT64_MAX)
+    if (c->agency_decision_sequence < (uint64_t)INT64_MAX)
         c->agency_decision_sequence++;
     decision->sequence = c->agency_decision_sequence;
     decision->cycle = c->cycles;
