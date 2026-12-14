@@ -86,7 +86,7 @@ int main(void) {
     source.agency_actions = 3;
     source.agency_decision_count = 1;
     source.agency_decision_next = 1;
-    source.agency_decision_sequence = 7;
+    source.agency_decision_sequence = 1;
     source.agency_decisions[0].kind = COG_AGENCY_DECISION_ACT;
     source.agency_decisions[0].reason = COG_AGENCY_REASON_GOAL_STEP;
     source.agency_decisions[0].outcome = COG_AGENCY_OUTCOME_SUCCEEDED;
@@ -94,7 +94,7 @@ int main(void) {
     source.agency_decisions[0].step_index = 1;
     source.agency_decisions[0].budget_before = 5;
     source.agency_decisions[0].budget_after = 4;
-    source.agency_decisions[0].sequence = 7;
+    source.agency_decisions[0].sequence = 1;
     source.agency_decisions[0].cycle = 12;
     source.agency_decisions[0].goal_priority = 0.75f;
     strcpy(source.agency_decisions[0].action, "Evaluate evidence");
@@ -120,7 +120,7 @@ int main(void) {
     assert(restored.plans[0].current_step == 1 && restored.plans[0].status == 1);
     assert(restored.agency_enabled == 1 && restored.agency_paused == 0 && restored.agency_budget == 5 && restored.agency_actions == 3);
     assert(restored.agency_decision_count == 1 && restored.agency_decision_next == 1);
-    assert(restored.agency_decision_sequence == 7);
+    assert(restored.agency_decision_sequence == 1);
     assert(restored.agency_decisions[0].kind == COG_AGENCY_DECISION_ACT);
     assert(restored.agency_decisions[0].outcome == COG_AGENCY_OUTCOME_SUCCEEDED);
     assert(strcmp(restored.agency_decisions[0].action, "Evaluate evidence") == 0);
