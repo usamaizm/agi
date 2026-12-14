@@ -1240,18 +1240,20 @@ int cognition_agency_tick(Cognition* c) {
                       subject, c->last_observation,
                       (node && node->definition[0]) ? node->definition : "unavailable",
                       node ? node->edge_count : 0);
-        int episodes_before = cognition_episodic_count(c);
-        cognition_record_episodic(c, evidence, 0.5f);
-        const EpisodicMemoryEntry* recorded =
-            episodic_memory_latest(episodic_memory_module_state());
         int relation_evidence = cognition_agency_has_relation(c, subject);
         int graph_evidence = node &&
             (node->definition[0] != '\0' || node->edge_count > 0);
-        succeeded = concept_idx >= 0 &&
-                    (c->last_observation[0] != '\0' || relation_evidence || graph_evidence) &&
-                    cognition_episodic_count(c) > episodes_before &&
-                    recorded && strcmp(recorded->source, "cognition") == 0 &&
-                    strstr(recorded->event, subject) != NULL;
+        int grounded_source = c->last_observation[0] != '\0' ||
+                              relation_evidence || graph_evidence;
+        if (concept_idx >= 0 && grounded_source) {
+            int episodes_before = cognition_episodic_count(c);
+            cognition_record_episodic(c, evidence, 0.5f);
+            const EpisodicMemoryEntry* recorded =
+                episodic_memory_latest(episodic_memory_module_state());
+            succeeded = cognition_episodic_count(c) > episodes_before &&
+                        recorded && strcmp(recorded->source, "cognition") == 0 &&
+                        strstr(recorded->event, subject) != NULL;
+        }
     } else if (plan->current_step == 1) {
         int relation_evidence = 0;
         for (int i = 0; i < c->relation_count; ++i) {
