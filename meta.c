@@ -1,7 +1,7 @@
 #include "meta.h"
 #include "ecc.h"
 #include "inference.h"
-#include "planning.h"
+#include "cognition.h"
 #include "semantic_web.h"
 #include "memory_safety.h"
 #include <stdio.h>
@@ -100,11 +100,16 @@ static void accumulate_priorities(void) {
 static int decide_plan(void) {
     if (ms.plan_priority < 1.0f) return 0;
     ms.plan_priority = 0.0f;
+    Cognition* cognition = cognition_module_state();
+    if (!cognition) return 0;
     int node_count = semantic_web_node_count();
     for (int i = 0; i < node_count; i++) {
         const web_node* wn = semantic_web_node(i);
-        if (wn && wn->familiarity < 0.4f && wn->definition[0] == '\0') {
-            planning_create(wn->word);
+        if (!wn || strlen(wn->word) >= sizeof(cognition->concepts[0].name) ||
+            wn->familiarity >= 0.4f || wn->definition[0] != '\0' ||
+            wn->edge_count <= 0) continue;
+        float priority = fmaxf(0.0f, fminf(1.0f, 1.0f - wn->familiarity));
+        if (cognition_agency_propose_goal(cognition, wn->word, priority) >= 0) {
             ms.plans_created++;
             return 1;
         }
@@ -139,5 +144,11 @@ void meta_tick(void) {
         printf("[META] Created learning plan.\n");
     }
 
-    planning_tick();
+    /* Plans are owned and advanced by cognition's bounded agency loop. */
+    Cognition* cognition = cognition_module_state();
+    if (cognition) {
+        ms.plans_completed = 0;
+        for (int i = 0; i < cognition->goal_count; ++i)
+            if (cognition->goals[i].status == 2) ms.plans_completed++;
+    }
 }
