@@ -13,14 +13,11 @@
 #include <unistd.h>
 #endif
 
-/* Milestone D: version 2 adds the prediction counters
- * (predictions_scored, predictions_correct) right after
- * prediction_accuracy. The v2 loader still accepts v1 files: a v1
- * file has no counter bytes, so the counters load as 0 (the
- * Milestone B gap this fixes — counters reset on load before D1).
- * A v1 file is never rewritten as v2 on load; it becomes v2 only
- * on the next save. */
-#define COG_SNAPSHOT_VERSION 2u
+/* Version 2 added scored-prediction counters. Version 3 appends
+ * persisted goal status, plan progress/status, and the bounded agency
+ * enable/budget/action counters. Older snapshots migrate to pending or
+ * active lifecycle state but do not silently enable autonomous work. */
+#define COG_SNAPSHOT_VERSION 3u
 #define COG_SNAPSHOT_VERSION_MIN 1u
 #define COG_SNAPSHOT_LIMIT 32768u
 
@@ -89,6 +86,9 @@ static void encode(Writer *w,const Cognition *c) {
     L(c->profile_episodic_us);L(c->profile_curiosity_us);L(c->profile_reason_us);
     L(c->profile_counterfactual_us);L(c->profile_goal_us);L(c->profile_plan_us);
     L(c->profile_act_us);L(c->profile_total_us);
+    I(c->agency_enabled);I(c->agency_paused);I(c->agency_budget);I(c->agency_actions);
+    for(int i=0;i<MAX_PLANS;i++) I(c->goals[i].status);
+    for(int i=0;i<MAX_PLANS;i++){I(c->plans[i].current_step);I(c->plans[i].status);}
 #undef I
 #undef L
 #undef F
@@ -126,6 +126,14 @@ static void decode(Reader *r,Cognition *c,uint32_t version) {
     L(c->profile_episodic_us);L(c->profile_curiosity_us);L(c->profile_reason_us);
     L(c->profile_counterfactual_us);L(c->profile_goal_us);L(c->profile_plan_us);
     L(c->profile_act_us);L(c->profile_total_us);
+    if(version>=3){
+        I(c->agency_enabled);I(c->agency_paused);I(c->agency_budget);I(c->agency_actions);
+        for(int i=0;i<MAX_PLANS;i++) I(c->goals[i].status);
+        for(int i=0;i<MAX_PLANS;i++){I(c->plans[i].current_step);I(c->plans[i].status);}
+    } else {
+        for(int i=0;i<c->goal_count;i++) c->goals[i].status=c->goals[i].active?1:0;
+        for(int i=0;i<c->plan_count;i++){c->plans[i].current_step=0;c->plans[i].status=1;}
+    }
 #undef I
 #undef L
 #undef F
@@ -138,11 +146,13 @@ static int valid(Cognition *c) {
        c->goal_count<0||c->goal_count>MAX_PLANS||
        c->plan_count<0||c->plan_count>MAX_PLANS||
        c->behavior_count<0||c->behavior_count>MAX_BEHAVIORS) return 0;
+    if(c->agency_enabled<0||c->agency_enabled>1||c->agency_paused<0||c->agency_paused>1||c->agency_budget<0||c->agency_budget>64||c->agency_actions<0) return 0;
     if(c->predictions_scored<0||c->predictions_correct<0||
        c->predictions_correct>c->predictions_scored) return 0;
     for(int i=0;i<MAX_CONCEPTS;i++) if(c->concepts[i].type<PERCEPT_OBJECT||c->concepts[i].type>PERCEPT_SELF||!isfinite(c->concepts[i].activation)) return 0;
     for(int i=0;i<MAX_RELATIONS;i++) if(!isfinite(c->relations[i].strength)) return 0;
     for(int i=0;i<MAX_HYPOS;i++) if(!isfinite(c->hypotheses[i].confidence)) return 0;
+    for(int i=0;i<MAX_PLANS;i++) if(c->goals[i].status<0||c->goals[i].status>4||c->plans[i].current_step<0||c->plans[i].current_step>6||c->plans[i].status<0||c->plans[i].status>4) return 0;
     for(int i=0;i<MAX_PLANS;i++) {
         if(c->plans[i].step_count<0||c->plans[i].step_count>6||!isfinite(c->plans[i].expected_value)) return 0;
         for(int j=0;j<6;j++) if(!isfinite(c->plans[i].steps[j].value)) return 0;
