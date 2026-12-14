@@ -2,7 +2,7 @@
 #include "knowledge.h"
 #include "ai.h"
 #include "reasoning.h"
-#include "goal.h"
+#include "cognition.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -42,9 +42,11 @@ int cmd_exec_reasoning(void* state, void* args) {
 
 int cmd_exec_goals(void* state, void* args) {
     (void)state; (void)args;
-    GoalState* g = goal_module_state();
-    if (g) {
-        snprintf(command_state.last_result, 128, "Goals: %d active", g->goal_count);
+    Cognition* cognition = cognition_module_state();
+    if (cognition) {
+        int active = 0;
+        for (int i = 0; i < cognition->goal_count; i++) if (cognition->goals[i].active) active++;
+        snprintf(command_state.last_result, 128, "Goals: %d proposals, %d active", cognition->goal_count, active);
         return 0;
     }
     return -1;
