@@ -1144,7 +1144,11 @@ static void cognition_agency_record_decision(
 
 int cognition_agency_tick(Cognition* c) {
     if (!c || c->goal_count < 0 || c->goal_count > MAX_PLANS ||
-        c->plan_count < 0 || c->plan_count > MAX_PLANS) return -1;
+        c->plan_count < 0 || c->plan_count > MAX_PLANS ||
+        c->agency_decision_count < 0 ||
+        c->agency_decision_count > COG_AGENCY_DECISION_HISTORY ||
+        c->agency_decision_next < 0 ||
+        c->agency_decision_next >= COG_AGENCY_DECISION_HISTORY) return -1;
     int budget_before = c->agency_budget;
     if (c->agency_paused) {
         cognition_agency_record_decision(c, COG_AGENCY_DECISION_ABSTAIN,
