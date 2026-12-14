@@ -4,6 +4,7 @@
 #include "memory_safety.h"
 #include "attention.h"
 #include "working_memory.h"
+#include "semantic_web.h"
 #include "episodic_memory.h"
 #include "event_bus.h"
 #include "counter_factual.h"
