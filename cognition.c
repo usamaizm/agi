@@ -1101,11 +1101,72 @@ static int cognition_agency_propose_internal_goal(Cognition* c) {
         fmaxf(0.0f, fminf(1.0f, best_score)));
 }
 
+static void cognition_agency_record_decision(
+    Cognition* c, int kind, int reason, int outcome, int goal_index,
+    int step_index, int budget_before, float priority,
+    const char* action, const char* rationale) {
+    if (!c) return;
+    if (kind == COG_AGENCY_DECISION_ABSTAIN && c->agency_decision_count > 0) {
+        int latest = (c->agency_decision_next + COG_AGENCY_DECISION_HISTORY - 1) %
+                     COG_AGENCY_DECISION_HISTORY;
+        const CognAgencyDecision* previous = &c->agency_decisions[latest];
+        if (previous->kind == kind && previous->reason == reason &&
+            previous->goal_index == goal_index &&
+            previous->step_index == step_index &&
+            previous->budget_after == c->agency_budget &&
+            previous->cycle == c->cycles) return;
+    }
+    int slot = c->agency_decision_next;
+    CognAgencyDecision* decision = &c->agency_decisions[slot];
+    memset(decision, 0, sizeof(*decision));
+    decision->kind = kind;
+    decision->reason = reason;
+    decision->outcome = outcome;
+    decision->goal_index = goal_index;
+    decision->step_index = step_index;
+    decision->budget_before = budget_before;
+    decision->budget_after = c->agency_budget;
+    if (c->agency_decision_sequence < (uint64_t)INT64_MAX)
+        c->agency_decision_sequence++;
+    decision->sequence = c->agency_decision_sequence;
+    decision->cycle = c->cycles;
+    decision->goal_priority = isfinite(priority) ?
+        fmaxf(0.0f, fminf(1.0f, priority)) : 0.0f;
+    safe_snprintf(decision->action, sizeof(decision->action), "%s",
+                  action && action[0] ? action : "none");
+    safe_snprintf(decision->rationale, sizeof(decision->rationale), "%s",
+                  rationale ? rationale : "");
+    c->agency_decision_next =
+        (slot + 1) % COG_AGENCY_DECISION_HISTORY;
+    if (c->agency_decision_count < COG_AGENCY_DECISION_HISTORY)
+        c->agency_decision_count++;
+}
+
 int cognition_agency_tick(Cognition* c) {
     if (!c || c->goal_count < 0 || c->goal_count > MAX_PLANS ||
-        c->plan_count < 0 || c->plan_count > MAX_PLANS) return -1;
-    if (!c->agency_enabled || c->agency_budget <= 0) {
+        c->plan_count < 0 || c->plan_count > MAX_PLANS ||
+        c->agency_decision_count < 0 ||
+        c->agency_decision_count > COG_AGENCY_DECISION_HISTORY ||
+        c->agency_decision_next < 0 ||
+        c->agency_decision_next >= COG_AGENCY_DECISION_HISTORY) return -1;
+    int budget_before = c->agency_budget;
+    if (c->agency_paused) {
+        cognition_agency_record_decision(c, COG_AGENCY_DECISION_ABSTAIN,
+            COG_AGENCY_REASON_PAUSED, COG_AGENCY_OUTCOME_ABSTAINED,
+            -1, -1, budget_before, 0.0f, NULL, "Agency is persistently paused.");
+        return 0;
+    }
+    if (c->agency_budget <= 0) {
         c->agency_enabled = 0;
+        cognition_agency_record_decision(c, COG_AGENCY_DECISION_ABSTAIN,
+            COG_AGENCY_REASON_NO_BUDGET, COG_AGENCY_OUTCOME_ABSTAINED,
+            -1, -1, budget_before, 0.0f, NULL, "No action credits remain.");
+        return 0;
+    }
+    if (!c->agency_enabled) {
+        cognition_agency_record_decision(c, COG_AGENCY_DECISION_ABSTAIN,
+            COG_AGENCY_REASON_DISABLED, COG_AGENCY_OUTCOME_ABSTAINED,
+            -1, -1, budget_before, 0.0f, NULL, "Agency is disabled.");
         return 0;
     }
     int goal_idx = -1;
@@ -1124,6 +1185,10 @@ int cognition_agency_tick(Cognition* c) {
         if (best < 0) best = cognition_agency_propose_internal_goal(c);
         if (best < 0) {
             c->agency_enabled = 0;
+            cognition_agency_record_decision(c, COG_AGENCY_DECISION_ABSTAIN,
+                COG_AGENCY_REASON_NO_GOAL, COG_AGENCY_OUTCOME_ABSTAINED,
+                -1, -1, budget_before, 0.0f, NULL,
+                "No justified goal is available in the current knowledge state.");
             return 0;
         }
         if (c->goals[best].status == 0) {
@@ -1133,12 +1198,32 @@ int cognition_agency_tick(Cognition* c) {
         goal_idx = best;
     }
     if (goal_idx >= c->plan_count) cognition_plan(c);
-    if (goal_idx >= c->plan_count) return 0;
+    if (goal_idx >= c->plan_count) {
+        c->agency_enabled = 0;
+        cognition_agency_record_decision(c, COG_AGENCY_DECISION_ABSTAIN,
+            COG_AGENCY_REASON_INVALID_PLAN, COG_AGENCY_OUTCOME_ABSTAINED,
+            goal_idx, -1, budget_before, c->goals[goal_idx].priority, NULL,
+            "The selected goal has no stable plan slot.");
+        return 0;
+    }
     CognPlan* plan = &c->plans[goal_idx];
     if (plan->status != 1 || plan->current_step < 0 ||
-        plan->current_step >= plan->step_count) return 0;
+        plan->current_step >= plan->step_count) {
+        c->agency_enabled = 0;
+        cognition_agency_record_decision(c, COG_AGENCY_DECISION_ABSTAIN,
+            COG_AGENCY_REASON_INVALID_PLAN, COG_AGENCY_OUTCOME_ABSTAINED,
+            goal_idx, plan->current_step, budget_before,
+            c->goals[goal_idx].priority, NULL,
+            "The active plan has no executable step.");
+        return 0;
+    }
     if (c->agency_budget < plan->step_count - plan->current_step) {
         c->agency_enabled = 0;
+        cognition_agency_record_decision(c, COG_AGENCY_DECISION_ABSTAIN,
+            COG_AGENCY_REASON_INSUFFICIENT_BUDGET, COG_AGENCY_OUTCOME_ABSTAINED,
+            goal_idx, plan->current_step, budget_before,
+            c->goals[goal_idx].priority, plan->steps[plan->current_step].step_text,
+            "Insufficient budget to finish the remaining plan.");
         return 0;
     }
 
@@ -1155,18 +1240,20 @@ int cognition_agency_tick(Cognition* c) {
                       subject, c->last_observation,
                       (node && node->definition[0]) ? node->definition : "unavailable",
                       node ? node->edge_count : 0);
-        int episodes_before = cognition_episodic_count(c);
-        cognition_record_episodic(c, evidence, 0.5f);
-        const EpisodicMemoryEntry* recorded =
-            episodic_memory_latest(episodic_memory_module_state());
         int relation_evidence = cognition_agency_has_relation(c, subject);
         int graph_evidence = node &&
             (node->definition[0] != '\0' || node->edge_count > 0);
-        succeeded = concept_idx >= 0 &&
-                    (c->last_observation[0] != '\0' || relation_evidence || graph_evidence) &&
-                    cognition_episodic_count(c) > episodes_before &&
-                    recorded && strcmp(recorded->source, "cognition") == 0 &&
-                    strstr(recorded->event, subject) != NULL;
+        int grounded_source = c->last_observation[0] != '\0' ||
+                              relation_evidence || graph_evidence;
+        if (concept_idx >= 0 && grounded_source) {
+            int episodes_before = cognition_episodic_count(c);
+            cognition_record_episodic(c, evidence, 0.5f);
+            const EpisodicMemoryEntry* recorded =
+                episodic_memory_latest(episodic_memory_module_state());
+            succeeded = cognition_episodic_count(c) > episodes_before &&
+                        recorded && strcmp(recorded->source, "cognition") == 0 &&
+                        strstr(recorded->event, subject) != NULL;
+        }
     } else if (plan->current_step == 1) {
         int relation_evidence = 0;
         for (int i = 0; i < c->relation_count; ++i) {
@@ -1212,6 +1299,14 @@ int cognition_agency_tick(Cognition* c) {
         }
     }
     if (c->agency_budget <= 0) c->agency_enabled = 0;
+    cognition_agency_record_decision(c, COG_AGENCY_DECISION_ACT,
+        succeeded ? COG_AGENCY_REASON_GOAL_STEP : COG_AGENCY_REASON_EVIDENCE_FAILED,
+        succeeded ? COG_AGENCY_OUTCOME_SUCCEEDED : COG_AGENCY_OUTCOME_FAILED,
+        goal_idx, plan->current_step - (succeeded ? 1 : 0), budget_before,
+        c->goals[goal_idx].priority,
+        plan->steps[(succeeded && plan->current_step > 0) ? plan->current_step - 1 : 0].step_text,
+        succeeded ? "Read-only evidence action completed and was verified."
+                  : "Evidence did not satisfy the goal's completion criteria.");
     return 1;
 }
 

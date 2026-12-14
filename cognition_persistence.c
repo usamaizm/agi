@@ -13,11 +13,10 @@
 #include <unistd.h>
 #endif
 
-/* Version 2 added scored-prediction counters. Version 3 appends
- * persisted goal status, plan progress/status, and the bounded agency
- * enable/budget/action counters. Older snapshots migrate to pending or
- * active lifecycle state but do not silently enable autonomous work. */
-#define COG_SNAPSHOT_VERSION 3u
+/* Version 2 added scored-prediction counters. Version 3 appends goal/plan
+ * lifecycle and bounded agency state. Version 4 appends a fixed decision
+ * ledger, including explicit abstentions and verified action outcomes. */
+#define COG_SNAPSHOT_VERSION 4u
 #define COG_SNAPSHOT_VERSION_MIN 1u
 #define COG_SNAPSHOT_LIMIT 32768u
 
@@ -89,6 +88,15 @@ static void encode(Writer *w,const Cognition *c) {
     I(c->agency_enabled);I(c->agency_paused);I(c->agency_budget);I(c->agency_actions);
     for(int i=0;i<MAX_PLANS;i++) I(c->goals[i].status);
     for(int i=0;i<MAX_PLANS;i++){I(c->plans[i].current_step);I(c->plans[i].status);}
+    I(c->agency_decision_count);I(c->agency_decision_next);
+    put_i64(w,(int64_t)c->agency_decision_sequence);
+    for(int i=0;i<COG_AGENCY_DECISION_HISTORY;i++) {
+        const CognAgencyDecision* d = &c->agency_decisions[i];
+        I(d->kind);I(d->reason);I(d->outcome);I(d->goal_index);
+        I(d->step_index);I(d->budget_before);I(d->budget_after);
+        put_i64(w,(int64_t)d->sequence);put_i64(w,d->cycle);
+        F(d->goal_priority);S(d->action);S(d->rationale);
+    }
 #undef I
 #undef L
 #undef F
@@ -134,6 +142,17 @@ static void decode(Reader *r,Cognition *c,uint32_t version) {
         for(int i=0;i<c->goal_count;i++) c->goals[i].status=c->goals[i].active?1:0;
         for(int i=0;i<c->plan_count;i++){c->plans[i].current_step=0;c->plans[i].status=1;}
     }
+    if(version>=4) {
+        I(c->agency_decision_count);I(c->agency_decision_next);
+        c->agency_decision_sequence=(uint64_t)get_i64(r);
+        for(int i=0;i<COG_AGENCY_DECISION_HISTORY;i++) {
+            CognAgencyDecision* d = &c->agency_decisions[i];
+            I(d->kind);I(d->reason);I(d->outcome);I(d->goal_index);
+            I(d->step_index);I(d->budget_before);I(d->budget_after);
+            d->sequence=(uint64_t)get_i64(r);d->cycle=get_i64(r);
+            F(d->goal_priority);S(d->action);S(d->rationale);
+        }
+    }
 #undef I
 #undef L
 #undef F
@@ -145,7 +164,14 @@ static int valid(Cognition *c) {
        c->hypo_count<0||c->hypo_count>MAX_HYPOS||
        c->goal_count<0||c->goal_count>MAX_PLANS||
        c->plan_count<0||c->plan_count>MAX_PLANS||
-       c->behavior_count<0||c->behavior_count>MAX_BEHAVIORS) return 0;
+       c->behavior_count<0||c->behavior_count>MAX_BEHAVIORS||
+       c->agency_decision_count<0||c->agency_decision_count>COG_AGENCY_DECISION_HISTORY||
+       c->agency_decision_next<0||c->agency_decision_next>=COG_AGENCY_DECISION_HISTORY||
+       c->agency_decision_sequence>(uint64_t)INT64_MAX||
+       (c->agency_decision_count<COG_AGENCY_DECISION_HISTORY &&
+        c->agency_decision_next!=c->agency_decision_count)||
+       (c->agency_decision_count<COG_AGENCY_DECISION_HISTORY &&
+        c->agency_decision_sequence!=(uint64_t)c->agency_decision_count)) return 0;
     if(c->agency_enabled<0||c->agency_enabled>1||c->agency_paused<0||c->agency_paused>1||c->agency_budget<0||c->agency_budget>64||c->agency_actions<0) return 0;
     if(c->predictions_scored<0||c->predictions_correct<0||
        c->predictions_correct>c->predictions_scored) return 0;
@@ -158,6 +184,17 @@ static int valid(Cognition *c) {
         for(int j=0;j<6;j++) if(!isfinite(c->plans[i].steps[j].value)) return 0;
     }
     for(int i=0;i<MAX_BEHAVIORS;i++) if(!isfinite(c->behaviors[i].utility)) return 0;
+    for(int i=0;i<COG_AGENCY_DECISION_HISTORY;i++) {
+        const CognAgencyDecision* d=&c->agency_decisions[i];
+        if(d->kind<COG_AGENCY_DECISION_NONE||d->kind>COG_AGENCY_DECISION_ABSTAIN||
+           d->reason<COG_AGENCY_REASON_NONE||d->reason>COG_AGENCY_REASON_EVIDENCE_FAILED||
+           d->outcome<COG_AGENCY_OUTCOME_NONE||d->outcome>COG_AGENCY_OUTCOME_ABSTAINED||
+           d->goal_index < -1 || d->goal_index >= MAX_PLANS ||
+           d->step_index < -1 || d->step_index >= 6 ||
+           d->budget_before<0||d->budget_before>64||d->budget_after<0||d->budget_after>64||
+           d->sequence>c->agency_decision_sequence||d->cycle<0||
+           !isfinite(d->goal_priority)||d->goal_priority<0.0f||d->goal_priority>1.0f) return 0;
+    }
     return isfinite(c->curiosity_level)&&isfinite(c->learning_rate)&&
            isfinite(c->prediction_accuracy)&&isfinite(c->appreciation);
 }
@@ -169,6 +206,10 @@ static void force_terminators(Cognition *c) {
     for(int i=0;i<MAX_BEHAVIORS;i++) c->behaviors[i].action[sizeof c->behaviors[i].action-1]=0;
     c->last_observation[sizeof c->last_observation-1]=0;
     c->last_prediction[sizeof c->last_prediction-1]=0;
+    for(int i=0;i<COG_AGENCY_DECISION_HISTORY;i++) {
+        c->agency_decisions[i].action[sizeof c->agency_decisions[i].action-1]=0;
+        c->agency_decisions[i].rationale[sizeof c->agency_decisions[i].rationale-1]=0;
+    }
 }
 int cognition_save(const Cognition *c,const char *path) {
     if(!c||!path||sizeof(float)!=4||!valid((Cognition*)c)) return -1;

@@ -13,6 +13,7 @@
  */
 
 #include <stdbool.h>
+#include <stdint.h>
 #include <string.h>
 #include <time.h>
 #include "memory_safety.h"
@@ -96,6 +97,44 @@ typedef struct {
     int times_succeeded;
 } Behavior;
 
+#define COG_AGENCY_DECISION_HISTORY 16
+typedef enum {
+    COG_AGENCY_DECISION_NONE = 0,
+    COG_AGENCY_DECISION_ACT = 1,
+    COG_AGENCY_DECISION_ABSTAIN = 2
+} CognAgencyDecisionKind;
+typedef enum {
+    COG_AGENCY_REASON_NONE = 0,
+    COG_AGENCY_REASON_GOAL_STEP = 1,
+    COG_AGENCY_REASON_PAUSED = 2,
+    COG_AGENCY_REASON_DISABLED = 3,
+    COG_AGENCY_REASON_NO_BUDGET = 4,
+    COG_AGENCY_REASON_NO_GOAL = 5,
+    COG_AGENCY_REASON_INSUFFICIENT_BUDGET = 6,
+    COG_AGENCY_REASON_INVALID_PLAN = 7,
+    COG_AGENCY_REASON_EVIDENCE_FAILED = 8
+} CognAgencyDecisionReason;
+typedef enum {
+    COG_AGENCY_OUTCOME_NONE = 0,
+    COG_AGENCY_OUTCOME_SUCCEEDED = 1,
+    COG_AGENCY_OUTCOME_FAILED = 2,
+    COG_AGENCY_OUTCOME_ABSTAINED = 3
+} CognAgencyOutcome;
+typedef struct {
+    int kind;
+    int reason;
+    int outcome;
+    int goal_index;
+    int step_index;
+    int budget_before;
+    int budget_after;
+    uint64_t sequence;
+    int64_t cycle;
+    float goal_priority;
+    char action[64];
+    char rationale[96];
+} CognAgencyDecision;
+
 typedef struct {
     Concept concepts[MAX_CONCEPTS];
     int concept_count;
@@ -132,6 +171,10 @@ typedef struct {
     int agency_paused;
     int agency_budget;
     int agency_actions;
+    CognAgencyDecision agency_decisions[COG_AGENCY_DECISION_HISTORY];
+    int agency_decision_count;
+    int agency_decision_next;
+    uint64_t agency_decision_sequence;
     bool observation_pending;
     float appreciation;
 

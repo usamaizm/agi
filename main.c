@@ -111,6 +111,7 @@ static void run_interactive(AppRuntimeMode mode) {
                 printf("       quit           - Exit the chat\n");
                 printf("       stats          - Show cognitive statistics\n");
                 printf("       agency status  - Show autonomous-agency state\n");
+                printf("       agency decisions - Show recent action and abstention records\n");
                 printf("       agency pause   - Persistently pause autonomous agency\n");
                 printf("       agency resume [1-64] - Resume with a bounded action budget\n");
                 printf("       agency reject N - Reject a pending goal\n");
@@ -149,6 +150,9 @@ static void run_interactive(AppRuntimeMode mode) {
                        cog->agency_paused ? "paused" : "resumable",
                        cog->agency_budget, cog->agency_actions,
                        cog->goal_count, cog->plan_count);
+                printf("  decision history=%d latest-sequence=%llu\n",
+                       cog->agency_decision_count,
+                       (unsigned long long)cog->agency_decision_sequence);
                 for (int i = 0; i < cog->goal_count; ++i) {
                     printf("  goal[%d] status=%d active=%d priority=%.2f: %s\n",
                            i, cog->goals[i].status, cog->goals[i].active,
@@ -178,6 +182,32 @@ static void run_interactive(AppRuntimeMode mode) {
                 else
                     printf("[Agency] Could not reprioritize goal %d; use a pending goal and priority 0-1.\n",
                            agency_goal_index);
+                continue;
+            }
+
+            if (strcmp(io->input, "agency decisions") == 0) {
+                if (cog->agency_decision_count == 0) {
+                    printf("[Agency] No decisions recorded yet.\n");
+                } else {
+                    int first = (cog->agency_decision_next -
+                                 cog->agency_decision_count +
+                                 COG_AGENCY_DECISION_HISTORY) %
+                                COG_AGENCY_DECISION_HISTORY;
+                    for (int n = 0; n < cog->agency_decision_count; ++n) {
+                        int idx = (first + n) % COG_AGENCY_DECISION_HISTORY;
+                        const CognAgencyDecision* d = &cog->agency_decisions[idx];
+                        const char* kind = d->kind == COG_AGENCY_DECISION_ACT
+                            ? "ACT" : "ABSTAIN";
+                        const char* outcome = d->outcome == COG_AGENCY_OUTCOME_SUCCEEDED
+                            ? "success" : d->outcome == COG_AGENCY_OUTCOME_FAILED
+                            ? "failed" : "abstained";
+                        printf("[Agency #%llu] %s reason=%d outcome=%s goal=%d step=%d budget=%d->%d action=%s\n  %s\n",
+                               (unsigned long long)d->sequence, kind, d->reason,
+                               outcome, d->goal_index, d->step_index,
+                               d->budget_before, d->budget_after,
+                               d->action, d->rationale);
+                    }
+                }
                 continue;
             }
 

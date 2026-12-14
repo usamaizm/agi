@@ -260,6 +260,12 @@ int main(void)
         cognition_run(c);
         assert(c->plans[0].current_step == 1);
         assert(c->agency_actions == 1 && c->agency_budget == 7);
+        assert(c->agency_decision_count == 1);
+        int latest_decision = (c->agency_decision_next + COG_AGENCY_DECISION_HISTORY - 1) % COG_AGENCY_DECISION_HISTORY;
+        assert(c->agency_decisions[latest_decision].kind == COG_AGENCY_DECISION_ACT);
+        assert(c->agency_decisions[latest_decision].outcome == COG_AGENCY_OUTCOME_SUCCEEDED);
+        assert(c->agency_decisions[latest_decision].goal_index == 0);
+        assert(c->agency_decisions[latest_decision].step_index == 0);
         assert(cognition_agency_tick(c) == 1);
         assert(c->plans[0].status == 2);
         assert(c->goals[0].status == 2 && c->goals[0].active == 0);
@@ -284,7 +290,19 @@ int main(void)
         assert(c->agency_budget == 0 && c->agency_enabled == 0);
         assert(c->agency_actions == 8);
         assert(cognition_agency_tick(c) == 0);
+        latest_decision = (c->agency_decision_next + COG_AGENCY_DECISION_HISTORY - 1) % COG_AGENCY_DECISION_HISTORY;
+        assert(c->agency_decisions[latest_decision].kind == COG_AGENCY_DECISION_ABSTAIN);
+        assert(c->agency_decisions[latest_decision].reason == COG_AGENCY_REASON_NO_BUDGET);
+        int decision_count_after_budget_abstain = c->agency_decision_count;
+        assert(cognition_agency_tick(c) == 0);
+        assert(c->agency_decision_count == decision_count_after_budget_abstain);
         cognition_agency_disable(c);
+        assert(cognition_agency_tick(c) == 0);
+        latest_decision = (c->agency_decision_next + COG_AGENCY_DECISION_HISTORY - 1) % COG_AGENCY_DECISION_HISTORY;
+        assert(c->agency_decisions[latest_decision].reason == COG_AGENCY_REASON_PAUSED);
+        int decision_count_after_pause = c->agency_decision_count;
+        assert(cognition_agency_tick(c) == 0);
+        assert(c->agency_decision_count == decision_count_after_pause);
         cognition_goal(c); /* terminal goals must not be resurrected */
         for (int i = 0; i < 4; ++i) assert(c->goals[i].status == 2);
         assert(cognition_agency_tick(NULL) == -1);
