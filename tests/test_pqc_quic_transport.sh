@@ -2,6 +2,7 @@
 set -eu
 
 binary="${1:-./tests/test_pqc_quic_transport}"
+identity_test="${2:-./tests/test_pqc_identity_policy}"
 tmp_dir="$(mktemp -d)"
 port=$((42000 + ($$ % 18000)))
 server_pid=
@@ -26,7 +27,7 @@ openssl req -new -key "$tmp_dir/server.key" -out "$tmp_dir/server.csr" \
 printf '%s\n' \
     "basicConstraints=critical,CA:FALSE" \
     "keyUsage=critical,digitalSignature" \
-    "subjectAltName=DNS:agi-server.test" > "$tmp_dir/server.ext"
+    "subjectAltName=DNS:agi-server.test,URI:spiffe://agi/node/node.server,URI:spiffe://agi/endpoint/node.server.core" > "$tmp_dir/server.ext"
 openssl x509 -req -in "$tmp_dir/server.csr" -CA "$tmp_dir/ca.crt" \
     -CAkey "$tmp_dir/ca.key" -CAcreateserial -out "$tmp_dir/server.crt" \
     -days 2 -extfile "$tmp_dir/server.ext"
@@ -37,7 +38,8 @@ openssl req -new -key "$tmp_dir/client.key" -out "$tmp_dir/client.csr" \
     -subj "/CN=agi-client"
 printf '%s\n' \
     "basicConstraints=critical,CA:FALSE" \
-    "keyUsage=critical,digitalSignature" > "$tmp_dir/client.ext"
+    "keyUsage=critical,digitalSignature" \
+    "subjectAltName=URI:spiffe://agi/node/node.client,URI:spiffe://agi/endpoint/node.client.memory,URI:spiffe://agi/endpoint/node.client.reasoning" > "$tmp_dir/client.ext"
 openssl x509 -req -in "$tmp_dir/client.csr" -CA "$tmp_dir/ca.crt" \
     -CAkey "$tmp_dir/ca.key" -CAcreateserial -out "$tmp_dir/client.crt" \
     -days 2 -extfile "$tmp_dir/client.ext"
@@ -91,6 +93,7 @@ openssl x509 -req -in "$tmp_dir/classical-client.csr" -CA "$tmp_dir/ca.crt" \
     -extfile "$tmp_dir/classical-client.ext"
 cat "$tmp_dir/classical-client.crt" "$tmp_dir/ca.crt" \
     > "$tmp_dir/classical-client-chain.pem"
+"$identity_test" "$tmp_dir/client.crt" "$tmp_dir/server.crt" "$tmp_dir/classical-client.crt"
 
 "$binary" reject-server "$port" "$tmp_dir/server-chain.pem" \
     "$tmp_dir/server.key" "$tmp_dir/ca.crt" >"$tmp_dir/reject-signature-server.log" 2>&1 &

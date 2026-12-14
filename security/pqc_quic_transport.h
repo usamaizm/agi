@@ -2,6 +2,7 @@
 #define AGI_PQC_QUIC_TRANSPORT_H
 
 #include "interconnect_wire.h"
+#include "pqc_identity_policy.h"
 #include <openssl/ssl.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -25,6 +26,10 @@ SSL *agi_pqc_quic_client_connect(SSL_CTX *client_ctx,
                                   const char *service,
                                   const char *peer_dns_name);
 void agi_pqc_quic_connection_close(SSL *connection);
+/* Extract the peer identity only after the strict PQC handshake/profile
+ * verifier succeeds. The returned claims are still subject to message policy. */
+int agi_pqc_quic_connection_identity(SSL *connection,
+                                     AgiPqcPeerIdentity *identity);
 
 /* Each message occupies one bidirectional QUIC stream. The stream carries a
  * 32-bit network-order envelope length followed by the AGI wire envelope.

@@ -1,4 +1,5 @@
 #include "pqc_quic_transport.h"
+#include "pqc_identity_policy.h"
 #include "pqc_quic_tls.h"
 
 #include <openssl/err.h>
@@ -191,6 +192,20 @@ void agi_pqc_quic_connection_close(SSL *connection) {
     SSL_free(connection);
 }
 
+int agi_pqc_quic_connection_identity(SSL *connection,
+                                     AgiPqcPeerIdentity *identity) {
+    X509 *peer_certificate;
+    int ok;
+    if (!connection || !identity ||
+        !agi_pqc_quic_tls_verify_peer(connection))
+        return 0;
+    peer_certificate = SSL_get1_peer_certificate(connection);
+    if (!peer_certificate) return 0;
+    ok = agi_pqc_identity_from_certificate(peer_certificate, identity);
+    X509_free(peer_certificate);
+    return ok;
+}
+
 static int ssl_write_all(SSL *ssl, const unsigned char *data, size_t size) {
     size_t offset = 0;
     while (offset < size) {
@@ -299,6 +314,10 @@ SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
     (void)ctx; (void)host; (void)service; (void)peer_name; return NULL;
 }
 void agi_pqc_quic_connection_close(SSL *connection) { (void)connection; }
+int agi_pqc_quic_connection_identity(SSL *connection,
+                                     AgiPqcPeerIdentity *identity) {
+    (void)connection; (void)identity; return 0;
+}
 SSL *agi_pqc_quic_stream_open(SSL *connection) { (void)connection; return NULL; }
 SSL *agi_pqc_quic_stream_accept(SSL *connection) { (void)connection; return NULL; }
 agi_status agi_pqc_quic_stream_send(SSL *stream, const AgiWireMessage *message) {
