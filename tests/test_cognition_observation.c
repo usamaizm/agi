@@ -438,6 +438,8 @@ int main(void) {
     fire_sensor_timer();
     assert(c->perceptions == perc_before + 4);
     assert(c->cycles == cycles_before + 1);
+    assert(c->goal_count >= 1);
+    assert(c->agency_actions == 1); /* first safe action on the same wake */
     concept = find_concept(c, "e2e_probe");
     assert(concept != NULL);
     assert(float_eq(concept->activation, 3.0f / 4.0f));
