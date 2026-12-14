@@ -1,7 +1,6 @@
 #ifndef THINK_H
 #define THINK_H
 
-#include "module.h"
 #include <time.h>
 #include <stdbool.h>
 
@@ -26,15 +25,9 @@ typedef struct {
     float focus_level;
 } ThinkState;
 
-void think_init(void* state);
-void think_run(void* state);
-void think_cleanup(void* state);
-
 int think_process(ThinkState* t, const char* input, char* output, int output_size);
 bool think_is_busy(ThinkState* t);
 void think_clear(ThinkState* t);
 
-ThinkState* think_module_state(void);
-Module* think_module(void);
 
 #endif
