@@ -21,17 +21,42 @@ openssl req -x509 -new -key "$tmp_dir/ca.key" -out "$tmp_dir/ca.crt" \
     -addext "basicConstraints=critical,CA:TRUE" \
     -addext "keyUsage=critical,keyCertSign,cRLSign"
 
+mkdir "$tmp_dir/newcerts"
+: > "$tmp_dir/index.txt"
+printf '1000\n' > "$tmp_dir/serial"
+printf '1000\n' > "$tmp_dir/crlnumber"
+cat > "$tmp_dir/ca.cnf" <<EOF
+[ ca ]
+default_ca = CA_default
+[ CA_default ]
+database = $tmp_dir/index.txt
+new_certs_dir = $tmp_dir/newcerts
+certificate = $tmp_dir/ca.crt
+private_key = $tmp_dir/ca.key
+serial = $tmp_dir/serial
+crlnumber = $tmp_dir/crlnumber
+default_md = sha256
+default_crl_days = 1
+policy = policy_any
+[ policy_any ]
+commonName = supplied
+EOF
+openssl ca -gencrl -config "$tmp_dir/ca.cnf" -out "$tmp_dir/ca.crl" -batch
+
 openssl genpkey -algorithm ML-DSA-65 -out "$tmp_dir/server.key"
 openssl req -new -key "$tmp_dir/server.key" -out "$tmp_dir/server.csr" \
     -subj "/CN=agi-server.test"
 printf '%s\n' \
     "basicConstraints=critical,CA:FALSE" \
     "keyUsage=critical,digitalSignature" \
-    "subjectAltName=DNS:agi-server.test,URI:spiffe://agi/node/node.server,URI:spiffe://agi/endpoint/node.server.core" > "$tmp_dir/server.ext"
+    "subjectAltName=DNS:agi-server.test,URI:spiffe://agi/node/node.server,URI:spiffe://agi/endpoint/node.server.core,URI:spiffe://agi/tenant/tenant.alpha,URI:spiffe://agi/capability/message.reply" > "$tmp_dir/server.ext"
 openssl x509 -req -in "$tmp_dir/server.csr" -CA "$tmp_dir/ca.crt" \
     -CAkey "$tmp_dir/ca.key" -CAcreateserial -out "$tmp_dir/server.crt" \
     -days 2 -extfile "$tmp_dir/server.ext"
 cat "$tmp_dir/server.crt" "$tmp_dir/ca.crt" > "$tmp_dir/server-chain.pem"
+
+"$binary" no-crl "$port" "$tmp_dir/server-chain.pem" \
+    "$tmp_dir/server.key" "$tmp_dir/ca.crt"
 
 openssl genpkey -algorithm ML-DSA-65 -out "$tmp_dir/client.key"
 openssl req -new -key "$tmp_dir/client.key" -out "$tmp_dir/client.csr" \
@@ -39,14 +64,14 @@ openssl req -new -key "$tmp_dir/client.key" -out "$tmp_dir/client.csr" \
 printf '%s\n' \
     "basicConstraints=critical,CA:FALSE" \
     "keyUsage=critical,digitalSignature" \
-    "subjectAltName=URI:spiffe://agi/node/node.client,URI:spiffe://agi/endpoint/node.client.memory,URI:spiffe://agi/endpoint/node.client.reasoning" > "$tmp_dir/client.ext"
+    "subjectAltName=URI:spiffe://agi/node/node.client,URI:spiffe://agi/endpoint/node.client.memory,URI:spiffe://agi/endpoint/node.client.reasoning,URI:spiffe://agi/tenant/tenant.alpha,URI:spiffe://agi/capability/message.invoke,URI:spiffe://agi/capability/memory.read" > "$tmp_dir/client.ext"
 openssl x509 -req -in "$tmp_dir/client.csr" -CA "$tmp_dir/ca.crt" \
     -CAkey "$tmp_dir/ca.key" -CAcreateserial -out "$tmp_dir/client.crt" \
     -days 2 -extfile "$tmp_dir/client.ext"
 cat "$tmp_dir/client.crt" "$tmp_dir/ca.crt" > "$tmp_dir/client-chain.pem"
 
 "$binary" server "$port" "$tmp_dir/server-chain.pem" \
-    "$tmp_dir/server.key" "$tmp_dir/ca.crt" >"$tmp_dir/server.log" 2>&1 &
+    "$tmp_dir/server.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl" >"$tmp_dir/server.log" 2>&1 &
 server_pid=$!
 sleep 1
 if ! kill -0 "$server_pid" 2>/dev/null; then
@@ -54,7 +79,7 @@ if ! kill -0 "$server_pid" 2>/dev/null; then
     exit 1
 fi
 if ! timeout 30s "$binary" client "$port" "$tmp_dir/client-chain.pem" \
-    "$tmp_dir/client.key" "$tmp_dir/ca.crt"; then
+    "$tmp_dir/client.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl"; then
     cat "$tmp_dir/server.log" >&2
     exit 1
 fi
@@ -64,7 +89,7 @@ server_pid=
 # A client restricted to classical X25519 must not negotiate with the
 # production server's X25519MLKEM768-only policy.
 "$binary" reject-server "$port" "$tmp_dir/server-chain.pem" \
-    "$tmp_dir/server.key" "$tmp_dir/ca.crt" >"$tmp_dir/reject-server.log" 2>&1 &
+    "$tmp_dir/server.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl" >"$tmp_dir/reject-server.log" 2>&1 &
 server_pid=$!
 sleep 1
 if ! kill -0 "$server_pid" 2>/dev/null; then
@@ -72,7 +97,7 @@ if ! kill -0 "$server_pid" 2>/dev/null; then
     exit 1
 fi
 if ! timeout 30s "$binary" classical-client "$port" "$tmp_dir/client-chain.pem" \
-    "$tmp_dir/client.key" "$tmp_dir/ca.crt"; then
+    "$tmp_dir/client.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl"; then
     cat "$tmp_dir/reject-server.log" >&2
     exit 1
 fi
@@ -96,7 +121,7 @@ cat "$tmp_dir/classical-client.crt" "$tmp_dir/ca.crt" \
 "$identity_test" "$tmp_dir/client.crt" "$tmp_dir/server.crt" "$tmp_dir/classical-client.crt"
 
 "$binary" reject-server "$port" "$tmp_dir/server-chain.pem" \
-    "$tmp_dir/server.key" "$tmp_dir/ca.crt" >"$tmp_dir/reject-signature-server.log" 2>&1 &
+    "$tmp_dir/server.key" "$tmp_dir/ca.crt" "$tmp_dir/ca.crl" >"$tmp_dir/reject-signature-server.log" 2>&1 &
 server_pid=$!
 sleep 1
 if ! kill -0 "$server_pid" 2>/dev/null; then
@@ -105,7 +130,7 @@ if ! kill -0 "$server_pid" 2>/dev/null; then
 fi
 if ! timeout 30s "$binary" classical-signature-client "$port" \
     "$tmp_dir/classical-client-chain.pem" "$tmp_dir/classical-client.key" \
-    "$tmp_dir/ca.crt"; then
+    "$tmp_dir/ca.crt" "$tmp_dir/ca.crl"; then
     cat "$tmp_dir/reject-signature-server.log" >&2
     exit 1
 fi

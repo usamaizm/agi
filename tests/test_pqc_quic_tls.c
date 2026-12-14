@@ -5,7 +5,7 @@
 #include <stdio.h>
 
 int main(int argc, char **argv) {
-    SSL_CTX *client, *server, *classical;
+    SSL_CTX *client, *server, *classical, *revocation;
     SSL *client_ssl;
     assert(agi_pqc_quic_tls_supported());
     client = agi_pqc_quic_tls_context_new(0);
@@ -20,9 +20,22 @@ int main(int argc, char **argv) {
     assert(SSL_CTX_get_session_cache_mode(server) == SSL_SESS_CACHE_OFF);
     assert(agi_pqc_quic_tls_verify_peer(NULL) == 0);
 
-    if (argc == 7) {
+    if (argc == 8) {
+        revocation = agi_pqc_quic_tls_context_new(0);
+        assert(revocation != NULL);
+            assert(agi_pqc_quic_tls_load_identity_with_crl(
+            revocation, argv[1], argv[2], argv[3], argv[7]) == 1);
+        assert(agi_pqc_quic_tls_has_crl_policy(revocation) == 1);
+        assert(agi_pqc_quic_tls_load_identity_with_crl(
+            revocation, argv[1], argv[2], argv[3],
+            "/nonexistent/agi-test.crl") == 0);
+        SSL_CTX_free(revocation);
+    }
+
+    if (argc == 7 || argc == 8) {
         assert(agi_pqc_quic_tls_load_identity(client, argv[1], argv[2],
                                                argv[3]) == 1);
+        assert(agi_pqc_quic_tls_has_crl_policy(client) == 0);
         client_ssl = SSL_new(client);
         assert(client_ssl != NULL);
         assert(agi_pqc_quic_tls_set_client_alpn(client_ssl) == 1);

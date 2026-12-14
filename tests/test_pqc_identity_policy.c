@@ -43,6 +43,10 @@ int main(int argc, char **argv) {
     assert(agi_pqc_identity_from_certificate(client_certificate,
                                              &client_identity) == 1);
     assert(strcmp(client_identity.node_id, "node.client") == 0);
+    assert(strcmp(client_identity.tenant_id, "tenant.alpha") == 0);
+    assert(client_identity.capability_count == 2);
+    assert(strcmp(client_identity.capability_ids[0], "message.invoke") == 0);
+    assert(strcmp(client_identity.capability_ids[1], "memory.read") == 0);
     assert(client_identity.endpoint_count == 2);
     assert(strcmp(client_identity.endpoint_ids[0], "node.client.memory") == 0);
     assert(strcmp(client_identity.endpoint_ids[1], "node.client.reasoning") == 0);
@@ -51,6 +55,26 @@ int main(int argc, char **argv) {
                      MSG_REQUEST) == 1);
     assert(authorize(&client_identity, "node.client.reasoning", "node.server.core",
                      MSG_RESPONSE) == 1);
+    {
+        AgiWireMessage message;
+        const char *targets[] = { "node.server.core" };
+        memset(&message, 0, sizeof(message));
+        strcpy(message.source, "node.client.memory");
+        strcpy(message.target, "node.server.core");
+        message.message_type = MSG_REQUEST;
+        assert(agi_pqc_identity_authorize_message_ex(
+            &client_identity, &message, targets, 1,
+            AGI_PQC_MESSAGE_TYPE_BIT(MSG_REQUEST),
+            "tenant.alpha", "message.invoke") == 1);
+        assert(agi_pqc_identity_authorize_message_ex(
+            &client_identity, &message, targets, 1,
+            AGI_PQC_MESSAGE_TYPE_BIT(MSG_REQUEST),
+            "tenant.beta", "message.invoke") == 0);
+        assert(agi_pqc_identity_authorize_message_ex(
+            &client_identity, &message, targets, 1,
+            AGI_PQC_MESSAGE_TYPE_BIT(MSG_REQUEST),
+            "tenant.alpha", "admin.shutdown") == 0);
+    }
     assert(authorize(&client_identity, "node.client.injected", "node.server.core",
                      MSG_REQUEST) == 0);
     assert(authorize(&client_identity, "node.client.memory", "node.server.admin",
@@ -63,6 +87,9 @@ int main(int argc, char **argv) {
     assert(strcmp(server_identity.node_id, "node.server") == 0);
     assert(server_identity.endpoint_count == 1);
     assert(strcmp(server_identity.endpoint_ids[0], "node.server.core") == 0);
+    assert(strcmp(server_identity.tenant_id, "tenant.alpha") == 0);
+    assert(server_identity.capability_count == 1);
+    assert(strcmp(server_identity.capability_ids[0], "message.reply") == 0);
 
     assert(agi_pqc_identity_from_certificate(classical_certificate,
                                              &rejected_identity) == 0);
