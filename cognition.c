@@ -577,7 +577,7 @@ void cognition_goal(Cognition* c) {
     if (active == 0) {
         int best = -1;
         for (int i = 0; i < c->goal_count; ++i) {
-            if (c->goals[i].active) continue;
+            if (c->goals[i].status != 0) continue;
             if (best < 0 || c->goals[i].priority > c->goals[best].priority)
                 best = i;
         }
