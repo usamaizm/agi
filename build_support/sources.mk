@@ -69,7 +69,6 @@ AGI_SOURCES := \
     decrypt.c \
     dependencies.c \
     dependency.c \
-    deprecated.c \
     diagnostics.c \
     dispatch.c \
     drive.c \
