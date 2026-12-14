@@ -71,6 +71,7 @@ typedef struct {
     float priority;
     int active;
     long created;
+    int status; /* 0 pending, 1 active, 2 completed, 3 failed, 4 rejected */
 } CognGoal;
 
 typedef struct {
@@ -83,6 +84,10 @@ typedef struct {
     int step_count;
     float expected_value;
     long created;
+    int current_step;
+    int status; /* 0 none, 1 active, 2 completed, 3 failed, 4 cancelled */
+    int step_offered;
+    unsigned long long offer_token;
 } CognPlan;
 
 typedef struct {
@@ -124,6 +129,10 @@ typedef struct {
 
     int cycles;
     int perceptions;
+    int agency_enabled;
+    int agency_budget;
+    int agency_actions;
+    unsigned long long agency_next_token;
     bool observation_pending;
     float appreciation;
 
@@ -162,6 +171,11 @@ void cognition_goal(Cognition* c);
 void cognition_plan(Cognition* c);
 void cognition_act(Cognition* c);
 void cognition_cycle(Cognition* c);
+/* Bounded internal agency: each tick performs at most one read-only
+ * knowledge action. New evidence replenishes a finite action budget.
+ * Outcomes are recorded internally only after the operation succeeds. */
+int cognition_agency_tick(Cognition* c);
+void cognition_agency_disable(Cognition* c);
 
 float cognition_get_appreciation(Cognition* c);
 void cognition_handle_user_feedback(Cognition* c, const char* input);
