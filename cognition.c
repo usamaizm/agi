@@ -1157,9 +1157,10 @@ int cognition_agency_review_goal(const Cognition* c, int goal_index,
         activation = fmaxf(0.0f, fminf(1.0f, concept->activation));
     float relation_support = relation_count > 0
         ? relation_total / (float)relation_count : 0.0f;
-    int total = review->supporting_evidence + review->contradicting_evidence;
-    float hypothesis_balance = total > 0
-        ? (float)review->supporting_evidence / (float)total : 0.5f;
+    float total = (float)review->supporting_evidence +
+                   (float)review->contradicting_evidence;
+    float hypothesis_balance = total > 0.0f
+        ? (float)review->supporting_evidence / total : 0.5f;
     review->evidence_score = 0.50f * activation +
                              0.25f * relation_support +
                              0.25f * hypothesis_balance;
