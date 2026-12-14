@@ -341,7 +341,7 @@ int main(void)
         init_cognition_side();
         Cognition* c = cognition_module_state();
         int external_calls = 0;
-        char gateway_result[ACTION_GATEWAY_RESULT] = {0};
+        char gateway_result[128] = {0};
         assert(!cognition_agency_execute_action(
             c, PERMISSION_EXECUTE, "host.shell", "host:shell",
             agency_gateway_test_executor, &external_calls,
