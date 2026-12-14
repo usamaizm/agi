@@ -142,13 +142,13 @@ static void run_interactive(AppRuntimeMode mode) {
             }
 
             if (strcmp(io->input, "agency status") == 0) {
-                printf("[Agency] %s; %s; budget=%d; actions=%d; goals=%d; plans=%d\\n",
+                printf("[Agency] %s; %s; budget=%d; actions=%d; goals=%d; plans=%d\n",
                        cog->agency_enabled ? "enabled" : "idle",
                        cog->agency_paused ? "paused" : "resumable",
                        cog->agency_budget, cog->agency_actions,
                        cog->goal_count, cog->plan_count);
                 for (int i = 0; i < cog->goal_count; ++i) {
-                    printf("  goal[%d] status=%d active=%d priority=%.2f: %s\\n",
+                    printf("  goal[%d] status=%d active=%d priority=%.2f: %s\n",
                            i, cog->goals[i].status, cog->goals[i].active,
                            cog->goals[i].priority, cog->goals[i].goal_text);
                 }
@@ -157,7 +157,7 @@ static void run_interactive(AppRuntimeMode mode) {
 
             if (strcmp(io->input, "agency pause") == 0) {
                 cognition_agency_disable(cog);
-                printf("[Agency] Paused. No new actions will run until explicit resume.\\n");
+                printf("[Agency] Paused. No new actions will run until explicit resume.\n");
                 continue;
             }
 
@@ -169,12 +169,12 @@ static void run_interactive(AppRuntimeMode mode) {
                     char* end = NULL;
                     errno = 0;
                     budget = strtol(arg, &end, 10);
-                    if (errno == ERANGE || end == arg || *end != '\\0') budget = -1;
+                    if (errno == ERANGE || end == arg || *end != '\0') budget = -1;
                 }
                 if (cognition_agency_enable(cog, (int)budget) == 0) {
-                    printf("[Agency] Resumed with an action budget of %ld.\\n", budget);
+                    printf("[Agency] Resumed with an action budget of %ld.\n", budget);
                 } else {
-                    printf("[Agency] Budget must be an integer from 1 to 64.\\n");
+                    printf("[Agency] Budget must be an integer from 1 to 64.\n");
                 }
                 continue;
             }
