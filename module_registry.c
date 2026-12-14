@@ -353,7 +353,6 @@ extern Module* x_macros_module(void);
 #include "token_paste.h"
 
 
-#include "deprecated.h"
 #include "must_check.h"
 #include "path_hint.h"
 
