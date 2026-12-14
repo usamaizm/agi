@@ -34,6 +34,7 @@
  * relation to 0.0, at which point it stops predicting until a
  * scored outcome lifts it back. */
 #define COGNITION_PREDICTION_FLOOR 0.1f
+#define COGNITION_AGENCY_TIMER_MAGIC 0x4147454Eu
 
 typedef enum {
     PERCEPT_OBJECT,
