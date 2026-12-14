@@ -47,6 +47,9 @@ int harness_cognition_observations_ready(void);
  * from AGI_SENSOR_INTERVAL_MS, defaulting to 1000 ms. */
 int harness_start_periodic_sensors(void);
 void harness_stop_periodic_sensors(void);
+/* Arm/cancel the reactor-mode periodic bounded-agency wakeup. */
+int harness_start_periodic_agency(void);
+void harness_stop_periodic_agency(void);
 
 /* Read-only diagnostic snapshot of the most recent wiring attempt. */
 const HarnessState* harness_state(void);

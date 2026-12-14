@@ -110,6 +110,9 @@ static void run_interactive(AppRuntimeMode mode) {
                 printf("       help           - Show this help\n");
                 printf("       quit           - Exit the chat\n");
                 printf("       stats          - Show cognitive statistics\n");
+                printf("       agency status  - Show autonomous-agency state\n");
+                printf("       agency pause   - Persistently pause autonomous agency\n");
+                printf("       agency resume [1-64] - Resume with a bounded action budget\n");
                 printf("       safety         - Show safety policy configuration (not enforcement)\n");
                 printf("       beliefs        - Show current hypotheses and observed relations\n");
                 printf("       drives         - Show available motivational indicators\n");
@@ -135,6 +138,45 @@ static void run_interactive(AppRuntimeMode mode) {
                 printf("       learn <file>   - Autonomous learning from file\n");
                 printf("       skill: <name>  - Acquire a skill (improves only via scored outcomes)\n");
                 printf("       feedback: good|bad - Record explicit feedback\n");
+                continue;
+            }
+
+            if (strcmp(io->input, "agency status") == 0) {
+                printf("[Agency] %s; %s; budget=%d; actions=%d; goals=%d; plans=%d\n",
+                       cog->agency_enabled ? "enabled" : "idle",
+                       cog->agency_paused ? "paused" : "resumable",
+                       cog->agency_budget, cog->agency_actions,
+                       cog->goal_count, cog->plan_count);
+                for (int i = 0; i < cog->goal_count; ++i) {
+                    printf("  goal[%d] status=%d active=%d priority=%.2f: %s\n",
+                           i, cog->goals[i].status, cog->goals[i].active,
+                           cog->goals[i].priority, cog->goals[i].goal_text);
+                }
+                continue;
+            }
+
+            if (strcmp(io->input, "agency pause") == 0) {
+                cognition_agency_disable(cog);
+                printf("[Agency] Paused. No new actions will run until explicit resume.\n");
+                continue;
+            }
+
+            if (strncmp(io->input, "agency resume", 13) == 0) {
+                char* arg = io->input + 13;
+                while (*arg && isspace((unsigned char)*arg)) ++arg;
+                long budget = 8;
+                if (*arg) {
+                    char* end = NULL;
+                    errno = 0;
+                    budget = strtol(arg, &end, 10);
+                    if (errno == ERANGE || end == arg || *end != '\0') budget = -1;
+                }
+                if (budget >= 1 && budget <= 64 &&
+                    cognition_agency_enable(cog, (int)budget) == 0) {
+                    printf("[Agency] Resumed with an action budget of %ld.\n", budget);
+                } else {
+                    printf("[Agency] Budget must be an integer from 1 to 64.\n");
+                }
                 continue;
             }
 
@@ -565,6 +607,7 @@ static void run_interactive(AppRuntimeMode mode) {
              * step is counted, not raised. */
             cognition_process_outcome(cog, io->input);
             cognition_cycle(cog);
+            (void)cognition_agency_tick(cog);
 
             static char response[128];
             response[0] = '\0';
@@ -767,7 +810,11 @@ int main(int argc, char* argv[]) {
             fprintf(stderr, "[Main] Reactor startup refused: sensor handler or wiring is not ready.\n");
             result = 1;
         } else {
+            if (harness_start_periodic_agency() != 0) {
+                fprintf(stderr, "[Main] Autonomous agency wakeup unavailable; sensor runtime remains enabled.\n");
+            }
             reactor_loop();
+            harness_stop_periodic_agency();
             harness_stop_periodic_sensors();
         }
     }

@@ -17,7 +17,7 @@ process working directory.
 
 | Store | File | Format | Save path | Load path |
 |---|---|---|---|---|
-| Cognition | `cognition.dat` | Versioned binary snapshot (`AGICOGN1`, little-endian fields, payload checksum); v2 adds the prediction counters (`predictions_scored`, `predictions_correct`) right after `prediction_accuracy` — v1 files still load, with the counters at 0 | `state_manager_save` / `cognition_save` | `state_manager_load` / `cognition_load` |
+| Cognition | `cognition.dat` | Versioned binary snapshot (`AGICOGN1`, little-endian fields, payload checksum); v2 adds scored-prediction counters and v3 adds persisted goal status, plan progress/status, and bounded-agency enable/pause/budget/action counters. v1/v2 still load; older goal/plan state is migrated and agency remains disabled | `state_manager_save` / `cognition_save` | `state_manager_load` / `cognition_load` |
 | Taught knowledge | `knowledge.dat` | Text, count followed by one fact per line | `state_manager_save` / `knowledge_save` (atomic temp+rename+fsync) | `knowledge_init` at startup; `state_manager_reload` merges via `knowledge_load_merge` (facts learned since startup survive; a malformed file leaves live state untouched) |
 | General memory | `memory.dat` | Versioned text records (`AGI_MEMORY 2`; v1 files load with `wall_time` 0 and `source_assertion_id` -1) | `state_manager_save` / `memory_save` | `state_manager_load` / `memory_load` |
 | Working memory | `wm.dat` | Text | `state_manager_save` / `wm_save` | `state_manager_load` / `wm_load` |
@@ -65,7 +65,7 @@ slot — it never deletes a canonical assertion.
    Semantic-web state is not explicitly reloaded by that command. The reload
    report's `warning_mask` records stores that loaded with warnings.
 5. All three application modes save through `state_manager_save()` when
-   exiting. In both interactive modes this occurs after the shared `run_interactive()` loop returns.
+   exiting. In autonomous mode this occurs after `agi_entry_point()` returns.
 
 The `--mode terminal` and `--mode autonomous` paths share the canonical cognition singleton. The redundant test-only `think.c` adapter and pseudo-thought `thinking.c` module have been removed. (The `-i`/`-a` switches were retired by PR #110.)
 The separate legacy `AGICore` beliefs/drives structure is not part of the

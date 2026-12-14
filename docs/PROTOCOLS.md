@@ -262,6 +262,18 @@ reinstalls the handler and rebuilds the three built-in working-memory
 subscriptions before timer delivery resumes. If initialization, handler
 installation, or subscription restoration fails, the timer is cancelled.
 
+The cognition handler also accepts a private `MSG_TIMER` wake signal
+from the registered timer module (system-source fallback only when the
+timer module port is absent). In reactor mode, `harness_start_periodic_agency()`
+arms a separate periodic timer targeting cognition; its interval defaults
+to 1000 ms and may be set with the positive integer environment variable
+`AGI_AGENCY_INTERVAL_MS`. Each accepted wake runs `cognition_run()` even
+without a new observation, allowing one bounded internal agency action.
+The timer is started only after cognition-handler readiness and is cancelled
+on reactor shutdown. It does not authorize network, shell, or filesystem
+actions; the current executor is limited to read-only local evidence
+inspection and evaluation. The per-goal budget and lifecycle are persisted
+in cognition snapshot v3.
 On SIGINT/SIGTERM, the signal path calls `kernel_request_shutdown()`.
 The reactor does not fire another due timer after that request. The kernel
 finishes the mailbox drain already in progress, then stops dispatching other
