@@ -39,6 +39,39 @@ done:
     return ok;
 }
 
+static int tenant_scoped_key(const AgiPqcPeerIdentity *peer,
+                             const AgiWireMessage *message,
+                             char output[80]) {
+    char scope[AGI_PQC_IDENTITY_ID_SIZE * 3 + 32];
+    unsigned char digest[EVP_MAX_MD_SIZE];
+    unsigned int digest_size = 0;
+    size_t i;
+    int scope_length;
+    int ok = 0;
+    if (!peer || !message) return 0;
+    scope_length = snprintf(scope, sizeof(scope), "%s|%s|%s|%" PRIu64,
+                            peer->tenant_id, peer->node_id,
+                            message->source, message->sequence);
+    if (scope_length < 0 || (size_t)scope_length >= sizeof(scope))
+        return 0;
+    if (EVP_Digest(scope, (size_t)scope_length, digest, &digest_size,
+                   EVP_sha256(), NULL) != 1 ||
+        digest_size != 32u)
+        goto done;
+    if (snprintf(output, 5, "pqc:") != 4)
+        goto done;
+    for (i = 0; i < digest_size; ++i) {
+        if (snprintf(output + 4 + i * 2, 3, "%02x", digest[i]) != 2)
+            goto done;
+    }
+    output[68] = '\0';
+    ok = 1;
+done:
+    OPENSSL_cleanse(scope, sizeof(scope));
+    OPENSSL_cleanse(digest, sizeof(digest));
+    return ok;
+}
+
 bool agi_pqc_action_gateway_execute(
     SSL *authenticated_connection,
     ActionGateway *gateway,
@@ -77,10 +110,8 @@ bool agi_pqc_action_gateway_execute(
         !message_fingerprint(message, fingerprint))
         return false;
 
-    key_length = snprintf(idempotency_key, sizeof(idempotency_key),
-                          "pqc:%s:%" PRIu64,
-                          message->source, message->sequence);
-    if (key_length < 0 || (size_t)key_length >= sizeof(idempotency_key))
+    key_length = tenant_scoped_key(&peer, message, idempotency_key);
+    if (!key_length)
         return false;
 
     memset(&request, 0, sizeof(request));
