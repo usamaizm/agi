@@ -980,6 +980,56 @@ static int cognition_agency_find_concept(const Cognition* c, const char* name) {
     return -1;
 }
 
+int cognition_agency_propose_goal(Cognition* c, const char* concept, float priority) {
+    if (!c || !concept || !concept[0] ||
+        strlen(concept) >= sizeof(c->concepts[0].name) ||
+        !isfinite(priority) || priority < 0.0f || priority > 1.0f ||
+        c->agency_paused || c->agency_budget < 2 ||
+        c->goal_count < 0 || c->goal_count >= MAX_PLANS) return -1;
+
+    for (int i = 0; i < c->goal_count; ++i) {
+        const char* existing = c->goals[i].goal_text;
+        if (strncmp(existing, "Investigate ", 12) == 0) existing += 12;
+        if (strcmp(existing, concept) == 0) return -1;
+    }
+
+    int concept_idx = cognition_agency_find_concept(c, concept);
+    if (concept_idx < 0) {
+        int node_idx = semantic_web_find(concept);
+        const web_node* node = node_idx >= 0 ? semantic_web_node(node_idx) : NULL;
+        if (!node || (!node->definition[0] && node->edge_count <= 0)) return -1;
+        int previous_count = c->concept_count;
+        add_concept(c, concept, PERCEPT_OBJECT);
+        if (c->concept_count <= previous_count) return -1;
+        concept_idx = previous_count;
+        /* Graph-derived concepts are not mislabelled as fresh observations. */
+        c->concepts[concept_idx].last_observed = -1;
+    }
+
+    int goal_idx = c->goal_count++;
+    CognGoal* goal = &c->goals[goal_idx];
+    memset(goal, 0, sizeof(*goal));
+    safe_snprintf(goal->goal_text, sizeof(goal->goal_text),
+                  "Investigate %.48s", concept);
+    goal->priority = priority;
+    goal->created = c->cycles;
+    goal->status = 0;
+    goal->active = 0;
+
+    int has_active = 0;
+    for (int i = 0; i < goal_idx; ++i)
+        if (c->goals[i].status == 1 && c->goals[i].active) {
+            has_active = 1;
+            break;
+        }
+    if (!has_active) {
+        goal->status = 1;
+        goal->active = 1;
+    }
+    c->agency_enabled = 1;
+    return goal_idx;
+}
+
 static int cognition_agency_has_goal(const Cognition* c, const char* concept) {
     if (!c || !concept) return 0;
     for (int i = 0; i < c->goal_count; ++i) {
@@ -1021,15 +1071,9 @@ static int cognition_agency_propose_internal_goal(Cognition* c) {
         }
     }
     if (best < 0) return -1;
-    CognGoal* goal = &c->goals[c->goal_count];
-    memset(goal, 0, sizeof(*goal));
-    safe_snprintf(goal->goal_text, sizeof(goal->goal_text),
-                  "Investigate %.48s", c->concepts[best].name);
-    goal->priority = fmaxf(0.0f, fminf(1.0f, best_score));
-    goal->created = c->cycles;
-    goal->active = 1;
-    goal->status = 1;
-    return c->goal_count++;
+    return cognition_agency_propose_goal(
+        c, c->concepts[best].name,
+        fmaxf(0.0f, fminf(1.0f, best_score));
 }
 
 int cognition_agency_tick(Cognition* c) {
