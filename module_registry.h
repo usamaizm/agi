@@ -47,7 +47,6 @@
 #define PORT_NERVOUS_SYSTEM "nervous_system"
 #define PORT_COGNITION "cognition"
 #define PORT_REASONING "reasoning"
-#define PORT_THINKING "thinking"
 #define PORT_ATTENTION "attention"
 #define PORT_WORKING_MEMORY "working_memory"
 #define PORT_COUNTER_FACTUAL "counter_factual"
