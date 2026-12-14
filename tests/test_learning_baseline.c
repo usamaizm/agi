@@ -330,13 +330,13 @@ int main(void)
     {
         init_cognition_side();
         Cognition* c = cognition_module_state();
-        assert(!cognition_agency_action_is_allowed(
+        assert(!cognition_agency_action_is_allowlisted(
             PERMISSION_EXECUTE, "host.shell", "host:shell"));
-        assert(!cognition_agency_action_is_allowed(
+        assert(!cognition_agency_action_is_allowlisted(
             PERMISSION_NETWORK, "http.get", "external:network"));
-        assert(cognition_agency_action_is_allowed(
+        assert(cognition_agency_action_is_allowlisted(
             PERMISSION_READ, "agency.inspect_evidence", "cognition:local-knowledge"));
-        assert(cognition_agency_action_is_allowed(
+        assert(cognition_agency_action_is_allowlisted(
             PERMISSION_WRITE, "agency.record_evidence", "cognition:episodic-memory"));
         cognition_perceive(c, "ember causes heat");
         assert(cognition_agency_enable(c, 2) == 0);
