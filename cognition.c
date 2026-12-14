@@ -405,6 +405,18 @@ void cognition_perceive_observation(Cognition* c, const Observation* obs) {
 }
 
 int cognition_handle_message(const Message* msg) {
+    /* Periodic local initiative wakeups share the cognition mailbox but
+     * are accepted only from the timer module (or the system fallback in
+     * isolated harnesses) and carry an exact private magic payload. */
+    if (msg && msg->type == MSG_TIMER && msg->size == sizeof(uint32_t)) {
+        PortManager* pm = get_port_manager();
+        int timer_port = pm ? port_find(pm, "timer") : -1;
+        if ((timer_port >= 0 && msg->from_port != timer_port) ||
+            (timer_port < 0 && msg->from_port != -1)) return -1;
+        uint32_t magic = 0;
+        memcpy(&magic, msg->data, sizeof(magic));
+        return magic == COGNITION_AGENCY_TIMER_MAGIC ? 0 : -1;
+    }
     /* Validation matrix (design §3.3). Any failure returns -1: a
      * supervised failure under the §7 rule, with no cycle and no
      * state change. The handler never partially applies an
