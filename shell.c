@@ -53,7 +53,7 @@ int cmd_facts(int argc, char** argv) {
 
 int cmd_goals(int argc, char** argv) {
     (void)argc; (void)argv;
-    GoalState* g = goal_module_state();
+    Cognition* cognition = cognition_module_state();
     if (!cognition) return -1;
     printf("=== Goal Proposals (%d) ===\n", cognition->goal_count);
     for (int i = 0; i < cognition->goal_count; i++) {
