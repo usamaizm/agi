@@ -1,7 +1,7 @@
 #include "cli.h"
 #include "knowledge.h"
 #include "ai.h"
-#include "goal.h"
+#include "cognition.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,11 +33,13 @@ int cli_callback_facts(const char* arg) {
 
 int cli_callback_goals(const char* arg) {
     (void)arg;
-    GoalState* g = goal_module_state();
-    if (g) {
-        printf("Goals (%d):\n", g->goal_count);
-        for (int i = 0; i < g->goal_count; i++) {
-            printf("  %s: %.0f%%\n", g->goals[i].description, g->goals[i].progress * 100);
+    Cognition* cognition = cognition_module_state();
+    if (cognition) {
+        printf("Goal proposals (%d):\n", cognition->goal_count);
+        for (int i = 0; i < cognition->goal_count; i++) {
+            printf("  %s (priority %.2f, %s)\n", cognition->goals[i].goal_text,
+                   cognition->goals[i].priority,
+                   cognition->goals[i].active ? "active" : "proposed");
         }
     }
     return 0;
