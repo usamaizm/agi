@@ -569,12 +569,12 @@ static int test_cognition_evidence_and_prediction_flow(void) {
 
 static int test_think_uses_canonical_cognition(void) {
     Cognition* canonical = cognition_module_state();
-    ThinkState* think = think_module_state();
-    if (!canonical || !think) return 1;
+    ThinkState think = {0};
+    if (!canonical) return 1;
 
     int before = canonical->perceptions;
     char output[THINK_OUTPUT_SIZE] = {0};
-    if (think_process(think, "steam causes cloud", output, sizeof(output)) != 0)
+    if (think_process(&think, "steam causes cloud", output, sizeof(output)) != 0)
         return 2;
     if (canonical->perceptions != before + 1) return 3;
     if (output[0] == '\0') return 4;
