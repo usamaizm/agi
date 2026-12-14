@@ -8,17 +8,17 @@ typedef struct {
     int code_generations;
     int audits_run;
     int inferences_triggered;
-    int plans_created;
+    int goals_proposed;
     float self_quality;
 
     float audit_priority;
     float inference_priority;
     float evolve_priority;
-    float plan_priority;
+    float goal_priority;
 
     int nodes_at_last_inference;
     int interactions_at_last_evolve;
-    int plans_completed;
+    int goals_completed;
 } meta_state;
 
 void meta_init(void);

@@ -1,7 +1,7 @@
 #include "meta.h"
 #include "ecc.h"
 #include "inference.h"
-#include "planning.h"
+#include "cognition.h"
 #include "semantic_web.h"
 #include "memory_safety.h"
 #include <stdio.h>
@@ -84,28 +84,33 @@ static void accumulate_priorities(void) {
     evolve_gain += interactions_since_evolve * 0.005f;
     ms.evolve_priority = fminf(2.0f, ms.evolve_priority + evolve_gain);
 
-    float plan_gain = 0.0f;
+    float goal_gain = 0.0f;
     if (node_count > 2 && ms.total_interactions > 3) {
         for (int i = 0; i < node_count; i++) {
             const web_node* wn = semantic_web_node(i);
             if (wn && wn->familiarity < 0.4f && wn->definition[0] == '\0') {
-                plan_gain = 0.15f;
+                goal_gain = 0.15f;
                 break;
             }
         }
     }
-    ms.plan_priority = fminf(2.0f, ms.plan_priority + plan_gain);
+    ms.goal_priority = fminf(2.0f, ms.goal_priority + goal_gain);
 }
 
-static int decide_plan(void) {
-    if (ms.plan_priority < 1.0f) return 0;
-    ms.plan_priority = 0.0f;
+static int decide_goal(void) {
+    if (ms.goal_priority < 1.0f) return 0;
+    ms.goal_priority = 0.0f;
+    Cognition* cognition = cognition_module_state();
+    if (!cognition) return 0;
     int node_count = semantic_web_node_count();
     for (int i = 0; i < node_count; i++) {
         const web_node* wn = semantic_web_node(i);
-        if (wn && wn->familiarity < 0.4f && wn->definition[0] == '\0') {
-            planning_create(wn->word);
-            ms.plans_created++;
+        if (!wn || strlen(wn->word) >= sizeof(cognition->concepts[0].name) ||
+            wn->familiarity >= 0.4f || wn->definition[0] != '\0' ||
+            wn->edge_count <= 0) continue;
+        float priority = fmaxf(0.0f, fminf(1.0f, 1.0f - wn->familiarity));
+        if (cognition_agency_propose_goal(cognition, wn->word, priority) >= 0) {
+            ms.goals_proposed++;
             return 1;
         }
     }
@@ -135,9 +140,15 @@ void meta_tick(void) {
         printf("[META] Evolved semantic web.\n");
     }
 
-    if (decide_plan()) {
-        printf("[META] Created learning plan.\n");
+    if (decide_goal()) {
+        printf("[META] Proposed agency goal.\n");
     }
 
-    planning_tick();
+    /* Plans are owned and advanced by cognition's bounded agency loop. */
+    Cognition* cognition = cognition_module_state();
+    if (cognition) {
+        ms.goals_completed = 0;
+        for (int i = 0; i < cognition->goal_count; ++i)
+            if (cognition->goals[i].status == 2) ms.goals_completed++;
+    }
 }
