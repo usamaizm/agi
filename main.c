@@ -47,6 +47,9 @@
 #include "migration.h"
 #include "module_registry.h"
 #include "autonomous.h"
+#include "safety.h"
+#include "world_map.h"
+#include "object_library.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -68,8 +71,12 @@ static void print_prompt(void) {
     fflush(stdout);
 }
 
-static void run_interactive(void) {
-    printf("[Interactive Mode] Type 'quit' to exit, 'help' for commands.\n\n");
+static void run_interactive(AppRuntimeMode mode) {
+    if (mode == APP_RUNTIME_AUTONOMOUS) {
+        printf("[Autonomous Mode] Type 'quit' to exit, 'help' for commands.\n\n");
+    } else {
+        printf("[Interactive Mode] Type 'quit' to exit, 'help' for commands.\n\n");
+    }
     printf("Hello! I am your AGI assistant. What would you like to talk about?\n");
 
     IOState* io = io_module_state();
@@ -103,6 +110,7 @@ static void run_interactive(void) {
                 printf("       help           - Show this help\n");
                 printf("       quit           - Exit the chat\n");
                 printf("       stats          - Show cognitive statistics\n");
+                printf("       safety         - Show safety policy configuration (not enforcement)\n");
                 printf("       beliefs        - Show current hypotheses and observed relations\n");
                 printf("       drives         - Show available motivational indicators\n");
                 printf("       microstats     - Show kernel statistics\n");
@@ -127,6 +135,28 @@ static void run_interactive(void) {
                 printf("       learn <file>   - Autonomous learning from file\n");
                 printf("       skill: <name>  - Acquire a skill (improves only via scored outcomes)\n");
                 printf("       feedback: good|bad - Record explicit feedback\n");
+                continue;
+            }
+
+            if (strcmp(io->input, "safety") == 0) {
+                SafetyState* safety = safety_module_state();
+                if (safety) {
+                    printf("=========================================\n");
+                    printf("  SAFETY POLICY CONFIGURATION\n");
+                    printf("=========================================\n");
+                    printf("  Enforcement:   NOT CONNECTED\n");
+                    printf("  These flags are configuration only; runtime operations do not consult them.\n");
+                    printf("  Policy enabled: %s (configuration flag only)\n", safety->enabled ? "YES" : "NO");
+                    printf("  Max curiosity:  %.0f%%\n", safety->max_curiosity * 100);
+                    printf("  Max learning:   %.0f%%\n", safety->max_learning_rate * 100);
+                    printf("  Max concepts:   %d\n", safety->max_concepts);
+                    printf("  Max relations:  %d\n", safety->max_relations);
+                    printf("  Recorded violations: %d\n", safety->violations);
+                    printf("  Self-modify configured: %s\n", safety->allow_self_modification ? "ON" : "OFF");
+                    printf("  Network configured:     %s\n", safety->allow_network_access ? "ON" : "OFF");
+                    printf("  File-write configured:  %s\n", safety->allow_file_write ? "ON" : "OFF");
+                    printf("=========================================\n");
+                }
                 continue;
             }
 
@@ -535,6 +565,7 @@ static void run_interactive(void) {
              * step is counted, not raised. */
             cognition_process_outcome(cog, io->input);
             cognition_cycle(cog);
+            (void)cognition_agency_tick(cog);
 
             static char response[128];
             response[0] = '\0';
@@ -722,10 +753,12 @@ int main(int argc, char* argv[]) {
     install_signal_handlers();
 
     int result = 0;
-    if (mode == APP_RUNTIME_AUTONOMOUS) {
-        result = agi_entry_point(argc, argv);
-    } else if (mode == APP_RUNTIME_TERMINAL) {
-        run_interactive();
+    if (mode == APP_RUNTIME_AUTONOMOUS || mode == APP_RUNTIME_TERMINAL) {
+        if (mode == APP_RUNTIME_AUTONOMOUS) {
+            world_init();
+            object_library_init();
+        }
+        run_interactive(mode);
     } else {
         printf("\n[Kernel] Running (event-driven reactor loop)...\n");
         printf("[Kernel] Ctrl+C to stop.\n\n");
