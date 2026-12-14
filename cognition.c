@@ -1417,58 +1417,64 @@ int cognition_agency_tick(Cognition* c) {
     if (strncmp(subject, "Investigate ", 12) == 0) subject += 12;
     int concept_idx = cognition_agency_find_concept(c, subject);
     int succeeded = 0;
+    CognAgencyActionContext action_context = {
+        c, subject, concept_idx, 0, 0, {0}
+    };
+    char action_result[ACTION_GATEWAY_RESULT] = {0};
+    bool allowed = false;
     if (plan->current_step == 0) {
-        int node_idx = semantic_web_find(subject);
-        const web_node* node = node_idx >= 0 ? semantic_web_node(node_idx) : NULL;
-        char evidence[256];
-        safe_snprintf(evidence, sizeof(evidence),
-                      "Agency evidence for %.40s: observation=%.80s; graph_definition=%s; graph_edges=%d",
-                      subject, c->last_observation,
-                      (node && node->definition[0]) ? node->definition : "unavailable",
-                      node ? node->edge_count : 0);
-        int relation_evidence = cognition_agency_has_relation(c, subject);
-        int graph_evidence = node &&
-            (node->definition[0] != '\0' || node->edge_count > 0);
-        int grounded_source = c->last_observation[0] != '\0' ||
-                              relation_evidence || graph_evidence;
-        if (concept_idx >= 0 && grounded_source) {
-            int episodes_before = cognition_episodic_count(c);
-            cognition_record_episodic(c, evidence, 0.5f);
-            const EpisodicMemoryEntry* recorded =
-                episodic_memory_latest(episodic_memory_module_state());
-            succeeded = cognition_episodic_count(c) > episodes_before &&
-                        recorded && strcmp(recorded->source, "cognition") == 0 &&
-                        strstr(recorded->event, subject) != NULL;
+        allowed = cognition_agency_execute_action(
+            c, PERMISSION_READ, "agency.inspect_evidence",
+            "cognition:local-knowledge", cognition_agency_inspect_action,
+            &action_context, action_result, sizeof(action_result));
+        if (!allowed) {
+            c->agency_enabled = 0;
+            cognition_agency_record_decision(c, COG_AGENCY_DECISION_ABSTAIN,
+                COG_AGENCY_REASON_POLICY_DENIED, COG_AGENCY_OUTCOME_ABSTAINED,
+                goal_idx, plan->current_step, budget_before,
+                c->goals[goal_idx].priority, "agency.inspect_evidence",
+                "The action gateway denied local knowledge inspection.");
+            return 0;
         }
+        if (action_context.grounded) {
+            allowed = cognition_agency_execute_action(
+                c, PERMISSION_WRITE, "agency.record_evidence",
+                "cognition:episodic-memory", cognition_agency_record_action,
+                &action_context, action_result, sizeof(action_result));
+            if (!allowed) {
+                c->agency_enabled = 0;
+                cognition_agency_record_decision(c, COG_AGENCY_DECISION_ABSTAIN,
+                    COG_AGENCY_REASON_POLICY_DENIED, COG_AGENCY_OUTCOME_ABSTAINED,
+                    goal_idx, plan->current_step, budget_before,
+                    c->goals[goal_idx].priority, "agency.record_evidence",
+                    "The action gateway denied the episodic-memory write.");
+                return 0;
+            }
+        }
+        succeeded = action_context.succeeded;
     } else if (plan->current_step == 1) {
-        int relation_evidence = 0;
-        for (int i = 0; i < c->relation_count; ++i) {
-            if (strcmp(c->relations[i].from, subject) == 0 ||
-                strcmp(c->relations[i].to, subject) == 0) {
-                relation_evidence = 1;
-                break;
-            }
+        allowed = cognition_agency_execute_action(
+            c, PERMISSION_READ, "agency.evaluate_evidence",
+            "cognition:local-knowledge", cognition_agency_evaluate_action,
+            &action_context, action_result, sizeof(action_result));
+        if (!allowed) {
+            c->agency_enabled = 0;
+            cognition_agency_record_decision(c, COG_AGENCY_DECISION_ABSTAIN,
+                COG_AGENCY_REASON_POLICY_DENIED, COG_AGENCY_OUTCOME_ABSTAINED,
+                goal_idx, plan->current_step, budget_before,
+                c->goals[goal_idx].priority, "agency.evaluate_evidence",
+                "The action gateway denied local evidence evaluation.");
+            return 0;
         }
-        int node_idx = semantic_web_find(subject);
-        const web_node* node = node_idx >= 0 ? semantic_web_node(node_idx) : NULL;
-        int graph_evidence = node &&
-            (node->definition[0] != '\0' || node->edge_count > 0);
-        EpisodicMemoryState* em = episodic_memory_module_state();
-        int recorded_evidence = 0;
-        int sensor_evidence = 0;
-        if (em) {
-            for (int i = 0; i < em->episode_count; ++i) {
-                const EpisodicMemoryEntry* entry = &em->episodes[i];
-                if (strcmp(entry->source, "cognition") != 0 ||
-                    strstr(entry->event, "Agency evidence for") == NULL ||
-                    strstr(entry->event, subject) == NULL) continue;
-                recorded_evidence = 1;
-                if (strstr(entry->event, "observation=sensor:") != NULL)
-                    sensor_evidence = 1;
-            }
-        }
-        succeeded = concept_idx >= 0 && recorded_evidence &&
-                    (relation_evidence || graph_evidence || sensor_evidence);
+        succeeded = action_context.succeeded;
+    } else {
+        c->agency_enabled = 0;
+        cognition_agency_record_decision(c, COG_AGENCY_DECISION_ABSTAIN,
+            COG_AGENCY_REASON_INVALID_PLAN, COG_AGENCY_OUTCOME_ABSTAINED,
+            goal_idx, plan->current_step, budget_before,
+            c->goals[goal_idx].priority, NULL,
+            "The plan step has no registered internal action.");
+        return 0;
     }
     c->agency_budget--;
     if (c->agency_actions < INT_MAX) c->agency_actions++;
