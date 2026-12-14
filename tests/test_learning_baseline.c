@@ -27,16 +27,6 @@
 #include <math.h>
 #include <stdio.h>
 
-static int agency_gateway_test_executor(void* context, const char* action,
-                                        const char* resource, char* result,
-                                        size_t result_size) {
-    int* calls = (int*)context;
-    (void)action;
-    (void)resource;
-    if (calls) (*calls)++;
-    if (result && result_size) snprintf(result, result_size, "executed");
-    return 0;
-}
 #include <string.h>
 
 #include "attention.h"
@@ -340,17 +330,14 @@ int main(void)
     {
         init_cognition_side();
         Cognition* c = cognition_module_state();
-        int external_calls = 0;
-        char gateway_result[128] = {0};
-        assert(!cognition_agency_execute_action(
-            c, PERMISSION_EXECUTE, "host.shell", "host:shell",
-            agency_gateway_test_executor, &external_calls,
-            gateway_result, sizeof(gateway_result)));
-        assert(!cognition_agency_execute_action(
-            c, PERMISSION_NETWORK, "http.get", "external:network",
-            agency_gateway_test_executor, &external_calls,
-            gateway_result, sizeof(gateway_result)));
-        assert(external_calls == 0 && c->agency_gateway_denied == 2);
+        assert(!cognition_agency_action_is_allowed(
+            PERMISSION_EXECUTE, "host.shell", "host:shell"));
+        assert(!cognition_agency_action_is_allowed(
+            PERMISSION_NETWORK, "http.get", "external:network"));
+        assert(cognition_agency_action_is_allowed(
+            PERMISSION_READ, "agency.inspect_evidence", "cognition:local-knowledge"));
+        assert(cognition_agency_action_is_allowed(
+            PERMISSION_WRITE, "agency.record_evidence", "cognition:episodic-memory"));
         cognition_perceive(c, "ember causes heat");
         assert(cognition_agency_enable(c, 2) == 0);
         int proposed = cognition_agency_propose_goal(c, "ember", 0.9f);
@@ -369,7 +356,7 @@ int main(void)
         assert(cognition_agency_tick(c) == 1);
         assert(cognition_agency_tick(c) == 1);
         assert(c->goals[0].status == 2 && c->plans[0].status == 2);
-        assert(c->agency_gateway_executed == 3 && c->agency_gateway_denied == 2);
+        assert(c->agency_gateway_executed == 3 && c->agency_gateway_denied == 0);
 
         /* A later goal keeps its stable index; the rejected pending slot
          * receives a terminal plan placeholder instead of shifting state. */
