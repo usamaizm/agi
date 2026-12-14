@@ -30,6 +30,15 @@ int agi_pqc_quic_listener_set_connection_limit(AgiPqcQuicListener *listener,
                                                unsigned int maximum);
 unsigned int agi_pqc_quic_listener_active_connections(
     AgiPqcQuicListener *listener);
+/* Per-tenant concurrent authenticated connection quota. A tenant's first
+ * use receives the conservative default limit of 16; explicit limits are
+ * bounded to 1..1024. Unknown tenants fail closed when the bounded table is
+ * full. */
+int agi_pqc_quic_listener_set_tenant_connection_limit(
+    AgiPqcQuicListener *listener, const char *tenant_id,
+    unsigned int maximum);
+unsigned int agi_pqc_quic_listener_active_tenant_connections(
+    AgiPqcQuicListener *listener, const char *tenant_id);
 
 SSL *agi_pqc_quic_client_connect(SSL_CTX *client_ctx,
                                   const char *host,
