@@ -45,6 +45,15 @@ int main(void){
  struct stat journal_stat;assert(stat(journal_path,&journal_stat)==0);
  assert((journal_stat.st_mode&0777)==0600);
 #endif
+ assert(idempotency_begin_durable(&is,"must-not-run","memory-store")==
+        IDEMPOTENCY_IO_ERROR);
+ assert(idempotency_begin_durable(&persisted,"close-race-key","close-race-body")==
+        IDEMPOTENCY_NEW);
+ idempotency_store_close(&persisted);
+ assert(!idempotency_finish(&persisted,"close-race-key",true,"must-not-succeed"));
+ assert(idempotency_store_open(&persisted,journal_path));
+ assert(idempotency_begin(&persisted,"close-race-key","close-race-body")==
+        IDEMPOTENCY_IN_PROGRESS);
  assert(idempotency_begin(&persisted,"durable-key","body-v1")==IDEMPOTENCY_NEW);
  assert(idempotency_finish(&persisted,"durable-key",true,"durable-result"));
  assert(idempotency_begin(&persisted,"pending-key","body-v2")==IDEMPOTENCY_NEW);

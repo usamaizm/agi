@@ -39,6 +39,7 @@ typedef struct {
     const char *resource;
     const char *idempotency_key;
     const char *fingerprint;
+    bool require_durable_idempotency;
     uint32_t approval_id;
     double rate_cost;
 } ActionGatewayRequest;

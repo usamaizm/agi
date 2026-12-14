@@ -175,6 +175,7 @@ void idempotency_store_init(IdempotencyStore *store) {
     store->rejected = 0;
     atomic_init(&store->lock, false);
     store->journal_enabled = false;
+    store->closing = false;
     memset(store->journal.path, 0, sizeof(store->journal.path));
     store->journal.next_sequence = 1;
     store->journal.records_written = 0;
@@ -198,12 +199,14 @@ bool idempotency_store_open(IdempotencyStore *store,
         return false;
     }
     store->journal_enabled = true;
+    store->closing = false;
     return true;
 }
 
 void idempotency_store_close(IdempotencyStore *store) {
     if (!store) return;
     store_lock(store);
+    store->closing = true;
     store->journal_enabled = false;
     store_unlock(store);
 }
@@ -217,11 +220,21 @@ bool idempotency_store_is_durable(IdempotencyStore *store) {
     return ready;
 }
 
-IdempotencyDecision idempotency_begin(
-    IdempotencyStore *store, const char *key, const char *fingerprint) {
+static IdempotencyDecision idempotency_begin_internal(
+    IdempotencyStore *store, const char *key, const char *fingerprint,
+    bool require_durable) {
     IdempotencyDecision decision = IDEMPOTENCY_CONFLICT;
     if (!store) return IDEMPOTENCY_CONFLICT;
     store_lock(store);
+    if (store->closing) {
+        decision = IDEMPOTENCY_IO_ERROR;
+        goto done;
+    }
+    if (require_durable &&
+        (!store->journal_enabled || store->journal.rejected != 0)) {
+        decision = IDEMPOTENCY_IO_ERROR;
+        goto done;
+    }
     if (!valid(key, IDEMPOTENCY_KEY) ||
         !valid(fingerprint, IDEMPOTENCY_FINGERPRINT)) {
         store->rejected++;
@@ -263,11 +276,22 @@ done:
     return decision;
 }
 
+IdempotencyDecision idempotency_begin(
+    IdempotencyStore *store, const char *key, const char *fingerprint) {
+    return idempotency_begin_internal(store, key, fingerprint, false);
+}
+
+IdempotencyDecision idempotency_begin_durable(
+    IdempotencyStore *store, const char *key, const char *fingerprint) {
+    return idempotency_begin_internal(store, key, fingerprint, true);
+}
+
 bool idempotency_finish(
     IdempotencyStore *store, const char *key, bool success, const char *result) {
     bool finished = false;
     if (!store) return false;
     store_lock(store);
+    if (store->closing) goto done;
     if (!valid(key, IDEMPOTENCY_KEY) ||
         !bounded_length(result, IDEMPOTENCY_RESULT, NULL))
         goto done;

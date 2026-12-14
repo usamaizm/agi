@@ -128,8 +128,11 @@ bool action_gateway_execute(
         }
 
         const IdempotencyDecision decision =
-            idempotency_begin(gateway->idempotency, scoped_key,
-                              request->fingerprint);
+            request->require_durable_idempotency
+                ? idempotency_begin_durable(gateway->idempotency, scoped_key,
+                                            request->fingerprint)
+                : idempotency_begin(gateway->idempotency, scoped_key,
+                                    request->fingerprint);
         if (decision == IDEMPOTENCY_REPLAY) {
             if (!idempotency_get_copy(gateway->idempotency, scoped_key, &entry) ||
                 entry.status != IDEMPOTENCY_SUCCEEDED ||

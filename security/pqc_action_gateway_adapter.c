@@ -122,6 +122,7 @@ bool agi_pqc_action_gateway_execute(
     request.resource = resource;
     request.idempotency_key = idempotency_key;
     request.fingerprint = fingerprint;
+    request.require_durable_idempotency = true;
     request.approval_id = approval_id;
     request.rate_cost = rate_cost;
     return action_gateway_execute(gateway, &request, execute, context,
