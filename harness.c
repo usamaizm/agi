@@ -37,6 +37,7 @@ static const HarnessRoute routes[] = {
     { "evaluator", "cognition", "*" },
     { "timer", "sensors", "MSG_TIMER" },
     { "timer", "cognition", "MSG_TIMER" },
+    { "system", "cognition", "MSG_TIMER" },
     { "system", "sensors", "MSG_TIMER" },
     { "sensors", "working_memory", "MSG_NOTIFY" },
     { "sensors", "cognition", "MSG_OBSERVATION" },
