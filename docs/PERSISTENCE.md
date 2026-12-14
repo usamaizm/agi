@@ -17,7 +17,7 @@ process working directory.
 
 | Store | File | Format | Save path | Load path |
 |---|---|---|---|---|
-| Cognition | `cognition.dat` | Versioned binary snapshot (`AGICOGN1`, little-endian fields, payload checksum); v2 adds scored-prediction counters and v3 adds persisted goal status, plan progress/status, and bounded-agency enable/budget/action counters. v1/v2 still load; older goal/plan state is migrated and agency remains disabled | `state_manager_save` / `cognition_save` | `state_manager_load` / `cognition_load` |
+| Cognition | `cognition.dat` | Versioned binary snapshot (`AGICOGN1`, little-endian fields, payload checksum); v2 adds scored-prediction counters and v3 adds persisted goal status, plan progress/status, and bounded-agency enable/pause/budget/action counters. v1/v2 still load; older goal/plan state is migrated and agency remains disabled | `state_manager_save` / `cognition_save` | `state_manager_load` / `cognition_load` |
 | Taught knowledge | `knowledge.dat` | Text, count followed by one fact per line | `state_manager_save` / `knowledge_save` (atomic temp+rename+fsync) | `knowledge_init` at startup; `state_manager_reload` merges via `knowledge_load_merge` (facts learned since startup survive; a malformed file leaves live state untouched) |
 | General memory | `memory.dat` | Versioned text records (`AGI_MEMORY 2`; v1 files load with `wall_time` 0 and `source_assertion_id` -1) | `state_manager_save` / `memory_save` | `state_manager_load` / `memory_load` |
 | Working memory | `wm.dat` | Text | `state_manager_save` / `wm_save` | `state_manager_load` / `wm_load` |
