@@ -223,7 +223,7 @@ void cognition_cycle(Cognition* c);
 /* Bounded internal agency: each tick performs at most one read-only
  * knowledge action. New evidence replenishes a finite action budget.
  * Outcomes are recorded internally only after the operation succeeds. */
-bool cognition_agency_action_is_allowed(PermissionAction permission,
+bool cognition_agency_action_is_allowlisted(PermissionAction permission,
                                          const char* action,
                                          const char* resource);
 int cognition_agency_tick(Cognition* c);
