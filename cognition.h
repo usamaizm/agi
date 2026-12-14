@@ -177,6 +177,8 @@ int cognition_agency_tick(Cognition* c);
 /* Propose a goal from existing cognition/graph state without replenishing
  * the finite action budget. Requires at least two remaining credits. */
 int cognition_agency_propose_goal(Cognition* c, const char* concept, float priority);
+int cognition_agency_reprioritize_goal(Cognition* c, int goal_index, float priority);
+int cognition_agency_reject_goal(Cognition* c, int goal_index);
 int cognition_agency_enable(Cognition* c, int action_budget);
 void cognition_agency_disable(Cognition* c);
 
