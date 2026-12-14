@@ -734,8 +734,13 @@ int main(int argc, char* argv[]) {
         if (harness_start_periodic_sensors() != 0) {
             fprintf(stderr, "[Main] Reactor startup refused: sensor handler or wiring is not ready.\n");
             result = 1;
+        } else if (harness_start_periodic_agency() != 0) {
+            fprintf(stderr, "[Main] Reactor startup refused: cognition agency timer could not be armed.\n");
+            harness_stop_periodic_sensors();
+            result = 1;
         } else {
             reactor_loop();
+            harness_stop_periodic_agency();
             harness_stop_periodic_sensors();
         }
     }
