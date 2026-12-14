@@ -13,13 +13,10 @@
 #include <unistd.h>
 #endif
 
-/* Milestone D: version 2 adds the prediction counters
- * (predictions_scored, predictions_correct) right after
- * prediction_accuracy. The v2 loader still accepts v1 files: a v1
- * file has no counter bytes, so the counters load as 0 (the
- * Milestone B gap this fixes — counters reset on load before D1).
- * A v1 file is never rewritten as v2 on load; it becomes v2 only
- * on the next save. */
+/* Version 2 added scored-prediction counters. Version 3 appends
+ * persisted goal status, plan progress/status, and the bounded agency
+ * enable/budget/action counters. Older snapshots migrate to pending or
+ * active lifecycle state but do not silently enable autonomous work. */
 #define COG_SNAPSHOT_VERSION 3u
 #define COG_SNAPSHOT_VERSION_MIN 1u
 #define COG_SNAPSHOT_LIMIT 32768u
