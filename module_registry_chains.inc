@@ -33,7 +33,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "nervous_system") == 0) return nervous_system_module_state();
     if (strcmp(name, "cognition") == 0) return cognition_module_state();
     if (strcmp(name, "reasoning") == 0) return reasoning_module_state();
-    if (strcmp(name, "thinking") == 0) return thinking_module_state();
     if (strcmp(name, "attention") == 0) return attention_module_state();
     if (strcmp(name, "working_memory") == 0) return working_memory_module_state();
     if (strcmp(name, "counter_factual") == 0) return counter_factual_module_state();
