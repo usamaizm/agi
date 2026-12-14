@@ -48,6 +48,7 @@ void idempotency_store_init(IdempotencyStore *store);
 /* Open a private, append-only journal and restore pending/completed entries. */
 bool idempotency_store_open(IdempotencyStore *store, const char *journal_path);
 void idempotency_store_close(IdempotencyStore *store);
+bool idempotency_store_is_durable(IdempotencyStore *store);
 IdempotencyDecision idempotency_begin(
     IdempotencyStore *store, const char *key, const char *fingerprint);
 bool idempotency_finish(
