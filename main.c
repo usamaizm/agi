@@ -18,7 +18,6 @@
 #include "agi.h"
 #include "app_cli.h"
 
-#define AGI_KERNEL_VERSION "0.3.0"
 #include "kernel.h"
 #include "reactor.h"
 #include "harness.h"
@@ -153,8 +152,14 @@ static void run_interactive(void) {
 
                 KnowledgeState* k = knowledge_module_state();
                 if (k && *fact && strchr(fact, '=')) {
-                    knowledge_add(k, fact, KNOWLEDGE_SOURCE_TEACH);
-                    printf("[AGI] I will remember the complete rule: %s\n", fact);
+                        int added = knowledge_add(k, fact, KNOWLEDGE_SOURCE_TEACH);
+                        if (added > 0) {
+                            printf("[AGI] I will remember the complete rule: %s\n", fact);
+                        } else if (added == 0) {
+                            printf("[AGI] I already know the complete rule: %s\n", fact);
+                        } else {
+                            printf("[AGI] Could not store the complete rule: %s\n", fact);
+                        }
                 } else {
                     printf("[AGI] Usage: teach: <condition> = <result>\n");
                 }
@@ -574,11 +579,11 @@ static int execute_cli_command(const AppCliRequest* request,
             return 0;
 
         case APP_CLI_VERSION:
-            printf("AGI Kernel v%s\n", AGI_KERNEL_VERSION);
+            printf("AGI Kernel v%s\n", AGI_VERSION);
             return 0;
 
         case APP_CLI_STATUS:
-            printf("Application: AGI Kernel v%s\n", AGI_KERNEL_VERSION);
+            printf("Application: AGI Kernel v%s\n", AGI_VERSION);
             printf("Runtime: not started (read-only status command)\n");
             printf("Compiled module IDs: %d\n", MOD_COUNT);
             printf("Default interface: terminal\n");
@@ -686,7 +691,7 @@ int main(int argc, char* argv[]) {
     AppRuntimeMode mode = request.mode;
 
     printf("=========================================\n");
-    printf("  AGI Kernel v%s\n", AGI_KERNEL_VERSION);
+    printf("  AGI Kernel v%s\n", AGI_VERSION);
     printf("  Hurd-inspired Server Architecture\n");
     printf("=========================================\n\n");
 

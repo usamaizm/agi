@@ -52,6 +52,8 @@ The intended intelligence substrate is **knowledge-first**: acquire, connect, ev
 
 This repository is **not currently an AGI system**. It contains a C-based prototype, a tested knowledge-graph foundation, runtime and memory components, and a broader collection of experimental modules.
 
+**Release preview 0.1.0:** see [the 0.1 release scope](docs/RELEASE_0_1.md).
+
 | Area | Current position |
 |---|---|
 | Knowledge representation | A bounded, tested knowledge-graph core, wired as a module; persisted on every shutdown save (`kg_save`, `state_manager.c:224`) and loaded at startup (`knowledge_graph.c:386`) |

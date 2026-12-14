@@ -161,8 +161,9 @@ int main(void) {
     kg_cleanup();
     KnowledgeState* k = knowledge_module_state();
     assert(k != NULL);
-    knowledge_add(k, "cats = independent", KNOWLEDGE_SOURCE_TEACH);
+    assert(knowledge_add(k, "cats = independent", KNOWLEDGE_SOURCE_TEACH) == 1);
     assert(taught_count("cats", "independent", ASSERT_PROPOSED) == 1);
+    assert(knowledge_add(k, "cats = independent", KNOWLEDGE_SOURCE_TEACH) == 0);
     /* Seeds (-1) and observations (other module ids) do not mirror. */
     knowledge_add(k, "seed fact", -1);
     assert(taught_count("seed fact", NULL, -1) == 0);
