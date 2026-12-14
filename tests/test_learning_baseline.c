@@ -306,6 +306,23 @@ int main(void)
         printf("AGENCY: bounded initiative, verified lifecycle, pause/resume, and exhaustion\n");
     }
 
+    /* Explicit proposals from an existing relation use the same
+     * cognition-owned goal/plan lifecycle as observation-driven goals. */
+    {
+        init_cognition_side();
+        Cognition* c = cognition_module_state();
+        cognition_perceive(c, "ember causes heat");
+        assert(cognition_agency_enable(c, 2) == 0);
+        int proposed = cognition_agency_propose_goal(c, "ember", 0.9f);
+        assert(proposed == 0);
+        assert(c->goals[0].status == 1 && c->goals[0].active);
+        assert(fabsf(c->goals[0].priority - 0.9f) < 1e-6f);
+        assert(cognition_agency_propose_goal(c, "ember", 0.8f) == -1);
+        assert(cognition_agency_tick(c) == 1);
+        assert(cognition_agency_tick(c) == 1);
+        assert(c->goals[0].status == 2 && c->plans[0].status == 2);
+    }
+
     /* Brier baseline: -1.0 on an empty calibration ledger. The
      * calibration API reads the module's own state (no argument);
      * initialise it explicitly here. */
