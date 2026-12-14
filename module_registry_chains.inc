@@ -25,8 +25,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "snapshots") == 0) return snapshots_module_state();
     if (strcmp(name, "metric") == 0) return metric_module_state();
     if (strcmp(name, "metrics") == 0) return metrics_module_state();
-    if (strcmp(name, "task") == 0) return task_module_state();
-    if (strcmp(name, "tasks") == 0) return tasks_module_state();
     if (strcmp(name, "ai") == 0) return ai_module_state();
     if (strcmp(name, "brain") == 0) return brain_module_state();
     if (strcmp(name, "neural") == 0) return neural_module_state();
@@ -301,8 +299,6 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "snapshots") == 0) { Module* m = snapshots_module(); module_init(m); return 0; }
     if (strcmp(name, "metric") == 0) { Module* m = metric_module(); module_init(m); return 0; }
     if (strcmp(name, "metrics") == 0) { Module* m = metrics_module(); module_init(m); return 0; }
-    if (strcmp(name, "task") == 0) { Module* m = task_module(); module_init(m); return 0; }
-    if (strcmp(name, "tasks") == 0) { Module* m = tasks_module(); module_init(m); return 0; }
     if (strcmp(name, "ai") == 0) { Module* m = ai_module(); module_init(m); return 0; }
     if (strcmp(name, "brain") == 0) { Module* m = brain_module(); module_init(m); return 0; }
     if (strcmp(name, "neural") == 0) { Module* m = neural_module(); module_init(m); return 0; }
@@ -577,8 +573,6 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "snapshots") == 0) { Module* m = snapshots_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "metric") == 0) { Module* m = metric_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "metrics") == 0) { Module* m = metrics_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "task") == 0) { Module* m = task_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "tasks") == 0) { Module* m = tasks_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "ai") == 0) { Module* m = ai_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "brain") == 0) { Module* m = brain_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "neural") == 0) { Module* m = neural_module(); module_cleanup(m); return 0; }

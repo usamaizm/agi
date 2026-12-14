@@ -39,8 +39,6 @@ MODULE_ENTRY(SNAPSHOT,           snapshot_run)
 MODULE_ENTRY(SNAPSHOTS,          snapshots_run)
 MODULE_ENTRY(METRIC,             metric_run)
 MODULE_ENTRY(METRICS,            metrics_run)
-MODULE_ENTRY(TASK,               task_run)
-MODULE_ENTRY(TASKS,              tasks_run)
 
 
 MODULE_ENTRY(AI,                 ai_run)

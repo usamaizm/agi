@@ -285,9 +285,7 @@ AGI_SOURCES := \
     symbol.c \
     symbols.c \
     synapse.c \
-    task.c \
     task_executor.c \
-    tasks.c \
     tcp.c \
     telemetry.c \
     tensor.c \
