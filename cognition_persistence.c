@@ -86,7 +86,7 @@ static void encode(Writer *w,const Cognition *c) {
     L(c->profile_episodic_us);L(c->profile_curiosity_us);L(c->profile_reason_us);
     L(c->profile_counterfactual_us);L(c->profile_goal_us);L(c->profile_plan_us);
     L(c->profile_act_us);L(c->profile_total_us);
-    I(c->agency_enabled);I(c->agency_budget);I(c->agency_actions);
+    I(c->agency_enabled);I(c->agency_paused);I(c->agency_budget);I(c->agency_actions);
     for(int i=0;i<MAX_PLANS;i++) I(c->goals[i].status);
     for(int i=0;i<MAX_PLANS;i++){I(c->plans[i].current_step);I(c->plans[i].status);}
 #undef I
@@ -127,7 +127,7 @@ static void decode(Reader *r,Cognition *c,uint32_t version) {
     L(c->profile_counterfactual_us);L(c->profile_goal_us);L(c->profile_plan_us);
     L(c->profile_act_us);L(c->profile_total_us);
     if(version>=3){
-        I(c->agency_enabled);I(c->agency_budget);I(c->agency_actions);
+        I(c->agency_enabled);I(c->agency_paused);I(c->agency_budget);I(c->agency_actions);
         for(int i=0;i<MAX_PLANS;i++) I(c->goals[i].status);
         for(int i=0;i<MAX_PLANS;i++){I(c->plans[i].current_step);I(c->plans[i].status);}
     } else {
@@ -146,7 +146,7 @@ static int valid(Cognition *c) {
        c->goal_count<0||c->goal_count>MAX_PLANS||
        c->plan_count<0||c->plan_count>MAX_PLANS||
        c->behavior_count<0||c->behavior_count>MAX_BEHAVIORS) return 0;
-    if(c->agency_enabled<0||c->agency_enabled>1||c->agency_budget<0||c->agency_budget>64||c->agency_actions<0) return 0;
+    if(c->agency_enabled<0||c->agency_enabled>1||c->agency_paused<0||c->agency_paused>1||c->agency_budget<0||c->agency_budget>64||c->agency_actions<0) return 0;
     if(c->predictions_scored<0||c->predictions_correct<0||
        c->predictions_correct>c->predictions_scored) return 0;
     for(int i=0;i<MAX_CONCEPTS;i++) if(c->concepts[i].type<PERCEPT_OBJECT||c->concepts[i].type>PERCEPT_SELF||!isfinite(c->concepts[i].activation)) return 0;
