@@ -1,4 +1,6 @@
 #include "cognition.h"
+#include "action_gateway.h"
+#include "clock.h"
 #include "module.h"
 #include "module_registry.h"
 #include "memory_safety.h"
@@ -32,6 +34,45 @@
 #include <time.h>
 
 static Cognition cognition_state = {0};
+
+typedef struct {
+    PermissionManager permissions;
+    SandboxPolicy sandbox;
+    ApprovalManager approvals;
+    CircuitBreaker circuit;
+    RateLimiter limiter;
+    TraceContext trace;
+    ActionGateway gateway;
+    uint64_t now_ms;
+    int initialized;
+} CognAgencyGatewayState;
+
+static CognAgencyGatewayState cognition_agency_gateway_state;
+
+static int cognition_agency_gateway_init(void) {
+    CognAgencyGatewayState* state = &cognition_agency_gateway_state;
+    memset(state, 0, sizeof(*state));
+    permission_manager_init(&state->permissions);
+    if (permission_manager_set(&state->permissions, PERMISSION_WRITE,
+                               "cognition:episodic-memory", true) < 0 ||
+        permission_manager_set(&state->permissions, PERMISSION_READ,
+                               "cognition:agency-state", true) < 0)
+        return -1;
+    sandbox_policy_init(&state->sandbox, &state->permissions);
+    approval_manager_init(&state->approvals);
+    int64_t now = clock_now_ms();
+    state->now_ms = now > 0 ? (uint64_t)now : 0;
+    if (!circuit_breaker_init(&state->circuit, 3, 5000) ||
+        !rate_limiter_init(&state->limiter, 16.0, 4.0, state->now_ms) ||
+        !trace_context_init(&state->trace, "cognition-agency"))
+        return -1;
+    action_gateway_init(&state->gateway, &state->permissions,
+                        &state->sandbox, &state->approvals,
+                        &state->circuit, &state->limiter, NULL,
+                        &state->trace, &state->now_ms);
+    state->initialized = 1;
+    return 0;
+}
 
 /* Milestone B: per-source replay/stale detection for typed
  * observations. File-static by design (design §6): not part of the
