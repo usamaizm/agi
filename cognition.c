@@ -1224,6 +1224,110 @@ bool cognition_agency_execute_action(
     return allowed;
 }
 
+typedef struct {
+    Cognition* cognition;
+    const char* subject;
+    int concept_idx;
+    int grounded;
+    int succeeded;
+    char evidence[256];
+} CognAgencyActionContext;
+
+static int cognition_agency_inspect_action(void* context, const char* action,
+                                          const char* resource, char* result,
+                                          size_t result_size) {
+    CognAgencyActionContext* ctx = (CognAgencyActionContext*)context;
+    if (!ctx || !ctx->cognition || !ctx->subject ||
+        strcmp(action, "agency.inspect_evidence") != 0 ||
+        strcmp(resource, "cognition:local-knowledge") != 0) return -1;
+    Cognition* c = ctx->cognition;
+    int node_idx = semantic_web_find(ctx->subject);
+    const web_node* node = node_idx >= 0 ? semantic_web_node(node_idx) : NULL;
+    int relation_evidence = cognition_agency_has_relation(c, ctx->subject);
+    int graph_evidence = node &&
+        (node->definition[0] != '\0' || node->edge_count > 0);
+    ctx->grounded = ctx->concept_idx >= 0 &&
+        (c->last_observation[0] != '\0' || relation_evidence || graph_evidence);
+    if (!ctx->grounded) {
+        safe_snprintf(result, result_size, "no-grounded-source");
+        return 0;
+    }
+    safe_snprintf(ctx->evidence, sizeof(ctx->evidence),
+                  "Agency evidence for %.40s: observation=%.80s; graph_definition=%s; graph_edges=%d",
+                  ctx->subject, c->last_observation,
+                  (node && node->definition[0]) ? node->definition : "unavailable",
+                  node ? node->edge_count : 0);
+    safe_snprintf(result, result_size, "inspected");
+    return 0;
+}
+
+static int cognition_agency_record_action(void* context, const char* action,
+                                          const char* resource, char* result,
+                                          size_t result_size) {
+    CognAgencyActionContext* ctx = (CognAgencyActionContext*)context;
+    if (!ctx || !ctx->cognition || !ctx->subject || !ctx->grounded ||
+        strcmp(action, "agency.record_evidence") != 0 ||
+        strcmp(resource, "cognition:episodic-memory") != 0) return -1;
+    EpisodicMemoryState* em = episodic_memory_module_state();
+    if (em) {
+        for (int i = 0; i < em->episode_count; ++i) {
+            const EpisodicMemoryEntry* entry = &em->episodes[i];
+            if (strcmp(entry->source, "cognition") == 0 &&
+                strstr(entry->event, "Agency evidence for") != NULL &&
+                strstr(entry->event, ctx->subject) != NULL) {
+                ctx->succeeded = 1;
+                safe_snprintf(result, result_size, "already-recorded");
+                return 0;
+            }
+        }
+    }
+    int episodes_before = cognition_episodic_count(ctx->cognition);
+    cognition_record_episodic(ctx->cognition, ctx->evidence, 0.5f);
+    const EpisodicMemoryEntry* recorded =
+        episodic_memory_latest(episodic_memory_module_state());
+    ctx->succeeded =
+        cognition_episodic_count(ctx->cognition) > episodes_before &&
+        recorded && strcmp(recorded->source, "cognition") == 0 &&
+        strstr(recorded->event, ctx->subject) != NULL;
+    safe_snprintf(result, result_size, "%s",
+                  ctx->succeeded ? "recorded" : "record-failed");
+    return 0;
+}
+
+static int cognition_agency_evaluate_action(void* context, const char* action,
+                                            const char* resource, char* result,
+                                            size_t result_size) {
+    CognAgencyActionContext* ctx = (CognAgencyActionContext*)context;
+    if (!ctx || !ctx->cognition || !ctx->subject ||
+        strcmp(action, "agency.evaluate_evidence") != 0 ||
+        strcmp(resource, "cognition:local-knowledge") != 0) return -1;
+    Cognition* c = ctx->cognition;
+    int relation_evidence = cognition_agency_has_relation(c, ctx->subject);
+    int node_idx = semantic_web_find(ctx->subject);
+    const web_node* node = node_idx >= 0 ? semantic_web_node(node_idx) : NULL;
+    int graph_evidence = node &&
+        (node->definition[0] != '\0' || node->edge_count > 0);
+    EpisodicMemoryState* em = episodic_memory_module_state();
+    int recorded_evidence = 0;
+    int sensor_evidence = 0;
+    if (em) {
+        for (int i = 0; i < em->episode_count; ++i) {
+            const EpisodicMemoryEntry* entry = &em->episodes[i];
+            if (strcmp(entry->source, "cognition") != 0 ||
+                strstr(entry->event, "Agency evidence for") == NULL ||
+                strstr(entry->event, ctx->subject) == NULL) continue;
+            recorded_evidence = 1;
+            if (strstr(entry->event, "observation=sensor:") != NULL)
+                sensor_evidence = 1;
+        }
+    }
+    ctx->succeeded = ctx->concept_idx >= 0 && recorded_evidence &&
+        (relation_evidence || graph_evidence || sensor_evidence);
+    safe_snprintf(result, result_size, "%s",
+                  ctx->succeeded ? "grounded" : "insufficient-evidence");
+    return 0;
+}
+
 int cognition_agency_tick(Cognition* c) {
     if (!c || c->goal_count < 0 || c->goal_count > MAX_PLANS ||
         c->plan_count < 0 || c->plan_count > MAX_PLANS ||
