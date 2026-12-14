@@ -273,6 +273,9 @@ int main(void)
         assert(c->agency_budget == 0 && c->agency_enabled == 0);
         assert(cognition_agency_tick(c) == 0);
         cognition_agency_disable(c);
+        cognition_goal(c); /* terminal goals must not be resurrected */
+        assert(c->goals[0].status == 2 && c->goals[1].status == 2);
+        assert(cognition_agency_tick(NULL) == -1);
         printf("AGENCY: bounded initiative, internal evidence actions, verified lifecycle, and exhaustion\n");
     }
 
