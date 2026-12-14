@@ -171,7 +171,8 @@ static void run_interactive(AppRuntimeMode mode) {
                     budget = strtol(arg, &end, 10);
                     if (errno == ERANGE || end == arg || *end != '\0') budget = -1;
                 }
-                if (cognition_agency_enable(cog, (int)budget) == 0) {
+                if (budget >= 1 && budget <= 64 &&
+                    cognition_agency_enable(cog, (int)budget) == 0) {
                     printf("[Agency] Resumed with an action budget of %ld.\n", budget);
                 } else {
                     printf("[Agency] Budget must be an integer from 1 to 64.\n");
