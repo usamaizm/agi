@@ -37,8 +37,6 @@
 #define PORT_SNAPSHOTS "snapshots"
 #define PORT_METRIC "metric"
 #define PORT_METRICS "metrics"
-#define PORT_TASK "task"
-#define PORT_TASKS "tasks"
 
 
 #define PORT_AI "ai"
