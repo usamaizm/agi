@@ -1073,7 +1073,7 @@ static int cognition_agency_propose_internal_goal(Cognition* c) {
     if (best < 0) return -1;
     return cognition_agency_propose_goal(
         c, c->concepts[best].name,
-        fmaxf(0.0f, fminf(1.0f, best_score));
+        fmaxf(0.0f, fminf(1.0f, best_score)));
 }
 
 int cognition_agency_tick(Cognition* c) {
