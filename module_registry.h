@@ -351,7 +351,6 @@
 #define PORT_TOKEN_PASTE "token_paste"
 
 
-#define PORT_DEPRECATED "deprecated"
 #define PORT_MUST_CHECK "must_check"
 #define PORT_PATH_HINT "path_hint"
 
