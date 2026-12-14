@@ -69,7 +69,6 @@ AGI_SOURCES := \
     decrypt.c \
     dependencies.c \
     dependency.c \
-    deprecated.c \
     diagnostics.c \
     dispatch.c \
     drive.c \
@@ -297,8 +296,6 @@ AGI_SOURCES := \
     test.c \
     tests.c \
     theory_of_mind.c \
-    think.c \
-    thinking.c \
     time_module.c \
     timer.c \
     token.c \

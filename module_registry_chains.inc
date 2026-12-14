@@ -33,8 +33,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "nervous_system") == 0) return nervous_system_module_state();
     if (strcmp(name, "cognition") == 0) return cognition_module_state();
     if (strcmp(name, "reasoning") == 0) return reasoning_module_state();
-    if (strcmp(name, "thinking") == 0) return thinking_module_state();
-    if (strcmp(name, "think") == 0) return think_module_state();
     if (strcmp(name, "attention") == 0) return attention_module_state();
     if (strcmp(name, "working_memory") == 0) return working_memory_module_state();
     if (strcmp(name, "counter_factual") == 0) return counter_factual_module_state();
@@ -253,7 +251,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "unused") == 0) return unused_module_state();
     if (strcmp(name, "flex_array") == 0) return flex_array_module_state();
     if (strcmp(name, "token_paste") == 0) return token_paste_module_state();
-    if (strcmp(name, "deprecated") == 0) return deprecated_module_state();
     if (strcmp(name, "must_check") == 0) return must_check_module_state();
     if (strcmp(name, "path_hint") == 0) return path_hint_module_state();
     if (strcmp(name, "branch") == 0) return branch_module_state();
@@ -312,8 +309,6 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "nervous_system") == 0) { Module* m = nervous_system_module(); module_init(m); return 0; }
     if (strcmp(name, "cognition") == 0) { Module* m = cognition_module(); module_init(m); return 0; }
     if (strcmp(name, "reasoning") == 0) { Module* m = reasoning_module(); module_init(m); return 0; }
-    if (strcmp(name, "thinking") == 0) { Module* m = thinking_module(); module_init(m); return 0; }
-    if (strcmp(name, "think") == 0) { Module* m = think_module(); module_init(m); return 0; }
     if (strcmp(name, "attention") == 0) { Module* m = attention_module(); module_init(m); return 0; }
     if (strcmp(name, "working_memory") == 0) { Module* m = working_memory_module(); module_init(m); return 0; }
     if (strcmp(name, "counter_factual") == 0) { Module* m = counter_factual_module(); module_init(m); return 0; }
@@ -532,7 +527,6 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "unused") == 0) { Module* m = unused_module(); module_init(m); return 0; }
     if (strcmp(name, "flex_array") == 0) { Module* m = flex_array_module(); module_init(m); return 0; }
     if (strcmp(name, "token_paste") == 0) { Module* m = token_paste_module(); module_init(m); return 0; }
-    if (strcmp(name, "deprecated") == 0) { Module* m = deprecated_module(); module_init(m); return 0; }
     if (strcmp(name, "must_check") == 0) { Module* m = must_check_module(); module_init(m); return 0; }
     if (strcmp(name, "path_hint") == 0) { Module* m = path_hint_module(); module_init(m); return 0; }
     if (strcmp(name, "branch") == 0) { Module* m = branch_module(); module_init(m); return 0; }
@@ -591,8 +585,6 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "nervous_system") == 0) { Module* m = nervous_system_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "cognition") == 0) { Module* m = cognition_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "reasoning") == 0) { Module* m = reasoning_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "thinking") == 0) { Module* m = thinking_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "think") == 0) { Module* m = think_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "attention") == 0) { Module* m = attention_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "working_memory") == 0) { Module* m = working_memory_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "counter_factual") == 0) { Module* m = counter_factual_module(); module_cleanup(m); return 0; }
@@ -811,7 +803,6 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "unused") == 0) { Module* m = unused_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "flex_array") == 0) { Module* m = flex_array_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "token_paste") == 0) { Module* m = token_paste_module(); module_cleanup(m); return 0; }
-    if (strcmp(name, "deprecated") == 0) { Module* m = deprecated_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "must_check") == 0) { Module* m = must_check_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "path_hint") == 0) { Module* m = path_hint_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "branch") == 0) { Module* m = branch_module(); module_cleanup(m); return 0; }

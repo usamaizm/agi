@@ -49,8 +49,6 @@ MODULE_ENTRY(NEURAL,             neural_run)
 MODULE_ENTRY(NERVOUS_SYSTEM,     nervous_system_run)
 MODULE_ENTRY(COGNITION,          cognition_run)
 MODULE_ENTRY(REASONING,          reasoning_run)
-MODULE_ENTRY(THINKING,           thinking_run)
-MODULE_ENTRY(THINK,              think_run)
 MODULE_ENTRY(ATTENTION,          attention_run)
 MODULE_ENTRY(WORKING_MEMORY,     working_memory_run)
 MODULE_ENTRY(COUNTER_FACTUAL,     counter_factual_run)
@@ -353,7 +351,6 @@ MODULE_ENTRY(FLEX_ARRAY,         flex_array_run)
 MODULE_ENTRY(TOKEN_PASTE,        token_paste_run)
 
 
-MODULE_ENTRY(DEPRECATED,         deprecated_run)
 MODULE_ENTRY(MUST_CHECK,         must_check_run)
 MODULE_ENTRY(PATH_HINT,          path_hint_run)
 

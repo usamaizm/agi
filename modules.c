@@ -32,7 +32,6 @@
 #include "intuition.h"
 #include "confusion.h"
 #include "consolidation.h"
-#include "thinking.h"
 #include "gut.h"
 
 #include "learning.h"
@@ -41,7 +40,6 @@
 #include "evolve.h"
 #include "metaprogramming.h"
 #include "memory.h"
-#include "think.h"
 #include "attention.h"
 #include "void.h"
 

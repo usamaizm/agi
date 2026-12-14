@@ -42,8 +42,6 @@
 #include "nervous_system.h"
 #include "cognition.h"
 #include "reasoning.h"
-#include "thinking.h"
-#include "think.h"
 #include "attention.h"
 #include "working_memory.h"
 #include "counter_factual.h"
@@ -355,7 +353,6 @@ extern Module* x_macros_module(void);
 #include "token_paste.h"
 
 
-#include "deprecated.h"
 #include "must_check.h"
 #include "path_hint.h"
 
