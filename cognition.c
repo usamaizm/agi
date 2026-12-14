@@ -524,15 +524,22 @@ void cognition_reason(Cognition* c) {
     }
 }
 
-void cognition_goal(Cognition* c) {
-    if (!c || c->goal_count < 0 || c->goal_count > MAX_PLANS) return;
+int cognition_agency_deliberate(const Cognition* c, CognAgencyDeliberation* result) {
+    if (!c || !result || c->concept_count < 0 ||
+        c->concept_count > MAX_CONCEPTS || c->goal_count < 0 ||
+        c->goal_count > MAX_PLANS) return -1;
 
-    /* A goal must be grounded in a recently perceived concept. Repeated
-     * cycles without a new observation do not manufacture new objectives. */
-    int candidate = -1;
-    float candidate_score = -1.0f;
+    memset(result, 0, sizeof(*result));
+    result->selected_index = -1;
+    result->runner_up_index = -1;
+    result->reason = COG_AGENCY_DELIBERATION_NO_CANDIDATE;
+
     for (int i = 0; i < c->concept_count; ++i) {
         const Concept* concept = &c->concepts[i];
+        if (!concept->name[0] || !isfinite(concept->activation) ||
+            concept->activation < 0.0f || concept->activation > 1.0f)
+            continue;
+
         int already_goal = 0;
         for (int g = 0; g < c->goal_count; ++g) {
             const char* existing = c->goals[g].goal_text;
@@ -543,25 +550,63 @@ void cognition_goal(Cognition* c) {
             }
         }
         if (already_goal) continue;
-        /* Text perceptions timestamp in cognition cycles; typed sensor
-         * perceptions timestamp in wall-clock milliseconds. Recognize the
-         * latter only when the current trace names that sensor source. */
+
+        /* Text and typed-sensor observations use different clocks. A sensor
+         * is recent only while its source remains in the current trace. */
         int recent_text = concept->last_observed >= c->cycles - 1 &&
                           concept->last_observed <= c->cycles;
         int recent_sensor = concept->last_observed > c->cycles &&
                             c->last_observation[0] != '\0' &&
                             strstr(c->last_observation, concept->name) != NULL;
-        if ((!recent_text && !recent_sensor) ||
-            !isfinite(concept->activation) ||
-            concept->activation < 0.0f || concept->activation > 1.0f)
-            continue;
-        float score = 0.55f * concept->activation +
-                      0.45f * fmaxf(0.0f, fminf(1.0f, c->curiosity_level));
-        if (score > candidate_score) {
-            candidate = i;
-            candidate_score = score;
+        if (!recent_text && !recent_sensor) continue;
+
+        int relation_evidence = 0;
+        for (int r = 0; r < c->relation_count && r < MAX_RELATIONS; ++r) {
+            if (strcmp(c->relations[r].from, concept->name) == 0 ||
+                strcmp(c->relations[r].to, concept->name) == 0) {
+                relation_evidence = 1;
+                break;
+            }
         }
+        float curiosity = isfinite(c->curiosity_level)
+            ? fmaxf(0.0f, fminf(1.0f, c->curiosity_level)) : 0.0f;
+        /* The score makes its ingredients explicit: activation (45%),
+         * curiosity (30%), freshness (15%), and relational grounding (10%). */
+        float score = 0.45f * concept->activation + 0.30f * curiosity +
+                      0.15f + (relation_evidence ? 0.10f : 0.0f);
+        if (result->selected_index < 0 ||
+            score > result->selected_score + 1e-6f) {
+            result->runner_up_index = result->selected_index;
+            result->runner_up_score = result->selected_score;
+            result->selected_index = i;
+            result->selected_score = score;
+        } else if (result->runner_up_index < 0 ||
+                   score > result->runner_up_score + 1e-6f) {
+            result->runner_up_index = i;
+            result->runner_up_score = score;
+        }
+        result->candidate_count++;
     }
+
+    if (result->selected_index < 0) return 0;
+    result->confidence_margin = result->runner_up_index < 0
+        ? result->selected_score
+        : result->selected_score - result->runner_up_score;
+    if (result->selected_score < 0.35f) {
+        result->reason = COG_AGENCY_DELIBERATION_LOW_CONFIDENCE;
+        result->selected_index = -1;
+        return 0;
+    }
+    result->reason = COG_AGENCY_DELIBERATION_SELECTED;
+    return 0;
+}
+
+void cognition_goal(Cognition* c) {
+    if (!c || c->goal_count < 0 || c->goal_count > MAX_PLANS) return;
+
+    CognAgencyDeliberation deliberation;
+    if (cognition_agency_deliberate(c, &deliberation) != 0) return;
+    int candidate = deliberation.selected_index;
 
     if (candidate >= 0 && c->goal_count < MAX_PLANS) {
         char proposed[64];
@@ -578,7 +623,8 @@ void cognition_goal(Cognition* c) {
                 CognGoal* goal = &c->goals[c->goal_count++];
                 memset(goal, 0, sizeof(*goal));
                 safe_strcpy(goal->goal_text, proposed, sizeof(goal->goal_text));
-                goal->priority = fmaxf(0.0f, fminf(1.0f, candidate_score));
+                goal->priority = fmaxf(0.0f, fminf(1.0f,
+                                                   deliberation.selected_score));
                 goal->created = c->cycles;
                 goal->active = 0;
                 goal->status = 0;

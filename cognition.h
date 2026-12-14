@@ -99,6 +99,22 @@ typedef struct {
 
 #define COG_AGENCY_DECISION_HISTORY 16
 typedef enum {
+    COG_AGENCY_DELIBERATION_NONE = 0,
+    COG_AGENCY_DELIBERATION_SELECTED = 1,
+    COG_AGENCY_DELIBERATION_NO_CANDIDATE = 2,
+    COG_AGENCY_DELIBERATION_LOW_CONFIDENCE = 3
+} CognAgencyDeliberationReason;
+typedef struct {
+    int selected_index;
+    int runner_up_index;
+    int candidate_count;
+    float selected_score;
+    float runner_up_score;
+    float confidence_margin;
+    int reason;
+} CognAgencyDeliberation;
+
+typedef enum {
     COG_AGENCY_DECISION_NONE = 0,
     COG_AGENCY_DECISION_ACT = 1,
     COG_AGENCY_DECISION_ABSTAIN = 2
@@ -210,6 +226,8 @@ int cognition_observation_dropped(const char* source);
 void cognition_learn(Cognition* c);
 void cognition_reason(Cognition* c);
 void cognition_goal(Cognition* c);
+/* Compare grounded goal proposals without mutating cognition. */
+int cognition_agency_deliberate(const Cognition* c, CognAgencyDeliberation* result);
 void cognition_plan(Cognition* c);
 void cognition_act(Cognition* c);
 void cognition_cycle(Cognition* c);

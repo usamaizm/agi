@@ -360,6 +360,52 @@ int main(void)
         assert(c->goals[2].status == 2 && c->plans[2].status == 2);
     }
 
+    /* Reflective deliberation compares competing grounded proposals,
+     * exposes the runner-up and margin, and does not mutate the state. */
+    {
+        init_cognition_side();
+        Cognition *c = cognition_module_state();
+        c->cycles = 4;
+        c->curiosity_level = 0.5f;
+        c->concept_count = 2;
+        strcpy(c->concepts[0].name, "ember");
+        c->concepts[0].activation = 0.6f;
+        c->concepts[0].last_observed = 4;
+        strcpy(c->concepts[1].name, "heat");
+        c->concepts[1].activation = 0.9f;
+        c->concepts[1].last_observed = 4;
+        c->relation_count = 1;
+        strcpy(c->relations[0].from, "ember");
+        strcpy(c->relations[0].to, "heat");
+        CognAgencyDeliberation choice;
+        assert(cognition_agency_deliberate(c, &choice) == 0);
+        assert(choice.reason == COG_AGENCY_DELIBERATION_SELECTED);
+        assert(choice.selected_index == 1);
+        assert(choice.runner_up_index == 0);
+        assert(choice.candidate_count == 2);
+        assert(choice.selected_score > choice.runner_up_score);
+        assert(c->goal_count == 0); /* deliberation is read-only */
+        cognition_goal(c);
+        assert(c->goal_count == 1);
+        assert(strstr(c->goals[0].goal_text, "heat") != NULL);
+
+        c->concepts[0].last_observed = -10;
+        c->concepts[1].last_observed = -10;
+        assert(cognition_agency_deliberate(c, &choice) == 0);
+        assert(choice.reason == COG_AGENCY_DELIBERATION_NO_CANDIDATE);
+        assert(choice.selected_index == -1);
+
+        c->concept_count = 1;
+        strcpy(c->concepts[0].name, "unfounded");
+        c->concepts[0].activation = 0.0f;
+        c->concepts[0].last_observed = c->cycles;
+        c->curiosity_level = 0.0f;
+        c->relation_count = 0;
+        assert(cognition_agency_deliberate(c, &choice) == 0);
+        assert(choice.reason == COG_AGENCY_DELIBERATION_LOW_CONFIDENCE);
+        assert(choice.selected_index == -1);
+    }
+
     /* Brier baseline: -1.0 on an empty calibration ledger. The
      * calibration API reads the module's own state (no argument);
      * initialise it explicitly here. */
