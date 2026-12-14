@@ -23,10 +23,11 @@ cites the file (and line, where verified at this commit) it was read from.
 
 
 
-> **Implementation update (2026-12-08, corrected 2026-12-09):** the `--mode
-> terminal`, `--mode autonomous`, and `think.c` paths now use the same
-> module-owned `Cognition` state, and the observation lifecycle no longer
-> re-perceives a stored input during `cognition_cycle()`. The old
+> **Implementation update (2026-12-14):** the `--mode terminal` and
+> `--mode autonomous` entry paths use the same module-owned `Cognition`
+> state, and the observation lifecycle no longer re-perceives a stored input
+> during `cognition_cycle()`. The redundant test-only `think.c` adapter and
+> pseudo-thought `thinking.c` runtime module were removed. The old
 > three-instance statements in the original design discussion are
 > historical. The experimental `-i` and `-a` switches were retired outright
 > by PR #110 (rejected as unknown arguments); `-a`'s function is preserved
