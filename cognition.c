@@ -180,6 +180,7 @@ void cognition_init(void* state) {
     c->agency_paused = 0;
     c->agency_budget = 0;
     c->agency_actions = 0;
+    (void)cognition_agency_gateway_init();
 }
 
 static void add_concept(Cognition* c, const char* name, PerceptType type) {
