@@ -276,7 +276,21 @@ int main(void)
         cognition_goal(c); /* terminal goals must not be resurrected */
         assert(c->goals[0].status == 2 && c->goals[1].status == 2);
         assert(cognition_agency_tick(NULL) == -1);
-        printf("AGENCY: bounded initiative, internal evidence actions, verified lifecycle, and exhaustion\n");
+
+        /* An explicit pause survives new goals; resume requires a fresh,
+         * bounded budget supplied by the caller. */
+        cognition_perceive(c, "snow causes cold");
+        cognition_cycle(c);
+        assert(c->agency_paused == 1 && c->agency_enabled == 0);
+        assert(c->agency_budget == 0);
+        assert(cognition_agency_tick(c) == 0);
+        assert(cognition_agency_enable(c, 0) == -1);
+        assert(cognition_agency_enable(c, 65) == -1);
+        assert(cognition_agency_enable(c, 2) == 0);
+        assert(cognition_agency_tick(c) == 1);
+        assert(cognition_agency_tick(c) == 1);
+        assert(c->goals[2].status == 2 && c->agency_budget == 0);
+        printf("AGENCY: bounded initiative, verified lifecycle, pause/resume, and exhaustion\n");
     }
 
     /* Brier baseline: -1.0 on an empty calibration ledger. The
