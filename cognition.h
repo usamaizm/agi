@@ -115,6 +115,22 @@ typedef struct {
 } CognAgencyDeliberation;
 
 typedef enum {
+    COG_AGENCY_REVIEW_NONE = 0,
+    COG_AGENCY_REVIEW_CONTINUE = 1,
+    COG_AGENCY_REVIEW_REVISE = 2,
+    COG_AGENCY_REVIEW_ABANDON = 3,
+    COG_AGENCY_REVIEW_INSUFFICIENT_EVIDENCE = 4
+} CognAgencyReviewDecision;
+typedef struct {
+    int goal_index;
+    int decision;
+    int supporting_evidence;
+    int contradicting_evidence;
+    float evidence_score;
+    float revised_priority;
+} CognAgencyGoalReview;
+
+typedef enum {
     COG_AGENCY_DECISION_NONE = 0,
     COG_AGENCY_DECISION_ACT = 1,
     COG_AGENCY_DECISION_ABSTAIN = 2
@@ -240,6 +256,10 @@ int cognition_agency_tick(Cognition* c);
 int cognition_agency_propose_goal(Cognition* c, const char* concept, float priority);
 int cognition_agency_reprioritize_goal(Cognition* c, int goal_index, float priority);
 int cognition_agency_reject_goal(Cognition* c, int goal_index);
+/* Review an active goal against current concepts, relations, and scored hypotheses.
+ * Review is read-only; apply is a separate explicit state transition. */
+int cognition_agency_review_goal(const Cognition* c, int goal_index, CognAgencyGoalReview* review);
+int cognition_agency_apply_goal_review(Cognition* c, const CognAgencyGoalReview* review);
 int cognition_agency_enable(Cognition* c, int action_budget);
 void cognition_agency_disable(Cognition* c);
 
