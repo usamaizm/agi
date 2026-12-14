@@ -170,8 +170,8 @@ tests/test_runtime_services: tests/test_runtime_services.c runtime_orchestrator.
 tests/test_evidence_decision: tests/test_evidence_decision.c hypothesis_engine.c decision_engine.c approval_manager.c artifact_integrity.c hypothesis_engine.h decision_engine.h approval_manager.h artifact_integrity.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_evidence_decision.c hypothesis_engine.c decision_engine.c approval_manager.c artifact_integrity.c -o $@ $(LDLIBS)
 
-tests/test_resilience_primitives: tests/test_resilience_primitives.c circuit_breaker.c rate_limiter.c idempotency_store.c trace_context.c circuit_breaker.h rate_limiter.h idempotency_store.h trace_context.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_resilience_primitives.c circuit_breaker.c rate_limiter.c idempotency_store.c trace_context.c -o $@ $(LDLIBS)
+tests/test_resilience_primitives: tests/test_resilience_primitives.c circuit_breaker.c rate_limiter.c idempotency_store.c durable_journal.c trace_context.c circuit_breaker.h rate_limiter.h idempotency_store.h durable_journal.h trace_context.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_resilience_primitives.c circuit_breaker.c rate_limiter.c idempotency_store.c durable_journal.c trace_context.c -o $@ $(LDLIBS)
 
 tests/test_final_foundations: tests/test_final_foundations.c action_gateway.c durable_journal.c adapter_registry.c learning_evaluator.c action_gateway.h durable_journal.h adapter_registry.h learning_evaluator.h approval_manager.c permission_manager.c sandbox.c circuit_breaker.c rate_limiter.c idempotency_store.c trace_context.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_final_foundations.c action_gateway.c durable_journal.c adapter_registry.c learning_evaluator.c approval_manager.c permission_manager.c sandbox.c circuit_breaker.c rate_limiter.c idempotency_store.c trace_context.c -o $@ $(LDLIBS)

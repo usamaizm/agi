@@ -60,8 +60,10 @@ static void test_action_gateway(void) {
     sandbox.enabled = true;
 
     uint64_t now_ms = 100;
+    const char *idempotency_path = "test-action-gateway-idempotency.journal";
+    remove(idempotency_path);
     IdempotencyStore idempotency;
-    idempotency_store_init(&idempotency);
+    assert(idempotency_store_open(&idempotency, idempotency_path));
 
     TraceContext trace;
     assert(trace_context_init(&trace, "t1"));
@@ -79,6 +81,10 @@ static void test_action_gateway(void) {
                                   result, sizeof(result)));
     assert(strcmp(result, "ok") == 0);
 
+    /* Restart the store: the successful result must survive process-local
+     * memory loss and be replayed without executing the action again. */
+    idempotency_store_close(&idempotency);
+    assert(idempotency_store_open(&idempotency, idempotency_path));
     assert(action_gateway_execute(&gateway, &request, execute_action, NULL,
                                   result, sizeof(result)));
     assert(strcmp(result, "ok") == 0);
@@ -106,6 +112,8 @@ static void test_action_gateway(void) {
     };
     assert(!action_gateway_execute(&gateway, &sensitive, execute_action, NULL,
                                    result, sizeof(result)));
+    idempotency_store_close(&idempotency);
+    remove(idempotency_path);
 }
 
 static void test_action_gateway_rate_limit(void) {
