@@ -22,6 +22,7 @@ typedef struct {
     atomic_uint references;
     atomic_uint active_connections;
     atomic_uint maximum_connections;
+    atomic_uint draining;
 } AgiPqcQuicListenerState;
 
 struct AgiPqcQuicListener {
@@ -227,6 +228,7 @@ AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *ctx,
     atomic_init(&listener->state->references, 1);
     atomic_init(&listener->state->active_connections, 0);
     atomic_init(&listener->state->maximum_connections, 64u);
+    atomic_init(&listener->state->draining, 0u);
     listener->ssl = SSL_new_listener(ctx, 0);
     if (!listener->ssl || SSL_set_fd(listener->ssl, fd) != 1 ||
         SSL_set_blocking_mode(listener->ssl, 1) != 1 ||
@@ -242,11 +244,20 @@ AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *ctx,
 
 SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
     SSL *connection;
-    if (!listener || !listener->ssl) return NULL;
+    int reserved;
+    if (!listener || !listener->ssl ||
+        atomic_load_explicit(&listener->state->draining,
+                             memory_order_acquire)) return NULL;
     ERR_clear_error();
     connection = SSL_accept_connection(listener->ssl, 0);
     if (!connection) return NULL;
-    if (!listener_connection_reserve(listener->state)) {
+    reserved = listener_connection_reserve(listener->state);
+    if (!reserved ||
+        atomic_load_explicit(&listener->state->draining,
+                             memory_order_acquire)) {
+        /* A drain may race with accept; never complete a new handshake once
+         * the generation has entered draining state. */
+        if (reserved) listener_connection_release(listener->state);
         SSL_free(connection);
         return NULL;
     }
@@ -282,6 +293,19 @@ unsigned int agi_pqc_quic_listener_active_connections(
     return listener && listener->state ?
         atomic_load_explicit(&listener->state->active_connections,
                              memory_order_acquire) : 0;
+}
+
+int agi_pqc_quic_listener_begin_drain(AgiPqcQuicListener *listener) {
+    if (!listener || !listener->state) return 0;
+    atomic_store_explicit(&listener->state->draining, 1u,
+                          memory_order_release);
+    return 1;
+}
+
+int agi_pqc_quic_listener_is_draining(AgiPqcQuicListener *listener) {
+    return listener && listener->state &&
+        atomic_load_explicit(&listener->state->draining,
+                             memory_order_acquire) != 0;
 }
 
 void agi_pqc_quic_listener_close(AgiPqcQuicListener *listener) {
@@ -522,6 +546,8 @@ AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *ctx, const char *host,
 SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
     (void)listener; return NULL;
 }
+int agi_pqc_quic_listener_begin_drain(AgiPqcQuicListener *listener) { (void)listener; return 0; }
+int agi_pqc_quic_listener_is_draining(AgiPqcQuicListener *listener) { (void)listener; return 0; }
 void agi_pqc_quic_listener_close(AgiPqcQuicListener *listener) { (void)listener; }
 int agi_pqc_quic_listener_set_connection_limit(
     AgiPqcQuicListener *listener, unsigned int maximum) {
