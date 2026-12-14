@@ -1184,6 +1184,43 @@ static void cognition_agency_record_decision(
         c->agency_decision_count++;
 }
 
+bool cognition_agency_execute_action(
+    Cognition* c, PermissionAction permission, const char* action,
+    const char* resource, CognAgencyExecutor executor, void* context,
+    char* result, size_t result_size) {
+    if (!c || !action || !resource || !executor || !result || result_size == 0)
+        return false;
+    CognAgencyGatewayState* state = &cognition_agency_gateway_state;
+    int allowed_pair =
+        (permission == PERMISSION_WRITE &&
+         strcmp(action, "agency.record_evidence") == 0 &&
+         strcmp(resource, "cognition:episodic-memory") == 0) ||
+        (permission == PERMISSION_READ &&
+         strcmp(action, "agency.evaluate_evidence") == 0 &&
+         strcmp(resource, "cognition:agency-state") == 0);
+    if (!state->initialized || !allowed_pair) {
+        if (c->agency_gateway_denied < UINT64_MAX) c->agency_gateway_denied++;
+        if (state->gateway.denied < UINT64_MAX) state->gateway.denied++;
+        return false;
+    }
+    int64_t now = clock_now_ms();
+    state->now_ms = now > 0 ? (uint64_t)now : 0;
+    ActionGatewayRequest request = {
+        permission, "agent:cognition", action, resource,
+        NULL, NULL, 0, 1.0
+    };
+    bool allowed = action_gateway_execute(&state->gateway, &request,
+                                          executor, context, result,
+                                          result_size);
+    if (allowed) {
+        if (c->agency_gateway_executed < UINT64_MAX)
+            c->agency_gateway_executed++;
+    } else if (c->agency_gateway_denied < UINT64_MAX) {
+        c->agency_gateway_denied++;
+    }
+    return allowed;
+}
+
 int cognition_agency_tick(Cognition* c) {
     if (!c || c->goal_count < 0 || c->goal_count > MAX_PLANS ||
         c->plan_count < 0 || c->plan_count > MAX_PLANS ||
