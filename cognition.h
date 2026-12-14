@@ -129,6 +129,7 @@ typedef struct {
     int cycles;
     int perceptions;
     int agency_enabled;
+    int agency_paused;
     int agency_budget;
     int agency_actions;
     bool observation_pending;
@@ -173,6 +174,7 @@ void cognition_cycle(Cognition* c);
  * knowledge action. New evidence replenishes a finite action budget.
  * Outcomes are recorded internally only after the operation succeeds. */
 int cognition_agency_tick(Cognition* c);
+int cognition_agency_enable(Cognition* c, int action_budget);
 void cognition_agency_disable(Cognition* c);
 
 float cognition_get_appreciation(Cognition* c);
