@@ -63,7 +63,7 @@ static int cognition_agency_gateway_init(void) {
     int64_t now = clock_now_ms();
     state->now_ms = now > 0 ? (uint64_t)now : 0;
     if (!circuit_breaker_init(&state->circuit, 3, 5000) ||
-        !rate_limiter_init(&state->limiter, 16.0, 4.0, state->now_ms) ||
+        !rate_limiter_init(&state->limiter, 128.0, 8.0, state->now_ms) ||
         !trace_context_init(&state->trace, "cognition-agency"))
         return -1;
     action_gateway_init(&state->gateway, &state->permissions,
