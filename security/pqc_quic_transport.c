@@ -610,11 +610,9 @@ static unsigned int stream_timeout_ms(SSL *stream) {
                                         memory_order_acquire) : 0;
 }
 
-static int ssl_write_all(SSL *ssl, const unsigned char *data, size_t size) {
+static int ssl_write_all(SSL *ssl, const unsigned char *data, size_t size,
+                          const AgiPqcDeadline *deadline) {
     size_t offset = 0;
-    AgiPqcDeadline deadline;
-    unsigned int timeout_ms = stream_timeout_ms(ssl);
-    if (!timeout_ms || !deadline_start(&deadline, timeout_ms)) return 0;
     while (offset < size) {
         size_t written = 0;
         int result = SSL_write_ex(ssl, data + offset, size - offset, &written);
@@ -626,17 +624,15 @@ static int ssl_write_all(SSL *ssl, const unsigned char *data, size_t size) {
             int error = SSL_get_error(ssl, result);
             uint64_t events = error == SSL_ERROR_WANT_READ ? SSL_POLL_EVENT_R :
                               error == SSL_ERROR_WANT_WRITE ? SSL_POLL_EVENT_W : 0;
-            if (!events || !stream_wait(ssl, events, &deadline)) return 0;
+            if (!events || !stream_wait(ssl, events, deadline)) return 0;
         }
     }
     return 1;
 }
 
-static int ssl_read_all(SSL *ssl, unsigned char *data, size_t size) {
+static int ssl_read_all(SSL *ssl, unsigned char *data, size_t size,
+                         const AgiPqcDeadline *deadline) {
     size_t offset = 0;
-    AgiPqcDeadline deadline;
-    unsigned int timeout_ms = stream_timeout_ms(ssl);
-    if (!timeout_ms || !deadline_start(&deadline, timeout_ms)) return 0;
     while (offset < size) {
         size_t received = 0;
         int result = SSL_read_ex(ssl, data + offset, size - offset, &received);
@@ -648,7 +644,7 @@ static int ssl_read_all(SSL *ssl, unsigned char *data, size_t size) {
             int error = SSL_get_error(ssl, result);
             uint64_t events = error == SSL_ERROR_WANT_READ ? SSL_POLL_EVENT_R :
                               error == SSL_ERROR_WANT_WRITE ? SSL_POLL_EVENT_W : 0;
-            if (!events || !stream_wait(ssl, events, &deadline)) return 0;
+            if (!events || !stream_wait(ssl, events, deadline)) return 0;
         }
     }
     return 1;
@@ -730,16 +726,21 @@ SSL *agi_pqc_quic_stream_accept(SSL *connection) {
 agi_status agi_pqc_quic_stream_send(SSL *stream,
                                     const AgiWireMessage *message) {
     unsigned char frame[4 + AGI_WIRE_MAX_DATAGRAM];
+    AgiPqcDeadline deadline;
     size_t encoded = 0;
+    unsigned int timeout_ms;
     if (!stream || !message) return AGI_ERR_INVALID;
     if (agi_wire_encode(message, frame + 4, AGI_WIRE_MAX_DATAGRAM,
                         &encoded) != AGI_OK)
         return AGI_ERR_INVALID;
+    timeout_ms = stream_timeout_ms(stream);
+    if (!timeout_ms || !deadline_start(&deadline, timeout_ms))
+        return AGI_ERR_IO;
     frame[0] = (unsigned char)(encoded >> 24);
     frame[1] = (unsigned char)(encoded >> 16);
     frame[2] = (unsigned char)(encoded >> 8);
     frame[3] = (unsigned char)encoded;
-    if (!ssl_write_all(stream, frame, encoded + 4) ||
+    if (!ssl_write_all(stream, frame, encoded + 4, &deadline) ||
         SSL_stream_conclude(stream, 0) != 1)
         return AGI_ERR_IO;
     return AGI_OK;
@@ -750,16 +751,22 @@ agi_status agi_pqc_quic_stream_receive(SSL *stream,
                                        void *payload_buffer,
                                        size_t payload_capacity) {
     unsigned char frame[4 + AGI_WIRE_MAX_DATAGRAM];
+    AgiPqcDeadline deadline;
     uint32_t encoded;
+    unsigned int timeout_ms;
     AgiWireMessage decoded;
     if (!stream || !message || (!payload_buffer && payload_capacity))
         return AGI_ERR_INVALID;
-    if (!ssl_read_all(stream, frame, 4)) return AGI_ERR_IO;
+    timeout_ms = stream_timeout_ms(stream);
+    if (!timeout_ms || !deadline_start(&deadline, timeout_ms))
+        return AGI_ERR_IO;
+    if (!ssl_read_all(stream, frame, 4, &deadline)) return AGI_ERR_IO;
     encoded = ((uint32_t)frame[0] << 24) | ((uint32_t)frame[1] << 16) |
               ((uint32_t)frame[2] << 8) | (uint32_t)frame[3];
     if (encoded < AGI_WIRE_HEADER_SIZE || encoded > AGI_WIRE_MAX_DATAGRAM)
         return AGI_ERR_INVALID;
-    if (!ssl_read_all(stream, frame + 4, encoded)) return AGI_ERR_IO;
+    if (!ssl_read_all(stream, frame + 4, encoded, &deadline))
+        return AGI_ERR_IO;
     if (agi_wire_decode(frame + 4, encoded, &decoded) != AGI_OK)
         return AGI_ERR_IO;
     if (decoded.payload_size > payload_capacity) return AGI_ERR_FULL;
