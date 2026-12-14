@@ -533,6 +533,16 @@ void cognition_goal(Cognition* c) {
     float candidate_score = -1.0f;
     for (int i = 0; i < c->concept_count; ++i) {
         const Concept* concept = &c->concepts[i];
+        int already_goal = 0;
+        for (int g = 0; g < c->goal_count; ++g) {
+            const char* existing = c->goals[g].goal_text;
+            if (strncmp(existing, "Investigate ", 12) == 0) existing += 12;
+            if (strcmp(existing, concept->name) == 0) {
+                already_goal = 1;
+                break;
+            }
+        }
+        if (already_goal) continue;
         /* Text perceptions timestamp in cognition cycles; typed sensor
          * perceptions timestamp in wall-clock milliseconds. Recognize the
          * latter only when the current trace names that sensor source. */
