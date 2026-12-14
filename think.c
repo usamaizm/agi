@@ -1,50 +1,8 @@
 #include "think.h"
 #include "cognition.h"
-#include "reasoning.h"
-#include "thinking.h"
-#include "knowledge.h"
-#include "brain.h"
-#include "speech.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <time.h>
-
-static ThinkState think_state = {0};
-static Cognition* think_cog;
-static Module think_mod;
-
-void think_init(void* state) {
-    ThinkState* t = (ThinkState*)state;
-    t->result_count = 0;
-    t->processing = false;
-    t->depth = 0;
-    t->focus_level = 0.5f;
-
-    think_cog = cognition_module_state();
-}
-
-static void run_cognition_pipeline(ThinkState* t, const char* input) {
-    (void)t;
-    if (!think_cog) return;
-    ReasoningState* reason = reasoning_module_state();
-    KnowledgeState* know = knowledge_module_state();
-    BrainState* brain = brain_module_state();
-
-    cognition_perceive(think_cog, input);
-    cognition_cycle(think_cog);
-
-    if (reason) {
-        reasoning_run(reason);
-    }
-    if (know) {
-        knowledge_run(know);
-    }
-    if (brain) {
-        brain->global_activity += 0.1f;
-        if (brain->global_activity > 1.0f) brain->global_activity = 1.0f;
-    }
-}
 
 int think_process(ThinkState* t, const char* input, char* output, int output_size) {
     if (!t || !input || !output || output_size <= 0) return -1;
@@ -54,30 +12,24 @@ int think_process(ThinkState* t, const char* input, char* output, int output_siz
     strncpy(r->input, input, THINK_INPUT_SIZE - 1);
     r->input[THINK_INPUT_SIZE - 1] = '\0';
     r->timestamp = time(NULL);
-    r->steps = 0;
-    r->confidence = 0.0f;
+    Cognition* cognition = cognition_module_state();
+    if (!cognition) return -1;
+
+    r->steps = 1;
+    r->confidence = 0.0f; /* No calibrated confidence is exposed by Cognition. */
     r->complete = true;
+    r->output[0] = '\0';
 
     t->processing = true;
-    t->depth++;
+    cognition_perceive(cognition, input);
+    cognition_cycle(cognition);
 
-    run_cognition_pipeline(t, input);
-
-    const char* prediction = cognition_get_prediction(think_cog);
-    if (prediction) {
+    const char* prediction = cognition_get_prediction(cognition);
+    if (prediction && prediction[0] != '\0') {
         strncpy(r->output, prediction, THINK_OUTPUT_SIZE - 1);
         r->output[THINK_OUTPUT_SIZE - 1] = '\0';
-        r->confidence = 0.7f;
-    }
-
-    if (r->output[0] == '\0') {
-        snprintf(r->output, THINK_OUTPUT_SIZE - 1, "thinking about: %s", input);
-        r->confidence = 0.3f;
-    }
-
-    ThinkingState* ts = thinking_module_state();
-    if (ts) {
-        thinking_add(ts, r->output, 0);
+    } else {
+        snprintf(r->output, THINK_OUTPUT_SIZE, "No prediction available.");
     }
 
     strncpy(output, r->output, output_size - 1);
@@ -99,23 +51,3 @@ void think_clear(ThinkState* t) {
     }
 }
 
-void think_run(void* state) {
-    ThinkState* t = (ThinkState*)state;
-    SystemContext* ctx = agi_context();
-    if (!t || !ctx) return;
-    /* Focus is changed by explicit cognitive signals, never by random drift. */
-}
-
-void think_cleanup(void* state) {
-    (void)state;
-    printf("[Think] Processed %d thoughts\n", think_state.result_count);
-}
-
-ThinkState* think_module_state(void) {
-    return &think_state;
-}
-
-Module* think_module(void) {
-    module_create(&think_mod, "think", &think_state, think_init, think_run, think_cleanup);
-    return &think_mod;
-}
