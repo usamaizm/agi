@@ -508,48 +508,91 @@ void cognition_reason(Cognition* c) {
 }
 
 void cognition_goal(Cognition* c) {
-    if (!c) return;
-    if (c->goal_count == 0) {
-        safe_strcpy(c->goals[0].goal_text, "Understand cause-effect patterns", sizeof(c->goals[0].goal_text));
-        c->goals[0].priority = 0.8f;
-        c->goals[0].active = 1;
-        c->goals[0].created = c->cycles;
-        c->goal_count = 1;
-    }
-    if (c->relation_count > 10 && c->goal_count < MAX_PLANS) {
-        safe_strcpy(c->goals[c->goal_count].goal_text, "Predict outcomes accurately", sizeof(c->goals[c->goal_count].goal_text));
-        c->goals[c->goal_count].priority = 0.9f;
-        c->goals[c->goal_count].active = 1;
-        c->goals[c->goal_count].created = c->cycles;
-        c->goal_count++;
-    }
-    if (c->curiosity_level > 0.7f && c->goal_count < MAX_PLANS) {
-        int has_curiosity_goal = 0;
-        for (int i = 0; i < c->goal_count; i++) {
-            if (strstr(c->goals[i].goal_text, "explore")) has_curiosity_goal = 1;
+    if (!c || c->goal_count < 0 || c->goal_count > MAX_PLANS) return;
+
+    /* A goal must be grounded in a recently perceived concept. Repeated
+     * cycles without a new observation do not manufacture new objectives. */
+    int candidate = -1;
+    float candidate_score = -1.0f;
+    for (int i = 0; i < c->concept_count; ++i) {
+        const Concept* concept = &c->concepts[i];
+        if (concept->last_observed < c->cycles - 1 ||
+            !isfinite(concept->activation) ||
+            concept->activation < 0.0f || concept->activation > 1.0f)
+            continue;
+        float score = 0.55f * concept->activation +
+                      0.45f * fmaxf(0.0f, fminf(1.0f, c->curiosity_level));
+        if (score > candidate_score) {
+            candidate = i;
+            candidate_score = score;
         }
-        if (!has_curiosity_goal) {
-            safe_strcpy(c->goals[c->goal_count].goal_text, "Explore and discover new patterns", sizeof(c->goals[c->goal_count].goal_text));
-            c->goals[c->goal_count].priority = c->curiosity_level;
-            c->goals[c->goal_count].active = 1;
-            c->goals[c->goal_count].created = c->cycles;
-            c->goal_count++;
+    }
+
+    if (candidate >= 0 && c->goal_count < MAX_PLANS) {
+        char proposed[64];
+        if (safe_snprintf(proposed, sizeof(proposed), "Investigate %.48s",
+                          c->concepts[candidate].name) >= 0) {
+            int duplicate = 0;
+            for (int i = 0; i < c->goal_count; ++i) {
+                if (strcmp(c->goals[i].goal_text, proposed) == 0) {
+                    duplicate = 1;
+                    break;
+                }
+            }
+            if (!duplicate) {
+                CognGoal* goal = &c->goals[c->goal_count++];
+                memset(goal, 0, sizeof(*goal));
+                safe_strcpy(goal->goal_text, proposed, sizeof(goal->goal_text));
+                goal->priority = fmaxf(0.0f, fminf(1.0f, candidate_score));
+                goal->created = c->cycles;
+                goal->active = 0; /* proposal, not an executed action */
+            }
         }
+    }
+
+    /* Deliberation is deterministic: retain one active objective and
+     * promote the highest-priority proposal only when no goal is active.
+     * Ties preserve insertion order, making decisions reproducible. */
+    int active = 0;
+    for (int i = 0; i < c->goal_count; ++i)
+        if (c->goals[i].active) ++active;
+    if (active == 0) {
+        int best = -1;
+        for (int i = 0; i < c->goal_count; ++i) {
+            if (c->goals[i].active) continue;
+            if (best < 0 || c->goals[i].priority > c->goals[best].priority)
+                best = i;
+        }
+        if (best >= 0) c->goals[best].active = 1;
     }
 }
 
 void cognition_plan(Cognition* c) {
-    if (!c) return;
-    if (c->plan_count == 0 && c->goal_count > 0) {
-        c->plans[0].step_count = 2;
-        safe_strcpy(c->plans[0].steps[0].step_text, "Observe patterns", sizeof(c->plans[0].steps[0].step_text));
-        c->plans[0].steps[0].value = 0.5f;
-        safe_strcpy(c->plans[0].steps[1].step_text, "Test predictions", sizeof(c->plans[0].steps[1].step_text));
-        c->plans[0].steps[1].value = 0.6f;
-        c->plans[0].expected_value = 0.55f;
-        c->plans[0].created = c->cycles;
-        c->plan_count = 1;
+    if (!c || c->plan_count != 0 || c->goal_count <= 0) return;
+
+    int active = -1;
+    for (int i = 0; i < c->goal_count; ++i) {
+        if (c->goals[i].active) {
+            active = i;
+            break;
+        }
     }
+    if (active < 0) return;
+
+    CognPlan* plan = &c->plans[0];
+    memset(plan, 0, sizeof(*plan));
+    const char* subject = c->goals[active].goal_text;
+    if (strncmp(subject, "Investigate ", 12) == 0) subject += 12;
+    plan->step_count = 2;
+    safe_snprintf(plan->steps[0].step_text,
+                  sizeof(plan->steps[0].step_text), "Gather evidence: %.24s", subject);
+    plan->steps[0].value = c->goals[active].priority;
+    safe_snprintf(plan->steps[1].step_text,
+                  sizeof(plan->steps[1].step_text), "Evaluate evidence: %.23s", subject);
+    plan->steps[1].value = c->goals[active].priority;
+    plan->expected_value = c->goals[active].priority;
+    plan->created = c->cycles;
+    c->plan_count = 1;
 }
 
 void cognition_act(Cognition* c) {
