@@ -7,6 +7,8 @@
 
 static int handled_messages = 0;
 static int autonomous_runs = 0;
+static int replacement_messages = 0;
+static int replacement_runs = 0;
 static int unhandled_autonomous_runs = 0;
 static int mixed_autonomous_runs = 0;
 static int shutdown_drain_handled = 0;
@@ -67,6 +69,20 @@ static int handle_message(const Message* message) {
     return 0;
 }
 
+static int handle_replacement_message(const Message* message) {
+    assert(message != NULL);
+    assert(message->type == MSG_REQUEST);
+    assert(message->size == sizeof("replace"));
+    assert(strcmp(message->data, "replace") == 0);
+    replacement_messages++;
+    return 0;
+}
+
+static void run_replacement(void* state) {
+    assert(state == &replacement_runs);
+    replacement_runs++;
+}
+
 int main(void) {
     reactor_init(reactor_module_state());
     assert(kernel_init() == 0);
@@ -97,6 +113,27 @@ int main(void) {
     assert(kernel_poll_once(0) == 0);
     assert(handled_messages == 2);
     assert(autonomous_runs == 3);
+
+    /* Swap an implementation without changing its port or dropping queued
+     * work. Callers must do this while the reactor is quiescent. */
+    int receiver_port = kernel_get_port("receiver");
+    KernelModule replacement = {0};
+    replacement.handle_message = handle_replacement_message;
+    replacement.run_autonomous = run_replacement;
+    replacement.state = &replacement_runs;
+    assert(kernel_send(-1, "receiver", "replace", sizeof("replace"),
+                       MSG_REQUEST) == 0);
+    replacement.priority = 1;
+    assert(kernel_replace_module("receiver", &replacement) == -1);
+    replacement.priority = 0;
+    assert(kernel_replace_module("missing", &replacement) == -1);
+    assert(kernel_replace_module("receiver", &replacement) == 0);
+    assert(kernel_get_port("receiver") == receiver_port);
+    assert(kernel_module_count() == 1);
+    assert(kernel_poll_once(0) == 0);
+    assert(handled_messages == 2);
+    assert(replacement_messages == 1);
+    assert(replacement_runs == 1);
 
     /* A rejected or unhandled data message must not trigger autonomous work.
      * Explicit MSG_NONE wakeups remain a supported control path. */
