@@ -40,7 +40,6 @@
 #include "evolve.h"
 #include "metaprogramming.h"
 #include "memory.h"
-#include "think.h"
 #include "attention.h"
 #include "void.h"
 
