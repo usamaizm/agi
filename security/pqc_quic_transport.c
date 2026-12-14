@@ -313,19 +313,21 @@ static int quic_handshake_wait(SSL *ssl,
             ++count;
         }
     }
-    if (!handshake_remaining_ms(deadline, &timeout_ms)) return 0;
-    if (SSL_get_event_timeout(ssl, &event_timeout, &event_infinite) != 1)
-        return 0;
-    if (!event_infinite) {
-        int timer_ms = (int)(event_timeout.tv_sec * 1000 +
-                             (event_timeout.tv_usec + 999) / 1000);
-        if (timer_ms < timeout_ms) timeout_ms = timer_ms;
-    }
-    do {
+    for (;;) {
+        if (!handshake_remaining_ms(deadline, &timeout_ms) ||
+            SSL_get_event_timeout(ssl, &event_timeout, &event_infinite) != 1)
+            return 0;
+        if (!event_infinite) {
+            int timer_ms = (int)(event_timeout.tv_sec * 1000 +
+                                 (event_timeout.tv_usec + 999) / 1000);
+            if (timer_ms < timeout_ms) timeout_ms = timer_ms;
+        }
         result = poll(fds, (nfds_t)count, timeout_ms);
-    } while (result < 0 && errno == EINTR);
-    if (result < 0) return 0;
-    if (!handshake_remaining_ms(deadline, &timeout_ms)) return 0;
+        if (result < 0 && errno == EINTR) continue;
+        break;
+    }
+    if (result < 0 ||
+        !handshake_remaining_ms(deadline, &timeout_ms)) return 0;
     return SSL_handle_events(ssl) == 1;
 }
 
