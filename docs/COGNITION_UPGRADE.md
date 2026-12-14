@@ -27,8 +27,7 @@ There is **one `Cognition` allocation**: `static Cognition cognition_state` in
   singleton; it is a distinct user-interface path, not a second cognition
   state. (The experimental `-i` and `-a` switches were retired by PR #110;
   they are rejected as unknown arguments.)
-- `think.c` stores a pointer returned by `cognition_module_state()` during
-  `think_init`; it does not allocate another `Cognition` object.
+- The former test-only `think` adapter and pseudo-thought `thinking` module were removed; supported execution uses the canonical cognition cycle directly.
 - `cognition_run` also receives the module-owned state through the registry.
 
 `AGICore` (`core.c` / `core.h`) has been retired from the runtime and preserved
@@ -56,10 +55,12 @@ learning, working-memory, episodic, curiosity, reasoning, goal, planning, and
 action stages. It does **not** call `cognition_perceive()` again. The module
 run callback starts a cycle only when an observation is pending.
 
-The `--mode terminal`, `--mode autonomous`, and `think.c` entry paths each
-explicitly perceive an input and then run a cycle against the shared
-singleton. (The `-i`/`-a` switches were retired by PR #110.) This removes
-the old same-observation double-perception defect; it does not mean that the
+The `--mode terminal` and `--mode autonomous` entry paths each explicitly
+perceive an input and then run a cycle against the shared singleton. The
+redundant test-only `think.c` adapter and pseudo-thought `thinking.c` module
+were removed; they are not supported execution paths. (The `-i`/`-a`
+switches were retired by PR #110.) This removes the old same-observation
+double-perception defect; it does not mean that the
 broader cognitive pipeline is complete. Remaining gaps include:
 - **Perception is two sscanf patterns plus a typed-observation path.** `cognition_perceive` (`cognition.c:252`) recognizes exactly "X causes Y" and "X is Y" (single tokens each). Everything else is tokenized for attention novelty and otherwise ignored. A third perception path, typed sensor observations via `cognition_perceive_observation` (`cognition.c:312`), bypasses text parsing and also sets `observation_pending`. Concepts cap at 128, relations at 96 (`cognition.h:24-25`), with silent drops when full.
 - **Learning no longer strengthens without evidence.** `cognition_learn`
@@ -156,7 +157,8 @@ Full notes with sources: `research-cog-architectures.md` and `research-memory-af
 ### 3.1 Principles
 
 1. **One brain.** A single `Cognition` instance is owned by the cognition module. The
-`--mode autonomous` REPL and `think.c` are adapters over that singleton. (The
+`--mode autonomous` REPL uses that singleton. The former `think.c` adapter
+was removed because it duplicated the cycle and had no production callers. (The
 `-a` switch was retired by PR #110; its function is `--mode autonomous`.) The legacy
 `AGICore` model is archived; future belief and drive work must use typed,
 evidence-backed knowledge and measured affect. No module reaches into another's
@@ -274,7 +276,7 @@ Sequencing constraints: the nervous-system migration runs **handlers/senders →
 
 **Completed: PR C0.2 — remove double-perception.** `cognition_cycle()` now consumes the pending-observation flag instead of perceiving the stored string again. Keep a regression test proving one input contributes one perception/observation.
 
-**Completed: PR C0.3 — one Cognition state.** `agi.c` and `think.c` now obtain the state through `cognition_module_state()`; the only `Cognition` allocation is the module-owned singleton in `cognition.c`. The legacy `AGICore` runtime state has since been retired and archived; the
+**Completed: PR C0.3 — one Cognition state.** `agi.c` obtains the state through `cognition_module_state()`; the only `Cognition` allocation is the module-owned singleton in `cognition.c`. The redundant test-only `think` adapter and fabricated `thinking` runtime module were subsequently removed. The legacy `AGICore` runtime state has since been retired and archived; the
 `beliefs` and `drives` commands now read from the canonical `Cognition` state.
 
 ### Phase 1 — kg substrate (with the kg-wiring issue)
@@ -422,6 +424,6 @@ The following corrections are implemented in `upgrade/cognitive-core-foundations
 
 - The goal and plan tables still contain a small hardcoded starter objective and a static two-step plan. They need goal lifecycle, success criteria, dependency tracking, plan execution, and explicit completion/failure feedback.
 - Prediction scoring currently supports one pending prediction at a time and has no persistent provenance or evaluation horizon. A multi-prediction registry with source independence and calibrated scoring is still required.
-- The `--mode terminal`, `--mode autonomous`, and `think.c` paths share the canonical cognition singleton. (The `-i`/`-a` switches were retired by PR #110.) The duplicate `AGICore` state is retired from runtime and preserved only as research history.
+- The `--mode terminal` and `--mode autonomous` entry paths share the canonical cognition singleton. The redundant `think` adapter and pseudo-thought `thinking` module are removed. (The `-i`/`-a` switches were retired by PR #110.) The duplicate `AGICore` state is retired from runtime and preserved only as research history.
 - The theory-of-mind module needs evidence-backed belief updates before it is reconnected to cognition.
 - Self-improvement remains a design goal, not an enabled runtime capability. It must operate on isolated candidate versions, run reproducible benchmarks and safety tests, and support rollback before any candidate can replace live code.
