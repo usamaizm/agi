@@ -23,11 +23,10 @@ There is **one `Cognition` allocation**: `static Cognition cognition_state` in
 `cognition.c`, exposed through `cognition_module_state()`.
 
 - Terminal mode (`--mode terminal`, `main.c`) obtains this singleton.
-- Terminal and autonomous modes share the single `run_interactive()` loop in
-  `main.c`; autonomous mode initializes its world/object stores before
-  entering that loop. The obsolete `agi.c` entry point was deleted.
-  (The experimental `-i` and `-a` switches were retired by PR #110; they
-  are rejected as unknown arguments.)
+- The autonomous entry path (`--mode autonomous`, `agi.c`) obtains the same
+  singleton; it is a distinct user-interface path, not a second cognition
+  state. (The experimental `-i` and `-a` switches were retired by PR #110;
+  they are rejected as unknown arguments.)
 - The former test-only `think` adapter and pseudo-thought `thinking` module were removed; supported execution uses the canonical cognition cycle directly.
 - `cognition_run` also receives the module-owned state through the registry.
 
@@ -72,7 +71,7 @@ broader cognitive pipeline is complete. Remaining gaps include:
   (`untested`, `contradicting` 0). What is still missing is a prediction
   registry that tests hypotheses against recorded outcomes (see §4 C4.3).
 - **Reasoning is transitive closure over "causal" strings** (`cognition_reason`), capped at 3 inferences, with inferred strength = product of hop strengths × 0.9 decay. The random hypothesis generator and episodic replay are gone. `prediction_accuracy` starts at −1 (uncalibrated) and is scored only when `cognition_record_prediction_outcome()` receives an explicit outcome — user sentiment words and the current observation are not treated as prediction evaluation. That scoring has no production callers yet, so production accuracy stays −1.
-- **Goal formation is now evidence-driven but still bounded.** `cognition_goal` proposes an `Investigate <concept>` objective only when a concept was recently observed; its priority is a deterministic combination of activation and curiosity. Repeated cycles without new observations do not create goals. Deliberation selects at most one active goal by priority (stable insertion-order tie break), and `cognition_plan` creates a two-step evidence-gathering/evaluation proposal for that goal. This is internal goal selection, not proof of subjective free will. The plan is not yet connected to an executor, goals do not yet have a complete persisted outcome lifecycle, and `Behavior` remains unused.
+- **Goal formation is now evidence-driven but still bounded.** `cognition_goal` proposes an `Investigate <concept>` objective only when a concept was recently observed; its priority is a deterministic combination of activation and curiosity. Repeated cycles without new observations do not create goals. Deliberation selects at most one active goal by priority (stable insertion-order tie break), and `cognition_plan` creates a two-step evidence-gathering/evaluation proposal for that goal. This is internal goal selection, not proof of subjective free will. The scheduler now advances a bounded internal agency loop: it inspects the local semantic graph and current observation, records an episodic evidence note, evaluates whether the observed concept remains grounded, and marks the linked goal/plan completed or failed. The loop performs at most one read-only action per cognition module run; each newly proposed goal grants two additional action credits up to a hard cap of 64. `cognition_agency_disable()` persistently pauses the loop; `cognition_agency_enable()` explicitly resumes it with a caller-supplied budget from 1 to 64. Goal status, plan step/status, pause state, and budget/action counters persist in cognition snapshot v3; v1/v2 snapshots still load, with lifecycle migration and agency disabled. This is narrow internal epistemic agency, not general-purpose tool use, external-world action, subjective free will, or unrestricted self-modification.
 - **Randomness no longer stands in for selection in cognition.** `cognition.c`
   contains no `rand()` calls (verified 2026-12-09). Curiosity registers a
   deterministic candidate; `cognition_act` predicts from the strongest causal
@@ -277,7 +276,7 @@ Sequencing constraints: the nervous-system migration runs **handlers/senders →
 
 **Completed: PR C0.2 — remove double-perception.** `cognition_cycle()` now consumes the pending-observation flag instead of perceiving the stored string again. Keep a regression test proving one input contributes one perception/observation.
 
-**Completed: PR C0.3 — one Cognition state.** `main.c` obtains the state through `cognition_module_state()`; the only `Cognition` allocation is the module-owned singleton in `cognition.c`. The obsolete `agi.c` autonomous entry point has been removed, and both interactive modes share the same REPL. The redundant test-only `think` adapter and fabricated `thinking` runtime module were subsequently removed. The legacy `AGICore` runtime state has since been retired and archived; the
+**Completed: PR C0.3 — one Cognition state.** `agi.c` obtains the state through `cognition_module_state()`; the only `Cognition` allocation is the module-owned singleton in `cognition.c`. The redundant test-only `think` adapter and fabricated `thinking` runtime module were subsequently removed. The legacy `AGICore` runtime state has since been retired and archived; the
 `beliefs` and `drives` commands now read from the canonical `Cognition` state.
 
 ### Phase 1 — kg substrate (with the kg-wiring issue)
