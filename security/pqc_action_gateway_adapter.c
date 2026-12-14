@@ -94,6 +94,7 @@ bool agi_pqc_action_gateway_execute(
 
     if (!authenticated_connection || !gateway || !message || !policy ||
         !policy->local_endpoint_ids || policy->local_endpoint_count == 0 ||
+        policy->local_endpoint_count > AGI_PQC_IDENTITY_MAX_ENDPOINTS ||
         !valid_text(policy->local_tenant_id, AGI_PQC_IDENTITY_ID_SIZE) ||
         !valid_text(policy->required_capability,
                     AGI_PQC_IDENTITY_ID_SIZE) ||
