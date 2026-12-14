@@ -1037,10 +1037,23 @@ int cognition_agency_tick(Cognition* c) {
         const web_node* node = node_idx >= 0 ? semantic_web_node(node_idx) : NULL;
         int graph_evidence = node &&
             (node->definition[0] != '\0' || node->edge_count > 0);
-        int sensor_evidence = strncmp(c->last_observation, "sensor:", 7) == 0 &&
-                              strstr(c->last_observation, subject) != NULL;
+        EpisodicMemoryState* em = episodic_memory_module_state();
+        int recorded_evidence = 0;
+        int sensor_evidence = 0;
+        if (em) {
+            for (int i = 0; i < em->episode_count; ++i) {
+                const EpisodicMemoryEntry* entry = &em->episodes[i];
+                if (strcmp(entry->source, "cognition") != 0 ||
+                    strstr(entry->event, "Agency evidence for") == NULL ||
+                    strstr(entry->event, subject) == NULL) continue;
+                recorded_evidence = 1;
+                if (strstr(entry->event, "observation=sensor:") != NULL)
+                    sensor_evidence = 1;
+            }
+        }
         succeeded = concept_idx >= 0 &&
                     c->concepts[concept_idx].last_observed >= 0 &&
+                    recorded_evidence &&
                     (relation_evidence || graph_evidence || sensor_evidence);
     }
     c->agency_budget--;
