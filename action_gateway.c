@@ -43,7 +43,7 @@ static bool scoped_idempotency_key(
         if (!parts[i] || !parts[i][0]) return false;
         length = strlen(parts[i]);
         if ((i < 3 && length >= ACTION_GATEWAY_TEXT) ||
-            (i == 3 && length >= 80))
+            (i == 3 && length >= IDEMPOTENCY_KEY))
             return false;
         prefix_length = snprintf(output + offset, output_size - offset,
                                  "%zu:", length);

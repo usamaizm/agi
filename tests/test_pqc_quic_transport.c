@@ -1,5 +1,8 @@
 #include "pqc_quic_tls.h"
 #include "pqc_quic_transport.h"
+#include "pqc_action_gateway_adapter.h"
+#include "permission_manager.h"
+#include "sandbox.h"
 
 #include <openssl/x509_vfy.h>
 #include <openssl/bio.h>
@@ -128,6 +131,19 @@ static int run_stalled_handshake_client(
     return 0;
 }
 
+static int execute_pqc_action(void *context, const char *action,
+                               const char *resource, char *result,
+                               size_t result_size) {
+    int *executed = context;
+    if (!action || strcmp(action, "message.invoke") != 0 ||
+        !resource || strcmp(resource, "file") != 0 ||
+        !result || result_size < 5)
+        return -1;
+    (*executed)++;
+    memcpy(result, "pong", 5);
+    return 0;
+}
+
 static int run_server(const char *port, const char *chain,
                       const char *key, const char *trust, const char *crl) {
     SSL_CTX *ctx = load_context(1, chain, key, trust, crl);
@@ -137,9 +153,32 @@ static int run_server(const char *port, const char *chain,
     AgiWireMessage request, response;
     AgiPqcPeerIdentity peer_identity;
     const char *local_endpoints[] = { "node.server.core" };
+    AgiPqcActionGatewayPolicy policy = {
+        local_endpoints, 1, "tenant.alpha",
+        AGI_PQC_MESSAGE_TYPE_BIT(MSG_REQUEST), "message.invoke"
+    };
+    PermissionManager permissions;
+    SandboxPolicy sandbox;
+    IdempotencyStore idempotency;
+    ActionGateway gateway, volatile_gateway;
+    IdempotencyStore volatile_idempotency;
+    uint64_t now_ms = 100;
+    int executed = 0;
+    const char *journal_path = "test-pqc-action-gateway.journal";
+    char action_result[ACTION_GATEWAY_RESULT];
     unsigned char payload[128];
-    static const char pong[] = "pong";
     assert(listener != NULL);
+    permission_manager_init(&permissions);
+    assert(permission_manager_set(&permissions, PERMISSION_WRITE, "file", true) == 0);
+    sandbox_policy_init(&sandbox, &permissions);
+    sandbox.enabled = true;
+    remove(journal_path);
+    assert(idempotency_store_open(&idempotency, journal_path));
+    action_gateway_init(&gateway, &permissions, &sandbox, NULL, NULL, NULL,
+                        &idempotency, NULL, &now_ms);
+    idempotency_store_init(&volatile_idempotency);
+    action_gateway_init(&volatile_gateway, &permissions, &sandbox,
+                        NULL, NULL, NULL, &volatile_idempotency, NULL, &now_ms);
     assert(agi_pqc_quic_listener_active_connections(listener) == 0);
     assert(agi_pqc_quic_listener_set_connection_limit(listener, 1) == 1);
     assert(agi_pqc_quic_listener_set_connection_limit(listener, 0) == 0);
@@ -179,10 +218,54 @@ static int run_server(const char *port, const char *chain,
     assert(strcmp(request.target, "node.server.core") == 0);
     assert(request.payload_size == 4);
     assert(memcmp(payload, "ping", 4) == 0);
-    assert(agi_pqc_identity_authorize_message_ex(
-        &peer_identity, &request, local_endpoints, 1,
-        AGI_PQC_MESSAGE_TYPE_BIT(MSG_REQUEST),
-        "tenant.alpha", "message.invoke") == 1);
+    /* Remote action execution requires a crash-recoverable idempotency
+     * store; an in-memory-only gateway is rejected before authorization. */
+    assert(!agi_pqc_action_gateway_execute(
+        connection, &volatile_gateway, &request, &policy,
+        PERMISSION_WRITE, "message.invoke", "file", 0, 0.0,
+        execute_pqc_action, &executed, action_result, sizeof(action_result)));
+    /* Reject a wrong capability, tenant, and source claim before any
+     * action is invoked. The valid path derives requester from the cert. */
+    {
+        AgiPqcActionGatewayPolicy denied_policy = policy;
+        AgiWireMessage spoofed = request;
+        denied_policy.required_capability = "message.delete";
+        assert(!agi_pqc_action_gateway_execute(
+            connection, &gateway, &request, &denied_policy,
+            PERMISSION_WRITE, "message.invoke", "file", 0, 0.0,
+            execute_pqc_action, &executed, action_result, sizeof(action_result)));
+        denied_policy = policy;
+        denied_policy.local_tenant_id = "tenant.beta";
+        assert(!agi_pqc_action_gateway_execute(
+            connection, &gateway, &request, &denied_policy,
+            PERMISSION_WRITE, "message.invoke", "file", 0, 0.0,
+            execute_pqc_action, &executed, action_result, sizeof(action_result)));
+        strcpy(spoofed.source, "node.client.rogue");
+        assert(!agi_pqc_action_gateway_execute(
+            connection, &gateway, &spoofed, &policy,
+            PERMISSION_WRITE, "message.invoke", "file", 0, 0.0,
+            execute_pqc_action, &executed, action_result, sizeof(action_result)));
+    }
+    assert(agi_pqc_action_gateway_execute(
+        connection, &gateway, &request, &policy,
+        PERMISSION_WRITE, "message.invoke", "file", 0, 0.0,
+        execute_pqc_action, &executed, action_result, sizeof(action_result)));
+    assert(strcmp(action_result, "pong") == 0 && executed == 1);
+    assert(gateway.executed == 1);
+    /* The durable idempotency result survives store restart and is replayed
+     * without re-running the action. */
+    assert(agi_pqc_action_gateway_execute(
+        connection, &gateway, &request, &policy,
+        PERMISSION_WRITE, "message.invoke", "file", 0, 0.0,
+        execute_pqc_action, &executed, action_result, sizeof(action_result)));
+    assert(executed == 1 && gateway.replayed == 1);
+    idempotency_store_close(&idempotency);
+    assert(idempotency_store_open(&idempotency, journal_path));
+    assert(agi_pqc_action_gateway_execute(
+        connection, &gateway, &request, &policy,
+        PERMISSION_WRITE, "message.invoke", "file", 0, 0.0,
+        execute_pqc_action, &executed, action_result, sizeof(action_result)));
+    assert(executed == 1 && gateway.replayed == 2);
 
     memset(&response, 0, sizeof(response));
     response.message_type = MSG_RESPONSE;
@@ -191,8 +274,8 @@ static int run_server(const char *port, const char *chain,
     response.correlation_id = request.correlation_id;
     strcpy(response.source, "node.server.core");
     strcpy(response.target, "node.client.memory");
-    response.payload = pong;
-    response.payload_size = sizeof(pong) - 1;
+    response.payload = action_result;
+    response.payload_size = strlen(action_result);
     assert(agi_pqc_quic_stream_send(stream, &response) == AGI_OK);
     agi_pqc_quic_stream_close(stream);
     assert(agi_pqc_quic_connection_active_streams(connection) == 0);
@@ -214,6 +297,8 @@ static int run_server(const char *port, const char *chain,
     assert(agi_pqc_quic_listener_active_tenant_connections(
         listener, "tenant.alpha") == 0);
     agi_pqc_quic_listener_close(listener);
+    idempotency_store_close(&idempotency);
+    remove(journal_path);
     SSL_CTX_free(ctx);
     return 0;
 }
