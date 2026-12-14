@@ -2,7 +2,7 @@
 #include "knowledge.h"
 #include "ai.h"
 #include "reasoning.h"
-#include "goal.h"
+#include "cognition.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -26,12 +26,16 @@ int cmd_status(int argc, char** argv) {
     (void)argc; (void)argv;
     KnowledgeState* k = knowledge_module_state();
     AIState* ai = ai_module_state();
-    GoalState* g = goal_module_state();
+    Cognition* cognition = cognition_module_state();
     
     printf("=== AGI Status ===\n");
     if (k) printf("Knowledge: %d facts\n", k->fact_count);
     if (ai) printf("AI: %d iterations, error: %.4f\n", ai->training_iterations, ai->total_error);
-    if (g) printf("Goals: %d active\n", g->goal_count);
+    if (cognition) {
+        int active = 0;
+        for (int i = 0; i < cognition->goal_count; i++) if (cognition->goals[i].active) active++;
+        printf("Goals: %d proposals, %d active\n", cognition->goal_count, active);
+    }
     return 0;
 }
 
@@ -50,11 +54,12 @@ int cmd_facts(int argc, char** argv) {
 int cmd_goals(int argc, char** argv) {
     (void)argc; (void)argv;
     GoalState* g = goal_module_state();
-    if (!g) return -1;
-    
-    printf("=== Goals (%d) ===\n", g->goal_count);
-    for (int i = 0; i < g->goal_count; i++) {
-        printf("  %s: %.1f%%\n", g->goals[i].description, g->goals[i].progress * 100);
+    if (!cognition) return -1;
+    printf("=== Goal Proposals (%d) ===\n", cognition->goal_count);
+    for (int i = 0; i < cognition->goal_count; i++) {
+        printf("  %s (priority %.2f, %s)\n", cognition->goals[i].goal_text,
+               cognition->goals[i].priority,
+               cognition->goals[i].active ? "active" : "proposed");
     }
     return 0;
 }
