@@ -228,6 +228,34 @@ int main(void)
                strength_before, appreciation_before, appreciation_after);
     }
 
+    /* Agency goal formation: objectives must come from recent evidence,
+     * not fixed slogans or repeated empty cycles. Deliberation keeps one
+     * active goal and creates a plan tied to that selected objective. */
+    {
+        init_cognition_side();
+        Cognition *c = cognition_module_state();
+        cognition_perceive(c, "rain causes wet");
+        cognition_cycle(c);
+        assert(c->goal_count == 1);
+        assert(strncmp(c->goals[0].goal_text, "Investigate ", 12) == 0);
+        assert(c->goals[0].active == 1);
+        assert(c->goals[0].priority >= 0.0f && c->goals[0].priority <= 1.0f);
+        assert(c->plan_count == 1);
+        assert(strstr(c->plans[0].steps[0].step_text, "Gather evidence:") == c->plans[0].steps[0].step_text);
+
+        cognition_cycle(c); /* no new evidence: no new self-generated goal */
+        assert(c->goal_count == 1);
+
+        cognition_perceive(c, "wind causes cold");
+        cognition_cycle(c);
+        assert(c->goal_count == 2);
+        int active_goals = 0;
+        for (int i = 0; i < c->goal_count; ++i)
+            if (c->goals[i].active) ++active_goals;
+        assert(active_goals == 1);
+        printf("AGENCY: evidence-driven goal proposals and deterministic selection\n");
+    }
+
     /* Brier baseline: -1.0 on an empty calibration ledger. The
      * calibration API reads the module's own state (no argument);
      * initialise it explicitly here. */
