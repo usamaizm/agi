@@ -622,7 +622,16 @@ void cognition_plan(Cognition* c) {
     }
     if (active < 0) return;
 
-    if (active != c->plan_count) return;
+    if (active < c->plan_count) return;
+    /* Preserve stable goal/plan indices when pending proposals are rejected
+     * before receiving plans. Skipped slots are terminal placeholders. */
+    while (c->plan_count < active && c->plan_count < MAX_PLANS) {
+        CognPlan* skipped = &c->plans[c->plan_count++];
+        memset(skipped, 0, sizeof(*skipped));
+        skipped->created = c->cycles;
+        skipped->status = 4;
+    }
+    if (c->plan_count >= MAX_PLANS) return;
     CognPlan* plan = &c->plans[c->plan_count];
     memset(plan, 0, sizeof(*plan));
     const char* subject = c->goals[active].goal_text;
@@ -1028,6 +1037,22 @@ int cognition_agency_propose_goal(Cognition* c, const char* concept, float prior
     }
     c->agency_enabled = 1;
     return goal_idx;
+}
+
+int cognition_agency_reprioritize_goal(Cognition* c, int goal_index, float priority) {
+    if (!c || goal_index < 0 || goal_index >= c->goal_count ||
+        !isfinite(priority) || priority < 0.0f || priority > 1.0f ||
+        c->goals[goal_index].status != 0) return -1;
+    c->goals[goal_index].priority = priority;
+    return 0;
+}
+
+int cognition_agency_reject_goal(Cognition* c, int goal_index) {
+    if (!c || goal_index < 0 || goal_index >= c->goal_count ||
+        c->goals[goal_index].status != 0) return -1;
+    c->goals[goal_index].status = 4;
+    c->goals[goal_index].active = 0;
+    return 0;
 }
 
 static int cognition_agency_has_goal(const Cognition* c, const char* concept) {
