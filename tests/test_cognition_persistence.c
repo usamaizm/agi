@@ -13,6 +13,7 @@
  * (correct), right after prediction_accuracy; a v1 payload is
  * the v2 payload with those 8 bytes removed (23,692 bytes). */
 #define COG_TEST_HEADER_LEN 20
+#define COG_TEST_V4_PAYLOAD_LEN 27252
 #define COG_TEST_V3_PAYLOAD_LEN 23908
 #define COG_TEST_V2_PAYLOAD_LEN 23700
 #define COG_TEST_V1_PAYLOAD_LEN 23692
@@ -83,6 +84,21 @@ int main(void) {
     source.agency_paused = 0;
     source.agency_budget = 5;
     source.agency_actions = 3;
+    source.agency_decision_count = 1;
+    source.agency_decision_next = 1;
+    source.agency_decision_sequence = 7;
+    source.agency_decisions[0].kind = COG_AGENCY_DECISION_ACT;
+    source.agency_decisions[0].reason = COG_AGENCY_REASON_GOAL_STEP;
+    source.agency_decisions[0].outcome = COG_AGENCY_OUTCOME_SUCCEEDED;
+    source.agency_decisions[0].goal_index = 0;
+    source.agency_decisions[0].step_index = 1;
+    source.agency_decisions[0].budget_before = 5;
+    source.agency_decisions[0].budget_after = 4;
+    source.agency_decisions[0].sequence = 7;
+    source.agency_decisions[0].cycle = 12;
+    source.agency_decisions[0].goal_priority = 0.75f;
+    strcpy(source.agency_decisions[0].action, "Evaluate evidence");
+    strcpy(source.agency_decisions[0].rationale, "Graph relation verified.");
     source.behavior_count = 1;
     strcpy(source.behaviors[0].action, "explore");
     source.behaviors[0].utility = 0.7f;
@@ -103,6 +119,11 @@ int main(void) {
     assert(restored.plan_count == 1 && restored.plans[0].step_count == 1);
     assert(restored.plans[0].current_step == 1 && restored.plans[0].status == 1);
     assert(restored.agency_enabled == 1 && restored.agency_paused == 0 && restored.agency_budget == 5 && restored.agency_actions == 3);
+    assert(restored.agency_decision_count == 1 && restored.agency_decision_next == 1);
+    assert(restored.agency_decision_sequence == 7);
+    assert(restored.agency_decisions[0].kind == COG_AGENCY_DECISION_ACT);
+    assert(restored.agency_decisions[0].outcome == COG_AGENCY_OUTCOME_SUCCEEDED);
+    assert(strcmp(restored.agency_decisions[0].action, "Evaluate evidence") == 0);
     assert(strcmp(restored.plans[0].steps[0].step_text, "observe") == 0);
     assert(restored.behavior_count == 1);
     assert(restored.cycles == 42);
@@ -112,19 +133,33 @@ int main(void) {
     assert(restored.predictions_scored == 7);
     assert(restored.predictions_correct == 5);
 
-    /* Milestone D (D1): a v1 file (no counter bytes) still loads,
-     * with the counters at 0. The v1 file is built surgically from
-     * the v2 file: remove the 8 counter bytes, set version 1, fix
-     * the length, and recompute the checksum. */
+    /* v4 appends the decision ledger. Rebuild v3/v2/v1 payloads from
+     * stable prefixes to verify all prior snapshot formats still load. */
     {
-        unsigned char v3[COG_TEST_HEADER_LEN + COG_TEST_V3_PAYLOAD_LEN];
+        unsigned char v4[COG_TEST_HEADER_LEN + COG_TEST_V4_PAYLOAD_LEN];
         FILE *rf = fopen("test-cognition.dat", "rb");
         assert(rf != NULL);
-        assert(fread(v3, 1, sizeof v3, rf) == sizeof v3);
+        assert(fread(v4, 1, sizeof v4, rf) == sizeof v4);
         assert(fclose(rf) == 0);
-        assert(memcmp(v3, "AGICOGN1", 8) == 0);
-        assert(test_get_u32(v3 + 8) == 3);
-        assert(test_get_u32(v3 + 12) == COG_TEST_V3_PAYLOAD_LEN);
+        assert(memcmp(v4, "AGICOGN1", 8) == 0);
+        assert(test_get_u32(v4 + 8) == 4);
+        assert(test_get_u32(v4 + 12) == COG_TEST_V4_PAYLOAD_LEN);
+
+        unsigned char v3[COG_TEST_HEADER_LEN + COG_TEST_V3_PAYLOAD_LEN];
+        memcpy(v3, v4, COG_TEST_HEADER_LEN);
+        test_put_u32(v3 + 8, 3);
+        test_put_u32(v3 + 12, COG_TEST_V3_PAYLOAD_LEN);
+        memcpy(v3 + COG_TEST_HEADER_LEN, v4 + COG_TEST_HEADER_LEN, COG_TEST_V3_PAYLOAD_LEN);
+        test_put_u32(v3 + 16, test_fnv1a(v3 + COG_TEST_HEADER_LEN, COG_TEST_V3_PAYLOAD_LEN));
+        FILE *v3f = fopen("test-cognition-v3.dat", "wb");
+        assert(v3f != NULL);
+        assert(fwrite(v3, 1, sizeof v3, v3f) == sizeof v3);
+        assert(fclose(v3f) == 0);
+        memset(&restored, 0xA5, sizeof restored);
+        assert(cognition_load(&restored, "test-cognition-v3.dat") == 0);
+        assert(restored.agency_enabled == 1 && restored.agency_budget == 5);
+        assert(restored.agency_decision_count == 0 && restored.agency_decision_sequence == 0);
+
         unsigned char v2[COG_TEST_HEADER_LEN + COG_TEST_V2_PAYLOAD_LEN];
         memcpy(v2, v3, COG_TEST_HEADER_LEN);
         test_put_u32(v2 + 8, 2);
@@ -139,6 +174,8 @@ int main(void) {
         assert(cognition_load(&restored, "test-cognition-v2.dat") == 0);
         assert(restored.agency_enabled == 0 && restored.agency_budget == 0);
         assert(restored.goals[0].status == 1 && restored.plans[0].current_step == 0);
+        assert(restored.agency_decision_count == 0);
+
         unsigned char v1[COG_TEST_HEADER_LEN + COG_TEST_V1_PAYLOAD_LEN];
         memcpy(v1, v2, COG_TEST_HEADER_LEN);
         test_put_u32(v1 + 8, 1);
@@ -157,12 +194,13 @@ int main(void) {
         assert(cognition_load(&restored, "test-cognition-v1.dat") == 0);
         assert(restored.predictions_scored == 0);
         assert(restored.predictions_correct == 0);
+        assert(restored.agency_decision_count == 0);
         assert(restored.cycles == 42);
         assert(restored.curiosity_level > 0.72f && restored.curiosity_level < 0.74f);
         remove("test-cognition-v1.dat");
         remove("test-cognition-v2.dat");
+        remove("test-cognition-v3.dat");
     }
-
     before = restored;
     FILE *f = fopen("test-cognition.dat", "r+b");
     assert(f != NULL);
