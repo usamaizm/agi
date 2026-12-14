@@ -507,7 +507,7 @@ In migration order (each is a small, independently verifiable change):
 | `inference.c` / `semantic_web.c` | Inferred-link strength propagation (§3.3) replacing flat `0.5f`. |
 | `cognition.c` | Cycle outputs become messages; self-stimulus via heartbeat replaces stale `last_observation` re-perception (`cognition.c:356`). |
 | `main.c` | Interactive stdin becomes a sensory adapter feeding the loop; `--mode terminal` and default modes share one dispatch path. |
-| `agi.c` | `--mode autonomous` remains a separate UI entry path but uses the canonical module-owned `Cognition` singleton; unifying its dispatch path with the default reactor remains open. |
+| `main.c` | `--mode terminal` and `--mode autonomous` share one interactive REPL and the canonical module-owned `Cognition` singleton; the obsolete `agi.c` entry point is deleted. |
 | `init.c` | New init step after module registration: load/declare routing table, verify every declared channel's endpoints exist (fail loudly, per `docs/ERROR_HANDLING.md`). |
 | `tests/` | New `test_nervous.c` (§7); smoke test gains a stimulus→response assertion. |
 | `docs/` | This document lands as `docs/NERVOUS_SYSTEM.md`; `SYSTEM_MAP.md` (issue #15) gains the signal-flow section. |
@@ -634,7 +634,7 @@ deliberately does not make alone:
    latency or load does threading earn its complexity?
 8. **Interactive unification.** Stdin reader thread posting to the `io`
    port, or non-blocking stdin folded into the dispatcher's wait set? And
-   what happens to `-a` mode (`agi.c`) and the three Cognition instances —
+   the remaining legacy execution paths and the three Cognition instances —
    consolidate to one brain before, during, or after the loop flip?
 9. **Strength propagation formula.** Product×decay (proposed) vs min for
    inferred links (`inference.c`/`semantic_web.c`) — and should message

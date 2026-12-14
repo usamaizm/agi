@@ -23,10 +23,11 @@ There is **one `Cognition` allocation**: `static Cognition cognition_state` in
 `cognition.c`, exposed through `cognition_module_state()`.
 
 - Terminal mode (`--mode terminal`, `main.c`) obtains this singleton.
-- The autonomous entry path (`--mode autonomous`, `agi.c`) obtains the same
-  singleton; it is a distinct user-interface path, not a second cognition
-  state. (The experimental `-i` and `-a` switches were retired by PR #110;
-  they are rejected as unknown arguments.)
+- Terminal and autonomous modes share the single `run_interactive()` loop in
+  `main.c`; autonomous mode initializes its world/object stores before
+  entering that loop. The obsolete `agi.c` entry point was deleted.
+  (The experimental `-i` and `-a` switches were retired by PR #110; they
+  are rejected as unknown arguments.)
 - The former test-only `think` adapter and pseudo-thought `thinking` module were removed; supported execution uses the canonical cognition cycle directly.
 - `cognition_run` also receives the module-owned state through the registry.
 
@@ -276,7 +277,7 @@ Sequencing constraints: the nervous-system migration runs **handlers/senders →
 
 **Completed: PR C0.2 — remove double-perception.** `cognition_cycle()` now consumes the pending-observation flag instead of perceiving the stored string again. Keep a regression test proving one input contributes one perception/observation.
 
-**Completed: PR C0.3 — one Cognition state.** `agi.c` obtains the state through `cognition_module_state()`; the only `Cognition` allocation is the module-owned singleton in `cognition.c`. The redundant test-only `think` adapter and fabricated `thinking` runtime module were subsequently removed. The legacy `AGICore` runtime state has since been retired and archived; the
+**Completed: PR C0.3 — one Cognition state.** `main.c` obtains the state through `cognition_module_state()`; the only `Cognition` allocation is the module-owned singleton in `cognition.c`. The obsolete `agi.c` autonomous entry point has been removed, and both interactive modes share the same REPL. The redundant test-only `think` adapter and fabricated `thinking` runtime module were subsequently removed. The legacy `AGICore` runtime state has since been retired and archived; the
 `beliefs` and `drives` commands now read from the canonical `Cognition` state.
 
 ### Phase 1 — kg substrate (with the kg-wiring issue)
