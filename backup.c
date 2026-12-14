@@ -55,8 +55,7 @@ int backup_restore(BackupState* b, int version) {
 
 void backup_run(void* state) {
     BackupState* b = (BackupState*)state;
-    SystemContext* ctx = agi_context();
-    if (!b || !ctx) return;
+    if (!b) return;
 
     KnowledgeState* k = knowledge_module_state();
 
@@ -73,9 +72,6 @@ void backup_run(void* state) {
     }
 
     
-    if (b->backup_count > 0 && b->backup_count % 5 == 0) {
-        emit_action(ctx, 1, 0.2f, 3); 
-    }
 }
 
 void backup_cleanup(void* state) {

@@ -33,8 +33,7 @@ void confusion_resolve(ConfusionState* c) {
 
 void confusion_run(void* state) {
     ConfusionState* c = (ConfusionState*)state;
-    SystemContext* ctx = agi_context();
-    if (!c || !ctx) return;
+    if (!c) return;
 
     KnowledgeState* k = knowledge_module_state();
     ReasoningState* r = reasoning_module_state();
@@ -105,14 +104,7 @@ void confusion_run(void* state) {
     }
 
     
-    if (c->confusion_level > 0.7f) {
-        
-        emit_action(ctx, 1, 0.2f, 5); 
-    }
-    else if (c->confusion_level < 0.3f) {
-        
-        emit_action(ctx, 1, 0.15f, 4); 
-    }
+
 }
 
 void confusion_cleanup(void* state) {

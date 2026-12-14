@@ -1,7 +1,6 @@
 #include "identification.h"
 #include <string.h>
 #include <time.h>
-#include "context.h"
 
 void identification_init(void* state) {
     IdentificationState* ids = (IdentificationState*)state;
@@ -14,11 +13,7 @@ void identification_init(void* state) {
 }
 
 void identification_run(void* state) {
-    IdentificationState* ids = (IdentificationState*)state;
-    if (!ids) return;
-    if (ids->verified_flag) {
-        context_add_reward(0.2f, 0);
-    }
+    (void)state;
 }
 
 void identification_cleanup(void* state) {

@@ -1,5 +1,4 @@
 #include "messenger.h"
-#include "context.h"
 #include "memory_safety.h"
 #include <time.h>
 #include <string.h>
@@ -14,17 +13,8 @@ void messenger_init(void* state) {
 }
 
 void messenger_run(void* state) {
-    MessengerState* ms = (MessengerState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ms || !ctx) return;
-
-    for (int i = 0; i < ms->log_count; i++) {
-        if (!ms->message_log[i].delivered) {
-            ms->message_log[i].delivered = 1;
-            ms->delivered_count++;
-            emit_action(ctx, 1, 0.1f, 50);
-        }
-    }
+    /* Delivery requires an explicit receiver acknowledgement. */
+    (void)state;
 }
 
 void messenger_cleanup(void* state) {

@@ -1,6 +1,5 @@
 #include "weak.h"
 #include <string.h>
-#include "context.h"
 
 #ifdef __GNUC__
 
@@ -38,11 +37,7 @@ void weak_init(void* state) {
 }
 
 void weak_run(void* state) {
-    WeakState* ws = (WeakState*)state;
-    if (!ws) return;
-    if (ws->override_count > 0) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state;
 }
 
 void weak_cleanup(void* state) {

@@ -1,5 +1,4 @@
 #include "create.h"
-#include "context.h"
 #include "memory_safety.h"
 #include <stdio.h>
 #include <string.h>
@@ -20,18 +19,15 @@ void create_init(void* state) {
 
 void create_run(void* state) {
     CreateState* c = (CreateState*)state;
-    SystemContext* ctx = agi_context();
-    if (!c || !ctx) return;
+    if (!c) return;
 
     for (int i = 0; i < c->creation_count; i++) {
         time_t age = time(NULL) - c->creations[i].created_at;
         if (age > 300 && c->creations[i].valid) {
             c->creations[i].valid = 0;
-            emit_action(ctx, 1, 0.3f, 33);
         }
     }
 
-    emit_action(ctx, 1, 0.05f, 33);
 }
 
 void create_cleanup(void* state) {

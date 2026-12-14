@@ -1,5 +1,4 @@
 #include "spatial.h"
-#include "context.h"
 #include "memory_safety.h"
 #include "module.h"
 #include <math.h>
@@ -13,8 +12,7 @@ static Module m = {0};
 
 void spatial_run(void* state) {
     SpatialState* s = (SpatialState*)state;
-    SystemContext* ctx = agi_context();
-    if (!s || !ctx) return;
+    if (!s) return;
 
     for (int i = 0; i < s->count; i++) {
         time_t age = time(NULL) - s->landmarks[i].timestamp;
@@ -27,9 +25,6 @@ void spatial_run(void* state) {
         }
     }
 
-    if (s->count > 0) {
-        emit_action(ctx, 1, 0.1f, 38);
-    }
 }
 
 void spatial_init(void* state) {

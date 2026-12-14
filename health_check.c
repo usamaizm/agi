@@ -1,5 +1,4 @@
 #include "health_check.h"
-#include "context.h"
 #include "memory_safety.h"
 #include <string.h>
 #include <time.h>
@@ -14,26 +13,13 @@ void health_check_init(void* state_ptr) {
 
 void health_check_run(void* state_ptr) {
     HealthCheckState* hs = (HealthCheckState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!hs || !ctx) return;
+    if (!hs) return;
 
     if (!hs->initialized) return;
 
-    int was_ok = hs->current.ok;
-
     hs->current.ok = (hs->current.module_name[0] != '\0') ? 1 : 0;
 
-    if (was_ok && !hs->current.ok) {
-        emit_action(ctx, 2, 0.3f, 10);
-    } else if (!was_ok && hs->current.ok) {
-        emit_action(ctx, 1, 0.4f, 10);
-    }
 
-    if (hs->current.ok) {
-        if (time(NULL) % 10 == 0) {
-            emit_action(ctx, 1, 0.1f, 10);
-        }
-    }
 }
 
 void health_check_cleanup(void* state_ptr) {

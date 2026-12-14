@@ -67,17 +67,7 @@ void localization_init(void* state) {
 }
 
 void localization_run(void* state) {
-    LocalizationState* ls = (LocalizationState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ls || !ctx) return;
-
-    if (ls->translation_count > 0 && ls->avg_confidence > 0.7f) {
-        emit_action(ctx, ACTION_REWARD, ls->avg_confidence * 0.03f, 200);
-    }
-
-    if (ls->loaded) {
-        ls->translation_count++;
-    }
+    (void)state;
 }
 
 void localization_cleanup(void* state) {

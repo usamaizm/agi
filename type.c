@@ -1,6 +1,5 @@
 #include "type.h"
 #include <string.h>
-#include "context.h"
 
 static TypeState state = {0};
 
@@ -11,11 +10,7 @@ void type_init(void* state_ptr) {
 }
 
 void type_run(void* state_ptr) {
-    TypeState* ts = (TypeState*)state_ptr;
-    if (!ts) return;
-    if (ts->initialized && ts->current.name[0] != '\0') {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state_ptr;
 }
 
 void type_cleanup(void* state_ptr) {

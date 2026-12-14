@@ -1,7 +1,6 @@
 #include "consts.h"
 #include <string.h>
 #include <stdio.h>
-#include "context.h"
 
 
 
@@ -11,11 +10,7 @@ void consts_init(void* state) {
 }
 
 void consts_run(void* state) {
-    ConstsState* cs = (ConstsState*)state;
-    if (!cs) return;
-    if (cs->count > 0) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state;
 }
 
 void consts_cleanup(void* state) {

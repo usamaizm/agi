@@ -1,6 +1,5 @@
 #include "namespace.h"
 #include <string.h>
-#include "context.h"
 
 static NamespaceState state = {0};
 
@@ -11,11 +10,7 @@ void namespace_init(void* state_ptr) {
 }
 
 void namespace_run(void* state_ptr) {
-    NamespaceState* ns = (NamespaceState*)state_ptr;
-    if (!ns) return;
-    if (ns->initialized && ns->current.active) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state_ptr;
 }
 
 void namespace_cleanup(void* state_ptr) {

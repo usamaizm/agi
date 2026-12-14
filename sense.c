@@ -1,6 +1,5 @@
 #include "sense.h"
 #include "module.h"
-#include "context.h"
 #include <stdio.h>
 #include <time.h>
 
@@ -15,14 +14,7 @@ void sense_init(void* state) {
 }
 
 void sense_run(void* state) {
-    SenseState* s = (SenseState*)state;
-    if (!s) return;
-    
-    SystemContext* ctx = agi_context();
-    if (!ctx) return;
-    if (s->value > 0.6f) {
-        emit_action(ctx, 1, s->value * 0.1f, 52);
-    }
+    (void)state;
 }
 
 void sense_cleanup(void* state) {

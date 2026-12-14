@@ -89,8 +89,7 @@ const char* brain_get_active_region(BrainState* b) {
 
 void brain_run(void* state) {
     BrainState* b = (BrainState*)state;
-    SystemContext* ctx = agi_context();
-    if (!b || !ctx) return;
+    if (!b) return;
 
     AIState* ai = ai_module_state();
     KnowledgeState* k = knowledge_module_state();
@@ -150,10 +149,6 @@ void brain_run(void* state) {
     b->processing_power = b->global_activity;
 
     
-    if (b->global_activity > 0.7f) {
-        emit_action(ctx, 1, b->global_activity * 0.4f, 10); 
-    }
-
     
     b->last_thought = time(NULL);
 }

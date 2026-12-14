@@ -1,5 +1,4 @@
 #include "feature_flag.h"
-#include "context.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -12,12 +11,7 @@ void feature_flag_init(void* state_ptr) {
 }
 
 void feature_flag_run(void* state_ptr) {
-    FeatureFlagState* ff = (FeatureFlagState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!ff || !ctx) return;
-    if (ff->initialized && ff->current.enabled) {
-        emit_action(ctx, ACTION_REWARD, 0.01f, 0);
-    }
+    (void)state_ptr;
 }
 
 void feature_flag_cleanup(void* state_ptr) {

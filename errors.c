@@ -1,9 +1,7 @@
 #include "errors.h"
-#include "context.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
-#include <stdlib.h>
 
 static ErrorsState errors_state = {0};
 
@@ -14,12 +12,7 @@ void errors_init(void* state) {
 }
 
 void errors_run(void* state) {
-    ErrorsState* es = (ErrorsState*)state;
-    SystemContext* ctx = agi_context();
-    if (!es || !ctx) return;
-    if (es->count > 0 && rand() % 100 < 10) {
-        emit_action(ctx, ACTION_PENALTY, 0.02f, 0);
-    }
+    (void)state;
 }
 
 void errors_cleanup(void* state) {

@@ -1,6 +1,5 @@
 #include "function.h"
 #include <string.h>
-#include "context.h"
 
 static FunctionState state = {0};
 
@@ -11,11 +10,7 @@ void function_init(void* state_ptr) {
 }
 
 void function_run(void* state_ptr) {
-    FunctionState* fs = (FunctionState*)state_ptr;
-    if (!fs) return;
-    if (fs->initialized && fs->current.callable) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state_ptr;
 }
 
 void function_cleanup(void* state_ptr) {

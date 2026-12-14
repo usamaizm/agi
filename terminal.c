@@ -56,23 +56,7 @@ void terminal_set_prompt(TerminalState* t, const char* prompt) {
 }
 
 void terminal_run(void* state) {
-    TerminalState* t = (TerminalState*)state;
-    SystemContext* ctx = agi_context();
-    if (!t || !ctx) return;
-
-    KnowledgeState* k = knowledge_module_state();
-
-    
-    if (rand() % 100 < 2) {
-        char line[MAX_LINE_LENGTH];
-        if (k) {
-            snprintf(line, MAX_LINE_LENGTH, "Knowledge: %d facts", k->fact_count);
-            terminal_write(t, line);
-        }
-    }
-
-    
-    emit_action(ctx, 1, 0.1f, 27);
+    (void)state;
 }
 
 void terminal_cleanup(void* state) {

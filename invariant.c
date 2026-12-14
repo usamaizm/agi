@@ -1,6 +1,5 @@
 #include "invariant.h"
 #include <string.h>
-#include "context.h"
 
 static InvariantState state = {0};
 
@@ -11,11 +10,7 @@ void invariant_init(void* state_ptr) {
 }
 
 void invariant_run(void* state_ptr) {
-    InvariantState* is = (InvariantState*)state_ptr;
-    if (!is) return;
-    if (is->initialized && is->current.satisfied) {
-        context_add_reward(0.2f, 0);
-    }
+    (void)state_ptr;
 }
 
 void invariant_cleanup(void* state_ptr) {

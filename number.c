@@ -1,6 +1,5 @@
 #include "number.h"
 #include <string.h>
-#include "context.h"
 
 void number_init(void* state) {
     NumberState* ns = (NumberState*)state;
@@ -14,11 +13,7 @@ void number_init(void* state) {
 }
 
 void number_run(void* state) {
-    NumberState* ns = (NumberState*)state;
-    if (!ns) return;
-    if (ns->convert_count > 0 && ns->type == 1) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state;
 }
 
 void number_cleanup(void* state) {

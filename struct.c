@@ -1,6 +1,5 @@
 #include "struct.h"
 #include <string.h>
-#include "context.h"
 
 static StructState state = {0};
 
@@ -11,11 +10,7 @@ void struct_init(void* state_ptr) {
 }
 
 void struct_run(void* state_ptr) {
-    StructState* ss = (StructState*)state_ptr;
-    if (!ss) return;
-    if (ss->initialized && ss->current.name[0] != '\0') {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state_ptr;
 }
 
 void struct_cleanup(void* state_ptr) {

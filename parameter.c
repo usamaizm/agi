@@ -1,6 +1,5 @@
 #include "parameter.h"
 #include <string.h>
-#include "context.h"
 
 static ParameterState state = {0};
 
@@ -11,11 +10,7 @@ void parameter_init(void* state_ptr) {
 }
 
 void parameter_run(void* state_ptr) {
-    ParameterState* ps = (ParameterState*)state_ptr;
-    if (!ps) return;
-    if (ps->initialized && ps->current.name[0] != '\0') {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state_ptr;
 }
 
 void parameter_cleanup(void* state_ptr) {

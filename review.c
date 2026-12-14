@@ -1,6 +1,5 @@
 #include "review.h"
 #include "module.h"
-#include "context.h"
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
@@ -15,17 +14,7 @@ void review_init(void* state_ptr) {
 }
 
 void review_run(void* state_ptr) {
-    ReviewState* rs = (ReviewState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!rs || !ctx) return;
-
-    if (rs->initialized) {
-        if (rs->current.resolved) {
-            emit_action(ctx, ACTION_REWARD, 0.1f, 0);
-        } else if (rs->current.severity > 5) {
-            emit_action(ctx, ACTION_PENALTY, 0.05f * rs->current.severity * 0.1f, 0);
-        }
-    }
+    (void)state_ptr;
 }
 
 void review_cleanup(void* state_ptr) {

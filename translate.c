@@ -181,26 +181,8 @@ float translate_get_confidence(TranslateState* t, const char* text) {
 }
 
 void translate_run(void* state) {
-    TranslateState* t = (TranslateState*)state;
-    SystemContext* ctx = agi_context();
-    if (!t || !ctx) return;
-
-    if (t->translation_count > 0) {
-        if (t->avg_confidence > 0.6f) {
-            emit_action(ctx, 1, t->avg_confidence * 0.05f, 102);
-        }
-
-        for (int i = 0; i < t->language_count; i++) {
-            t->languages[i].fluency += 0.001f;
-            if (t->languages[i].fluency > 1.0f) {
-                t->languages[i].fluency = 1.0f;
-            }
-        }
-    }
-
-    if (t->failed_translations > 10) {
-        emit_action(ctx, 1, 0.02f, 102);
-    }
+    /* Translation quality and language fluency change only on explicit evidence. */
+    (void)state;
 }
 
 void translate_cleanup(void* state) {

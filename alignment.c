@@ -1,5 +1,4 @@
 #include "alignment.h"
-#include "context.h"
 
 void alignment_init(void* state) {
     AlignmentState* as = (AlignmentState*)state;
@@ -9,11 +8,7 @@ void alignment_init(void* state) {
 }
 
 void alignment_run(void* state) {
-    AlignmentState* as = (AlignmentState*)state;
-    if (!as) return;
-    if (as->alignment_count > 0) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state;
 }
 
 void alignment_cleanup(void* state) {

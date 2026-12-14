@@ -139,19 +139,10 @@ int date_compare(DateTime a, DateTime b) {
 
 void date_run(void* state) {
     DateState* d = (DateState*)state;
-    SystemContext* ctx = agi_context();
-    if (!d || !ctx) return;
+    if (!d) return;
 
     d->timestamp = time(NULL);
     d->current = date_now();
-
-    if (d->current.day != d->last_update.day) {
-        emit_action(ctx, 1, 0.1f, 105);
-    }
-
-    if (d->current.hour == 0 && d->current.minute == 0 && d->current.second == 0) {
-        emit_action(ctx, 1, 0.2f, 105);
-    }
 
     d->last_update = d->current;
 }

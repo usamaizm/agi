@@ -5,7 +5,6 @@
 #include "brain.h"
 #include "language.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -83,43 +82,18 @@ int pipelines_rotate(PipelinesState* p) {
 
 void pipelines_run(void* state) {
     PipelinesState* p = (PipelinesState*)state;
-    SystemContext* ctx = agi_context();
-    if (!p || !ctx) return;
+    if (!p || p->chain_count <= 0) return;
 
     time_t now = time(NULL);
-
-    
     if (now - p->last_rotation > 10) {
         pipelines_rotate(p);
         p->last_rotation = now;
     }
 
-    
-    PipelineChain* active = &p->chains[p->active_chain];
-    if (rand() % 100 < 30) {
-        pipelines_execute(p, active->name);
-    }
-
-    
     for (int i = 0; i < p->chain_count; i++) {
         if (now - p->chains[i].last_execution > 15) {
             pipelines_execute(p, p->chains[i].name);
         }
-    }
-
-    
-    float total_throughput = 0.0f;
-    int active_count = 0;
-    for (int i = 0; i < p->chain_count; i++) {
-        total_throughput += p->chains[i].throughput;
-        active_count++;
-    }
-
-    float avg_throughput = active_count > 0 ? total_throughput / active_count : 0.0f;
-
-    
-    if (avg_throughput > 0.3f) {
-        emit_action(ctx, 1, avg_throughput * 0.35f, 23);
     }
 }
 

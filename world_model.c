@@ -1,8 +1,6 @@
 #include "world_model.h"
-#include "context.h"
 #include <string.h>
 #include <time.h>
-#include <stdlib.h>
 
 static WorldModelState state = {0};
 
@@ -13,13 +11,7 @@ void world_model_init(void* state_ptr) {
 }
 
 void world_model_run(void* state_ptr) {
-    WorldModelState* wm = (WorldModelState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!wm || !ctx) return;
-    if (wm->entity_count > 0 && rand() % 100 < 15) {
-        wm->entities[rand() % wm->entity_count].confidence *= 0.99f;
-        emit_action(ctx, ACTION_REWARD, 0.02f, 0);
-    }
+    (void)state_ptr;
 }
 
 void world_model_cleanup(void* state_ptr) {

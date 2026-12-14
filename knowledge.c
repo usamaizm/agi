@@ -315,35 +315,7 @@ void knowledge_init(void* state) {
 
 void knowledge_run(void* state) {
     KnowledgeState* k = (KnowledgeState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ctx) return;
-
-    if (k->fact_count > k->last_learned_count) {
-        int new_facts = k->fact_count - k->last_learned_count;
-        float reward = new_facts * k->learning_rate * 1.0f;
-        emit_action(ctx, 1, reward, 3);
-        k->last_learned_count = k->fact_count;
-        k->last_learned_time = time(NULL);
-    }
-
-    if (k->fact_count < MAX_FACTS && (rand() % 100) < 15) {
-        knowledge_observe(k, -1);
-    }
-
-    if (k->curiosity < 1.0f) {
-        k->curiosity += 0.001f;
-    }
-
-    if (rand() % 100 < 5) {
-        knowledge_strengthen_associations(k);
-    }
-    
-    if (rand() % 100 < 10) {
-        int inferred = knowledge_infer(k);
-        if (inferred > 0) {
-            emit_action(ctx, 1, inferred * 0.5f, 4);
-        }
-    }
+    if (!k) return;
 
     LanguageState* lang = language_module_state();
     if (lang && lang->token_count > 0) {

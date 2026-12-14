@@ -1,6 +1,5 @@
 #include "self_improvement_proposal.h"
 #include "module.h"
-#include "context.h"
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
@@ -16,27 +15,7 @@ void self_improvement_proposal_init(void* state_ptr) {
 }
 
 void self_improvement_proposal_run(void* state_ptr) {
-    SelfImprovementProposalState* sp = (SelfImprovementProposalState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!sp || !ctx) return;
-
-    for (int i = 0; i < sp->proposal_count; i++) {
-        SelfImprovementProposal* p = &sp->proposals[i];
-        if (p->status == SELF_IMPROVEMENT_PENDING) {
-            emit_action(ctx, ACTION_REWARD, p->expected_gain * 0.02f, 0);
-        } else if (p->status == SELF_IMPROVEMENT_ACCEPTED) {
-            emit_action(ctx, ACTION_REWARD, 0.1f, 0);
-        } else if (p->status == SELF_IMPROVEMENT_REJECTED) {
-            emit_action(ctx, ACTION_PENALTY, 0.02f, 0);
-        }
-    }
-
-    if (sp->proposal_count > 0) {
-        const SelfImprovementProposal* latest = self_improvement_proposal_latest(sp);
-        if (latest && latest->status == SELF_IMPROVEMENT_TESTING) {
-            emit_action(ctx, ACTION_REWARD, 0.05f, 0);
-        }
-    }
+    (void)state_ptr;
 }
 
 void self_improvement_proposal_cleanup(void* state_ptr) {

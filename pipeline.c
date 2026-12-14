@@ -50,8 +50,7 @@ int pipeline_execute(PipelineState* p, int pipeline_id) {
 
 void pipeline_run(void* state) {
     PipelineState* p = (PipelineState*)state;
-    SystemContext* ctx = agi_context();
-    if (!p || !ctx) return;
+    if (!p || p->pipeline_count <= 0) return;
 
     time_t now = time(NULL);
 
@@ -64,17 +63,6 @@ void pipeline_run(void* state) {
         p->active_pipeline = (p->active_pipeline + 1) % p->pipeline_count;
     }
 
-    
-    float total = 0.0f;
-    for (int i = 0; i < p->pipeline_count; i++) {
-        total += p->pipelines[i].throughput;
-    }
-    float avg_throughput = total / p->pipeline_count;
-
-    
-    if (avg_throughput > 0.5f) {
-        emit_action(ctx, 1, avg_throughput * 0.3f, 21);
-    }
 }
 
 void pipeline_cleanup(void* state) {

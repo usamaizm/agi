@@ -81,20 +81,7 @@ int pipes_receive(PipesState* p, const char* pipe_name, void* data, int max_size
 }
 
 void pipes_connection_run(void* state) {
-    PipesState* p = (PipesState*)state;
-    SystemContext* ctx = agi_context();
-    if (!p || !ctx) return;
-
-    int active_pipes = 0;
-    for (int i = 0; i < p->connection_count; i++) {
-        if (p->connections[i].active && p->connections[i].current_size > 0) {
-            active_pipes++;
-        }
-    }
-
-    if (p->connection_count > 0) {
-        emit_action(ctx, 1, (float)active_pipes / p->connection_count * 0.4f, 22);
-    }
+    (void)state;
 }
 
 void pipes_connection_cleanup(void* state) {

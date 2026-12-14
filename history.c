@@ -93,8 +93,7 @@ float history_get_significance(HistoryState* h) {
 
 void history_run(void* state) {
     HistoryState* h = (HistoryState*)state;
-    SystemContext* ctx = agi_context();
-    if (!h || !ctx) return;
+    if (!h) return;
 
     AIState* ai = ai_module_state();
     KnowledgeState* k = knowledge_module_state();
@@ -115,9 +114,6 @@ void history_run(void* state) {
         h->memory_strength *= 0.9999f;
     }
 
-    if (h->event_count > 10) {
-        emit_action(ctx, 1, 0.05f, 98);
-    }
 }
 
 void history_cleanup(void* state) {

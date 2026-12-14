@@ -1,6 +1,5 @@
 #include "field.h"
 #include <string.h>
-#include "context.h"
 
 static FieldState state = {0};
 
@@ -11,11 +10,7 @@ void field_init(void* state_ptr) {
 }
 
 void field_run(void* state_ptr) {
-    FieldState* fs = (FieldState*)state_ptr;
-    if (!fs) return;
-    if (fs->initialized && fs->current.name[0] != '\0') {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state_ptr;
 }
 
 void field_cleanup(void* state_ptr) {

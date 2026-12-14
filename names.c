@@ -1,7 +1,6 @@
 #include "names.h"
 #include <stdio.h>
 #include <string.h>
-#include "context.h"
 
 void names_init(void* state) {
     NamesState* ns = (NamesState*)state;
@@ -10,11 +9,7 @@ void names_init(void* state) {
 }
 
 void names_run(void* state) {
-    NamesState* ns = (NamesState*)state;
-    if (!ns) return;
-    if (ns->count > 0) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state;
 }
 
 void names_cleanup(void* state) {

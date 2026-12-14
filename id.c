@@ -1,6 +1,5 @@
 #include "id.h"
 #include <string.h>
-#include "context.h"
 #include "memory_safety.h"
 
 
@@ -14,11 +13,7 @@ void id_init(void* state) {
 }
 
 void id_run(void* state) {
-    IdState* is = (IdState*)state;
-    if (!is) return;
-    if (is->issued_count > 0) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state;
 }
 
 void id_cleanup(void* state) {
