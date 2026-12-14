@@ -112,6 +112,12 @@ def main():
         if re.search(r"\b(?:context_add_reward|emit_action|rand)\s*\(", body) or "ACTION_REWARD" in body:
             failures.append(f"{filename}:{function} must not synthesize reward from observational state")
 
+    main_source = (ROOT / "main.c").read_text(encoding="utf-8")
+    if "agi_entry_point" in main_source or (ROOT / "agi.c").exists():
+        failures.append("main.c must remain the sole interactive entry point; legacy agi.c is retired")
+    if "mode == APP_RUNTIME_AUTONOMOUS || mode == APP_RUNTIME_TERMINAL" not in main_source or "run_interactive(mode)" not in main_source:
+        failures.append("terminal and autonomous modes must share run_interactive()")
+
     registry = (ROOT / "module_registry.c").read_text(encoding="utf-8")
     try:
         handler = function_body(registry, "dummy_handler")

@@ -3,7 +3,6 @@
 
 #include "module.h"
 #include <time.h>
-#include "agi.h"
 
 #define MAX_FAITH_BELIEFS 32
 #define MAX_VALUES 16

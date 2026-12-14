@@ -5,7 +5,6 @@ AGI_SOURCES := \
     action_gateway.c \
     adapt.c \
     adapter_registry.c \
-    agi.c \
     ai.c \
     alert.c \
     alertness.c \

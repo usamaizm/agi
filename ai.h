@@ -2,7 +2,6 @@
 #define AI_H
 
 #include "module.h"
-#include "agi.h"
 #include <time.h>
 
 #define MAX_INPUTS 8

@@ -65,7 +65,7 @@ slot — it never deletes a canonical assertion.
    Semantic-web state is not explicitly reloaded by that command. The reload
    report's `warning_mask` records stores that loaded with warnings.
 5. All three application modes save through `state_manager_save()` when
-   exiting. In autonomous mode this occurs after `agi_entry_point()` returns.
+   exiting. In both interactive modes this occurs after the shared `run_interactive()` loop returns.
 
 The `--mode terminal` and `--mode autonomous` paths share the canonical cognition singleton. The redundant test-only `think.c` adapter and pseudo-thought `thinking.c` module have been removed. (The `-i`/`-a` switches were retired by PR #110.)
 The separate legacy `AGICore` beliefs/drives structure is not part of the

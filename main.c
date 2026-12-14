@@ -47,6 +47,8 @@
 #include "migration.h"
 #include "module_registry.h"
 #include "autonomous.h"
+#include "world_map.h"
+#include "object_library.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -68,8 +70,12 @@ static void print_prompt(void) {
     fflush(stdout);
 }
 
-static void run_interactive(void) {
-    printf("[Interactive Mode] Type 'quit' to exit, 'help' for commands.\n\n");
+static void run_interactive(AppRuntimeMode mode) {
+    if (mode == APP_RUNTIME_AUTONOMOUS) {
+        printf("[Autonomous Mode] Type 'quit' to exit, 'help' for commands.\n\n");
+    } else {
+        printf("[Interactive Mode] Type 'quit' to exit, 'help' for commands.\n\n");
+    }
     printf("Hello! I am your AGI assistant. What would you like to talk about?\n");
 
     IOState* io = io_module_state();
@@ -722,10 +728,12 @@ int main(int argc, char* argv[]) {
     install_signal_handlers();
 
     int result = 0;
-    if (mode == APP_RUNTIME_AUTONOMOUS) {
-        result = agi_entry_point(argc, argv);
-    } else if (mode == APP_RUNTIME_TERMINAL) {
-        run_interactive();
+    if (mode == APP_RUNTIME_AUTONOMOUS || mode == APP_RUNTIME_TERMINAL) {
+        if (mode == APP_RUNTIME_AUTONOMOUS) {
+            world_init();
+            object_library_init();
+        }
+        run_interactive(mode);
     } else {
         printf("\n[Kernel] Running (event-driven reactor loop)...\n");
         printf("[Kernel] Ctrl+C to stop.\n\n");
