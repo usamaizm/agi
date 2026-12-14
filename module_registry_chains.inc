@@ -251,7 +251,6 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "unused") == 0) return unused_module_state();
     if (strcmp(name, "flex_array") == 0) return flex_array_module_state();
     if (strcmp(name, "token_paste") == 0) return token_paste_module_state();
-    if (strcmp(name, "deprecated") == 0) return deprecated_module_state();
     if (strcmp(name, "must_check") == 0) return must_check_module_state();
     if (strcmp(name, "path_hint") == 0) return path_hint_module_state();
     if (strcmp(name, "branch") == 0) return branch_module_state();
