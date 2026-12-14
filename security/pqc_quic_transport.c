@@ -9,6 +9,8 @@
 #include <openssl/quic.h>
 #include <openssl/bio.h>
 #include <stdlib.h>
+#include <time.h>
+#include <sys/time.h>
 #include <string.h>
 
 #ifndef _WIN32
@@ -44,11 +46,14 @@ struct AgiPqcQuicListener {
 
 #define AGI_PQC_QUIC_DEFAULT_STREAM_LIMIT 8u
 #define AGI_PQC_QUIC_MAX_STREAM_LIMIT 64u
+#define AGI_PQC_QUIC_DEFAULT_IO_TIMEOUT_MS 5000u
+#define AGI_PQC_QUIC_MAX_IO_TIMEOUT_MS 60000u
 
 typedef struct {
     atomic_uint references;
     atomic_uint active_streams;
     atomic_uint maximum_streams;
+    atomic_uint io_timeout_ms;
     AgiPqcQuicListenerState *listener_state;
     int tenant_slot;
 } AgiPqcQuicConnectionState;
@@ -192,6 +197,7 @@ static int connection_state_attach(SSL *connection,
     atomic_init(&state->references, 1);
     atomic_init(&state->active_streams, 0);
     atomic_init(&state->maximum_streams, AGI_PQC_QUIC_DEFAULT_STREAM_LIMIT);
+    atomic_init(&state->io_timeout_ms, AGI_PQC_QUIC_DEFAULT_IO_TIMEOUT_MS);
     state->listener_state = listener_state;
     if (SSL_set_ex_data(connection, agi_quic_connection_state_index,
                         state) != 1) {
@@ -343,7 +349,8 @@ SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
             !agi_pqc_quic_tls_verify_peer(connection) ||
             !agi_pqc_quic_connection_identity(connection, &peer_identity) ||
             !connection_state_attach(connection, listener->state,
-                                     peer_identity.tenant_id)) {
+                                     peer_identity.tenant_id) ||
+            SSL_set_blocking_mode(connection, 0) != 1) {
             fprintf(stderr, "AGI QUIC server handshake/profile failed\\n");
             ERR_print_errors_fp(stderr);
             listener_connection_release(listener->state);
@@ -514,7 +521,8 @@ SSL *agi_pqc_quic_client_connect(SSL_CTX *ctx, const char *host,
         return NULL;
     }
     if (!agi_pqc_quic_tls_verify_peer(connection) ||
-        !connection_state_attach(connection, NULL, NULL)) {
+        !connection_state_attach(connection, NULL, NULL) ||
+        SSL_set_blocking_mode(connection, 0) != 1) {
         fprintf(stderr, "AGI QUIC negotiated profile verification failed\\n");
         ERR_print_errors_fp(stderr);
         SSL_free(connection);
@@ -542,26 +550,106 @@ int agi_pqc_quic_connection_identity(SSL *connection,
     return ok;
 }
 
+typedef struct {
+    struct timespec expires;
+} AgiPqcDeadline;
+
+static int deadline_start(AgiPqcDeadline *deadline, unsigned int timeout_ms) {
+    if (!deadline || clock_gettime(CLOCK_MONOTONIC, &deadline->expires) != 0)
+        return 0;
+    deadline->expires.tv_sec += (time_t)(timeout_ms / 1000u);
+    deadline->expires.tv_nsec += (long)(timeout_ms % 1000u) * 1000000L;
+    if (deadline->expires.tv_nsec >= 1000000000L) {
+        ++deadline->expires.tv_sec;
+        deadline->expires.tv_nsec -= 1000000000L;
+    }
+    return 1;
+}
+
+static int deadline_remaining(const AgiPqcDeadline *deadline,
+                              struct timeval *timeout) {
+    struct timespec now;
+    int64_t ns;
+    if (!deadline || !timeout || clock_gettime(CLOCK_MONOTONIC, &now) != 0)
+        return 0;
+    ns = (int64_t)(deadline->expires.tv_sec - now.tv_sec) * 1000000000LL +
+         (int64_t)deadline->expires.tv_nsec - (int64_t)now.tv_nsec;
+    if (ns <= 0) return 0;
+    timeout->tv_sec = (time_t)(ns / 1000000000LL);
+    timeout->tv_usec = (suseconds_t)((ns % 1000000000LL + 999LL) / 1000LL);
+    if (timeout->tv_usec >= 1000000) {
+        ++timeout->tv_sec;
+        timeout->tv_usec -= 1000000;
+    }
+    return 1;
+}
+
+static int stream_wait(SSL *ssl, uint64_t events,
+                       const AgiPqcDeadline *deadline) {
+    SSL_POLL_ITEM item;
+    struct timeval timeout;
+    size_t ready = 0;
+    memset(&item, 0, sizeof(item));
+    item.desc = SSL_as_poll_descriptor(ssl);
+    item.events = events;
+    if (!deadline_remaining(deadline, &timeout) ||
+        SSL_poll(&item, 1, sizeof(item), &timeout, 0, &ready) != 1 ||
+        ready == 0 || (item.revents & (SSL_POLL_EVENT_EC |
+                                      SSL_POLL_EVENT_ER |
+                                      SSL_POLL_EVENT_EW)) != 0)
+        return 0;
+    return (item.revents & events) != 0;
+}
+
+static unsigned int stream_timeout_ms(SSL *stream) {
+    AgiPqcQuicConnectionState *state;
+    if (!connection_state_indices_ready()) return 0;
+    state = (AgiPqcQuicConnectionState *)SSL_get_ex_data(
+        stream, agi_quic_stream_state_index);
+    return state ? atomic_load_explicit(&state->io_timeout_ms,
+                                        memory_order_acquire) : 0;
+}
+
 static int ssl_write_all(SSL *ssl, const unsigned char *data, size_t size) {
     size_t offset = 0;
+    AgiPqcDeadline deadline;
+    unsigned int timeout_ms = stream_timeout_ms(ssl);
+    if (!timeout_ms || !deadline_start(&deadline, timeout_ms)) return 0;
     while (offset < size) {
         size_t written = 0;
-        if (SSL_write_ex(ssl, data + offset, size - offset, &written) != 1 ||
-            written == 0)
-            return 0;
-        offset += written;
+        int result = SSL_write_ex(ssl, data + offset, size - offset, &written);
+        if (result == 1 && written != 0) {
+            offset += written;
+            continue;
+        }
+        {
+            int error = SSL_get_error(ssl, result);
+            uint64_t events = error == SSL_ERROR_WANT_READ ? SSL_POLL_EVENT_R :
+                              error == SSL_ERROR_WANT_WRITE ? SSL_POLL_EVENT_W : 0;
+            if (!events || !stream_wait(ssl, events, &deadline)) return 0;
+        }
     }
     return 1;
 }
 
 static int ssl_read_all(SSL *ssl, unsigned char *data, size_t size) {
     size_t offset = 0;
+    AgiPqcDeadline deadline;
+    unsigned int timeout_ms = stream_timeout_ms(ssl);
+    if (!timeout_ms || !deadline_start(&deadline, timeout_ms)) return 0;
     while (offset < size) {
         size_t received = 0;
-        if (SSL_read_ex(ssl, data + offset, size - offset, &received) != 1 ||
-            received == 0)
-            return 0;
-        offset += received;
+        int result = SSL_read_ex(ssl, data + offset, size - offset, &received);
+        if (result == 1 && received != 0) {
+            offset += received;
+            continue;
+        }
+        {
+            int error = SSL_get_error(ssl, result);
+            uint64_t events = error == SSL_ERROR_WANT_READ ? SSL_POLL_EVENT_R :
+                              error == SSL_ERROR_WANT_WRITE ? SSL_POLL_EVENT_W : 0;
+            if (!events || !stream_wait(ssl, events, &deadline)) return 0;
+        }
     }
     return 1;
 }
@@ -584,6 +672,16 @@ unsigned int agi_pqc_quic_connection_active_streams(SSL *connection) {
                                         memory_order_acquire) : 0;
 }
 
+int agi_pqc_quic_connection_set_io_timeout(SSL *connection,
+                                            unsigned int timeout_ms) {
+    AgiPqcQuicConnectionState *state = connection_state_get(connection);
+    if (!state || timeout_ms == 0 ||
+        timeout_ms > AGI_PQC_QUIC_MAX_IO_TIMEOUT_MS) return 0;
+    atomic_store_explicit(&state->io_timeout_ms, timeout_ms,
+                          memory_order_release);
+    return 1;
+}
+
 SSL *agi_pqc_quic_stream_open(SSL *connection) {
     SSL *stream;
     if (!connection || !SSL_is_init_finished(connection) ||
@@ -591,7 +689,8 @@ SSL *agi_pqc_quic_stream_open(SSL *connection) {
         return NULL;
     stream = SSL_new_stream(connection, 0);
     if (!stream) return NULL;
-    if (!connection_stream_reserve(connection, stream)) {
+    if (SSL_set_blocking_mode(stream, 0) != 1 ||
+        !connection_stream_reserve(connection, stream)) {
         SSL_free(stream);
         return NULL;
     }
@@ -600,12 +699,26 @@ SSL *agi_pqc_quic_stream_open(SSL *connection) {
 
 SSL *agi_pqc_quic_stream_accept(SSL *connection) {
     SSL *stream;
+    AgiPqcQuicConnectionState *connection_state;
     if (!connection || !SSL_is_init_finished(connection) ||
         !agi_pqc_quic_tls_verify_peer(connection))
         return NULL;
-    stream = SSL_accept_stream(connection, 0);
-    if (!stream) return NULL;
-    if (SSL_get_stream_type(stream) != SSL_STREAM_TYPE_BIDI ||
+    connection_state = connection_state_get(connection);
+    if (!connection_state) return NULL;
+    {
+        AgiPqcDeadline deadline;
+        unsigned int timeout_ms = atomic_load_explicit(
+            &connection_state->io_timeout_ms, memory_order_acquire);
+        if (!deadline_start(&deadline, timeout_ms)) return NULL;
+        for (;;) {
+            stream = SSL_accept_stream(connection, 0);
+            if (stream) break;
+            if (!stream_wait(connection, SSL_POLL_EVENT_ISB, &deadline))
+                return NULL;
+        }
+    }
+    if (SSL_set_blocking_mode(stream, 0) != 1 ||
+        SSL_get_stream_type(stream) != SSL_STREAM_TYPE_BIDI ||
         !connection_stream_reserve(connection, stream)) {
         (void)SSL_stream_reset(stream, NULL, 0);
         SSL_free(stream);
@@ -671,6 +784,7 @@ AgiPqcQuicListener *agi_pqc_quic_listener_open(SSL_CTX *ctx, const char *host,
 SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener) {
     (void)listener; return NULL;
 }
+int agi_pqc_quic_connection_set_io_timeout(SSL *connection, unsigned int timeout_ms) { (void)connection; (void)timeout_ms; return 0; }
 int agi_pqc_quic_listener_begin_drain(AgiPqcQuicListener *listener) { (void)listener; return 0; }
 int agi_pqc_quic_listener_set_tenant_connection_limit(AgiPqcQuicListener *listener, const char *tenant_id, unsigned int maximum) { (void)listener; (void)tenant_id; (void)maximum; return 0; }
 unsigned int agi_pqc_quic_listener_active_tenant_connections(AgiPqcQuicListener *listener, const char *tenant_id) { (void)listener; (void)tenant_id; return 0; }

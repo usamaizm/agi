@@ -109,7 +109,10 @@ if ! timeout 30s "$binary" client "$port" "$tmp_dir/client-chain.pem" \
     cat "$tmp_dir/server.log" >&2
     exit 1
 fi
-wait "$server_pid"
+if ! wait "$server_pid"; then
+    cat "$tmp_dir/server.log" >&2
+    exit 1
+fi
 server_pid=
 
 # A valid ML-DSA certificate whose serial is present in the CRL must not
