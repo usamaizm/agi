@@ -56,7 +56,7 @@ static int cognition_agency_gateway_init(void) {
     if (permission_manager_set(&state->permissions, PERMISSION_WRITE,
                                "cognition:episodic-memory", true) < 0 ||
         permission_manager_set(&state->permissions, PERMISSION_READ,
-                               "cognition:agency-state", true) < 0)
+                               "cognition:local-knowledge", true) < 0)
         return -1;
     sandbox_policy_init(&state->sandbox, &state->permissions);
     approval_manager_init(&state->approvals);
@@ -1192,12 +1192,15 @@ bool cognition_agency_execute_action(
         return false;
     CognAgencyGatewayState* state = &cognition_agency_gateway_state;
     int allowed_pair =
+        (permission == PERMISSION_READ &&
+         strcmp(action, "agency.inspect_evidence") == 0 &&
+         strcmp(resource, "cognition:local-knowledge") == 0) ||
         (permission == PERMISSION_WRITE &&
          strcmp(action, "agency.record_evidence") == 0 &&
          strcmp(resource, "cognition:episodic-memory") == 0) ||
         (permission == PERMISSION_READ &&
          strcmp(action, "agency.evaluate_evidence") == 0 &&
-         strcmp(resource, "cognition:agency-state") == 0);
+         strcmp(resource, "cognition:local-knowledge") == 0);
     if (!state->initialized || !allowed_pair) {
         if (c->agency_gateway_denied < UINT64_MAX) c->agency_gateway_denied++;
         if (state->gateway.denied < UINT64_MAX) state->gateway.denied++;
