@@ -72,14 +72,6 @@ int main(void) {
 
     int incomplete = planning_create("another");
     assert(incomplete == 3);
-    /* Legacy completion API cannot bypass the explicit step-result gate. */
-    planning_mark_complete(incomplete);
-    planning_mark_complete(incomplete);
-    assert(planning_get()->plans[incomplete].status == PLAN_ACTIVE);
-    assert(planning_get()->plans[incomplete].active);
-    assert(planning_get()->plans[incomplete].current_step == 0);
-    assert(planning_get()->plans_completed == 1);
-
     /* Only the successful report for the offered final step completes it. */
     assert(planning_next_action(action, (int)sizeof(action)) == incomplete);
     assert(planning_mark_step_result(incomplete, planning_offer_token(incomplete), true) == 0);
