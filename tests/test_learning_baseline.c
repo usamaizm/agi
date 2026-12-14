@@ -318,9 +318,28 @@ int main(void)
         assert(c->goals[0].status == 1 && c->goals[0].active);
         assert(fabsf(c->goals[0].priority - 0.9f) < 1e-6f);
         assert(cognition_agency_propose_goal(c, "ember", 0.8f) == -1);
+        int pending = cognition_agency_propose_goal(c, "heat", 0.4f);
+        assert(pending == 1 && c->goals[pending].status == 0);
+        assert(cognition_agency_reprioritize_goal(c, pending, 0.8f) == 0);
+        assert(fabsf(c->goals[pending].priority - 0.8f) < 1e-6f);
+        assert(cognition_agency_reject_goal(c, pending) == 0);
+        assert(c->goals[pending].status == 4);
+        assert(cognition_agency_reject_goal(c, 0) == -1); /* active goal */
+        assert(cognition_agency_reprioritize_goal(c, pending, 0.5f) == -1);
         assert(cognition_agency_tick(c) == 1);
         assert(cognition_agency_tick(c) == 1);
         assert(c->goals[0].status == 2 && c->plans[0].status == 2);
+
+        /* A later goal keeps its stable index; the rejected pending slot
+         * receives a terminal plan placeholder instead of shifting state. */
+        cognition_perceive(c, "fire causes warmth");
+        assert(cognition_agency_enable(c, 2) == 0);
+        int later = cognition_agency_propose_goal(c, "fire", 0.7f);
+        assert(later == 2);
+        assert(cognition_agency_tick(c) == 1);
+        assert(c->plan_count == 3 && c->plans[1].status == 4);
+        assert(cognition_agency_tick(c) == 1);
+        assert(c->goals[2].status == 2 && c->plans[2].status == 2);
     }
 
     /* Brier baseline: -1.0 on an empty calibration ledger. The
