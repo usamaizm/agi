@@ -73,9 +73,9 @@ static void encode(Writer *w,const Cognition *c) {
     I(c->hypo_count);
     for(int i=0;i<MAX_HYPOS;i++){S(c->hypotheses[i].hypothesis);F(c->hypotheses[i].confidence);I(c->hypotheses[i].supporting);I(c->hypotheses[i].contradicting);L(c->hypotheses[i].created);I(c->hypotheses[i].tested);}
     I(c->goal_count);
-    for(int i=0;i<MAX_PLANS;i++){S(c->goals[i].goal_text);F(c->goals[i].priority);I(c->goals[i].active);L(c->goals[i].created);I(c->goals[i].status);}
+    for(int i=0;i<MAX_PLANS;i++){S(c->goals[i].goal_text);F(c->goals[i].priority);I(c->goals[i].active);L(c->goals[i].created);}
     I(c->plan_count);
-    for(int i=0;i<MAX_PLANS;i++){for(int j=0;j<6;j++){S(c->plans[i].steps[j].step_text);F(c->plans[i].steps[j].value);}I(c->plans[i].step_count);F(c->plans[i].expected_value);L(c->plans[i].created);I(c->plans[i].current_step);I(c->plans[i].status);}
+    for(int i=0;i<MAX_PLANS;i++){for(int j=0;j<6;j++){S(c->plans[i].steps[j].step_text);F(c->plans[i].steps[j].value);}I(c->plans[i].step_count);F(c->plans[i].expected_value);L(c->plans[i].created);}
     I(c->behavior_count);
     for(int i=0;i<MAX_BEHAVIORS;i++){S(c->behaviors[i].action);F(c->behaviors[i].utility);I(c->behaviors[i].times_used);I(c->behaviors[i].times_succeeded);}
     F(c->curiosity_level);F(c->learning_rate);L(c->last_update);
@@ -87,6 +87,8 @@ static void encode(Writer *w,const Cognition *c) {
     L(c->profile_counterfactual_us);L(c->profile_goal_us);L(c->profile_plan_us);
     L(c->profile_act_us);L(c->profile_total_us);
     I(c->agency_enabled);I(c->agency_budget);I(c->agency_actions);
+    for(int i=0;i<MAX_PLANS;i++) I(c->goals[i].status);
+    for(int i=0;i<MAX_PLANS;i++){I(c->plans[i].current_step);I(c->plans[i].status);}
 #undef I
 #undef L
 #undef F
@@ -104,9 +106,9 @@ static void decode(Reader *r,Cognition *c,uint32_t version) {
     I(c->hypo_count);
     for(int i=0;i<MAX_HYPOS;i++){S(c->hypotheses[i].hypothesis);F(c->hypotheses[i].confidence);I(c->hypotheses[i].supporting);I(c->hypotheses[i].contradicting);L(c->hypotheses[i].created);I(c->hypotheses[i].tested);}
     I(c->goal_count);
-    for(int i=0;i<MAX_PLANS;i++){S(c->goals[i].goal_text);F(c->goals[i].priority);I(c->goals[i].active);L(c->goals[i].created);if(version>=3) I(c->goals[i].status);}
+    for(int i=0;i<MAX_PLANS;i++){S(c->goals[i].goal_text);F(c->goals[i].priority);I(c->goals[i].active);L(c->goals[i].created);}
     I(c->plan_count);
-    for(int i=0;i<MAX_PLANS;i++){for(int j=0;j<6;j++){S(c->plans[i].steps[j].step_text);F(c->plans[i].steps[j].value);}I(c->plans[i].step_count);F(c->plans[i].expected_value);L(c->plans[i].created);if(version>=3){I(c->plans[i].current_step);I(c->plans[i].status);}}
+    for(int i=0;i<MAX_PLANS;i++){for(int j=0;j<6;j++){S(c->plans[i].steps[j].step_text);F(c->plans[i].steps[j].value);}I(c->plans[i].step_count);F(c->plans[i].expected_value);L(c->plans[i].created);}
     I(c->behavior_count);
     for(int i=0;i<MAX_BEHAVIORS;i++){S(c->behaviors[i].action);F(c->behaviors[i].utility);I(c->behaviors[i].times_used);I(c->behaviors[i].times_succeeded);}
     F(c->curiosity_level);F(c->learning_rate);L(c->last_update);
@@ -124,8 +126,11 @@ static void decode(Reader *r,Cognition *c,uint32_t version) {
     L(c->profile_episodic_us);L(c->profile_curiosity_us);L(c->profile_reason_us);
     L(c->profile_counterfactual_us);L(c->profile_goal_us);L(c->profile_plan_us);
     L(c->profile_act_us);L(c->profile_total_us);
-    if(version>=3){I(c->agency_enabled);I(c->agency_budget);I(c->agency_actions);}
-    else {
+    if(version>=3){
+        I(c->agency_enabled);I(c->agency_budget);I(c->agency_actions);
+        for(int i=0;i<MAX_PLANS;i++) I(c->goals[i].status);
+        for(int i=0;i<MAX_PLANS;i++){I(c->plans[i].current_step);I(c->plans[i].status);}
+    } else {
         for(int i=0;i<c->goal_count;i++) c->goals[i].status=c->goals[i].active?1:0;
         for(int i=0;i<c->plan_count;i++){c->plans[i].current_step=0;c->plans[i].status=1;}
     }
