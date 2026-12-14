@@ -113,6 +113,8 @@ static void run_interactive(AppRuntimeMode mode) {
                 printf("       agency status  - Show autonomous-agency state\n");
                 printf("       agency pause   - Persistently pause autonomous agency\n");
                 printf("       agency resume [1-64] - Resume with a bounded action budget\n");
+                printf("       agency reject N - Reject a pending goal\n");
+                printf("       agency prioritize N P - Set pending goal priority (0-1)\n");
                 printf("       safety         - Show safety policy configuration (not enforcement)\n");
                 printf("       beliefs        - Show current hypotheses and observed relations\n");
                 printf("       drives         - Show available motivational indicators\n");
@@ -152,6 +154,30 @@ static void run_interactive(AppRuntimeMode mode) {
                            i, cog->goals[i].status, cog->goals[i].active,
                            cog->goals[i].priority, cog->goals[i].goal_text);
                 }
+                continue;
+            }
+
+            int agency_goal_index = -1;
+            char agency_extra = 0;
+            if (sscanf(io->input, "agency reject %d %c",
+                       &agency_goal_index, &agency_extra) == 1) {
+                if (cognition_agency_reject_goal(cog, agency_goal_index) == 0)
+                    printf("[Agency] Rejected pending goal %d.\n", agency_goal_index);
+                else
+                    printf("[Agency] Goal %d is not a rejectable pending proposal.\n",
+                           agency_goal_index);
+                continue;
+            }
+            float agency_priority = 0.0f;
+            if (sscanf(io->input, "agency prioritize %d %f %c",
+                       &agency_goal_index, &agency_priority, &agency_extra) == 2) {
+                if (cognition_agency_reprioritize_goal(cog, agency_goal_index,
+                                                       agency_priority) == 0)
+                    printf("[Agency] Updated goal %d priority to %.2f.\n",
+                           agency_goal_index, agency_priority);
+                else
+                    printf("[Agency] Could not reprioritize goal %d; use a pending goal and priority 0-1.\n",
+                           agency_goal_index);
                 continue;
             }
 
