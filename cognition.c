@@ -135,6 +135,7 @@ void cognition_init(void* state) {
     c->appreciation = 0.5f;
     c->cycles = 0;
     c->agency_enabled = 0;
+    c->agency_paused = 0;
     c->agency_budget = 0;
     c->agency_actions = 0;
 }
@@ -570,8 +571,10 @@ void cognition_goal(Cognition* c) {
                 goal->created = c->cycles;
                 goal->active = 0;
                 goal->status = 0;
-                c->agency_budget = c->agency_budget <= 62 ? c->agency_budget + 2 : 64;
-                c->agency_enabled = 1;
+                if (!c->agency_paused) {
+                    c->agency_budget = c->agency_budget <= 62 ? c->agency_budget + 2 : 64;
+                    c->agency_enabled = 1;
+                }
             }
         }
     }
@@ -944,9 +947,19 @@ void cognition_run(void* state) {
     (void)cognition_agency_tick(c);
 }
 
+int cognition_agency_enable(Cognition* c, int action_budget) {
+    if (!c || action_budget < 1 || action_budget > 64) return -1;
+    c->agency_paused = 0;
+    c->agency_enabled = 1;
+    c->agency_budget = action_budget;
+    return 0;
+}
+
 void cognition_agency_disable(Cognition* c) {
     if (!c) return;
     c->agency_enabled = 0;
+    c->agency_paused = 1;
+    c->agency_budget = 0;
 }
 
 static int cognition_agency_find_concept(const Cognition* c, const char* name) {
