@@ -1,9 +1,6 @@
 #include "notes.h"
 #include "knowledge.h"
-#include "reasoning.h"
-#include "goal.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -53,56 +50,15 @@ void notes_tag(NotesState* n, const char* tag) {
 
 void notes_run(void* state) {
     NotesState* n = (NotesState*)state;
-    SystemContext* ctx = agi_context();
-    if (!n || !ctx) return;
-
     KnowledgeState* k = knowledge_module_state();
-    ReasoningState* r = reasoning_module_state();
-    GoalState* g = goal_module_state();
+    if (!n) return;
 
-    if (rand() % 100 < 5) {
-        char note[MAX_NOTE_LENGTH];
-        float importance = 0.5f;
-
-        if (k && k->fact_count > 0 && k->fact_count % 10 == 0) {
-            snprintf(note, MAX_NOTE_LENGTH, "Knowledge milestone: %d facts learned", k->fact_count);
-            importance = 0.8f;
-            notes_add(n, note, importance);
-            notes_tag(n, "knowledge");
-        }
-        else if (r && r->conclusion_count > 0 && r->conclusion_count % 5 == 0) {
-            snprintf(note, MAX_NOTE_LENGTH, "Reasoning milestone: %d conclusions drawn", r->conclusion_count);
-            importance = 0.7f;
-            notes_add(n, note, importance);
-            notes_tag(n, "reasoning");
-        }
-        else if (g && g->goal_count > 0) {
-            float avg_progress = 0.0f;
-            for (int i = 0; i < g->goal_count; i++) {
-                avg_progress += g->goals[i].progress;
-            }
-            avg_progress /= g->goal_count;
-
-            if (avg_progress > 0.8f) {
-                snprintf(note, MAX_NOTE_LENGTH, "Goal achievement: %.0f%% progress", avg_progress * 100);
-                importance = 0.9f;
-                notes_add(n, note, importance);
-                notes_tag(n, "goal");
-            }
-        }
-        else {
-            snprintf(note, MAX_NOTE_LENGTH, "Processing tick %d - system operational", ctx->tick);
-            importance = 0.4f;
-            notes_add(n, note, importance);
-        }
-    }
-
+    /* Notes are recorded from explicit milestones, never random scheduler ticks. */
     if (k && k->fact_count == 1 && !n->milestone_logged) {
         notes_add(n, "First knowledge acquired - the beginning of learning", 1.0f);
         notes_tag(n, "milestone");
         n->milestone_logged = 1;
     }
-
     n->last_update = time(NULL);
 }
 
