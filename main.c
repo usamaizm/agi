@@ -47,6 +47,7 @@
 #include "migration.h"
 #include "module_registry.h"
 #include "autonomous.h"
+#include "safety.h"
 #include "world_map.h"
 #include "object_library.h"
 
@@ -133,6 +134,28 @@ static void run_interactive(AppRuntimeMode mode) {
                 printf("       learn <file>   - Autonomous learning from file\n");
                 printf("       skill: <name>  - Acquire a skill (improves only via scored outcomes)\n");
                 printf("       feedback: good|bad - Record explicit feedback\n");
+                continue;
+            }
+
+            if (strcmp(io->input, "safety") == 0) {
+                SafetyState* safety = safety_module_state();
+                if (safety) {
+                    printf("=========================================\\n");
+                    printf("  SAFETY POLICY CONFIGURATION\\n");
+                    printf("=========================================\\n");
+                    printf("  Enforcement:   NOT CONNECTED\\n");
+                    printf("  These flags are configuration only; runtime operations do not consult them.\\n");
+                    printf("  Policy enabled: %s (configuration flag only)\\n", safety->enabled ? "YES" : "NO");
+                    printf("  Max curiosity:  %.0f%%\\n", safety->max_curiosity * 100);
+                    printf("  Max learning:   %.0f%%\\n", safety->max_learning_rate * 100);
+                    printf("  Max concepts:   %d\\n", safety->max_concepts);
+                    printf("  Max relations:  %d\\n", safety->max_relations);
+                    printf("  Recorded violations: %d\\n", safety->violations);
+                    printf("  Self-modify configured: %s\\n", safety->allow_self_modification ? "ON" : "OFF");
+                    printf("  Network configured:     %s\\n", safety->allow_network_access ? "ON" : "OFF");
+                    printf("  File-write configured:  %s\\n", safety->allow_file_write ? "ON" : "OFF");
+                    printf("=========================================\\n");
+                }
                 continue;
             }
 
