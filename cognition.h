@@ -279,6 +279,21 @@ void cognition_record_prediction_outcome(Cognition* c, const char* prediction,
  * cognition_outcome_failures counts post-score steps that failed
  * (counted, never fatal, never rolls back the score). */
 int cognition_process_outcome(Cognition* c, const char* input);
+/* Milestone D5: the reactor outcome entry. Scores a pending
+ * prediction against a typed observation: an exact match between
+ * obs->source and the pending consequent counts as occurred and
+ * applies the same credit-assignment steps as the terminal router.
+ * The trace string is never parsed (text firewall). A non-matching
+ * source is not an outcome and leaves the prediction pending: a
+ * sensor reading cannot express negation, and the measured value
+ * is not evaluated, so reactor mode never scores a prediction
+ * incorrect from absence or magnitude alone. Returns 1 when an
+ * outcome was scored, 0 when no outcome was scored (no pending
+ * prediction, non-matching source, an expired prediction, or a
+ * missing relation), -1 on invalid arguments.
+ * cognition_perceive_observation calls this before perceiving the
+ * observation, so scoring precedes the next cognition_act. */
+int cognition_score_observation_outcome(Cognition* c, const Observation* obs);
 long cognition_outcome_failures(void);
 
 void cognition_process_with_attention(Cognition* c, const char* input);

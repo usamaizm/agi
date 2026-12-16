@@ -349,6 +349,18 @@ static Concept* cognition_find_or_create_sensor_concept(Cognition* c,
 
 void cognition_perceive_observation(Cognition* c, const Observation* obs) {
     if (!c || !obs) return;
+    /* Milestone D5: score the pending prediction against this typed
+     * observation before perceiving it, so the cycle that follows
+     * (cognition_run -> cognition_cycle -> cognition_act) creates
+     * the next prediction from this observation instead of being
+     * blocked by the stale pending one. Exact source-name match
+     * against the pending consequent only; the trace string below
+     * is never parsed back (text firewall). A non-matching source
+     * leaves the prediction pending: a sensor reading cannot
+     * express negation, so absence is never scored as incorrect.
+     * The result is deliberately ignored here: scoring failure is
+     * "no outcome recorded", never a perception failure. */
+    (void)cognition_score_observation_outcome(c, obs);
     cognition_note_sensor_source(obs->source);
     clock_t started = clock();
     /* Activation is the same bounded salience proxy the working-memory
@@ -1602,70 +1614,18 @@ float cognition_get_accuracy(Cognition* c) {
     return c ? c->prediction_accuracy : -1.0f;
 }
 
-/* Milestone D: the terminal outcome router (design §4.7). Scores a
- * pending prediction from the user's input and applies the
- * credit-assignment rules (DQ3). Deterministic: no rand() here.
- *
- * Outcome sources, in order: (1) explicit feedback ("feedback:
- * good" -> occurred, "feedback: bad" -> not occurred; any other
- * feedback text is not an outcome); (2) a negation match ("not
- * <to>" in the input -> not occurred, checked before the consequent
- * match because "not wet" contains "wet"); (3) a consequent match
- * (<to> in the input -> occurred). A different consequent is NOT
- * an outcome: the prediction stays pending and expires via
- * metacognition's 60 s timeout (expired is not incorrect).
- *
- * Returns 1 when an outcome was scored, 0 when no outcome was
- * scored (no pending prediction, no outcome in the input, an
- * expired prediction, or a missing relation), -1 on invalid
- * arguments. A failure in any step after scoring is counted in
- * cognition_outcome_failure_count, never fatal, and never rolls
- * back the score. */
-int cognition_process_outcome(Cognition* c, const char* input) {
-    if (!c || !input) return -1;
-    if (!c->prediction_pending) {
-        /* No pending prediction: only explicit feedback is an
-         * outcome here (a consequent match needs a pending `to`).
-         * Report it as an orphan so the feedback is counted, not
-         * silently dropped. The next id is guaranteed unobserved
-         * (ids are observed only at prediction creation), so
-         * metacognition counts it as an orphan and records
-         * nothing. */
-        if (strncmp(input, "feedback:", 9) == 0) {
-            const char* rating = input + 9;
-            while (*rating == ' ' || *rating == '\t') ++rating;
-            int occurred = -1;
-            if (strcmp(rating, "good") == 0) occurred = 1;
-            else if (strcmp(rating, "bad") == 0) occurred = 0;
-            if (occurred >= 0) {
-                metacognition_observe_outcome(cognition_next_prediction_id, occurred);
-            }
-        }
-        return 0;
-    }
-    /* Expire stale open predictions first, so a timed-out pending
-     * prediction is recognised as expired (not wrong) below. */
-    metacognition_run(metacognition_module_state());
-
-    /* Step 1: determine the outcome. */
-    int occurred = -1; /* -1 = no outcome in this input */
-    if (strncmp(input, "feedback:", 9) == 0) {
-        const char* rating = input + 9;
-        while (*rating == ' ' || *rating == '\t') ++rating;
-        if (strcmp(rating, "good") == 0) occurred = 1;
-        else if (strcmp(rating, "bad") == 0) occurred = 0;
-    }
-    if (occurred < 0 && cognition_pending_to[0] != '\0') {
-        char negated[32];
-        safe_snprintf(negated, sizeof(negated), "not %s", cognition_pending_to);
-        if (strstr(input, negated) != NULL) {
-            occurred = 0;
-        } else if (strstr(input, cognition_pending_to) != NULL) {
-            occurred = 1;
-        }
-    }
-    if (occurred < 0) return 0; /* no outcome: leave pending */
-
+/* Milestone D/D5: shared credit assignment for a determined
+ * outcome (steps 2-9 of the outcome router). The caller decides
+ * `occurred` -- the terminal router from user text, the reactor
+ * entry from a typed observation -- and has already run the
+ * metacognition expiry sweep; everything after that decision is
+ * identical in both modes, so the two entries cannot drift.
+ * Returns 1 when the outcome was scored, 0 when it was not (an
+ * expired prediction or a missing relation; the pending slot is
+ * freed either way). A failure in any step after scoring is
+ * counted in cognition_outcome_failure_count, never fatal, and
+ * never rolls back the score. */
+static int cognition_apply_scored_outcome(Cognition* c, int occurred) {
     long prediction_id = cognition_pending_prediction_id;
 
     /* Step 2: the pending prediction must still be open. An expired
@@ -1794,6 +1754,104 @@ int cognition_process_outcome(Cognition* c, const char* input) {
     cognition_pending_from[0] = '\0';
     cognition_pending_to[0] = '\0';
     return 1;
+}
+
+/* Milestone D: the terminal outcome router (design §4.7). Scores a
+ * pending prediction from the user's input and applies the
+ * credit-assignment rules (DQ3). Deterministic: no rand() here.
+ *
+ * Outcome sources, in order: (1) explicit feedback ("feedback:
+ * good" -> occurred, "feedback: bad" -> not occurred; any other
+ * feedback text is not an outcome); (2) a negation match ("not
+ * <to>" in the input -> not occurred, checked before the consequent
+ * match because "not wet" contains "wet"); (3) a consequent match
+ * (<to> in the input -> occurred). A different consequent is NOT
+ * an outcome: the prediction stays pending and expires via
+ * metacognition's 60 s timeout (expired is not incorrect).
+ *
+ * Returns 1 when an outcome was scored, 0 when no outcome was
+ * scored (no pending prediction, no outcome in the input, an
+ * expired prediction, or a missing relation), -1 on invalid
+ * arguments. A failure in any step after scoring is counted in
+ * cognition_outcome_failure_count, never fatal, and never rolls
+ * back the score. */
+int cognition_process_outcome(Cognition* c, const char* input) {
+    if (!c || !input) return -1;
+    if (!c->prediction_pending) {
+        /* No pending prediction: only explicit feedback is an
+         * outcome here (a consequent match needs a pending `to`).
+         * Report it as an orphan so the feedback is counted, not
+         * silently dropped. The next id is guaranteed unobserved
+         * (ids are observed only at prediction creation), so
+         * metacognition counts it as an orphan and records
+         * nothing. */
+        if (strncmp(input, "feedback:", 9) == 0) {
+            const char* rating = input + 9;
+            while (*rating == ' ' || *rating == '\t') ++rating;
+            int occurred = -1;
+            if (strcmp(rating, "good") == 0) occurred = 1;
+            else if (strcmp(rating, "bad") == 0) occurred = 0;
+            if (occurred >= 0) {
+                metacognition_observe_outcome(cognition_next_prediction_id, occurred);
+            }
+        }
+        return 0;
+    }
+    /* Expire stale open predictions first, so a timed-out pending
+     * prediction is recognised as expired (not wrong) below. */
+    metacognition_run(metacognition_module_state());
+
+    /* Step 1: determine the outcome. */
+    int occurred = -1; /* -1 = no outcome in this input */
+    if (strncmp(input, "feedback:", 9) == 0) {
+        const char* rating = input + 9;
+        while (*rating == ' ' || *rating == '\t') ++rating;
+        if (strcmp(rating, "good") == 0) occurred = 1;
+        else if (strcmp(rating, "bad") == 0) occurred = 0;
+    }
+    if (occurred < 0 && cognition_pending_to[0] != '\0') {
+        char negated[32];
+        safe_snprintf(negated, sizeof(negated), "not %s", cognition_pending_to);
+        if (strstr(input, negated) != NULL) {
+            occurred = 0;
+        } else if (strstr(input, cognition_pending_to) != NULL) {
+            occurred = 1;
+        }
+    }
+    if (occurred < 0) return 0; /* no outcome: leave pending */
+
+    return cognition_apply_scored_outcome(c, occurred);
+}
+
+/* Milestone D5: the reactor outcome entry. A typed observation
+ * whose source name exactly equals the pending prediction's
+ * consequent counts as that consequent occurring; the shared
+ * credit-assignment steps above do the rest. The observation's
+ * measured value is not evaluated and negation is not expressible
+ * from a sensor, so this entry only ever scores "occurred": a
+ * non-matching source leaves the prediction pending (it expires
+ * via metacognition's timeout, and expired is not incorrect).
+ * Seq/timestamp/sensor-id validation and replay detection stay
+ * with cognition_handle_message, the production caller; this
+ * entry re-checks only the typed fields it relies on. */
+int cognition_score_observation_outcome(Cognition* c, const Observation* obs) {
+    if (!c || !obs) return -1;
+    if (obs->magic != OBSERVATION_MAGIC || obs->modality != OBS_SENSOR ||
+        obs->source[0] == '\0' ||
+        memchr(obs->source, '\0', sizeof(obs->source)) == NULL ||
+        !isfinite(obs->value) || !isfinite(obs->precision) ||
+        obs->precision < 0.0f) {
+        return -1;
+    }
+    if (!c->prediction_pending || cognition_pending_to[0] == '\0') return 0;
+    /* Expire stale open predictions first, mirroring the terminal
+     * router, so a timed-out pending prediction is recognised as
+     * expired (not scored) by the shared steps. */
+    metacognition_run(metacognition_module_state());
+    if (strcmp(obs->source, cognition_pending_to) != 0) {
+        return 0; /* not this prediction's consequent: leave pending */
+    }
+    return cognition_apply_scored_outcome(c, 1);
 }
 
 int cognition_wm_count(Cognition* c) {
