@@ -52,7 +52,7 @@ int main(void) {
 
     /* A corrupted live count is rejected before any merge scan or
      * mutation; the invalid state remains untouched for diagnosis. */
-    write_text("knowledge.dat", "1\\nnew fact\\n");
+    write_text("knowledge.dat", "1\nnew fact\n");
     k.fact_count = MAX_FACTS + 1;
     assert(knowledge_load_merge(&k) == -1);
     assert(k.fact_count == MAX_FACTS + 1);
