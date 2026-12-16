@@ -406,6 +406,79 @@ int main(void)
         assert(choice.selected_index == -1);
     }
 
+    /* Reflective revision: reconsider a live commitment against
+     * scored evidence, keep it when supported, and abandon it when
+     * repeated contradictions outweigh support. Review is read-only;
+     * applying it cancels the matching plan and promotes a pending goal. */
+    {
+        init_cognition_side();
+        Cognition *c = cognition_module_state();
+        c->cycles = 3;
+        c->concept_count = 2;
+        strcpy(c->concepts[0].name, "ember");
+        c->concepts[0].activation = 0.9f;
+        c->concepts[0].last_observed = 3;
+        strcpy(c->concepts[1].name, "garden");
+        c->concepts[1].activation = 0.7f;
+        c->concepts[1].last_observed = 3;
+        c->goal_count = 2;
+        strcpy(c->goals[0].goal_text, "Investigate ember");
+        c->goals[0].priority = 0.8f;
+        c->goals[0].active = 1;
+        c->goals[0].status = 1;
+        strcpy(c->goals[1].goal_text, "Investigate garden");
+        c->goals[1].priority = 0.6f;
+        c->goals[1].status = 0;
+        c->plan_count = 1;
+        c->plans[0].status = 1;
+        c->plans[0].current_step = 1;
+        c->relation_count = 1;
+        strcpy(c->relations[0].from, "ember");
+        strcpy(c->relations[0].to, "warmth");
+        c->relations[0].strength = 0.9f;
+        c->hypo_count = 1;
+        strcpy(c->hypotheses[0].hypothesis, "ember supports warmth");
+        c->hypotheses[0].supporting = 3;
+        c->hypotheses[0].contradicting = 0;
+
+        CognAgencyGoalReview review;
+        int saved_concepts = c->concept_count;
+        int saved_relations = c->relation_count;
+        int saved_hypotheses = c->hypo_count;
+        c->concept_count = c->relation_count = c->hypo_count = 0;
+        assert(cognition_agency_review_goal(c, 0, &review) == 0);
+        assert(review.decision == COG_AGENCY_REVIEW_INSUFFICIENT_EVIDENCE);
+        assert(c->goals[0].status == 1); /* silence is not contradiction */
+        c->concept_count = saved_concepts;
+        c->relation_count = saved_relations;
+        c->hypo_count = saved_hypotheses;
+
+        assert(cognition_agency_review_goal(c, 0, &review) == 0);
+        assert(review.decision == COG_AGENCY_REVIEW_CONTINUE);
+        assert(c->goals[0].status == 1 && c->plans[0].status == 1);
+
+        c->concepts[0].activation = 0.1f;
+        c->relations[0].strength = 0.1f;
+        assert(cognition_agency_review_goal(c, 0, &review) == 0);
+        assert(review.decision == COG_AGENCY_REVIEW_REVISE);
+        assert(cognition_agency_apply_goal_review(c, &review) == 1);
+        assert(c->goals[0].priority < 0.8f);
+        c->concepts[0].activation = 0.9f;
+        c->relations[0].strength = 0.9f;
+
+        c->hypotheses[0].supporting = 0;
+        c->hypotheses[0].contradicting = 3;
+        assert(cognition_agency_review_goal(c, 0, &review) == 0);
+        assert(review.decision == COG_AGENCY_REVIEW_ABANDON);
+        assert(review.contradicting_evidence == 3);
+        assert(c->goals[0].status == 1); /* review remains read-only */
+        assert(cognition_agency_apply_goal_review(c, &review) == 2);
+        assert(c->goals[0].status == 4 && c->goals[0].active == 0);
+        assert(c->plans[0].status == 4);
+        assert(c->goals[1].status == 1 && c->goals[1].active == 1);
+        assert(cognition_agency_apply_goal_review(c, &review) == -1);
+    }
+
     /* Brier baseline: -1.0 on an empty calibration ledger. The
      * calibration API reads the module's own state (no argument);
      * initialise it explicitly here. */
