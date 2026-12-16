@@ -120,7 +120,7 @@ def main():
     except ValueError as error:
         failures.append(f"knowledge.c: {error}")
     else:
-        if re.search(r"\\b(?:context_add_reward|emit_action)\\s*\\(", knowledge_body) or "ACTION_REWARD" in knowledge_body:
+        if re.search(r"\b(?:context_add_reward|emit_action)\s*\(", knowledge_body) or "ACTION_REWARD" in knowledge_body:
             failures.append("knowledge.c:knowledge_run must not synthesize reward from activity")
 
     main_source = (ROOT / "main.c").read_text(encoding="utf-8")
