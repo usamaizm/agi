@@ -8,6 +8,7 @@
 
 int main(void) {
     assert(memory_save(NULL, "tests/.invalid") == AGI_ERR_INVALID);
+    assert(memory_save(NULL, "") == AGI_ERR_INVALID);
     assert(memory_load(NULL, "tests/.invalid") == AGI_ERR_INVALID);
     MemoryState memory;
     memory_init(NULL);
