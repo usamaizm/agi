@@ -1,13 +1,13 @@
 # Controlled self-improvement
 
-> **Status (2026-12-06): design + scaffolding, loop not implemented.**
-> Real today: the experiment-record schema, `code_generation` stage 1
-> (IR + validator + step-budgeted interpreter that refuses programs
-> without an experiment id), and the `calibration` honesty ledger.
-> Not implemented: `experiments`/`evaluator` have zero production
-> callers, there is no bench harness, and nothing promotes or rolls
-> back automatically. Closing the loop is Lane C in
-> docs/PROJECT_ASSESSMENT.md; the measurement bar is CONCEPTS CU-11.
+> **Status (2026-12-16): bounded recursive proposal/evaluation lifecycle implemented; end-to-end loop remains incomplete.**
+> The proposal module now supports bounded parent/child decomposition, measured
+> candidate-vs-baseline outcomes, rejection of non-improvements, and a distinct
+> human-approval gate before a proposal can be marked accepted. Focused tests
+> cover recursion limits and lifecycle transitions. Candidate execution,
+> benchmark harness integration, immutable experiment records, automatic
+> rollback, and runtime promotion are not implemented. The implementation
+> must not be described as autonomous self-modification.
 
 ## Goal
 
