@@ -48,7 +48,8 @@ int self_improvement_proposal_begin(SelfImprovementProposalState* sp, int id);
 int self_improvement_proposal_record_result(SelfImprovementProposalState* sp, int id, float baseline_score, float candidate_score, float minimum_gain);
 int self_improvement_proposal_request_promotion(SelfImprovementProposalState* sp, int id);
 /* Approval is an explicit caller action; no evaluation can approve itself. */
-int self_improvement_proposal_approve(SelfImprovementProposalState* sp, int id, int human_approved);
+/* The integration must authenticate the reviewer before passing approval_granted=1. */
+int self_improvement_proposal_approve(SelfImprovementProposalState* sp, int id, int approval_granted);
 int self_improvement_proposal_set_status(SelfImprovementProposalState* sp, int id, SelfImprovementStatus status);
 const SelfImprovementProposal* self_improvement_proposal_get(const SelfImprovementProposalState* sp, int id);
 const SelfImprovementProposal* self_improvement_proposal_latest(SelfImprovementProposalState* sp);
