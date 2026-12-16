@@ -48,7 +48,10 @@ int main(void) {
     assert(self_improvement_proposal_add_child(&state, root, "x", "y", "z", 0.1f, 0.1f) == -1);
 
     /* Hard recursion bound; rejected parents cannot grow new branches. */
-    int cursor = root;
+    int depth_root = self_improvement_proposal_add(&state, "bounded", "decompose",
+        "independent recursion-depth fixture", 0.1f, 0.1f);
+    assert(depth_root > 0);
+    int cursor = depth_root;
     for (unsigned int i = 1; i <= SELF_IMPROVEMENT_MAX_DEPTH; i++) {
         cursor = self_improvement_proposal_add_child(&state, cursor, "bounded",
             "decompose", "bounded recursive subproblem", 0.1f, 0.1f);
