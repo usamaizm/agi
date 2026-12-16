@@ -20,6 +20,7 @@
 #include <stdint.h>
 #include <time.h>
 #include "module.h"
+#include "error.h"
 
 #define MAX_MEMORIES 256
 #define MAX_MEMORY_SIZE 128
@@ -63,8 +64,8 @@ bool memory_store(MemoryState* mem, const char* content, MemoryType type, float 
 bool memory_store_with_assertion(MemoryState* mem, const char* content,
                                 MemoryType type, float importance,
                                 int64_t assertion_id);
-int memory_save(const MemoryState* mem, const char* filepath);
-int memory_load(MemoryState* mem, const char* filepath);
+agi_status memory_save(const MemoryState* mem, const char* filepath);
+agi_status memory_load(MemoryState* mem, const char* filepath);
 MemoryItem* memory_retrieve(MemoryState* mem, const char* content);
 void memory_consolidate(MemoryState* mem);
 void memory_forget(MemoryState* mem, int index);
