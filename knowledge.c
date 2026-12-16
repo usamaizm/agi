@@ -163,7 +163,10 @@ int knowledge_load(KnowledgeState* k) {
 }
 
 int knowledge_load_merge(KnowledgeState* k) {
-    if (!k) return -1;
+    /* Validate the live count before using it as an array bound. A
+     * corrupted in-memory count must fail closed rather than letting
+     * the duplicate scan read beyond facts[]. */
+    if (!k || k->fact_count < 0 || k->fact_count > MAX_FACTS) return -1;
     KnowledgeState candidate;
     memset(&candidate, 0, sizeof(candidate));
     if (knowledge_load_file(KNOWLEDGE_FILE, &candidate) != 0) return -1;
