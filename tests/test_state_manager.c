@@ -25,7 +25,7 @@ static LearningState learning_state;
 static curiosity_state curiosity;
 static MetacognitionState metacognition;
 static int load_knowledge_result;
-static int load_memory_result;
+static agi_status load_memory_result;
 static int load_learning_result;
 static int save_episodic_result;
 static int save_semantic_result;
@@ -63,7 +63,7 @@ int kg_save(const char *path) { (void)path; ++save_calls[7]; return graph_save_r
 int knowledge_load_merge(KnowledgeState *state) {
     (void)state; ++merge_calls; return load_knowledge_result;
 }
-int memory_load(MemoryState *state, const char *path) {
+agi_status memory_load(MemoryState *state, const char *path) {
     (void)state; (void)path; ++load_calls[1]; return load_memory_result;
 }
 int wm_load(WorkingMemory *state, const char *path) {
@@ -90,7 +90,7 @@ int learning_save(const LearningState *l, const curiosity_state *cs, const Metac
 int knowledge_save(KnowledgeState *state) {
     (void)state; ++save_calls[0]; return 0;
 }
-int memory_save(const MemoryState *state, const char *path) {
+agi_status memory_save(const MemoryState *state, const char *path) {
     (void)state; (void)path; ++save_calls[1]; return 0;
 }
 int wm_save(const WorkingMemory *state, const char *path) {
@@ -188,7 +188,7 @@ int main(void) {
     touch("counterfactuals.dat");
     touch("knowledge_graph.dat");
     touch("learning.dat");
-    load_memory_result = 0;
+    load_memory_result = AGI_OK;
     assert(state_manager_reload(&state, &report) == 0);
     assert(report.failed_mask == 0);
     assert((report.loaded_mask &
@@ -224,7 +224,7 @@ int main(void) {
     assert((report.loaded_mask & STATE_STORE_KNOWLEDGE) == 0);
     load_knowledge_result = 0;
 
-    load_memory_result = -1;
+    load_memory_result = AGI_ERR_IO;
     assert(state_manager_reload(&state, &report) == -1);
     assert(report.failed_mask == STATE_STORE_MEMORY);
     load_memory_result = 0;
