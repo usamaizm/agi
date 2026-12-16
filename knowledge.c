@@ -83,11 +83,21 @@ static int knowledge_commit_temp(FILE* file, const char* temporary,
 }
 
 int knowledge_save(KnowledgeState* k) {
-    if (!k || k->fact_count < 0 || k->fact_count > MAX_FACTS) return -1;
+    if (!k) return -1;
+    if (k->fact_count < 0 || k->fact_count > MAX_FACTS) {
+        /* A corrupt in-memory count must not destroy the good file on
+         * disk: refuse the save and mark the store dirty so a caller
+         * that reports persistence status can say so honestly. */
+        k->save_dirty = 1;
+        return -1;
+    }
 
     char* temporary = NULL;
     FILE* f = knowledge_open_temp(KNOWLEDGE_FILE, &temporary);
-    if (!f) return -1;
+    if (!f) {
+        k->save_dirty = 1;
+        return -1;
+    }
 
     int ok = fprintf(f, "%d\n", k->fact_count) >= 0;
     for (int i = 0; ok && i < k->fact_count; ++i) {
@@ -95,6 +105,10 @@ int knowledge_save(KnowledgeState* k) {
     }
     int result = knowledge_commit_temp(f, temporary, KNOWLEDGE_FILE, ok);
     free(temporary);
+    /* The rename is atomic, so a failed save leaves the previous good
+     * file on disk; the live facts stay in memory and the store is
+     * dirty until the next successful save persists them. */
+    k->save_dirty = (result == 0) ? 0 : 1;
     return result;
 }
 
@@ -425,6 +439,54 @@ int knowledge_add(KnowledgeState* k, const char* fact, int source_module) {
         knowledge_save(k);
     }
     return mirror_result == 0 ? 1 : mirror_result;
+}
+
+/* Teach a "condition = result" rule through the public teach path and
+ * persist it (teach/query validation slice). Returns a
+ * KnowledgeTeachStatus: OK means the fact is stored in memory,
+ * mirrored into the canonical store as PROPOSED, and saved to
+ * knowledge.dat and knowledge_graph.dat. On SAVE_FAILED the fact
+ * stays in memory and the legacy store is marked dirty (save_dirty)
+ * when its save failed; the caller must report the failure instead
+ * of confirming the rule. A duplicate changes nothing. The canonical
+ * mirror is attempted (inside knowledge_add) before saving; a mirror
+ * failure with successful saves still stores the legacy fact
+ * (MIRROR_FAILED), and SAVE_FAILED takes precedence over
+ * MIRROR_FAILED. No promotion happens here: the mirrored fact stays
+ * PROPOSED. */
+int knowledge_teach(KnowledgeState* k, const char* fact) {
+    if (!k || !fact) return KNOWLEDGE_TEACH_INVALID;
+    char condition[128] = {0};
+    char result[128] = {0};
+    if (!knowledge_split_rule(fact, condition, sizeof(condition),
+                              result, sizeof(result))) {
+        return KNOWLEDGE_TEACH_INVALID;
+    }
+    /* The canonical assertion fields cap subject/object at 64 bytes; a
+     * rule whose sides do not fit cannot be mirrored, so it is not
+     * taught at all rather than half-taught. */
+    if (strlen(condition) >= 64 || strlen(result) >= 64) {
+        return KNOWLEDGE_TEACH_INVALID;
+    }
+    /* Pre-check fullness so STORE_FULL is distinguishable from a
+     * mirror failure: knowledge_add returns -1 for both. After this
+     * pre-check, on a validated rule, -1 from knowledge_add means
+     * the canonical mirror failed (the legacy fact is still stored),
+     * 0 means duplicate, and 1 means stored and mirrored. */
+    if (k->fact_count >= MAX_FACTS) return KNOWLEDGE_TEACH_STORE_FULL;
+    int added = knowledge_add(k, fact, KNOWLEDGE_SOURCE_TEACH);
+    if (added == 0) return KNOWLEDGE_TEACH_DUPLICATE;
+    /* Persist both stores the teach touches. A failure in either
+     * leaves the fact in memory (dirty); the next successful save
+     * persists it. The canonical save is attempted even when the
+     * legacy save failed, so one store's failure does not lose the
+     * other store's record. */
+    int save_failed = 0;
+    if (knowledge_save(k) != 0) save_failed = 1;
+    if (kg_save("knowledge_graph.dat") != 0) save_failed = 1;
+    if (save_failed) return KNOWLEDGE_TEACH_SAVE_FAILED;
+    if (added == -1) return KNOWLEDGE_TEACH_MIRROR_FAILED;
+    return KNOWLEDGE_TEACH_OK;
 }
 
 bool knowledge_query(KnowledgeState* k, const char* fact) {
