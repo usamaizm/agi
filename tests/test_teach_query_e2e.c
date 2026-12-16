@@ -328,6 +328,12 @@ int main(void) {
      * knowledge.dat, the knowledge graph reloaded through its module
      * reload path (which re-adds the seed nodes/edges with dedup),
      * and the LTM pool re-read from disk. */
+    /* A real restart saves the live graph on shutdown; the reload
+     * path itself only discards and re-loads. Persist the retraction
+     * and dispute from above before reloading so this simulates the
+     * shutdown -> startup sequence rather than dropping in-memory
+     * assertions (kg_save is the same call knowledge_teach uses). */
+    assert(kg_save("knowledge_graph.dat") == 0);
     memset(k, 0, sizeof(*k));
     knowledge_init(k);
     assert(k->fact_count == 5);
