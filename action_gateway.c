@@ -161,9 +161,12 @@ bool action_gateway_execute(
             circuit_breaker_failure(gateway->circuit, *gateway->now_ms);
         }
     }
-    if (gateway->idempotency) {
-        idempotency_finish(gateway->idempotency, scoped_key,
-                           status == 0, status == 0 ? result : "");
+    if (gateway->idempotency &&
+        !idempotency_finish(gateway->idempotency, scoped_key,
+                             status == 0, status == 0 ? result : "")) {
+        /* The action may already have run, but its terminal idempotency state
+         * was not durably recorded. Fail closed and leave the claim pending. */
+        return deny(gateway);
     }
 
     if (status != 0) {
