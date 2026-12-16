@@ -329,13 +329,9 @@ void knowledge_init(void* state) {
 
 void knowledge_run(void* state) {
     KnowledgeState* k = (KnowledgeState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ctx) return;
+    if (!k) return;
 
     if (k->fact_count > k->last_learned_count) {
-        int new_facts = k->fact_count - k->last_learned_count;
-        float reward = new_facts * k->learning_rate * 1.0f;
-        emit_action(ctx, 1, reward, 3);
         k->last_learned_count = k->fact_count;
         k->last_learned_time = time(NULL);
     }
@@ -353,10 +349,9 @@ void knowledge_run(void* state) {
     }
     
     if (rand() % 100 < 10) {
-        int inferred = knowledge_infer(k);
-        if (inferred > 0) {
-            emit_action(ctx, 1, inferred * 0.5f, 4);
-        }
+        /* Inference count is an activity measure, not evidence that an
+         * inference is correct or useful. Keep it out of the reward channel. */
+        (void)knowledge_infer(k);
     }
 
     LanguageState* lang = language_module_state();
