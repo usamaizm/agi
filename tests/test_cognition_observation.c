@@ -169,6 +169,7 @@ static void fire_sensor_timer(void) {
 }
 
 int main(void) {
+    counter_factual_init(NULL);
     Cognition* c = cognition_module_state();
 
     /* ---- Phase 1: handler validation matrix, mapping, dedup (direct) ---- */
