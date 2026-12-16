@@ -7,6 +7,8 @@
 #include <string.h>
 
 int main(void) {
+    assert(memory_save(NULL, "tests/.invalid") == AGI_ERR_INVALID);
+    assert(memory_load(NULL, "tests/.invalid") == AGI_ERR_INVALID);
     MemoryState memory;
     memory_init(NULL);
     memory_init(&memory);
@@ -18,7 +20,7 @@ int main(void) {
     assert(!memory_store(&memory, "nan", MEMORY_STM, NAN));
 
     assert(memory_store(&memory, "the sky is blue", MEMORY_STM, 0.8f));
-    assert(memory.stm_count == 1 && memory.ltm_count == 0);
+    assert(memory.stm_count == 1 && memory.ltm_count == AGI_OK);
     MemoryItem* item = memory_retrieve(&memory, "sky");
     assert(item != NULL);
     assert(strcmp(item->content, "the sky is blue") == 0);
@@ -154,7 +156,7 @@ int main(void) {
     assert(restored.items[0].source_assertion_id == -1);
     remove(v1_path);
 
-    assert(memory_load(&restored, "tests/.missing_memory_file") == -1);
+    assert(memory_load(&restored, "tests/.missing_memory_file") == AGI_ERR_NOT_FOUND);
     remove(path);
     return 0;
 }
