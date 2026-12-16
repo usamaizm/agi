@@ -40,6 +40,10 @@ static void write_text(const char* path, const char* text) {
 }
 
 int main(void) {
+    /* Module lifecycle callbacks must tolerate an absent state pointer. */
+    knowledge_init(NULL);
+    knowledge_run(NULL);
+
     remove("knowledge.dat");
     remove("ltm.dat");
 
