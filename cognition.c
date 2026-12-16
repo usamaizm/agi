@@ -291,7 +291,9 @@ void cognition_drive_curiosity(Cognition* c) {
 }
 
 void cognition_perceive(Cognition* c, const char* input) {
-    if (!c || !input) return;
+    if (!c || !input || c->concept_count < 0 ||
+        c->concept_count > MAX_CONCEPTS || c->relation_count < 0 ||
+        c->relation_count > MAX_RELATIONS) return;
     clock_t started = clock();
     safe_strcpy(c->last_observation, input, sizeof(c->last_observation));
     if (c->perceptions < INT_MAX) ++c->perceptions;
