@@ -12,6 +12,9 @@
 #include "memory.h"
 #include "counter_factual.h"
 #include "curiosity.h"
+#include "learning.h"
+#include "metacognition.h"
+#include "calibration.h"
 #include "timer.h"
 #include "clock.h"
 #include "port.h"
@@ -45,6 +48,17 @@ static Concept* find_concept(Cognition* c, const char* name) {
         if (strcmp(c->concepts[i].name, name) == 0) return &c->concepts[i];
     }
     return NULL;
+}
+
+static float relation_strength(Cognition* c, const char* from,
+                               const char* to) {
+    for (int i = 0; i < c->relation_count; i++) {
+        if (strcmp(c->relations[i].from, from) == 0 &&
+            strcmp(c->relations[i].to, to) == 0) {
+            return c->relations[i].strength;
+        }
+    }
+    return -1.0f;
 }
 
 static int float_eq(float a, float b) {
@@ -370,6 +384,89 @@ int main(void) {
     cognition_run(c);
     assert(!c->prediction_pending);
     assert(c->last_prediction[0] == '\0');
+
+    /* ---- D5: reactor outcome entry, score-before-act ----
+     * A pending prediction is scored against the next typed
+     * observation inside cognition_perceive_observation, before the
+     * cycle's cognition_act can create the next prediction. Exact
+     * source-name match against the pending consequent only; a
+     * non-matching source leaves the prediction pending (a sensor
+     * cannot express negation, so absence is never incorrect).
+     * Fresh source names: the dedup table persists process-wide. */
+    cognition_init(c);
+    attention_init(attention_module_state());
+    learning_init(learning_module_state());
+    metacognition_init(metacognition_module_state());
+    /* Deterministic: expiry is covered by test_learning_loop; here
+     * the pending prediction must not age out mid-phase. */
+    metacognition_module_state()->prediction_timeout_ms = 86400000;
+    calibration_init(calibration_module_state());
+    cognition_perceive(c, "d5rain causes d5wet");
+    cognition_cycle(c);
+    assert(c->prediction_pending);
+    assert(strcmp(c->last_prediction, "If d5rain then d5wet") == 0);
+    cognition_perceive(c, "d5wet causes d5flood");
+    cognition_cycle(c);
+    /* Still the rain->wet prediction: act cannot replace a pending
+     * prediction, which is exactly why scoring must come first. */
+    assert(c->prediction_pending);
+    assert(strcmp(c->last_prediction, "If d5rain then d5wet") == 0);
+    assert(float_eq(relation_strength(c, "d5rain", "d5wet"), 0.5f));
+    assert(float_eq(relation_strength(c, "d5wet", "d5flood"), 0.5f));
+
+    /* Non-matching observation: no outcome, prediction stays
+     * pending, nothing is scored, strength does not move. */
+    Observation d5_other = make_obs("d5other", 9, 1, 8000, 3.0f, 1.0f);
+    memcpy(msg.data, &d5_other, sizeof(d5_other));
+    assert(cognition_handle_message(&msg) == 0);
+    cognition_run(c);
+    assert(c->prediction_pending);
+    assert(strcmp(c->last_prediction, "If d5rain then d5wet") == 0);
+    assert(c->predictions_scored == 0);
+    assert(float_eq(relation_strength(c, "d5rain", "d5wet"), 0.5f));
+
+    /* Matching observation (source == pending consequent): scored
+     * inside perceive, before any cycle runs -- strength +0.05
+     * exactly, pending slot freed. */
+    Observation d5_wet = make_obs("d5wet", 10, 1, 9000, 3.0f, 1.0f);
+    memcpy(msg.data, &d5_wet, sizeof(d5_wet));
+    assert(cognition_handle_message(&msg) == 0);
+    assert(!c->prediction_pending);
+    assert(c->predictions_scored == 1 && c->predictions_correct == 1);
+    assert(float_eq(relation_strength(c, "d5rain", "d5wet"), 0.55f));
+
+    /* Score-before-act ordering: the same observation's cycle now
+     * predicts the next link. Had scoring not freed the pending
+     * slot first, cognition_act could not have created this. */
+    cognition_run(c);
+    assert(c->prediction_pending);
+    assert(strcmp(c->last_prediction, "If d5wet then d5flood") == 0);
+
+    /* Exactly once: a repeat d5wet reading neither re-scores
+     * rain->wet nor matches the pending flood consequent. */
+    Observation d5_wet2 = make_obs("d5wet", 10, 2, 10000, 3.0f, 1.0f);
+    memcpy(msg.data, &d5_wet2, sizeof(d5_wet2));
+    assert(cognition_handle_message(&msg) == 0);
+    cognition_run(c);
+    assert(c->predictions_scored == 1);
+    assert(float_eq(relation_strength(c, "d5rain", "d5wet"), 0.55f));
+    assert(c->prediction_pending);
+    assert(strcmp(c->last_prediction, "If d5wet then d5flood") == 0);
+
+    /* The -0.05 half of the shared credit assignment is reachable
+     * only through the terminal router's negation match; reactor
+     * mode never scores incorrect from a sensor. Same steps, so
+     * wet->flood moves by exactly -0.05 here. */
+    assert(cognition_process_outcome(c, "not d5flood") == 1);
+    assert(float_eq(relation_strength(c, "d5wet", "d5flood"), 0.45f));
+    assert(c->predictions_scored == 2 && c->predictions_correct == 1);
+    assert(!c->prediction_pending);
+
+    /* Leave the shared learning/metacognition stores clean for the
+     * phases below, which do not init them. */
+    learning_init(learning_module_state());
+    metacognition_init(metacognition_module_state());
+    calibration_init(calibration_module_state());
 
     kernel_shutdown();
 
