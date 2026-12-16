@@ -10,6 +10,7 @@ static CounterFactualState cf_state = {0};
 
 void counter_factual_init(void* state) {
     CounterFactualState* cs = (CounterFactualState*)state;
+    if (!cs) return;
     memset(cs, 0, sizeof(CounterFactualState));
     cs->imagination_depth = 0.3f;
     cs->learning_rate = 0.1f;
