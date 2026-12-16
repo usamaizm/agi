@@ -415,8 +415,12 @@ int main(void) {
     assert(float_eq(relation_strength(c, "d5wet", "d5flood"), 0.5f));
 
     /* Non-matching observation: no outcome, prediction stays
-     * pending, nothing is scored, strength does not move. */
-    Observation d5_other = make_obs("d5other", 9, 1, 8000, 3.0f, 1.0f);
+     * pending, nothing is scored, strength does not move. Reuse the
+     * already-seen m_probe source with a fresh seq: the dedup table has
+     * eight process-wide slots and the built-in sensors still need
+     * slots for phase 3, so this phase may introduce only one new
+     * source (d5wet, the matching consequent below). */
+    Observation d5_other = make_obs("m_probe", 7, 9, 8000, 3.0f, 1.0f);
     memcpy(msg.data, &d5_other, sizeof(d5_other));
     assert(cognition_handle_message(&msg) == 0);
     cognition_run(c);
@@ -477,16 +481,18 @@ int main(void) {
     int perc_before = c->perceptions;
     int cycles_before = c->cycles;
 
-    Observation malformed = make_obs("d_probe", 7, 1, 1000, 2.0f, 1.0f);
+    /* Reuse m_probe2 (seq 1 from phase 1) so the process-wide dedup
+     * table keeps a free slot for g_probe in phase 4. */
+    Observation malformed = make_obs("m_probe2", 8, 2, 1000, 2.0f, 1.0f);
     malformed.magic = 0;
     assert(send_obs(&malformed) == 0);
-    Observation valid = make_obs("d_probe", 7, 1, 1000, 2.0f, 1.0f);
+    Observation valid = make_obs("m_probe2", 8, 2, 1000, 2.0f, 1.0f);
     assert(send_obs(&valid) == 0);
     assert(kernel_poll_once(0) == 0);
     /* The malformed sibling did not suppress the valid activation. */
     assert(c->perceptions == perc_before + 1);
     assert(c->cycles == cycles_before + 1);
-    concept = find_concept(c, "d_probe");
+    concept = find_concept(c, "m_probe2");
     assert(concept != NULL);
     assert(float_eq(concept->activation, 2.0f / 3.0f));
     const SupervisedModule* sup = reactor_supervision_for("cognition");
@@ -496,16 +502,16 @@ int main(void) {
     long failures_after_mixed = sup->handler_failures;
 
     /* A drain of only malformed observations: no cycle, no change. */
-    Observation bad2 = make_obs("d_probe", 7, 2, 2000, 2.0f, 1.0f);
+    Observation bad2 = make_obs("m_probe2", 8, 3, 2000, 2.0f, 1.0f);
     bad2.magic = 0;
     assert(send_obs(&bad2) == 0);
-    Observation bad3 = make_obs("d_probe", 7, 3, 3000, 2.0f, 1.0f);
+    Observation bad3 = make_obs("m_probe2", 8, 4, 3000, 2.0f, 1.0f);
     bad3.modality = (ObservationModality)9;
     assert(send_obs(&bad3) == 0);
     assert(kernel_poll_once(0) == 0);
     assert(c->perceptions == perc_before + 1);
     assert(c->cycles == cycles_before + 1);
-    assert(float_eq(find_concept(c, "d_probe")->activation, 2.0f / 3.0f));
+    assert(float_eq(find_concept(c, "m_probe2")->activation, 2.0f / 3.0f));
     sup = reactor_supervision_for("cognition");
     assert(sup != NULL);
     assert(sup->handler_failures == failures_after_mixed + 2);
