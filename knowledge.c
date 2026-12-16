@@ -297,6 +297,7 @@ void knowledge_strengthen_associations(KnowledgeState* k) {
 }
 
 void knowledge_init(void* state) {
+    if (!state) return;
     KnowledgeState* k = (KnowledgeState*)state;
     k->fact_count = 0;
     k->last_learned_count = 0;
@@ -328,6 +329,7 @@ void knowledge_init(void* state) {
 }
 
 void knowledge_run(void* state) {
+    if (!state) return;
     KnowledgeState* k = (KnowledgeState*)state;
     SystemContext* ctx = agi_context();
     if (!ctx) return;
