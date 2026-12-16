@@ -136,7 +136,7 @@ def main():
         except ValueError as error:
             failures.append(f"{filename}: {error}")
             continue
-        guard = re.search(r"if\\s*\\(\\s*!\\w+\\s*\\)\\s*return\\s*;", body)
+        guard = re.search(r"if\s*\(\s*!\w+\s*\)\s*return\s*;", body)
         clear = body.find("memset(")
         if not guard or (clear >= 0 and guard.start() > clear):
             failures.append(f"{filename}:{function} must reject NULL state before initialization")
