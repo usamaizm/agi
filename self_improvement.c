@@ -128,9 +128,9 @@ int self_improvement_proposal_request_promotion(SelfImprovementProposalState* sp
     return 0;
 }
 
-int self_improvement_proposal_approve(SelfImprovementProposalState* sp, int id, int human_approved) {
+int self_improvement_proposal_approve(SelfImprovementProposalState* sp, int id, int approval_granted) {
     SelfImprovementProposal* p = find_proposal(sp, id);
-    if (!p || p->status != SELF_IMPROVEMENT_PROMOTION_PENDING || human_approved != 1) return -1;
+    if (!p || p->status != SELF_IMPROVEMENT_PROMOTION_PENDING || approval_granted != 1) return -1;
     p->status = SELF_IMPROVEMENT_ACCEPTED;
     return 0;
 }
