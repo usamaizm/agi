@@ -3,11 +3,28 @@
 #include "durable_journal.h"
 #include "learning_evaluator.h"
 #include "rate_limiter.h"
+#include "autonomous.h"
+#include "complaints.h"
+#include "counter_factual.h"
+#include "health.h"
+#include "theory_of_mind.h"
+#include "working_memory.h"
 
 #include <assert.h>
 #include <stdio.h>
 #include <math.h>
 #include <string.h>
+
+static void test_module_initializers_reject_null_state(void) {
+    /* Registry/module state can be unavailable during partial startup.
+     * Initializers must not dereference NULL while handling that case. */
+    autonomous_init(NULL);
+    complaints_init(NULL);
+    counter_factual_init(NULL);
+    health_init(NULL);
+    theory_of_mind_init(NULL);
+    working_memory_init(NULL);
+}
 
 static int execute_action(void *context,
                           const char *action,
@@ -170,6 +187,7 @@ static void test_durable_journal(void) {
 }
 
 int main(void) {
+    test_module_initializers_reject_null_state();
     test_action_gateway();
     test_action_gateway_rate_limit();
     test_adapter_registry();
