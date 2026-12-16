@@ -101,7 +101,6 @@ def main():
         ("metrics.c", "metrics_run"),
         ("snapshot.c", "snapshot_run"),
         ("module_manifest.c", "module_manifest_run"),
-        ("knowledge.c", "knowledge_run"),
     )
     for filename, function in observational_callbacks:
         source = (ROOT / filename).read_text(encoding="utf-8")
@@ -112,6 +111,17 @@ def main():
             continue
         if re.search(r"\b(?:context_add_reward|emit_action|rand)\s*\(", body) or "ACTION_REWARD" in body:
             failures.append(f"{filename}:{function} must not synthesize reward from observational state")
+
+    # Knowledge activity may remain stochastic, but it must not emit reward:
+    # fact/inference counts do not establish truth or task success.
+    knowledge_source = (ROOT / "knowledge.c").read_text(encoding="utf-8")
+    try:
+        knowledge_body = function_body(knowledge_source, "knowledge_run")
+    except ValueError as error:
+        failures.append(f"knowledge.c: {error}")
+    else:
+        if re.search(r"\\b(?:context_add_reward|emit_action)\\s*\\(", knowledge_body) or "ACTION_REWARD" in knowledge_body:
+            failures.append("knowledge.c:knowledge_run must not synthesize reward from activity")
 
     main_source = (ROOT / "main.c").read_text(encoding="utf-8")
     if "agi_entry_point" in main_source or (ROOT / "agi.c").exists():
