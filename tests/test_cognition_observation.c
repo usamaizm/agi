@@ -198,6 +198,7 @@ int main(void) {
     cognition_perceive(c, "gamma causes delta");
     assert(c->concept_count == MAX_CONCEPTS + 1);
     assert(c->relation_count == MAX_RELATIONS + 1);
+    assert(c->perceptions == 0);
     cognition_init(c);
 
     /* ---- Phase 1: handler validation matrix, mapping, dedup (direct) ---- */
