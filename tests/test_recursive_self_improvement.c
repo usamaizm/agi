@@ -49,7 +49,7 @@ int main(void) {
 
     /* Hard recursion bound; rejected parents cannot grow new branches. */
     int cursor = root;
-    for (unsigned int i = 1; i < SELF_IMPROVEMENT_MAX_DEPTH; i++) {
+    for (unsigned int i = 1; i <= SELF_IMPROVEMENT_MAX_DEPTH; i++) {
         cursor = self_improvement_proposal_add_child(&state, cursor, "bounded",
             "decompose", "bounded recursive subproblem", 0.1f, 0.1f);
         assert(cursor > 0);
