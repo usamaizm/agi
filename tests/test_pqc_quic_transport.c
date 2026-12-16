@@ -262,6 +262,29 @@ static int run_classical_client(const char *port, const char *chain,
     return 0;
 }
 
+static int run_accept_timeout(const char *port, const char *chain,
+                               const char *key, const char *trust,
+                               const char *crl) {
+    SSL_CTX *ctx = load_context(1, chain, key, trust, crl);
+    AgiPqcQuicListener *listener =
+        agi_pqc_quic_listener_open(ctx, "127.0.0.1", port);
+    struct timespec start, finish;
+    long elapsed_ms;
+    assert(listener != NULL);
+    assert(agi_pqc_quic_listener_set_handshake_timeout(listener, 100) == 1);
+    assert(agi_pqc_quic_listener_set_handshake_timeout(listener, 0) == 0);
+    assert(agi_pqc_quic_listener_set_handshake_timeout(listener, 60001) == 0);
+    assert(clock_gettime(CLOCK_MONOTONIC, &start) == 0);
+    assert(agi_pqc_quic_listener_accept(listener) == NULL);
+    assert(clock_gettime(CLOCK_MONOTONIC, &finish) == 0);
+    elapsed_ms = (long)(finish.tv_sec - start.tv_sec) * 1000L +
+                 (finish.tv_nsec - start.tv_nsec) / 1000000L;
+    assert(elapsed_ms >= 50 && elapsed_ms < 1500);
+    agi_pqc_quic_listener_close(listener);
+    SSL_CTX_free(ctx);
+    return 0;
+}
+
 static int run_no_crl_policy(const char *port, const char *chain,
                                  const char *key, const char *trust) {
     SSL_CTX *server = agi_pqc_quic_tls_context_new(1);
@@ -283,6 +306,8 @@ int main(int argc, char **argv) {
         return run_no_crl_policy(argv[2], argv[3], argv[4], argv[5]);
     if (argc == 7 && strcmp(argv[1], "server") == 0)
         return run_server(argv[2], argv[3], argv[4], argv[5], argv[6]);
+    if (argc == 7 && strcmp(argv[1], "accept-timeout") == 0)
+        return run_accept_timeout(argv[2], argv[3], argv[4], argv[5], argv[6]);
     if (argc == 7 && strcmp(argv[1], "client") == 0)
         return run_client(argv[2], argv[3], argv[4], argv[5], argv[6]);
     if (argc == 7 && strcmp(argv[1], "reject-server") == 0)
