@@ -8,7 +8,7 @@
 static SelfImprovementProposalState state = {0};
 
 static SelfImprovementProposal* find_proposal(SelfImprovementProposalState* sp, int id) {
-    if (!sp || id <= 0) return NULL;
+    if (!sp || id <= 0 || sp->proposal_count < 0 ||\n        sp->proposal_count > SELF_IMPROVEMENT_MAX_PROPOSALS) return NULL;
     for (int i = 0; i < sp->proposal_count; i++) {
         if (sp->proposals[i].id == id) return &sp->proposals[i];
     }
