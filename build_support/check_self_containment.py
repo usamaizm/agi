@@ -118,6 +118,29 @@ def main():
     if "mode == APP_RUNTIME_AUTONOMOUS || mode == APP_RUNTIME_TERMINAL" not in main_source or "run_interactive(mode)" not in main_source:
         failures.append("terminal and autonomous modes must share run_interactive()")
 
+    # Registered module initializers must tolerate unavailable state. The
+    # registry can encounter a partially constructed module during startup;
+    # never let a defensive lifecycle path turn into a NULL dereference.
+    null_safe_initializers = (
+        ("complaints.c", "complaints_init"),
+        ("health.c", "health_init"),
+        ("working_memory.c", "working_memory_init"),
+        ("counter_factual.c", "counter_factual_init"),
+        ("theory_of_mind.c", "theory_of_mind_init"),
+        ("autonomous.c", "autonomous_init"),
+    )
+    for filename, function in null_safe_initializers:
+        source = (ROOT / filename).read_text(encoding="utf-8")
+        try:
+            body = function_body(source, function)
+        except ValueError as error:
+            failures.append(f"{filename}: {error}")
+            continue
+        guard = re.search(r"if\\s*\\(\\s*!\\w+\\s*\\)\\s*return\\s*;", body)
+        clear = body.find("memset(")
+        if not guard or (clear >= 0 and guard.start() > clear):
+            failures.append(f"{filename}:{function} must reject NULL state before initialization")
+
     registry = (ROOT / "module_registry.c").read_text(encoding="utf-8")
     try:
         handler = function_body(registry, "dummy_handler")
