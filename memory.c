@@ -310,6 +310,7 @@ agi_status memory_save(const MemoryState* mem, const char* filepath) {
     if (stm_count != mem->stm_count || ltm_count != mem->ltm_count) return AGI_ERR_INVALID;
 
     char* temporary = NULL;
+    errno = 0;
     FILE* file = memory_open_temp(path, &temporary);
     if (!file) return errno == ENOMEM ? AGI_ERR_NOMEM : AGI_ERR_IO;
 
