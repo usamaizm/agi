@@ -88,6 +88,7 @@ invisible.
 
 ## Rollout (later tranches)
 
+- General memory persistence (`memory_save` / `memory_load`) is migrated in PR #177: typed `agi_status` results distinguish invalid input, missing files, allocation failure where reported, and I/O/corruption; v1/v2 file compatibility is preserved.
 - Tranche 2: migrate the legacy int save/load APIs (`knowledge_*`,
   `memory_*`, working-memory/episodic/counterfactual stores) to
   `agi_status`, splitting `AGI_ERR_NOT_FOUND` (missing file) from
