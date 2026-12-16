@@ -12,6 +12,7 @@ static AutonomousState auto_state = {0};
 
 void autonomous_init(void* state) {
     AutonomousState* as = (AutonomousState*)state;
+    if (!as) return;
     memset(as, 0, sizeof(AutonomousState));
     safe_strcpy(as->source_dir, AUTO_SOURCE_DIR, sizeof(as->source_dir));
     as->running = 1;
