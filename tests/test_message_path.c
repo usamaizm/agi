@@ -57,6 +57,8 @@ static WMChunk* find_chunk(WorkingMemory* wm, const char* name) {
 }
 
 int main(void) {
+    /* A missing module state must not crash its initializer. */
+    working_memory_init(NULL);
     assert(kernel_init() == 0);
 
     KernelModule sensors_mod = {0};
