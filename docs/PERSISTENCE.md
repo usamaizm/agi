@@ -3,7 +3,9 @@
 **Verified against the current source on 2026-12-10 (main `aa27608`).** Stage D
 rows (taught-knowledge atomic save + merge, memory v2, LTM reload,
 `warning_mask`, migration) were verified against main `61fa1bd` on
-2026-12-10 and re-checked against main `aa27608` on 2026-12-10. The application
+2026-12-10 and re-checked against main `aa27608` on 2026-12-10. The teach-path
+persistence contract below was added against main `4a64f21f` on 2026-12-16
+(teach/query validation slice). The application
 persistence coordinator is `state_manager.c`; the individual stores still
 own their formats and serializers. All default paths are relative to the
 process working directory.
@@ -46,6 +48,34 @@ are forgotten through the retraction hook (`memory_retraction_forget`,
 installed in `main.c`); retraction itself stays human/maintainer-only.
 The `forget <index>` REPL command forgets one verbatim memory item by
 slot — it never deletes a canonical assertion.
+
+## Teach-path persistence contract (dirty, not rollback)
+
+`knowledge_teach()` is the public teach path: it validates the
+"condition = result" rule (including the 64-byte canonical
+subject/object cap, so a rule is never half-taught), stores it in
+memory, mirrors it into the canonical store as a PROPOSED assertion,
+and saves both `knowledge.dat` and `knowledge_graph.dat`. The REPL
+confirms the rule ("I will remember the complete rule") only when
+`knowledge_teach()` reports OK; a duplicate is reported as already
+known, and any other status is reported as a failure or a usage
+error, never as a confirmation.
+
+On a failed save the contract is **dirty, not rollback**: the fact
+stays in memory, `knowledge_save()` marks the legacy store dirty
+(`KnowledgeState.save_dirty`) when its save fails, and the next
+successful save persists the dirty fact — nothing is silently
+dropped. `knowledge_save()` and `kg_save()` are atomic
+temp+rename+fsync replacements, so a failed save leaves the previous
+good file on disk; a corrupt in-memory fact count refuses the save
+and marks dirty instead of destroying the file; a malformed file on
+load leaves live state untouched (`knowledge_load_file` loads into a
+candidate first; `kg_load` rolls back count, next-id, and disputes).
+`knowledge_load_merge()` appends only exact-new facts, so a reload
+never drops facts learned since startup. No promotion happens on the
+teach path: a taught fact stays PROPOSED until a promotion path is
+defined and approved (none exists yet). Asserted by
+`tests/test_teach_query_e2e.c`.
 
 ## Startup, reload, and shutdown
 
