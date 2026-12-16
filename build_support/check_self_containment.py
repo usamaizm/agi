@@ -101,6 +101,7 @@ def main():
         ("metrics.c", "metrics_run"),
         ("snapshot.c", "snapshot_run"),
         ("module_manifest.c", "module_manifest_run"),
+        ("knowledge.c", "knowledge_run"),
     )
     for filename, function in observational_callbacks:
         source = (ROOT / filename).read_text(encoding="utf-8")
