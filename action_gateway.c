@@ -43,7 +43,7 @@ static bool scoped_idempotency_key(
         if (!parts[i] || !parts[i][0]) return false;
         length = strlen(parts[i]);
         if ((i < 3 && length >= ACTION_GATEWAY_TEXT) ||
-            (i == 3 && length >= 80))
+            (i == 3 && length >= IDEMPOTENCY_KEY))
             return false;
         prefix_length = snprintf(output + offset, output_size - offset,
                                  "%zu:", length);
@@ -128,8 +128,11 @@ bool action_gateway_execute(
         }
 
         const IdempotencyDecision decision =
-            idempotency_begin(gateway->idempotency, scoped_key,
-                              request->fingerprint);
+            request->require_durable_idempotency
+                ? idempotency_begin_durable(gateway->idempotency, scoped_key,
+                                            request->fingerprint)
+                : idempotency_begin(gateway->idempotency, scoped_key,
+                                    request->fingerprint);
         if (decision == IDEMPOTENCY_REPLAY) {
             if (!idempotency_get_copy(gateway->idempotency, scoped_key, &entry) ||
                 entry.status != IDEMPOTENCY_SUCCEEDED ||

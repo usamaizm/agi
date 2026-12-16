@@ -40,6 +40,7 @@ typedef struct {
     uint64_t rejected;
     atomic_bool lock;
     bool journal_enabled;
+    bool closing;
     DurableJournal journal;
 } IdempotencyStore;
 
@@ -48,7 +49,10 @@ void idempotency_store_init(IdempotencyStore *store);
 /* Open a private, append-only journal and restore pending/completed entries. */
 bool idempotency_store_open(IdempotencyStore *store, const char *journal_path);
 void idempotency_store_close(IdempotencyStore *store);
+bool idempotency_store_is_durable(IdempotencyStore *store);
 IdempotencyDecision idempotency_begin(
+    IdempotencyStore *store, const char *key, const char *fingerprint);
+IdempotencyDecision idempotency_begin_durable(
     IdempotencyStore *store, const char *key, const char *fingerprint);
 bool idempotency_finish(
     IdempotencyStore *store, const char *key, bool success, const char *result);

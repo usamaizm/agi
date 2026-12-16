@@ -73,7 +73,14 @@ static void test_action_gateway(void) {
                         &idempotency, &trace, &now_ms);
 
     ActionGatewayRequest request = {
-        PERMISSION_WRITE, "test", "write", "file", "k1", "fp1", 0, 0
+        .permission = PERMISSION_WRITE,
+        .requester = "test",
+        .action = "write",
+        .resource = "file",
+        .idempotency_key = "k1",
+        .fingerprint = "fp1",
+        .approval_id = 0,
+        .rate_cost = 0
     };
     char result[ACTION_GATEWAY_RESULT];
 
@@ -108,7 +115,10 @@ static void test_action_gateway(void) {
                                    NULL, result, sizeof(result)));
 
     ActionGatewayRequest sensitive = {
-        PERMISSION_EXECUTE, "test", "execute", "file", NULL, NULL, 0, 0
+        .permission = PERMISSION_EXECUTE,
+        .requester = "test",
+        .action = "execute",
+        .resource = "file"
     };
     assert(!action_gateway_execute(&gateway, &sensitive, execute_action, NULL,
                                    result, sizeof(result)));
@@ -134,7 +144,11 @@ static void test_action_gateway_rate_limit(void) {
                         NULL, NULL, &now_ms);
 
     ActionGatewayRequest request = {
-        PERMISSION_WRITE, "test", "write", "file", NULL, NULL, 0, -1.0
+        .permission = PERMISSION_WRITE,
+        .requester = "test",
+        .action = "write",
+        .resource = "file",
+        .rate_cost = -1.0
     };
     char result[ACTION_GATEWAY_RESULT];
 
