@@ -10,7 +10,7 @@ the ground truth for what actually runs.
 
 The application runtime's default and only automatically wired transport remains the in-process port queues (`port.c`). Every module owns one bounded queue; sends copy payloads into that queue and wake the reactor.
 
-An isolated raw Ethernet UDP prototype exists in `ethernet_udp.c/.h`, backed by `interconnect_wire.c/.h`. It sends test datagrams between independent processes, but it is not encrypted, is not registered with the runtime provider registry, and cannot inject messages into kernel mailboxes: `agi_udp_transport_register_provider()` and `agi_udp_transport_poll_kernel()` always fail closed. The callback-based authentication seam has been removed. A strict OpenSSL 3.5+ QUIC/TLS policy layer now exists in `security/pqc_quic_tls.c/.h`; it constrains contexts to the required hybrid key exchange and ML-DSA-65 peer authentication, but the live QUIC connection/stream provider and end-to-end handshake tests are still pending. Production inter-node communication remains disabled until those pieces are complete. See [Post-quantum security](POST_QUANTUM_SECURITY.md) and [Ethernet UDP provider](ETHERNET_UDP_PROVIDER.md).
+An isolated raw Ethernet UDP prototype exists in `ethernet_udp.c/.h`, backed by `interconnect_wire.c/.h`. It sends test datagrams between independent processes, but it is not encrypted, is not registered with the runtime provider registry, and cannot inject messages into kernel mailboxes: `agi_udp_transport_register_provider()` and `agi_udp_transport_poll_kernel()` always fail closed. The callback-based authentication seam has been removed. A strict OpenSSL 3.5+ QUIC/TLS policy layer exists in `security/pqc_quic_tls.c/.h` (hybrid key exchange, ML-DSA-65 peer authentication), and a POSIX live QUIC transport is merged in `security/pqc_quic_transport.c/.h` with bounded handshake deadlines, per-tenant byte backpressure, replay detection, and stalled-peer timeout tests. It is not registered as a runtime provider and remote kernel ingress remains disabled, so production inter-node communication remains disabled. See [Post-quantum security](POST_QUANTUM_SECURITY.md) and [Ethernet UDP provider](ETHERNET_UDP_PROVIDER.md).
 
 Message envelope (`Message`, `port.h`): `from_port`, `to_port`,
 `type`, `size`, `data[MAX_MESSAGE_SIZE]`, `timestamp` (seconds),
@@ -18,7 +18,7 @@ Message envelope (`Message`, `port.h`): `from_port`, `to_port`,
 `user_data` (correlation word, see §3), and remote-ingress metadata (`is_remote`, `remote_source`, `remote_principal`). The current test-seam remote messages use `from_port == -2`; that value is not a local module port. This metadata does not itself prove cryptographic authentication. A send to a full queue is
 refused and counted (`port_dropped`).
 
-An optional capability-driven provider registry now exists in `interconnect.c/.h`, alongside the original path adapter API. Providers advertise transport class, capabilities, protocol revision, payload limits, and priority. Callers can explicitly permit legacy/software paths; `interconnect_send_auto` falls back to lower-priority providers only on unavailable/not-ready results. No physical hardware provider is shipped. Startup registers the existing in-process bus as a low-priority software fallback; the UDP provider is opt-in and must be explicitly configured and registered. See [Hardware fabric](HARDWARE_FABRIC.md) for architecture, compatibility policy, and implementation limits.
+An optional capability-driven provider registry now exists in `interconnect.c/.h`, alongside the original path adapter API. Providers advertise transport class, capabilities, protocol revision, payload limits, and priority. Callers can explicitly permit legacy/software paths; `interconnect_send_auto` falls back to lower-priority providers only on unavailable/not-ready results. No physical hardware provider is shipped. Startup registers the existing in-process bus as a low-priority software fallback. The UDP prototype cannot be registered: `agi_udp_transport_register_provider()` and `agi_udp_transport_poll_kernel()` fail closed (see above), so no configuration enables it as a runtime provider today. See [Hardware fabric](HARDWARE_FABRIC.md) for architecture, compatibility policy, and implementation limits.
 
 ### Event-driven activation
 
@@ -546,14 +546,15 @@ deletes exact duplicates only (same target, type, and derived flag);
 `ecc_audit_web` reports same-target different-type pairs and
 synonym+antonym co-presence as errors, never as deletion triggers.
 
-Not in C (explicitly pending, not silently omitted): the persistence
-fixes (`knowledge_load_merge`, `ltm_reload`, memory v2 with
-`wall_time`/`source_assertion_id`, `warning_mask`, `memory_forget`
-wiring), the `migration` and `benchmarks` modules, and the checked-in
-fixture corpus. The §8 benchmark numbers are measured by the tests
-against an in-memory fixture instead (precision@5 0.800, recall@10
-0.939, contradiction detection 5/5, verification accuracy 10/10,
-trace completeness 5/5, determinism across two runs). The canonical
+Stage D persistence (`knowledge_load_merge`, `ltm_reload`, memory v2,
+`warning_mask`, `memory_forget` wiring, the `migration` module) merged
+in PR #133, and the teach/query validation slice merged in PR #172.
+Still not in C: a `benchmarks` module and a checked-in ranked-retrieval
+fixture corpus with independent relevance judgments; the benchmark
+numbers in the tests are measured against an in-memory fixture
+(precision@5 0.800, recall@10 0.939, contradiction detection 5/5,
+verification accuracy 10/10, trace completeness 5/5, determinism
+across two runs), which is not held-out evidence. The canonical
 substrate direction itself (OQ1) and the OQ2–OQ9 defaults used here
 (retraction user/maintainer-only; inferred strength product x 0.9 as
 proposed; thresholds p@5 >= 0.8 / r@10 >= 0.8 / verification >= 0.9;
@@ -586,7 +587,14 @@ awaits the project owner's confirmation.
 
 The outcome router (`cognition_process_outcome`, `cognition.c`)
 runs in the terminal REPL between `cognition_perceive` and
-`cognition_cycle`, and only there in this milestone. For each
+`cognition_cycle`. Reactor mode scores too (D5 entry, PR #171):
+`cognition_perceive_observation` scores the pending prediction
+against the typed observation before perceiving it — exact
+source-name match against the pending consequent, occurred-only
+(+0.05), trace string never parsed; a non-matching source leaves
+the prediction pending because a sensor reading cannot express
+negation. That is the D5 entry slice, not D5 acceptance: no
+held-out reactor-mode improvement claim is made. For each
 input it determines an outcome for the pending prediction, in
 order: explicit feedback (`feedback: good` → occurred,
 `feedback: bad` → not occurred; other feedback text is not an

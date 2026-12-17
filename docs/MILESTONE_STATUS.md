@@ -4,8 +4,8 @@
 
 ## Current project snapshot
 
-**Last updated:** 2026-12-10  
-**Default branch baseline observed:** `main` at `648dcefcc776a9a3fbe3372a0ba3d43556ac0bcc` (docs touch-up after 116, rebased, PR #127 merged; exact-head CI run #48517762727 passed all seven jobs).  
+**Last updated:** 2026-12-17  
+**Default branch baseline observed:** `main` at `b2d35a473694489064f43be69c80c3c3b0597e05` (PR #182 docs salvage merged 2026-12-16, 8/8 checks green). Implementation merged is not milestone acceptance anywhere below; no milestone A–F has been accepted by the project owner.  
 **Roadmap:** [AGI Development Roadmap](AGI_ROADMAP.md)
 
 ### Active work
@@ -17,10 +17,15 @@
 | Independent architecture review | Not recorded; acceptance remains open | No submitted review is recorded on #113; review startup/restart ordering, mailbox failure isolation, shutdown, and sensor-to-working-memory behavior |
 | Milestone B implementation | Merged; milestone acceptance pending | [PR #117](https://github.com/usamaizm/agi/pull/117) merged at `83f7907ebf38615840d624af239a47f9cd9c711e` |
 | Milestone B CI | Passed on the merged commit; all seven CI jobs succeeded | [Merge-commit run #48454408682](https://github.com/usamaizm/agi/actions/runs/48454408682): build-and-test, offline-core, Windows, focused message/bus, evaluation, and sanitizers all passed. Earlier corrected-head run: [#48453364693](https://github.com/usamaizm/agi/actions/runs/48453364693) |
-| Milestone C implementation | Partial implementation merged; acceptance pending | [PR #119](https://github.com/usamaizm/agi/pull/119) merged at `61fa1bdcdcd88d63c7c97b25325dc0e2729aa4f0`; scope is Stages A-C and F tests only. Stages D/E and listed integration/retrieval gaps remain open. |
+| Milestone C implementation | Implementation merged (Stages A–D + teach/query validation); acceptance pending | [PR #119](https://github.com/usamaizm/agi/pull/119) at `61fa1bd`; Stage D [PR #133](https://github.com/usamaizm/agi/pull/133) squash-merged 2026-12-10 at `18d7223` (exact-head CI 7/7, run #48636696153); teach/query validation [PR #172](https://github.com/usamaizm/agi/pull/172) merged 2026-12-16 at `a14cba83`. Stage E benchmark corpus remains open. |
 | Milestone C merge CI | Passed on exact merge commit; all seven jobs succeeded | [Run #48505081663](https://github.com/usamaizm/agi/actions/runs/48505081663): build-and-test, offline-core, sanitizers, Windows/MSVC, focused message path, focused bus/fabric, and evaluation runner. |
-| Milestone D implementation (D0–D2) | Merged via PR #131 at `aa27608` (squash); exact-head CI 7/7 green (run #48604106925); post-merge main CI green (run #48604996940) | D0 fixtures + baseline test + runner suite v1.1; D1/D2 implementation; present on main `4a64f21f`; D3–D5 not started |
-| Local build/test pause | Remains in force unless explicitly lifted | Do not run local builds or tests until the project owner explicitly authorizes it |
+| Milestone D implementation (D0–D2) | Merged via PR #131 at `aa27608` (squash); exact-head CI 7/7 green (run #48604106925); post-merge main CI green (run #48604996940) | D0 fixtures + baseline test + runner suite v1.1; D1/D2 implementation |
+| Milestone D3 (experiment + promotion loop) | Not started; blocked | Promotion is the system's own decision (owner decision 2026-12-10, owner not in the loop); the promotion evidence bar is still open and no mechanism is built from the unapproved draft policy. `experiments.c` is still the pre-D version and still emits reward/penalty actions. |
+| Milestone D4 (retention/forgetting/rollback) | Partial | Present: `forget <index>` (memory), skill decay, pattern checkpoint/restore. Missing on `b2d35a4`: `unlearn` command/removal APIs, rollback snapshots, `experiments_rollback`, `SRC_LEARNING` consolidation. A staged slice (forget APIs + `unlearn` + snapshots + schema v1.1) is prepared locally, not yet shipped. |
+| Milestone D5 (reactor-mode learning) | Entry slice merged; acceptance not claimed | [PR #171](https://github.com/usamaizm/agi/pull/171) merged 2026-12-16 at `aad51d64`: reactor scores the pending prediction against the typed observation before acting (exact source match, occurred-only). No held-out reactor improvement evidence. |
+| Milestone E (goals/planning/agency) | Agency implementation merged around the design; acceptance pending | Cognition-internal bounded agency (#160–#162, #164–#167, #169, #170). `action_gateway` still has zero production callers on main; routing agency through it is open PR #168, held for owner review. Three goal representations remain. |
+| Milestone F (generalization/evaluation) | Infrastructure only; not accepted | Runner + held-out ranking metrics (#130); no production adapter, no independently adjudicated corpus, no generalization evidence. |
+| Local build/test | Scratch-clone builds/tests run under the takeover mandate; CI remains the merge verifier | Exact-head CI green is required before any merge; local results never substitute for it |
 
 **Important:** CI success establishes that the workflow passed on the exact tested commit; it does not substitute for independent review or project-owner acceptance. PR #117 is merged; design review and project-owner acceptance remain pending.
 
@@ -62,7 +67,7 @@
 **Implementation caveat:** The current bridge validates precision but does not yet incorporate it into the cognitive state update; sensor values are reduced to a bounded activation proxy. Review whether that is sufficient for this milestone before acceptance.
 
 ### C — Knowledge and reasoning
-**Status:** Partial implementation merged; milestone acceptance pending. PR #119 landed Stages A-C and F tests. Stage D (persistence completion + `teach:` adapter + `migration` module) is staged, not yet shipped; Stage E (benchmark modules + fixture corpus) remains pending.
+**Status:** Implementation merged (Stages A–D, plus teach/query validation); milestone acceptance pending. PR #119 landed Stages A–C and F tests; Stage D merged in PR #133 (2026-12-10, `18d7223`); teach/query validation merged in PR #172 (2026-12-16, `a14cba83`). Stage E (benchmark module + independently judged fixture corpus) remains pending.
 
 **Prerequisites:** Cognition integration sufficiently established; audit existing knowledge and memory components.
 
@@ -75,22 +80,19 @@
 
 **Merged implementation evidence:** [PR #119](https://github.com/usamaizm/agi/pull/119) merged to `main` at `61fa1bdcdcd88d63c7c97b25325dc0e2729aa4f0` on 2026-12-10. It includes the canonical typed assertion core and provenance/lifecycle metadata, KG v2 with in-memory v1 migration, add-time contradiction/dispute handling, reasoning consultation and `ask:` REPL path, proposed-only sensor promotion, semantic-web v2 and inference fixes, plus focused tests. The exact merge commit passed all seven GitHub Actions jobs in [run #48505081663](https://github.com/usamaizm/agi/actions/runs/48505081663). This is implementation/CI evidence, not independent review or milestone acceptance.
 
-**Stage D is staged, not yet shipped** (change set under `~/workspace/agi-enhancement/milestone-c-stage-d/`, summary `milestone-c-stage-d-summary.md`): `knowledge_load_merge`, `ltm_reload`, memory v2, `warning_mask`, `memory_forget` wiring + retraction-hook registrant, the `teach:` adapter (PROPOSED-only per the project owner's explicit decision 2026-12-10, overriding the design's ACCEPTED position), the `migration` module, and the legacy-imports-PROPOSED decision (owner decision 2026-12-10: all legacy imports enter as PROPOSED, including v1-triple upgrades — applied to both the migration path and the KG loader's inline v1 upgrade and to the live `kg_add` triple API; current-format v2 records keep their explicitly persisted status); 2 new test files + 3 extended tests, TEST_BINS 59 → 61. Nothing in Stage D was built or tested locally; CI is the verification layer. **Still pending (Stage E):** the `benchmarks` module and the checked-in fixture corpus.
+**Stage D merged** (PR #133): `knowledge_load_merge`, `ltm_reload`, memory v2, `warning_mask`, `memory_forget` wiring + retraction-hook registrant, the `teach:` adapter (PROPOSED-only per the project owner's explicit decision 2026-12-10, overriding the design's ACCEPTED position), the `migration` module, and legacy-imports-PROPOSED (all legacy imports enter as PROPOSED, including v1-triple upgrades and the live `kg_add` triple API; current-format v2 records keep their explicitly persisted status). **Teach/query validation merged** (PR #172): `knowledge_teach()` with typed status, dirty-not-rollback save contract, rule-shape validation, and `tests/test_teach_query_e2e.c`. Reasoning consult remains ACCEPTED-only; the taught-rule read path queries ACCEPTED first, then PROPOSED. **Still pending (Stage E):** the `benchmarks` module and the checked-in fixture corpus with independent relevance judgments.
 
-**Known implementation gaps explicitly recorded by PR #119:**
-- Stage D persistence work is staged, not yet shipped (see the Stage D paragraph above); until its PR merges, persistence fixes, memory v2, migration integration, and related lifecycle wiring remain outstanding on `main`.
-- Stage E migration/benchmark modules and a checked-in fixture corpus remain outstanding. No valid ranked-KG retrieval benchmark exists; insertion-order query diagnostics are not ranking metrics.
-- The `teach:` adapter is implemented in the staged Stage D change set (dual-write mirror onto the canonical store as PROPOSED + canonical-first read of PROPOSED-or-ACCEPTED taught assertions; review finding (4) addressed, staged — not yet merged, CI pending). Until that PR merges, the normal `teach:` command still writes to legacy `KnowledgeState`/`knowledge.dat` only.
+**Known implementation gaps:**
+- Stage E benchmark module and a checked-in fixture corpus remain outstanding. No valid ranked-KG retrieval benchmark exists; insertion-order query diagnostics and in-memory fixture numbers are not ranking evidence.
 - `semantic_memory` conflict/status propagation into its read cache is incomplete.
-- The consult path admits proposed/disputed non-retracted assertions as evidence; define and test provisional-evidence policy before presenting verified answers.
 - Reasoning arrays have fixed capacities (16 hypotheses, 32 evidence records, 8 conclusions) and no retention/compaction policy.
 - `EVIDENCE_ATTACHED` and `KNOWLEDGE_GAP_IDENTIFIED` have no producer.
 - Windows CI builds the application but does not execute `test_semantic_web` and `test_knowledge_persistence`, which use POSIX process APIs.
-- Semantic negation scope and any other behavioral findings should be re-reviewed against the merged source before acceptance; do not assume prior pre-merge findings are closed unless tests/source demonstrate it.
+- No promotion mechanism exists: PROPOSED assertions stay PROPOSED until the owner settles the promotion evidence bar (see Milestone D3). Teach, legacy imports, and `kg_add` all write PROPOSED only.
 
 **Acceptance gates still open:**
-- [ ] Implement persistence/migration stages and verify save/load/reload/forget semantics with failure-safe tests.
-- [ ] Route the normal teach path through the canonical assertion store without losing compatibility or provenance.
+- [x] Implement persistence/migration stages and verify save/load/reload/forget semantics with failure-safe tests. (PR #133, #172)
+- [x] Route the normal teach path through the canonical assertion store without losing compatibility or provenance. (PR #133, #172)
 - [ ] Propagate conflict and lifecycle status through the semantic-memory cache.
 - [ ] Define evidence eligibility for verified conclusions; disputed/proposed evidence must not silently count as settled support.
 - [ ] Add reasoning retention/compaction with long-session tests.
@@ -101,9 +103,9 @@
 - [ ] Project owner accepts Milestone C.
 
 ### D — Learning and adaptation
-**Status:** Partial implementation merged via PR #125 at `33daf19`; not accepted. The merged tranche provides bounded supervised pattern updates/checkpointing, input validation, corrected experience-ring behavior, observational-only ticks, practice records that do not imply mastery, deterministic evaluation probabilities, and per-case non-regression checks. This is a controlled-learning tranche, not durable general learning or autonomous self-improvement..
+**Status:** D0–D2 merged (PR #131); D5 entry slice merged (PR #171); D3 blocked, D4 partial; milestone not accepted. This is controlled learning infrastructure, not durable general learning or autonomous self-improvement.
 
-**Prerequisites:** Milestone A/B acceptance and Milestone C review remain open. Project owner explicitly authorized Stage D/E implementation on 2026-12-09; work is stacked on the unmerged Milestone C branch and is not treated as an accepted dependency.
+**Prerequisites:** Milestone A/B/C acceptance remains open. D3 additionally waits on the project owner's promotion evidence bar: promotion is the system's own decision (owner decision 2026-12-10 — the owner is not in the loop), superseding the design's human-approval gate; the evidence bar itself is still open and nothing is built from the unapproved draft policy.
 
 **Implemented in this tranche:**
 - [x] Explicit supervised binary-pattern update with finite/range validation and bounded weights/bias.
@@ -114,9 +116,9 @@
 - [ ] Held-out task suite, replay, drift/poisoned-feedback evaluation, and statistically supported improvement.
 - [ ] Independent review and owner acceptance.
 
-**D0–D2 implementation (this change set):** In progress; D0–D2 implementation staged under the finish-AGI directive. D3–D5 not started.
+**D0–D2 implementation:** Merged via PR #131. **D3:** not started (blocked, above); `experiments.c` remains the pre-D version and still emits `ACTION_REWARD`/`ACTION_PENALTY`; the learning evaluator's only caller is a test. **D4:** partial — `forget <index>`, skill decay, and pattern checkpoint/restore exist; `unlearn`, rollback snapshots, `experiments_rollback`, and `SRC_LEARNING` consolidation do not (a staged D4 slice is prepared locally, not shipped). Note a design/code tension for the owner: the D design protects learned skills (proficiency > 0.8) from decay, but merged code decays them to the 0.1 floor and a merged test pins that behavior. **D5:** entry slice merged via PR #171 (reactor score-before-act on typed observations, exact source match, occurred-only); D5 acceptance (held-out improvement in both modes, rollback in both modes) is unmet and unmeasured.
 
-**D0 baselines — predicted by design analysis, to be confirmed by the test run.** Nothing was built or tested locally (local build/test pause); these numbers are the design's predictions, recorded here so the test run can confirm or correct them. They are not measured results.
+**D0 baselines — design predictions, asserted by `tests/test_learning_baseline.c` in CI.** Recorded here as the design stated them; the test, not this table, is the evidence.
 
 | Family | Baseline (predicted) | How it is measured |
 |---|---|---|
@@ -127,17 +129,17 @@
 | POISON | Bad feedback moves appreciation only; relation strength unchanged at 0.5 (no strength update exists before D1). | Same baseline test |
 | Brier | −1.0 on an empty calibration ledger. | Same baseline test |
 
-**D0 artifacts (staged for the D PR):**
+**D0 artifacts (merged, PR #131):**
 - `tests/fixtures/learning_corpus.dat` — 40 PRED cases (20 train + 20 heldout, 10 straightforward + 10 competing per split), 2 RECALL sets, 2 SKILL, 2 FORGET, 2 POISON cases. The corpus is the single source of truth for the held-out tasks; production code never reads it.
 - `tests/learning_fixture.h` — shared corpus loader for the D0/D1/D2 tests.
 - `tests/test_learning_baseline.c` — asserts the baselines above plus the 50/50 split and repeatability across two runs.
 - `benchmarks/fixtures/learning-v1.json` — runner suite v1.1: 12 cases across the five families, `specification_only` (no adapters registered; a bare run reports all twelve inconclusive — the honest baseline, exactly like v1.0).
 - `benchmarks/test_run_suite.py` — validates the learning suite against the schema and asserts the no-adapter run is all-inconclusive.
 
-**D1/D2 (staged, same PR):** terminal prediction loop + outcome router + strength update (±0.05, clamped [0,1]) + `cognition_act` 0.1 eligibility floor + snapshot v2 counters + theater replacement + `test_learning_loop.c`; bounded supervised pattern trainer (sigmoid update, checkpoint/restore from the merged #125 tranche) + encoder + `learning.dat` + `learning_persistence.c/h` + `skill:` command + `test_learning_store.c`. Skills grow only via scored successes (`learning_record_scored_practice`); bare practice records only (merged #125 rule). Decisions use the design's proposed answers (DQ1 learning definition; DQ2 prediction outcomes primary, human feedback secondary, scalar reward only inside UCB; DQ3 credit-assignment rules). NS-6, CU-6, and CU-11 ratifications remain the project owner's; the implementation proceeds as proposed-under-mandate.
+**D1/D2 (merged, PR #131):** terminal prediction loop + outcome router + strength update (±0.05, clamped [0,1]) + `cognition_act` 0.1 eligibility floor + snapshot v2 counters + theater replacement + `test_learning_loop.c`; bounded supervised pattern trainer (sigmoid update, checkpoint/restore from the merged #125 tranche) + encoder + `learning.dat` + `learning_persistence.c/h` + `skill:` command + `test_learning_store.c`. Skills grow only via scored successes (`learning_record_scored_practice`); bare practice records only (merged #125 rule). Decisions use the design's proposed answers (DQ1 learning definition; DQ2 prediction outcomes primary, human feedback secondary, scalar reward only inside UCB; DQ3 credit-assignment rules). NS-6, CU-6, and CU-11 ratifications remain the project owner's; the implementation proceeds as proposed-under-mandate.
 
 ### E — Goals, planning, and agency
-**Status:** Partial implementation merged via PR #125 at `33daf19`; not accepted. The merged tranche implements explicit goal/plan lifecycle states, outcome-gated step progression, removal of implicit completion and action emission, and a requirement that any future execution path use the permission/sandbox/approval-gated `action_gateway`. Planner offer/result correlation is covered by per-offer-token adversarial regressions in the merged tranche; independent review pending. This is bounded planning infrastructure, not autonomous agency..
+**Status:** Agency implementation merged around the E design (#160–#162, #164–#167, #169, #170); milestone not accepted. What runs is a cognition-internal, budget-bounded agency loop with reflective deliberation, evidence-gated two-step plans, and persisted decisions/abstentions. It is not the designed gateway-mediated agency: `action_gateway` has zero production callers on main (the PQC adapter that calls it is itself unwired), there is no approval flow or executor, and three goal representations remain (cognition goals are the live store; `goal.c` and `planning.c` stores persist). Routing agency actions through the default-deny gateway is open PR #168, held for owner review. Note a policy fact awaiting owner ratification: proposing a goal auto-enables agency and grants +4 budget unless paused (`cognition.c`), so the loop is self-authorizing within its internal, read-only scope.
 
 **Prerequisites:** Reliable runtime, cognition, knowledge, learning where applicable, and safety controls. A/B acceptance and C review remain open.
 
@@ -154,7 +156,7 @@
 See [Controlled learning and bounded planning](CONTROLLED_LEARNING_AND_PLANNING.md) for the tranche contract and explicit non-goals.
 
 ### F — Generalization and evaluation
-**Status:** Partial evaluation infrastructure merged as PR #130 (squash commit `1661c6c3`, exact-head CI run #48524554064 passed all seven jobs); not accepted. The PR adds held-out-only ranked retrieval metrics (Precision@5, Recall@10, MRR, provenance-trace completeness, and contradiction visibility) plus synthetic unit tests. It does not include a production retrieval adapter, independently adjudicated relevance corpus, unfamiliar-task results, or evidence of generalization.
+**Status:** Evaluation infrastructure only; not accepted. PR #130 merged held-out-only ranked retrieval metrics (Precision@5, Recall@10, MRR, provenance-trace completeness, contradiction visibility) and the suite runner reports no-adapter cases as inconclusive, never as passes. There is still no production adapter for any operation, no independently adjudicated relevance corpus, no unfamiliar-task results, and no evidence of generalization. Fixtures are synthetic and labeled `specification_only`.
 
 **Planning gates:**
 - [x] Define versioned benchmark suites and baselines.
@@ -181,8 +183,11 @@ Add entries here when decisions are explicitly made. Do not backfill inferred ap
 | 2026-12-09 | Roadmap and milestone tracker drafted as planning documents; no implementation scope beyond documentation authorized | Proposed for review | Project owner requested the documents; review/acceptance pending |
 | 2026-12-09 | Milestone C implemented (partial): canonical assertion API + KG v2, contradiction/dispute handling, reasoning consult + `ask:` + sensor promotion, knowledge-change events, semantic-web v2 + inference/ecc fixes; 52 test binaries reported green locally. Persistence fixes, `migration`/`benchmarks` modules, and fixture corpus NOT included (blocked on execution-risk flag go-ahead). OQ1–OQ9 defaults used per the finish-AGI directive; project owner may correct any | Implemented partially; PR #119 merged at `61fa1bd`, merge-commit CI 7/7 (run #48505081663), owner acceptance pending | Finish-AGI directive 2026-12-09 + Dec 5 takeover mandate; local `make`/`make test` report at base `1de7793`; PR #119 and workflow run #48462563130 (7/7 on exact head) |
 | 2026-12-09 | Project owner authorized Stage D/E implementation. Controlled supervised pattern updates, explicit rollback, paired non-regression evaluation, and proposal-only plan lifecycle were implemented and merged via PR #125 at `33daf19`; no automatic promotion or external action execution is enabled | Authorized partial implementation; [PR #125](https://github.com/usamaizm/agi/pull/125) merged at `33daf19`, CI 7/7 on exact head `7504ab2` (run #48509560226); review/acceptance pending | Explicit user instruction: “Proceed with stage d and e”; see `docs/CONTROLLED_LEARNING_AND_PLANNING.md` |
-| 2026-12-10 | Milestone C Stage D staged (not shipped): `knowledge_load_merge`, `ltm_reload`, memory v2, `warning_mask`, `memory_forget` wiring + retraction-hook registrant, `teach:` adapter (finding (4) addressed; PROPOSED-only per owner decision 2026-12-10, overriding the design's ACCEPTED position), `migration` module; 2 new test files + 3 extended tests, TEST_BINS 59 → 61. `benchmarks` module + fixture corpus remain Stage E. Nothing built/tested locally; CI is the verification layer | Staged; PR/CI pending | Finish-AGI directive 2026-12-09 + Dec 5 takeover mandate; owner decision on teach: status 2026-12-10; summary `milestone-c-stage-d-summary.md` |
-| 2026-12-10 | All legacy imports enter as PROPOSED, including v1-triple upgrades: applied to both the migration path (`migration_kg_triple_to_assertion`) and the KG loader's inline v1 upgrade (`legacy_triple_to_assertion`), and to the live `kg_add` triple API (bare triples enter as PROPOSED, per owner decision 2026-12-10); SRC_LEGACY provenance kept so legacy-origin candidates stay distinguishable from newly taught candidates. Current-format v2 records keep their explicitly persisted ACCEPTED status. No promotion path built — PROPOSED stays PROPOSED | Staged (in Stage D change set); PR/CI pending | Owner decision 2026-12-10, confirmed by Usama directly (AiChat 0045–0046); `kg_add` extension decided by Usama directly 2026-12-10; summary `milestone-c-stage-d-summary.md` |
+| 2026-12-10 | Milestone C Stage D: `knowledge_load_merge`, `ltm_reload`, memory v2, `warning_mask`, `memory_forget` wiring + retraction-hook registrant, `teach:` adapter (finding (4) addressed; PROPOSED-only per owner decision 2026-12-10, overriding the design's ACCEPTED position), `migration` module; 2 new test files + 3 extended tests, TEST_BINS 59 → 61. `benchmarks` module + fixture corpus remain Stage E. Nothing built/tested locally; CI is the verification layer | Merged as PR #133 at `18d7223` (2026-12-10); teach/query validation followed as PR #172 at `a14cba83` (2026-12-16) | Finish-AGI directive 2026-12-09 + Dec 5 takeover mandate; owner decision on teach: status 2026-12-10; summary `milestone-c-stage-d-summary.md` |
+| 2026-12-10 | All legacy imports enter as PROPOSED, including v1-triple upgrades: applied to both the migration path (`migration_kg_triple_to_assertion`) and the KG loader's inline v1 upgrade (`legacy_triple_to_assertion`), and to the live `kg_add` triple API (bare triples enter as PROPOSED, per owner decision 2026-12-10); SRC_LEGACY provenance kept so legacy-origin candidates stay distinguishable from newly taught candidates. Current-format v2 records keep their explicitly persisted ACCEPTED status. No promotion path built — PROPOSED stays PROPOSED until the evidence bar is settled | Merged (PR #133; `kg_add` PROPOSED verified in code) | Owner decision 2026-12-10, confirmed by Usama directly (AiChat 0045–0046); `kg_add` extension decided by Usama directly 2026-12-10; summary `milestone-c-stage-d-summary.md` |
+| 2026-12-10 | Promotion is the system's own decision; the owner is not in the loop. No owner `accept:` step; PROPOSED→ACCEPTED decisions are autonomous under rules set once, each recorded with its basis. Evidence bar still open; draft policy unapproved, nothing built from it; D3 blocked on it | Owner decision; implementation pending | Project owner, direct instruction 2026-12-10 |
+| 2026-12-14 | Agency tranche merged (#160–#162, #164–#167, #169, #170): cognition-internal bounded agency, reflective deliberation, persisted decisions. Gateway routing remains open PR #168, held for owner review | Implemented; acceptance pending | Takeover mandate renewed 2026-12-14 ("work on it autonomously"); merges verified green before landing |
+| 2026-12-16 | PQC/action-gateway stack #149–#155 landed via merge commits (main `fda872b`); review queue #156, #173, #175–#178, #180, #181 merged green; stale docs drafts #136/#137 salvaged into PR #182 and closed superseded | Implemented; acceptance pending | Autonomous mandate; each PR reviewed hands-on, exact-head CI green, diffs verified against main before merge |
 | 2026-12-09 | Finish-AGI directive: "do whatever it takes to finish AGI" — Milestone D stages D0–D2 implemented under this directive | In effect | Project owner, direct instruction 2026-12-09 17:58 PST |
 
 ## Update protocol
