@@ -23,6 +23,15 @@ SSL *agi_pqc_quic_listener_accept(AgiPqcQuicListener *listener);
  * Existing connections retain listener quota state until they are closed. */
 int agi_pqc_quic_listener_begin_drain(AgiPqcQuicListener *listener);
 int agi_pqc_quic_listener_is_draining(AgiPqcQuicListener *listener);
+/* Bounds listener wait and each accepted peer's handshake. Defaults to 5000 ms;
+ * valid values are 1..60000 ms. */
+/* Bounds the wait for a new QUIC Initial (default 5000 ms). */
+int agi_pqc_quic_listener_set_accept_timeout(
+    AgiPqcQuicListener *listener, unsigned int timeout_ms);
+/* Bounds TLS-over-QUIC authentication after a peer Initial is accepted
+ * (default 5000 ms). */
+int agi_pqc_quic_listener_set_handshake_timeout(
+    AgiPqcQuicListener *listener, unsigned int timeout_ms);
 void agi_pqc_quic_listener_close(AgiPqcQuicListener *listener);
 /* Listener-wide concurrent authenticated connection quota. Default is 64;
  * configured limits are bounded to 1..1024. */
@@ -39,11 +48,20 @@ int agi_pqc_quic_listener_set_tenant_connection_limit(
     unsigned int maximum);
 unsigned int agi_pqc_quic_listener_active_tenant_connections(
     AgiPqcQuicListener *listener, const char *tenant_id);
+/* Optional aggregate ingress+egress byte token bucket per tenant. A zero
+ * rate with zero burst disables limiting; otherwise rate is 1..1 GiB/s and
+ * burst is 1..16 MiB. Consumption waits only within each stream I/O deadline. */
+int agi_pqc_quic_listener_set_tenant_byte_rate_limit(
+    AgiPqcQuicListener *listener, const char *tenant_id,
+    uint64_t bytes_per_second, uint64_t burst_bytes);
 
 SSL *agi_pqc_quic_client_connect(SSL_CTX *client_ctx,
                                   const char *host,
                                   const char *service,
                                   const char *peer_dns_name);
+SSL *agi_pqc_quic_client_connect_with_timeout(
+    SSL_CTX *client_ctx, const char *host, const char *service,
+    const char *peer_dns_name, unsigned int timeout_ms);
 void agi_pqc_quic_connection_close(SSL *connection);
 /* Extract the peer identity only after the strict PQC handshake/profile
  * verifier succeeds. The returned claims are still subject to message policy. */

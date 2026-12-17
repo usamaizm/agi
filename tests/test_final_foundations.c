@@ -9,6 +9,7 @@
 #include <math.h>
 #include <string.h>
 
+
 static int execute_action(void *context,
                           const char *action,
                           const char *resource,
@@ -60,8 +61,10 @@ static void test_action_gateway(void) {
     sandbox.enabled = true;
 
     uint64_t now_ms = 100;
+    const char *idempotency_path = "test-action-gateway-idempotency.journal";
+    remove(idempotency_path);
     IdempotencyStore idempotency;
-    idempotency_store_init(&idempotency);
+    assert(idempotency_store_open(&idempotency, idempotency_path));
 
     TraceContext trace;
     assert(trace_context_init(&trace, "t1"));
@@ -71,7 +74,14 @@ static void test_action_gateway(void) {
                         &idempotency, &trace, &now_ms);
 
     ActionGatewayRequest request = {
-        PERMISSION_WRITE, "test", "write", "file", "k1", "fp1", 0, 0
+        .permission = PERMISSION_WRITE,
+        .requester = "test",
+        .action = "write",
+        .resource = "file",
+        .idempotency_key = "k1",
+        .fingerprint = "fp1",
+        .approval_id = 0,
+        .rate_cost = 0
     };
     char result[ACTION_GATEWAY_RESULT];
 
@@ -79,16 +89,42 @@ static void test_action_gateway(void) {
                                   result, sizeof(result)));
     assert(strcmp(result, "ok") == 0);
 
+    /* Restart the store: the successful result must survive process-local
+     * memory loss and be replayed without executing the action again. */
+    idempotency_store_close(&idempotency);
+    assert(idempotency_store_open(&idempotency, idempotency_path));
     assert(action_gateway_execute(&gateway, &request, execute_action, NULL,
                                   result, sizeof(result)));
     assert(strcmp(result, "ok") == 0);
     assert(gateway.replayed == 1);
 
+    /* The same caller-supplied key is isolated by authenticated requester and
+     * operation scope; it must not replay another principal's result. */
+    ActionGatewayRequest other_requester = request;
+    other_requester.requester = "other-principal";
+    assert(action_gateway_execute(&gateway, &other_requester, execute_action,
+                                  NULL, result, sizeof(result)));
+    assert(gateway.executed == 2);
+    ActionGatewayRequest other_action = request;
+    other_action.action = "write-alternate";
+    assert(action_gateway_execute(&gateway, &other_action, execute_action,
+                                  NULL, result, sizeof(result)));
+    assert(gateway.executed == 3);
+    ActionGatewayRequest conflicting = request;
+    conflicting.fingerprint = "different-payload";
+    assert(!action_gateway_execute(&gateway, &conflicting, execute_action,
+                                   NULL, result, sizeof(result)));
+
     ActionGatewayRequest sensitive = {
-        PERMISSION_EXECUTE, "test", "execute", "file", NULL, NULL, 0, 0
+        .permission = PERMISSION_EXECUTE,
+        .requester = "test",
+        .action = "execute",
+        .resource = "file"
     };
     assert(!action_gateway_execute(&gateway, &sensitive, execute_action, NULL,
                                    result, sizeof(result)));
+    idempotency_store_close(&idempotency);
+    remove(idempotency_path);
 }
 
 static void test_action_gateway_rate_limit(void) {
@@ -109,7 +145,11 @@ static void test_action_gateway_rate_limit(void) {
                         NULL, NULL, &now_ms);
 
     ActionGatewayRequest request = {
-        PERMISSION_WRITE, "test", "write", "file", NULL, NULL, 0, -1.0
+        .permission = PERMISSION_WRITE,
+        .requester = "test",
+        .action = "write",
+        .resource = "file",
+        .rate_cost = -1.0
     };
     char result[ACTION_GATEWAY_RESULT];
 
@@ -167,6 +207,29 @@ static void test_durable_journal(void) {
     assert(durable_journal_replay(&journal, replay_record, &replayed) == 1);
     assert(replayed == 1);
     remove("test-journal.tmp");
+
+    /* A two-character payload byte must contain two valid hex digits. */
+    {
+        FILE *file;
+        char line[128];
+        size_t line_length;
+        remove("test-journal-malformed.tmp");
+        assert(durable_journal_open(&journal, "test-journal-malformed.tmp"));
+        assert(durable_journal_append(&journal, 7, "\0", 1));
+        file = fopen("test-journal-malformed.tmp", "r+");
+        assert(file != NULL);
+        assert(fgets(line, sizeof(line), file) != NULL);
+        line_length = strlen(line);
+        assert(line_length >= 3 && line[line_length - 3] == '0' &&
+               line[line_length - 2] == '0');
+        line[line_length - 2] = 'g';
+        rewind(file);
+        assert(fputs(line, file) >= 0);
+        assert(fclose(file) == 0);
+        assert(durable_journal_replay(&journal, NULL, NULL) == 0);
+        assert(journal.rejected > 0);
+        remove("test-journal-malformed.tmp");
+    }
 }
 
 int main(void) {

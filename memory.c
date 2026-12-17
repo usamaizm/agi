@@ -1,4 +1,5 @@
 #include "memory.h"
+#include "error.h"
 #include "kernel.h"
 #include <stdio.h>
 #include <stdlib.h>
@@ -283,12 +284,12 @@ static int memory_commit_temp(FILE* file, const char* temporary,
     return ok ? 0 : -1;
 }
 
-int memory_save(const MemoryState* mem, const char* filepath) {
+agi_status memory_save(const MemoryState* mem, const char* filepath) {
     if (!mem || mem->stm_count < 0 || mem->ltm_count < 0 ||
         mem->stm_count > MAX_MEMORIES || mem->ltm_count > MAX_MEMORIES ||
-        mem->stm_count > MAX_MEMORIES - mem->ltm_count) return -1;
+        mem->stm_count > MAX_MEMORIES - mem->ltm_count) return AGI_ERR_INVALID;
     const char* path = filepath ? filepath : MEMORY_FILE;
-    if (path[0] == '\0') return -1;
+    if (path[0] == '\0') return AGI_ERR_INVALID;
 
     int active_count = 0;
     int stm_count = 0;
@@ -298,19 +299,20 @@ int memory_save(const MemoryState* mem, const char* filepath) {
         if (!item->active) continue;
         if (item->type == MEMORY_STM) ++stm_count;
         else if (item->type == MEMORY_LTM) ++ltm_count;
-        else return -1;
-        if (!memchr(item->content, '\0', sizeof(item->content))) return -1;
+        else return AGI_ERR_INVALID;
+        if (!memchr(item->content, '\0', sizeof(item->content))) return AGI_ERR_INVALID;
         if (!isfinite(item->importance) || item->importance < 0.0f ||
             item->importance > 1.0f || item->timestamp > mem->current_time ||
             item->access_count < 0 || item->wall_time < 0 ||
-            item->source_assertion_id < -1) return -1;
+            item->source_assertion_id < -1) return AGI_ERR_INVALID;
         ++active_count;
     }
-    if (stm_count != mem->stm_count || ltm_count != mem->ltm_count) return -1;
+    if (stm_count != mem->stm_count || ltm_count != mem->ltm_count) return AGI_ERR_INVALID;
 
     char* temporary = NULL;
+    errno = 0;
     FILE* file = memory_open_temp(path, &temporary);
-    if (!file) return -1;
+    if (!file) return errno == ENOMEM ? AGI_ERR_NOMEM : AGI_ERR_IO;
 
     int ok = fprintf(file, "AGI_MEMORY 2\n%u\n%d\n",
                      mem->current_time, active_count) >= 0;
@@ -328,14 +330,15 @@ int memory_save(const MemoryState* mem, const char* filepath) {
 
     int result = memory_commit_temp(file, temporary, path, ok);
     free(temporary);
-    return result;
+    return result == 0 ? AGI_OK : AGI_ERR_IO;
 }
 
-int memory_load(MemoryState* mem, const char* filepath) {
-    if (!mem) return -1;
+agi_status memory_load(MemoryState* mem, const char* filepath) {
+    if (!mem) return AGI_ERR_INVALID;
     const char* path = filepath ? filepath : MEMORY_FILE;
+    if (path[0] == '\0') return AGI_ERR_INVALID;
     FILE* file = fopen(path, "rb");
-    if (!file) return -1;
+    if (!file) return errno == ENOENT ? AGI_ERR_NOT_FOUND : AGI_ERR_IO;
 
     MemoryState candidate = {0};
     candidate.consolidation_threshold = 100;
@@ -421,8 +424,8 @@ int memory_load(MemoryState* mem, const char* filepath) {
         }
     }
     if (fclose(file) != 0) ok = 0;
-    if (!ok) return -1;
+    if (!ok) return AGI_ERR_IO;
 
     *mem = candidate;
-    return 0;
+    return AGI_OK;
 }

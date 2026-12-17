@@ -9,7 +9,7 @@ SOURCES := $(AGI_SOURCES)
 OBJECT_DIR := build/obj
 OBJECTS := $(patsubst %.c,$(OBJECT_DIR)/%.o,$(SOURCES))
 DEPFILES := $(OBJECTS:.o=.d)
-TEST_BINS := tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_drive tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_integer tests/test_episodic_recall tests/test_bus_fabric tests/test_attention tests/test_app_cli tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_cognition_observation tests/test_harness tests/test_values tests/test_simulation_guards tests/test_interconnect tests/test_ucie_simulator tests/test_ucie_software_fabric tests/test_shared_memory tests/test_shared_memory_os tests/test_knowledge_assertions tests/test_knowledge_graph tests/test_knowledge_retrieval tests/test_reasoning_query tests/test_knowledge_persistence tests/test_semantic_web tests/test_inference tests/test_semantic_memory_cache tests/test_semantic_negation tests/test_learning_control tests/test_planning_lifecycle tests/test_goal_lifecycle tests/test_learning_baseline tests/test_learning_loop tests/test_learning_store tests/test_migration tests/test_knowledge_merge tests/test_ethernet_udp tests/test_recursive_self_improvement
+TEST_BINS := tests/test_runtime tests/test_kernel tests/test_memory tests/test_model_provider tests/test_ltm_truncated tests/test_clock_timer tests/test_neuron_synapse tests/test_calibration tests/test_accumulators tests/test_codegen tests/test_reactor tests/test_router tests/test_metacognition tests/test_sensors tests/test_message_path tests/test_checked_alloc tests/test_drive tests/test_scheduler tests/test_unavailable_integrations tests/test_truthful_diagnostics tests/test_diagnostics tests/test_research_modules tests/test_runtime_services tests/test_evidence_decision tests/test_resilience_primitives tests/test_final_foundations tests/test_integer tests/test_episodic_recall tests/test_bus_fabric tests/test_attention tests/test_app_cli tests/test_reasoning tests/test_safety tests/test_state_manager tests/test_cognition_persistence tests/test_cognition_observation tests/test_harness tests/test_values tests/test_simulation_guards tests/test_interconnect tests/test_ucie_simulator tests/test_ucie_software_fabric tests/test_shared_memory tests/test_shared_memory_os tests/test_knowledge_assertions tests/test_knowledge_graph tests/test_knowledge_retrieval tests/test_reasoning_query tests/test_knowledge_persistence tests/test_semantic_web tests/test_inference tests/test_semantic_memory_cache tests/test_semantic_negation tests/test_learning_control tests/test_planning_lifecycle tests/test_goal_lifecycle tests/test_learning_baseline tests/test_learning_loop tests/test_learning_store tests/test_migration tests/test_knowledge_merge tests/test_ethernet_udp tests/test_teach_query_e2e tests/test_recursive_self_improvement
 TEST_SMOKE_BIN := tests/test_smoke
 
 .PHONY: all test test-pqc clean check-source-manifest check-self-containment
@@ -72,6 +72,13 @@ tests/test_migration: tests/test_migration.c migration.c migration.h knowledge.c
 
 tests/test_knowledge_merge: tests/test_knowledge_merge.c knowledge.c knowledge.h knowledge_graph.c knowledge_graph.h long_term_memory.c long_term_memory.h resource.c resource.h module.c module.h context.c context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_knowledge_merge.c knowledge.c knowledge_graph.c long_term_memory.c resource.c module.c context.c -o $@ $(LDLIBS)
+
+# Teach/query validation slice: the end-to-end teach -> recall ->
+# consult -> contradiction -> retraction -> restart -> failure test
+# links the full knowledge graph (no KG_CORE_ONLY) so the retraction
+# hook fires, plus the language/reasoning/memory/LTM stores it drives.
+tests/test_teach_query_e2e: tests/test_teach_query_e2e.c knowledge.c knowledge.h knowledge_graph.c knowledge_graph.h language.c language.h reasoning.c reasoning.h memory.c memory.h long_term_memory.c long_term_memory.h resource.c resource.h module.c module.h context.c context.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_teach_query_e2e.c knowledge.c knowledge_graph.c language.c reasoning.c memory.c long_term_memory.c resource.c module.c context.c -o $@ $(LDLIBS)
 
 tests/test_runtime: tests/test_runtime.c port.c clock.c module.c context.c port.h clock.h module.h context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_runtime.c port.c clock.c module.c context.c -o $@ $(LDLIBS)
@@ -174,8 +181,8 @@ tests/test_runtime_services: tests/test_runtime_services.c runtime_orchestrator.
 tests/test_evidence_decision: tests/test_evidence_decision.c hypothesis_engine.c decision_engine.c approval_manager.c artifact_integrity.c hypothesis_engine.h decision_engine.h approval_manager.h artifact_integrity.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_evidence_decision.c hypothesis_engine.c decision_engine.c approval_manager.c artifact_integrity.c -o $@ $(LDLIBS)
 
-tests/test_resilience_primitives: tests/test_resilience_primitives.c circuit_breaker.c rate_limiter.c idempotency_store.c trace_context.c circuit_breaker.h rate_limiter.h idempotency_store.h trace_context.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_resilience_primitives.c circuit_breaker.c rate_limiter.c idempotency_store.c trace_context.c -o $@ $(LDLIBS)
+tests/test_resilience_primitives: tests/test_resilience_primitives.c circuit_breaker.c rate_limiter.c idempotency_store.c durable_journal.c trace_context.c circuit_breaker.h rate_limiter.h idempotency_store.h durable_journal.h trace_context.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_resilience_primitives.c circuit_breaker.c rate_limiter.c idempotency_store.c durable_journal.c trace_context.c -o $@ $(LDLIBS)
 
 tests/test_final_foundations: tests/test_final_foundations.c action_gateway.c durable_journal.c adapter_registry.c learning_evaluator.c action_gateway.h durable_journal.h adapter_registry.h learning_evaluator.h approval_manager.c permission_manager.c sandbox.c circuit_breaker.c rate_limiter.c idempotency_store.c trace_context.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_final_foundations.c action_gateway.c durable_journal.c adapter_registry.c learning_evaluator.c approval_manager.c permission_manager.c sandbox.c circuit_breaker.c rate_limiter.c idempotency_store.c trace_context.c -o $@ $(LDLIBS)
@@ -245,7 +252,7 @@ check-self-containment:
 	python3 build_support/check_self_containment.py
 
 clean:
-	rm -f $(TARGET) agi.exe $(TEST_BINS) $(TEST_SMOKE_BIN) state.kb ltm.dat agi_log.txt knowledge.dat semantic_web.dat memory.dat wm.dat episodes.dat counterfactuals.dat knowledge_graph.dat learning.dat calibration.dat tests/test_pqc_quic_tls tests/test_pqc_quic_transport tests/test_pqc_identity_policy
+	rm -f $(TARGET) agi.exe $(TEST_BINS) $(TEST_SMOKE_BIN) state.kb ltm.dat agi_log.txt knowledge.dat semantic_web.dat memory.dat wm.dat episodes.dat counterfactuals.dat knowledge_graph.dat learning.dat calibration.dat tests/test_pqc_quic_tls tests/test_pqc_quic_transport tests/test_pqc_identity_policy tests/test_pqc_replay_window
 	rm -rf build
 
 tests/test_pqc_identity_policy: tests/test_pqc_identity_policy.c security/pqc_identity_policy.c security/pqc_identity_policy.h interconnect_wire.h port.h
@@ -256,12 +263,16 @@ tests/test_ethernet_udp: tests/test_ethernet_udp.c ethernet_udp.c interconnect_w
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_ethernet_udp.c ethernet_udp.c interconnect_wire.c interconnect.c kernel.c scheduler.c reactor.c logging.c timer.c clock.c module.c context.c port.c router.c -o $@ $(LDLIBS)
 
 # Optional PQC/QUIC TLS policy test. Requires OpenSSL 3.5+ (native QUIC API).
-test-pqc: tests/test_pqc_quic_tls tests/test_pqc_quic_transport tests/test_pqc_identity_policy
+test-pqc: tests/test_pqc_quic_tls tests/test_pqc_quic_transport tests/test_pqc_identity_policy tests/test_pqc_replay_window
 	sh tests/test_pqc_quic_tls.sh ./tests/test_pqc_quic_tls
+	./tests/test_pqc_replay_window
 	sh tests/test_pqc_quic_transport.sh ./tests/test_pqc_quic_transport ./tests/test_pqc_identity_policy
 
 tests/test_pqc_quic_tls: tests/test_pqc_quic_tls.c security/pqc_quic_tls.c security/pqc_quic_tls.h
 	$(CC) $(CPPFLAGS) -Isecurity $(CFLAGS) $< security/pqc_quic_tls.c -o $@ $$(pkg-config --cflags --libs openssl)
 
-tests/test_pqc_quic_transport: tests/test_pqc_quic_transport.c security/pqc_quic_transport.c security/pqc_quic_transport.h security/pqc_quic_tls.c security/pqc_quic_tls.h interconnect_wire.c interconnect_wire.h security/pqc_identity_policy.c security/pqc_identity_policy.h
-	$(CC) $(CPPFLAGS) -Isecurity $(CFLAGS) tests/test_pqc_quic_transport.c security/pqc_quic_transport.c security/pqc_quic_tls.c security/pqc_identity_policy.c interconnect_wire.c -o $@ $$(pkg-config --cflags --libs openssl) -pthread
+tests/test_pqc_quic_transport: tests/test_pqc_quic_transport.c security/pqc_quic_transport.c security/pqc_quic_transport.h security/pqc_quic_tls.c security/pqc_quic_tls.h security/pqc_replay_window.c security/pqc_replay_window.h security/pqc_action_gateway_adapter.c security/pqc_action_gateway_adapter.h security/pqc_identity_policy.c security/pqc_identity_policy.h action_gateway.c action_gateway.h idempotency_store.c idempotency_store.h durable_journal.c durable_journal.h permission_manager.c permission_manager.h sandbox.c sandbox.h approval_manager.c approval_manager.h circuit_breaker.c circuit_breaker.h rate_limiter.c rate_limiter.h trace_context.c trace_context.h interconnect_wire.c interconnect_wire.h
+	$(CC) $(CPPFLAGS) -Isecurity $(CFLAGS) tests/test_pqc_quic_transport.c security/pqc_quic_transport.c security/pqc_quic_tls.c security/pqc_identity_policy.c security/pqc_replay_window.c security/pqc_action_gateway_adapter.c action_gateway.c idempotency_store.c durable_journal.c permission_manager.c sandbox.c approval_manager.c circuit_breaker.c rate_limiter.c trace_context.c interconnect_wire.c -o $@ $(shell pkg-config --cflags --libs openssl) -pthread -lm
+
+tests/test_pqc_replay_window: tests/test_pqc_replay_window.c security/pqc_replay_window.c security/pqc_replay_window.h security/pqc_identity_policy.c security/pqc_identity_policy.h interconnect_wire.c interconnect_wire.h
+	$(CC) $(CPPFLAGS) -Isecurity $(CFLAGS) tests/test_pqc_replay_window.c security/pqc_replay_window.c security/pqc_identity_policy.c interconnect_wire.c -o $@ $(shell pkg-config --cflags --libs openssl) -pthread

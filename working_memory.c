@@ -16,6 +16,7 @@ static WorkingMemory wm_state = {0};
 
 void working_memory_init(void* state) {
     WorkingMemory* wm = (WorkingMemory*)state;
+    if (!wm) return;
     memset(wm, 0, sizeof(WorkingMemory));
     wm->decay_global = WM_DECAY_GLOBAL;
     wm->avg_activation = 0.5f;

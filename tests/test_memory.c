@@ -7,6 +7,9 @@
 #include <string.h>
 
 int main(void) {
+    assert(memory_save(NULL, "tests/.invalid") == AGI_ERR_INVALID);
+    assert(memory_save(NULL, "") == AGI_ERR_INVALID);
+    assert(memory_load(NULL, "tests/.invalid") == AGI_ERR_INVALID);
     MemoryState memory;
     memory_init(NULL);
     memory_init(&memory);
@@ -83,10 +86,10 @@ int main(void) {
     assert(!memory_store(&memory, "capacity exceeded", MEMORY_STM, 0.5f));
 
     const char* path = "tests/.memory_test.dat";
-    assert(memory_save(&memory, path) == 0);
+    assert(memory_save(&memory, path) == AGI_OK);
     MemoryState restored;
     memory_init(&restored);
-    assert(memory_load(&restored, path) == 0);
+    assert(memory_load(&restored, path) == AGI_OK);
     assert(restored.current_time == memory.current_time);
     assert(restored.stm_count == memory.stm_count);
     assert(restored.ltm_count == memory.ltm_count);
@@ -96,9 +99,9 @@ int main(void) {
     MemoryState replacement;
     memory_init(&replacement);
     assert(memory_store(&replacement, "replacement snapshot", MEMORY_LTM, 0.9f));
-    assert(memory_save(&replacement, path) == 0);
+    assert(memory_save(&replacement, path) == AGI_OK);
     memory_init(&restored);
-    assert(memory_load(&restored, path) == 0);
+    assert(memory_load(&restored, path) == AGI_OK);
     assert(restored.stm_count == 0 && restored.ltm_count == 1);
     assert(strcmp(restored.items[0].content, "replacement snapshot") == 0);
 
@@ -115,9 +118,9 @@ int main(void) {
     assert(memory_store(&memory, "plain fact", MEMORY_LTM, 0.5f));
     assert(memory.items[1].timestamp == 7);
     assert(memory.items[1].wall_time > 0);
-    assert(memory_save(&memory, path) == 0);
+    assert(memory_save(&memory, path) == AGI_OK);
     memory_init(&restored);
-    assert(memory_load(&restored, path) == 0);
+    assert(memory_load(&restored, path) == AGI_OK);
     assert(restored.stm_count == 1 && restored.ltm_count == 1);
     assert(restored.items[0].source_assertion_id == 42);
     assert(restored.items[0].wall_time == memory.items[0].wall_time);
@@ -147,14 +150,24 @@ int main(void) {
     assert(fputs("AGI_MEMORY 1\n0\n1\n0 0.5 0 0 4\ntest\n", v1_file) >= 0);
     assert(fclose(v1_file) == 0);
     memory_init(&restored);
-    assert(memory_load(&restored, v1_path) == 0);
+    assert(memory_load(&restored, v1_path) == AGI_OK);
     assert(restored.stm_count == 1 && restored.ltm_count == 0);
     assert(strcmp(restored.items[0].content, "test") == 0);
     assert(restored.items[0].wall_time == 0);
     assert(restored.items[0].source_assertion_id == -1);
     remove(v1_path);
 
-    assert(memory_load(&restored, "tests/.missing_memory_file") == -1);
+    assert(memory_load(&restored, "") == AGI_ERR_INVALID);
+
+    const char* corrupt_path = "tests/.memory_corrupt_test.dat";
+    FILE* corrupt_file = fopen(corrupt_path, "wb");
+    assert(corrupt_file != NULL);
+    assert(fputs("not a memory snapshot\\n", corrupt_file) >= 0);
+    assert(fclose(corrupt_file) == 0);
+    assert(memory_load(&restored, corrupt_path) == AGI_ERR_IO);
+    remove(corrupt_path);
+
+    assert(memory_load(&restored, "tests/.missing_memory_file") == AGI_ERR_NOT_FOUND);
     remove(path);
     return 0;
 }

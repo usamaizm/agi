@@ -11,6 +11,7 @@ static ToMState tom_state = {0};
 
 void theory_of_mind_init(void* state) {
     ToMState* ts = (ToMState*)state;
+    if (!ts) return;
     memset(ts, 0, sizeof(ToMState));
     safe_strcpy(ts->name, "self", sizeof(ts->name));
     ts->self_index = 0;

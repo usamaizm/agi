@@ -47,6 +47,16 @@ previously relied on being called without receiving events must be changed
 to schedule a meaningful timer, subscribe to the event that makes them
 runnable, or be invoked explicitly by a producer.
 
+While the reactor is quiescent, `kernel_replace_module()` can swap a
+registered module's state and callbacks without changing its name, port,
+priority, or queued messages. A replacement must honor that module's existing
+message contract; its caller owns initialization and cleanup of replacement
+state. This is an implementation seam, not a dynamic-library loader or
+permission to change routing and state contracts at runtime. The contract
+constrains how modules communicate, not their internal strategies or the
+behavior of their combinations. New compositions remain possible; emergent
+behavior is an empirical question, not a property this mechanism guarantees.
+
 The kernel dispatches callbacks serially on the reactor thread in this
 stage. Event-driven activation is implemented; concurrent worker execution
 and per-module state ownership are still required before callbacks execute
@@ -433,6 +443,21 @@ old.supersedes_id = new, new.supersedes_id = old), plus
 `kg_dispute_count` / `kg_dispute_get`. Legacy `kg_add` / `kg_query`
 remain as adapters (legacy provenance, first-match semantics).
 
+Teach contract (teach/query validation slice): `teach: <condition> =
+<result>` goes through `knowledge_teach`, which validates the rule,
+stores it in the legacy list, mirrors it into the canonical store as
+a PROPOSED assertion (predicate `taught`, testimonial, source
+`teach`, confidence 0.5), and saves both `knowledge.dat` and
+`knowledge_graph.dat`. The REPL confirms the rule only on success; a
+failed save is reported as a failure and the fact stays in memory,
+dirty (`save_dirty`), until the next successful save persists it —
+see `docs/PERSISTENCE.md` for the dirty-not-rollback contract. The
+read path is `language_taught_rule_lookup` (ACCEPTED first, then
+PROPOSED, then the legacy list, with a RETRACTED canonical twin
+suppressing the legacy rule); the reasoning consult counts ACCEPTED
+assertions only, so a PROPOSED taught fact is a candidate, never
+verified evidence. No promotion happens on the teach path.
+
 On-disk format is KG v2 (`knowledge_graph.dat`, header
 `# AGI-KG 2`): one assertion per line, escaped TSV, 18 columns
 (id, subject, predicate, object, category, source_type, source_id,
@@ -441,7 +466,7 @@ supersedes_id, retracts_id, premise_ids, derivation_method,
 retraction_reason), atomic temp+rename+fsync save, transactional
 load with rollback. v1 files (`# AGI-KG 1` or no header) load and
 upgrade in memory to legacy-provenance assertions (testimonial, 0.5,
-accepted); the next save writes v2. Disputes persist as a trailing
+proposed); the next save writes v2. Disputes persist as a trailing
 `# DISPUTES` section (`# DISPUTE <a> <b> <class> <detected_at>`);
 a malformed dispute line fails the whole load with rollback.
 

@@ -12,6 +12,9 @@
 #include "memory.h"
 #include "counter_factual.h"
 #include "curiosity.h"
+#include "learning.h"
+#include "metacognition.h"
+#include "calibration.h"
 #include "timer.h"
 #include "clock.h"
 #include "port.h"
@@ -45,6 +48,17 @@ static Concept* find_concept(Cognition* c, const char* name) {
         if (strcmp(c->concepts[i].name, name) == 0) return &c->concepts[i];
     }
     return NULL;
+}
+
+static float relation_strength(Cognition* c, const char* from,
+                               const char* to) {
+    for (int i = 0; i < c->relation_count; i++) {
+        if (strcmp(c->relations[i].from, from) == 0 &&
+            strcmp(c->relations[i].to, to) == 0) {
+            return c->relations[i].strength;
+        }
+    }
+    return -1.0f;
 }
 
 static int float_eq(float a, float b) {
@@ -169,7 +183,24 @@ static void fire_sensor_timer(void) {
 }
 
 int main(void) {
+    counter_factual_init(NULL);
     Cognition* c = cognition_module_state();
+
+    /* Corrupted negative/oversized counters must fail closed before
+     * perception can index the concept or relation arrays. */
+    cognition_init(c);
+    c->concept_count = -1;
+    c->relation_count = -1;
+    cognition_perceive(c, "alpha causes beta");
+    assert(c->concept_count == -1 && c->relation_count == -1);
+    cognition_init(c);
+    c->concept_count = MAX_CONCEPTS + 1;
+    c->relation_count = MAX_RELATIONS + 1;
+    cognition_perceive(c, "gamma causes delta");
+    assert(c->concept_count == MAX_CONCEPTS + 1);
+    assert(c->relation_count == MAX_RELATIONS + 1);
+    assert(c->perceptions == 0);
+    cognition_init(c);
 
     /* ---- Phase 1: handler validation matrix, mapping, dedup (direct) ---- */
     assert(kernel_init() == 0);
@@ -371,6 +402,93 @@ int main(void) {
     assert(!c->prediction_pending);
     assert(c->last_prediction[0] == '\0');
 
+    /* ---- D5: reactor outcome entry, score-before-act ----
+     * A pending prediction is scored against the next typed
+     * observation inside cognition_perceive_observation, before the
+     * cycle's cognition_act can create the next prediction. Exact
+     * source-name match against the pending consequent only; a
+     * non-matching source leaves the prediction pending (a sensor
+     * cannot express negation, so absence is never incorrect).
+     * Fresh source names: the dedup table persists process-wide. */
+    cognition_init(c);
+    attention_init(attention_module_state());
+    learning_init(learning_module_state());
+    metacognition_init(metacognition_module_state());
+    /* Deterministic: expiry is covered by test_learning_loop; here
+     * the pending prediction must not age out mid-phase. */
+    metacognition_module_state()->prediction_timeout_ms = 86400000;
+    calibration_init(calibration_module_state());
+    cognition_perceive(c, "d5rain causes d5wet");
+    cognition_cycle(c);
+    assert(c->prediction_pending);
+    assert(strcmp(c->last_prediction, "If d5rain then d5wet") == 0);
+    cognition_perceive(c, "d5wet causes d5flood");
+    cognition_cycle(c);
+    /* Still the rain->wet prediction: act cannot replace a pending
+     * prediction, which is exactly why scoring must come first. */
+    assert(c->prediction_pending);
+    assert(strcmp(c->last_prediction, "If d5rain then d5wet") == 0);
+    assert(float_eq(relation_strength(c, "d5rain", "d5wet"), 0.5f));
+    assert(float_eq(relation_strength(c, "d5wet", "d5flood"), 0.5f));
+
+    /* Non-matching observation: no outcome, prediction stays
+     * pending, nothing is scored, strength does not move. Reuse the
+     * already-seen m_probe source with a fresh seq: the dedup table has
+     * eight process-wide slots and the built-in sensors still need
+     * slots for phase 3, so this phase may introduce only one new
+     * source (d5wet, the matching consequent below). */
+    Observation d5_other = make_obs("m_probe", 7, 9, 8000, 3.0f, 1.0f);
+    memcpy(msg.data, &d5_other, sizeof(d5_other));
+    assert(cognition_handle_message(&msg) == 0);
+    cognition_run(c);
+    assert(c->prediction_pending);
+    assert(strcmp(c->last_prediction, "If d5rain then d5wet") == 0);
+    assert(c->predictions_scored == 0);
+    assert(float_eq(relation_strength(c, "d5rain", "d5wet"), 0.5f));
+
+    /* Matching observation (source == pending consequent): scored
+     * inside perceive, before any cycle runs -- strength +0.05
+     * exactly, pending slot freed. */
+    Observation d5_wet = make_obs("d5wet", 10, 1, 9000, 3.0f, 1.0f);
+    memcpy(msg.data, &d5_wet, sizeof(d5_wet));
+    assert(cognition_handle_message(&msg) == 0);
+    assert(!c->prediction_pending);
+    assert(c->predictions_scored == 1 && c->predictions_correct == 1);
+    assert(float_eq(relation_strength(c, "d5rain", "d5wet"), 0.55f));
+
+    /* Score-before-act ordering: the same observation's cycle now
+     * predicts the next link. Had scoring not freed the pending
+     * slot first, cognition_act could not have created this. */
+    cognition_run(c);
+    assert(c->prediction_pending);
+    assert(strcmp(c->last_prediction, "If d5wet then d5flood") == 0);
+
+    /* Exactly once: a repeat d5wet reading neither re-scores
+     * rain->wet nor matches the pending flood consequent. */
+    Observation d5_wet2 = make_obs("d5wet", 10, 2, 10000, 3.0f, 1.0f);
+    memcpy(msg.data, &d5_wet2, sizeof(d5_wet2));
+    assert(cognition_handle_message(&msg) == 0);
+    cognition_run(c);
+    assert(c->predictions_scored == 1);
+    assert(float_eq(relation_strength(c, "d5rain", "d5wet"), 0.55f));
+    assert(c->prediction_pending);
+    assert(strcmp(c->last_prediction, "If d5wet then d5flood") == 0);
+
+    /* The -0.05 half of the shared credit assignment is reachable
+     * only through the terminal router's negation match; reactor
+     * mode never scores incorrect from a sensor. Same steps, so
+     * wet->flood moves by exactly -0.05 here. */
+    assert(cognition_process_outcome(c, "not d5flood") == 1);
+    assert(float_eq(relation_strength(c, "d5wet", "d5flood"), 0.45f));
+    assert(c->predictions_scored == 2 && c->predictions_correct == 1);
+    assert(!c->prediction_pending);
+
+    /* Leave the shared learning/metacognition stores clean for the
+     * phases below, which do not init them. */
+    learning_init(learning_module_state());
+    metacognition_init(metacognition_module_state());
+    calibration_init(calibration_module_state());
+
     kernel_shutdown();
 
     /* ---- Phase 2: mixed drain via the kernel (§7 property) ---- */
@@ -380,16 +498,18 @@ int main(void) {
     int perc_before = c->perceptions;
     int cycles_before = c->cycles;
 
-    Observation malformed = make_obs("d_probe", 7, 1, 1000, 2.0f, 1.0f);
+    /* Reuse m_probe2 (seq 1 from phase 1) so the process-wide dedup
+     * table keeps a free slot for g_probe in phase 4. */
+    Observation malformed = make_obs("m_probe2", 8, 2, 1000, 2.0f, 1.0f);
     malformed.magic = 0;
     assert(send_obs(&malformed) == 0);
-    Observation valid = make_obs("d_probe", 7, 1, 1000, 2.0f, 1.0f);
+    Observation valid = make_obs("m_probe2", 8, 2, 1000, 2.0f, 1.0f);
     assert(send_obs(&valid) == 0);
     assert(kernel_poll_once(0) == 0);
     /* The malformed sibling did not suppress the valid activation. */
     assert(c->perceptions == perc_before + 1);
     assert(c->cycles == cycles_before + 1);
-    concept = find_concept(c, "d_probe");
+    concept = find_concept(c, "m_probe2");
     assert(concept != NULL);
     assert(float_eq(concept->activation, 2.0f / 3.0f));
     const SupervisedModule* sup = reactor_supervision_for("cognition");
@@ -399,16 +519,16 @@ int main(void) {
     long failures_after_mixed = sup->handler_failures;
 
     /* A drain of only malformed observations: no cycle, no change. */
-    Observation bad2 = make_obs("d_probe", 7, 2, 2000, 2.0f, 1.0f);
+    Observation bad2 = make_obs("m_probe2", 8, 3, 2000, 2.0f, 1.0f);
     bad2.magic = 0;
     assert(send_obs(&bad2) == 0);
-    Observation bad3 = make_obs("d_probe", 7, 3, 3000, 2.0f, 1.0f);
+    Observation bad3 = make_obs("m_probe2", 8, 4, 3000, 2.0f, 1.0f);
     bad3.modality = (ObservationModality)9;
     assert(send_obs(&bad3) == 0);
     assert(kernel_poll_once(0) == 0);
     assert(c->perceptions == perc_before + 1);
     assert(c->cycles == cycles_before + 1);
-    assert(float_eq(find_concept(c, "d_probe")->activation, 2.0f / 3.0f));
+    assert(float_eq(find_concept(c, "m_probe2")->activation, 2.0f / 3.0f));
     sup = reactor_supervision_for("cognition");
     assert(sup != NULL);
     assert(sup->handler_failures == failures_after_mixed + 2);

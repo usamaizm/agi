@@ -26,6 +26,10 @@
 #define SPACED_REPETITION_BASE 2.0f
 #define INFERENCE_THRESHOLD 0.7f
 
+static int knowledge_fact_count_valid(const KnowledgeState* k) {
+    return k && k->fact_count >= 0 && k->fact_count <= MAX_FACTS;
+}
+
 /* Save beside the destination so replacement stays on one filesystem
  * (the memory.c temp+rename+fsync pattern). */
 static unsigned long knowledge_temp_counter;
@@ -83,11 +87,21 @@ static int knowledge_commit_temp(FILE* file, const char* temporary,
 }
 
 int knowledge_save(KnowledgeState* k) {
-    if (!k || k->fact_count < 0 || k->fact_count > MAX_FACTS) return -1;
+    if (!k) return -1;
+    if (k->fact_count < 0 || k->fact_count > MAX_FACTS) {
+        /* A corrupt in-memory count must not destroy the good file on
+         * disk: refuse the save and mark the store dirty so a caller
+         * that reports persistence status can say so honestly. */
+        k->save_dirty = 1;
+        return -1;
+    }
 
     char* temporary = NULL;
     FILE* f = knowledge_open_temp(KNOWLEDGE_FILE, &temporary);
-    if (!f) return -1;
+    if (!f) {
+        k->save_dirty = 1;
+        return -1;
+    }
 
     int ok = fprintf(f, "%d\n", k->fact_count) >= 0;
     for (int i = 0; ok && i < k->fact_count; ++i) {
@@ -95,6 +109,10 @@ int knowledge_save(KnowledgeState* k) {
     }
     int result = knowledge_commit_temp(f, temporary, KNOWLEDGE_FILE, ok);
     free(temporary);
+    /* The rename is atomic, so a failed save leaves the previous good
+     * file on disk; the live facts stay in memory and the store is
+     * dirty until the next successful save persists them. */
+    k->save_dirty = (result == 0) ? 0 : 1;
     return result;
 }
 
@@ -149,7 +167,10 @@ int knowledge_load(KnowledgeState* k) {
 }
 
 int knowledge_load_merge(KnowledgeState* k) {
-    if (!k) return -1;
+    /* Validate the live count before using it as an array bound. A
+     * corrupted in-memory count must fail closed rather than letting
+     * the duplicate scan read beyond facts[]. */
+    if (!knowledge_fact_count_valid(k)) return -1;
     KnowledgeState candidate;
     memset(&candidate, 0, sizeof(candidate));
     if (knowledge_load_file(KNOWLEDGE_FILE, &candidate) != 0) return -1;
@@ -283,6 +304,7 @@ void knowledge_strengthen_associations(KnowledgeState* k) {
 }
 
 void knowledge_init(void* state) {
+    if (!state) return;
     KnowledgeState* k = (KnowledgeState*)state;
     k->fact_count = 0;
     k->last_learned_count = 0;
@@ -314,7 +336,9 @@ void knowledge_init(void* state) {
 }
 
 void knowledge_run(void* state) {
+    if (!state) return;
     KnowledgeState* k = (KnowledgeState*)state;
+    if (!knowledge_fact_count_valid(k)) return;
     SystemContext* ctx = agi_context();
     if (!ctx) return;
 
@@ -405,7 +429,7 @@ static int knowledge_mirror_teach_fact(const char* fact) {
 
 int knowledge_add(KnowledgeState* k, const char* fact, int source_module) {
     if (!k || !fact) return -1;
-    if (k->fact_count >= MAX_FACTS) return -1;
+    if (!knowledge_fact_count_valid(k) || k->fact_count >= MAX_FACTS) return -1;
 
     if (knowledge_query(k, fact)) return 0;
 
@@ -427,8 +451,56 @@ int knowledge_add(KnowledgeState* k, const char* fact, int source_module) {
     return mirror_result == 0 ? 1 : mirror_result;
 }
 
+/* Teach a "condition = result" rule through the public teach path and
+ * persist it (teach/query validation slice). Returns a
+ * KnowledgeTeachStatus: OK means the fact is stored in memory,
+ * mirrored into the canonical store as PROPOSED, and saved to
+ * knowledge.dat and knowledge_graph.dat. On SAVE_FAILED the fact
+ * stays in memory and the legacy store is marked dirty (save_dirty)
+ * when its save failed; the caller must report the failure instead
+ * of confirming the rule. A duplicate changes nothing. The canonical
+ * mirror is attempted (inside knowledge_add) before saving; a mirror
+ * failure with successful saves still stores the legacy fact
+ * (MIRROR_FAILED), and SAVE_FAILED takes precedence over
+ * MIRROR_FAILED. No promotion happens here: the mirrored fact stays
+ * PROPOSED. */
+int knowledge_teach(KnowledgeState* k, const char* fact) {
+    if (!k || !fact || !knowledge_fact_count_valid(k)) return KNOWLEDGE_TEACH_INVALID;
+    char condition[128] = {0};
+    char result[128] = {0};
+    if (!knowledge_split_rule(fact, condition, sizeof(condition),
+                              result, sizeof(result))) {
+        return KNOWLEDGE_TEACH_INVALID;
+    }
+    /* The canonical assertion fields cap subject/object at 64 bytes; a
+     * rule whose sides do not fit cannot be mirrored, so it is not
+     * taught at all rather than half-taught. */
+    if (strlen(condition) >= 64 || strlen(result) >= 64) {
+        return KNOWLEDGE_TEACH_INVALID;
+    }
+    /* Pre-check fullness so STORE_FULL is distinguishable from a
+     * mirror failure: knowledge_add returns -1 for both. After this
+     * pre-check, on a validated rule, -1 from knowledge_add means
+     * the canonical mirror failed (the legacy fact is still stored),
+     * 0 means duplicate, and 1 means stored and mirrored. */
+    if (k->fact_count >= MAX_FACTS) return KNOWLEDGE_TEACH_STORE_FULL;
+    int added = knowledge_add(k, fact, KNOWLEDGE_SOURCE_TEACH);
+    if (added == 0) return KNOWLEDGE_TEACH_DUPLICATE;
+    /* Persist both stores the teach touches. A failure in either
+     * leaves the fact in memory (dirty); the next successful save
+     * persists it. The canonical save is attempted even when the
+     * legacy save failed, so one store's failure does not lose the
+     * other store's record. */
+    int save_failed = 0;
+    if (knowledge_save(k) != 0) save_failed = 1;
+    if (kg_save("knowledge_graph.dat") != 0) save_failed = 1;
+    if (save_failed) return KNOWLEDGE_TEACH_SAVE_FAILED;
+    if (added == -1) return KNOWLEDGE_TEACH_MIRROR_FAILED;
+    return KNOWLEDGE_TEACH_OK;
+}
+
 bool knowledge_query(KnowledgeState* k, const char* fact) {
-    if (!k || !fact) return false;
+    if (!knowledge_fact_count_valid(k) || !fact) return false;
     for (int i = 0; i < k->fact_count; i++) {
         if (strstr(k->facts[i], fact)) return true;
     }
@@ -436,11 +508,11 @@ bool knowledge_query(KnowledgeState* k, const char* fact) {
 }
 
 int knowledge_count(KnowledgeState* k) {
-    return k ? k->fact_count : 0;
+    return knowledge_fact_count_valid(k) ? k->fact_count : 0;
 }
 
 float knowledge_get_progress(KnowledgeState* k) {
-    if (!k) return 0.0f;
+    if (!knowledge_fact_count_valid(k)) return 0.0f;
     return (float)k->fact_count / (float)MAX_FACTS;
 }
 
@@ -475,7 +547,7 @@ void knowledge_observe(KnowledgeState* k, int module_id) {
 }
 
 void knowledge_categorize(KnowledgeState* k, const char* fact, const char* category) {
-    if (!k || !fact || !category) return;
+    if (!knowledge_fact_count_valid(k) || !fact || !category) return;
     
     int cat_idx = -1;
     for (int i = 0; i < k->category_count; i++) {
