@@ -36,6 +36,11 @@ typedef struct {
 int kernel_init(void);
 /* Register a named module and allocate its port; returns port id or -1. */
 int kernel_register_module(const char* name, KernelModule* mod);
+/* Replace a registered module's callbacks/state while preserving its name,
+ * port, priority, and queued messages. Call only while the reactor is
+ * quiescent; the priority must match and the replacement must honor the
+ * existing message contract. */
+int kernel_replace_module(const char* name, const KernelModule* replacement);
 /* Unregister only while the reactor is quiescent. */
 int kernel_unregister_module(const char* name);
 /* Queue a message by destination module name; 0 on enqueue, -1 on failure. */

@@ -47,6 +47,16 @@ previously relied on being called without receiving events must be changed
 to schedule a meaningful timer, subscribe to the event that makes them
 runnable, or be invoked explicitly by a producer.
 
+While the reactor is quiescent, `kernel_replace_module()` can swap a
+registered module's state and callbacks without changing its name, port,
+priority, or queued messages. A replacement must honor that module's existing
+message contract; its caller owns initialization and cleanup of replacement
+state. This is an implementation seam, not a dynamic-library loader or
+permission to change routing and state contracts at runtime. The contract
+constrains how modules communicate, not their internal strategies or the
+behavior of their combinations. New compositions remain possible; emergent
+behavior is an empirical question, not a property this mechanism guarantees.
+
 The kernel dispatches callbacks serially on the reactor thread in this
 stage. Event-driven activation is implemented; concurrent worker execution
 and per-module state ownership are still required before callbacks execute

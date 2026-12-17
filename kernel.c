@@ -96,6 +96,21 @@ int kernel_register_module(const char* name, KernelModule* mod) {
     return port;
 }
 
+int kernel_replace_module(const char* name, const KernelModule* replacement) {
+    if (!name || !replacement) return -1;
+    for (int i = 0; i < module_count; ++i) {
+        RegisteredModule* entry = &registered_modules[i];
+        if (!entry->active || strcmp(entry->name, name) != 0) continue;
+        if (replacement->priority != entry->module.priority) return -1;
+
+        KernelModule next = *replacement;
+        next.self_port = entry->port;
+        entry->module = next;
+        return 0;
+    }
+    return -1;
+}
+
 int kernel_unregister_module(const char* name) {
     if (!name) return -1;
     for (int i = 0; i < module_count; i++) {
