@@ -142,7 +142,8 @@ void cognition_init(void* state) {
 }
 
 static void add_concept(Cognition* c, const char* name, PerceptType type) {
-    if (c->concept_count >= MAX_CONCEPTS) return;
+    if (!c || !name || name[0] == '\0' ||
+        c->concept_count < 0 || c->concept_count >= MAX_CONCEPTS) return;
     for (int i = 0; i < c->concept_count; i++) {
         if (strcmp(c->concepts[i].name, name) == 0) {
             c->concepts[i].activation = fminf(1.0f, c->concepts[i].activation + 0.2f);
@@ -158,6 +159,8 @@ static void add_concept(Cognition* c, const char* name, PerceptType type) {
 }
 
 static void add_relation(Cognition* c, const char* from, const char* to, float strength, const char* type) {
+    if (!c || !from || !to || !type || from[0] == '\0' || to[0] == '\0' ||
+        c->relation_count < 0 || c->relation_count > MAX_RELATIONS) return;
     if (c->relation_count >= MAX_RELATIONS) {
         for (int i = 0; i < c->relation_count; i++) {
             if (strcmp(c->relations[i].from, from) == 0 && strcmp(c->relations[i].to, to) == 0) {
@@ -288,7 +291,9 @@ void cognition_drive_curiosity(Cognition* c) {
 }
 
 void cognition_perceive(Cognition* c, const char* input) {
-    if (!c || !input) return;
+    if (!c || !input || c->concept_count < 0 ||
+        c->concept_count > MAX_CONCEPTS || c->relation_count < 0 ||
+        c->relation_count > MAX_RELATIONS) return;
     clock_t started = clock();
     safe_strcpy(c->last_observation, input, sizeof(c->last_observation));
     if (c->perceptions < INT_MAX) ++c->perceptions;

@@ -186,6 +186,22 @@ int main(void) {
     counter_factual_init(NULL);
     Cognition* c = cognition_module_state();
 
+    /* Corrupted negative/oversized counters must fail closed before
+     * perception can index the concept or relation arrays. */
+    cognition_init(c);
+    c->concept_count = -1;
+    c->relation_count = -1;
+    cognition_perceive(c, "alpha causes beta");
+    assert(c->concept_count == -1 && c->relation_count == -1);
+    cognition_init(c);
+    c->concept_count = MAX_CONCEPTS + 1;
+    c->relation_count = MAX_RELATIONS + 1;
+    cognition_perceive(c, "gamma causes delta");
+    assert(c->concept_count == MAX_CONCEPTS + 1);
+    assert(c->relation_count == MAX_RELATIONS + 1);
+    assert(c->perceptions == 0);
+    cognition_init(c);
+
     /* ---- Phase 1: handler validation matrix, mapping, dedup (direct) ---- */
     assert(kernel_init() == 0);
     init_cognition_side();
