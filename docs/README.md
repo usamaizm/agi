@@ -32,6 +32,8 @@ The project identity and four defining properties—self-contained, neutral, sel
 
 | Hardware fabric and provider architecture | [Hardware fabric](HARDWARE_FABRIC.md) |
 | Ethernet UDP provider implementation | [Ethernet UDP provider](ETHERNET_UDP_PROVIDER.md) |
+| Ethernet transport contract | [Ethernet transport](ETHERNET_TRANSPORT.md) |
+| End-to-end communications implementation plan | [Communications roadmap](COMMUNICATIONS_IMPLEMENTATION_ROADMAP.md) |
 
 - [Architecture and engineering principles](../ARCHITECTURE.md) — intended layering and invariants.
 - [Nervous-system design](NERVOUS_SYSTEM.md) — proposed signaling architecture; pair with [Protocols](PROTOCOLS.md) for implemented behavior.

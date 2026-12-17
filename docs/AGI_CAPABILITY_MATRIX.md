@@ -51,25 +51,14 @@ The first version should use a harmless local task (for example, read a fixture,
 
 ## Open pull-request audit
 
-Snapshot of open PRs checked against GitHub metadata and the latest pull-request workflow run visible for each head commit at audit time. A green run means configured CI passed for that head; it does not grant merge approval.
+Snapshot updated 2026-12-16. PRs merged since the original audit have been removed from this table; only still-open PRs are listed. A green CI run does not grant merge approval.
 
 | PR | Topic | Head CI / mergeability | Audit disposition |
 |---|---|---|---|
-| [#173](https://github.com/usamaizm/agi/pull/173) | Bounded recursive self-improvement proposal lifecycle | Success / mergeable | Draft. Review lifecycle and approval contract; not autonomous self-modification. |
-| [#172](https://github.com/usamaizm/agi/pull/172) | Teach/query validation and persistence | Success / mergeable | Draft. High-value cognition/persistence prerequisite; review restart and failure semantics. |
-| [#171](https://github.com/usamaizm/agi/pull/171) | Reactor prediction outcome entry | Success / mergeable | Draft. Review typed matching limitations and cognition integration. |
 | [#168](https://github.com/usamaizm/agi/pull/168) | Default-deny ActionGateway for agency | Success / mergeable | Security-sensitive. Requires explicit human review of policy and callback boundary before merge. |
 | [#159](https://github.com/usamaizm/agi/pull/159) | Remove fabricated reward/penalty signals | Success / mergeable | Objective-function integrity change. Requires maintainer review; preserve evidence-based reward semantics. |
-| [#154](https://github.com/usamaizm/agi/pull/154) | Durable action idempotency journal | Success / mergeable | Draft and stacked on #153. Review recovery, single-writer, corruption, and operational limits. |
-| [#156](https://github.com/usamaizm/agi/pull/156) | Quiescent runtime module replacement | Action required / mergeable | Do not treat as CI-green; resolve workflow/permission status and review runtime invariants. |
-| [#155](https://github.com/usamaizm/agi/pull/155) | Bind PQC QUIC actions to authenticated identity | Action required / mergeable | Do not treat as CI-green; security review and resolve workflow/permission status. |
-| [#149](https://github.com/usamaizm/agi/pull/149) | Bound PQC QUIC listener/handshake | Success / mergeable | Communications hardening; review integration and platform constraints. |
-| [#153](https://github.com/usamaizm/agi/pull/153) | Scope/serialize gateway idempotency | Success / mergeable | Draft. Dependency for #154; review requester identity and concurrency semantics. |
-| [#152](https://github.com/usamaizm/agi/pull/152) | Stalled-peer handshake timeout test | Success / mergeable | Draft. Communications reliability; verify against supported OpenSSL/QUIC matrix. |
-| [#151](https://github.com/usamaizm/agi/pull/151) | Authenticated-message replay detection | Success / mergeable | Draft. Communications security; review nonce/window and identity binding. |
-| [#150](https://github.com/usamaizm/agi/pull/150) | Per-tenant byte-rate backpressure | Success / mergeable | Draft. Communications reliability; review fairness and bounds. |
-| [#137](https://github.com/usamaizm/agi/pull/137) | End-to-end communications roadmap | Success / not mergeable | Draft and currently non-mergeable; rebase before further review. |
-| [#136](https://github.com/usamaizm/agi/pull/136) | Ethernet as universal network foundation | Success / mergeable | Draft architecture proposal; avoid making it a prerequisite for the offline cognitive integration spine. |
+| [#137](https://github.com/usamaizm/agi/pull/137) | End-to-end communications roadmap | — | Stale draft; content carried into [Communications implementation roadmap](COMMUNICATIONS_IMPLEMENTATION_ROADMAP.md) with truthful phase status. Draft to be closed as superseded-by-salvage. |
+| [#136](https://github.com/usamaizm/agi/pull/136) | Ethernet as universal network foundation | — | Stale draft; content carried into [Ethernet transport contract](ETHERNET_TRANSPORT.md). Draft to be closed as superseded-by-salvage. |
 
 ## Prioritized workstreams
 

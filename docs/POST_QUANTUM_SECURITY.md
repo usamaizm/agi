@@ -1,6 +1,6 @@
 # Post-quantum security architecture
 
-Status: **mandatory production requirement; strict OpenSSL QUIC/TLS policy and POSIX live transport hardening are implemented in an unmerged draft stack; remote kernel ingress remains disabled**.
+Status: **mandatory production requirement; strict OpenSSL QUIC/TLS policy and POSIX live transport hardening are merged; the transport is not yet registered as a runtime provider and remote kernel ingress remains disabled**.
 
 AGI's network fabric must not rely on RSA, ECDSA, Ed25519, classical Diffie-Hellman, or classical-only TLS as its only protection. Post-quantum cryptography (PQC) is a release-blocking requirement for remote module traffic, not an optional plugin or a future optimization.
 
