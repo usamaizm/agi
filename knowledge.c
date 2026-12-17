@@ -26,6 +26,10 @@
 #define SPACED_REPETITION_BASE 2.0f
 #define INFERENCE_THRESHOLD 0.7f
 
+static int knowledge_fact_count_valid(const KnowledgeState* k) {
+    return k && k->fact_count >= 0 && k->fact_count <= MAX_FACTS;
+}
+
 /* Save beside the destination so replacement stays on one filesystem
  * (the memory.c temp+rename+fsync pattern). */
 static unsigned long knowledge_temp_counter;
@@ -163,7 +167,10 @@ int knowledge_load(KnowledgeState* k) {
 }
 
 int knowledge_load_merge(KnowledgeState* k) {
-    if (!k) return -1;
+    /* Validate the live count before using it as an array bound. A
+     * corrupted in-memory count must fail closed rather than letting
+     * the duplicate scan read beyond facts[]. */
+    if (!knowledge_fact_count_valid(k)) return -1;
     KnowledgeState candidate;
     memset(&candidate, 0, sizeof(candidate));
     if (knowledge_load_file(KNOWLEDGE_FILE, &candidate) != 0) return -1;
@@ -331,6 +338,7 @@ void knowledge_init(void* state) {
 void knowledge_run(void* state) {
     if (!state) return;
     KnowledgeState* k = (KnowledgeState*)state;
+    if (!knowledge_fact_count_valid(k)) return;
     SystemContext* ctx = agi_context();
     if (!ctx) return;
 
@@ -421,7 +429,7 @@ static int knowledge_mirror_teach_fact(const char* fact) {
 
 int knowledge_add(KnowledgeState* k, const char* fact, int source_module) {
     if (!k || !fact) return -1;
-    if (k->fact_count >= MAX_FACTS) return -1;
+    if (!knowledge_fact_count_valid(k) || k->fact_count >= MAX_FACTS) return -1;
 
     if (knowledge_query(k, fact)) return 0;
 
@@ -457,7 +465,7 @@ int knowledge_add(KnowledgeState* k, const char* fact, int source_module) {
  * MIRROR_FAILED. No promotion happens here: the mirrored fact stays
  * PROPOSED. */
 int knowledge_teach(KnowledgeState* k, const char* fact) {
-    if (!k || !fact) return KNOWLEDGE_TEACH_INVALID;
+    if (!k || !fact || !knowledge_fact_count_valid(k)) return KNOWLEDGE_TEACH_INVALID;
     char condition[128] = {0};
     char result[128] = {0};
     if (!knowledge_split_rule(fact, condition, sizeof(condition),
@@ -492,7 +500,7 @@ int knowledge_teach(KnowledgeState* k, const char* fact) {
 }
 
 bool knowledge_query(KnowledgeState* k, const char* fact) {
-    if (!k || !fact) return false;
+    if (!knowledge_fact_count_valid(k) || !fact) return false;
     for (int i = 0; i < k->fact_count; i++) {
         if (strstr(k->facts[i], fact)) return true;
     }
@@ -500,11 +508,11 @@ bool knowledge_query(KnowledgeState* k, const char* fact) {
 }
 
 int knowledge_count(KnowledgeState* k) {
-    return k ? k->fact_count : 0;
+    return knowledge_fact_count_valid(k) ? k->fact_count : 0;
 }
 
 float knowledge_get_progress(KnowledgeState* k) {
-    if (!k) return 0.0f;
+    if (!knowledge_fact_count_valid(k)) return 0.0f;
     return (float)k->fact_count / (float)MAX_FACTS;
 }
 
@@ -539,7 +547,7 @@ void knowledge_observe(KnowledgeState* k, int module_id) {
 }
 
 void knowledge_categorize(KnowledgeState* k, const char* fact, const char* category) {
-    if (!k || !fact || !category) return;
+    if (!knowledge_fact_count_valid(k) || !fact || !category) return;
     
     int cat_idx = -1;
     for (int i = 0; i < k->category_count; i++) {

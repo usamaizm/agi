@@ -54,6 +54,32 @@ int main(void) {
     knowledge_add(&k, "fact three", -1);
     assert(k.fact_count == 2);
 
+    /* A corrupted live count is rejected before any merge scan or
+     * mutation; the invalid state remains untouched for diagnosis. */
+    write_text("knowledge.dat", "1\nnew fact\n");
+    k.fact_count = MAX_FACTS + 1;
+    assert(knowledge_load_merge(&k) == -1);
+    assert(k.fact_count == MAX_FACTS + 1);
+    k.fact_count = 2;
+
+    /* Invalid counts must be rejected consistently by every public
+     * fact-count reader/writer, not just by the merge loop. */
+    k.fact_count = -1;
+    assert(knowledge_load_merge(&k) == -1);
+    assert(knowledge_add(&k, "blocked", -1) == -1);
+    assert(knowledge_teach(&k, "blocked = rule") == KNOWLEDGE_TEACH_INVALID);
+    assert(!knowledge_query(&k, "fact"));
+    assert(knowledge_count(&k) == 0);
+    assert(knowledge_get_progress(&k) == 0.0f);
+    k.fact_count = MAX_FACTS + 1;
+    assert(knowledge_load_merge(&k) == -1);
+    assert(knowledge_add(&k, "blocked", -1) == -1);
+    assert(knowledge_teach(&k, "blocked = rule") == KNOWLEDGE_TEACH_INVALID);
+    assert(!knowledge_query(&k, "fact"));
+    assert(knowledge_count(&k) == 0);
+    assert(knowledge_get_progress(&k) == 0.0f);
+    k.fact_count = 2;
+
     /* Merge appends exact-new facts, keeps live facts, skips exact
      * duplicates. */
     write_text("knowledge.dat", "2\nfact one\nfact two\n");
