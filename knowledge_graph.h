@@ -17,7 +17,8 @@
  *
  * The legacy kg_* triple API below is a compatibility adapter over the
  * assertion core: kg_add writes an assertion (SRC_LEGACY, TESTIMONIAL,
- * confidence 0.5, status ACCEPTED); kg_query returns the first matching
+ * confidence 0.5, status PROPOSED — owner decision 2026-12-10: bare
+ * triples and all legacy imports enter as PROPOSED, never ACCEPTED); kg_query returns the first matching
  * object in insertion order. Dedup stays in the module wrapper, not the
  * core.
  *
