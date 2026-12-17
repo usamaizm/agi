@@ -37,4 +37,27 @@ int learning_save(const LearningState* l, const curiosity_state* curiosity,
 int learning_load(LearningState* l, curiosity_state* curiosity,
                   MetacognitionState* meta, const char* path);
 
+/*
+ * Milestone D (D4): rollback snapshots. A snapshot is the same v1
+ * sectioned format as learning.dat, written to a caller-chosen
+ * path (conventionally rollback-<experiment_id>.dat, per the D
+ * design section 5.3) so a later promotion can be undone by
+ * reading it back. Writes are atomic (temp + fsync + rename, via
+ * learning_save); reads validate magic, version, length and the
+ * payload checksum and decode into a candidate first, so a
+ * corrupt or truncated snapshot returns -1 and leaves the live
+ * state untouched (via learning_load). The integrity check is the
+ * format's FNV-1a payload checksum; the design's SHA-256 snapshot
+ * digest is not implemented here and no digest is claimed.
+ * Snapshot scope is the learning store only (patterns, skills,
+ * experiences, curiosity, metacognition counters); it never
+ * contains or restores knowledge-graph assertions.
+ */
+int learning_snapshot_write(const LearningState* l,
+                            const curiosity_state* curiosity,
+                            const MetacognitionState* meta,
+                            const char* path);
+int learning_snapshot_read(LearningState* l, curiosity_state* curiosity,
+                           MetacognitionState* meta, const char* path);
+
 #endif
