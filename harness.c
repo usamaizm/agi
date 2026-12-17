@@ -17,12 +17,20 @@
 #include "cognition.h"
 #include "working_memory.h"
 #include "timer.h"
+#include "clock.h"
 
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 
 #include <string.h>
+
+#ifdef _WIN32
+#include <windows.h>
+#include <io.h>
+#else
+#include <poll.h>
+#endif
 
 typedef struct {
     const char* source;
@@ -299,6 +307,72 @@ void harness_stop_periodic_sensors(void) {
     }
 }
 
+
+int harness_pump_once(void) {
+    if (kernel_shutdown_requested()) return -1;
+    timer_fire_due();
+    kernel_poll_once(0);
+    return kernel_shutdown_requested() ? -1 : 0;
+}
+
+/* 1 = readable, 0 = timed out / interrupted, -1 = invalid or failed. */
+static int harness_input_ready(int input_fd, long timeout_ms) {
+#ifdef _WIN32
+    HANDLE handle = (HANDLE)_get_osfhandle(input_fd);
+    if (handle == INVALID_HANDLE_VALUE) return -1;
+    DWORD wait_ms = timeout_ms < 0 ? INFINITE : (DWORD)timeout_ms;
+    DWORD result = WaitForSingleObject(handle, wait_ms);
+    if (result == WAIT_OBJECT_0) return 1;
+    if (result == WAIT_TIMEOUT) return 0;
+    return -1;
+#else
+    struct pollfd pfd;
+    pfd.fd = input_fd;
+    pfd.events = POLLIN;
+    pfd.revents = 0;
+    int timeout = timeout_ms < 0 ? -1
+                  : timeout_ms > 2147483647L ? 2147483647
+                  : (int)timeout_ms;
+    int result = poll(&pfd, 1, timeout);
+    if (result > 0) {
+        if (pfd.revents & POLLNVAL) return -1;
+        return (pfd.revents & (POLLIN | POLLHUP | POLLERR)) ? 1 : 0;
+    }
+    if (result == 0) return 0;
+    return errno == EINTR ? 0 : -1;
+#endif
+}
+
+int harness_wait_for_input(int input_fd, long max_wait_ms) {
+    if (input_fd < 0) return -1;
+    const int64_t deadline_ms =
+        max_wait_ms >= 0 ? clock_now_ms() + (int64_t)max_wait_ms : -1;
+
+    for (;;) {
+        if (kernel_shutdown_requested()) return 0;
+        if (harness_pump_once() != 0) return 0;
+
+        int ready = harness_input_ready(input_fd, 0);
+        if (ready != 0) return ready;
+
+        long wait_ms = timer_next_deadline_ms();
+        if (deadline_ms >= 0) {
+            int64_t remaining = deadline_ms - clock_now_ms();
+            if (remaining <= 0) return 0;
+            long remaining_ms = remaining > 2147483647LL
+                                    ? 2147483647L
+                                    : (long)remaining;
+            if (wait_ms < 0 || remaining_ms < wait_ms) {
+                wait_ms = remaining_ms;
+            }
+        }
+        ready = harness_input_ready(input_fd, wait_ms);
+        if (ready > 0) return 1;
+        if (ready < 0) return -1;
+        /* Timed out or interrupted: loop to fire due timers, observe
+         * shutdown, and re-check the caller's deadline. */
+    }
+}
 
 const HarnessState* harness_state(void) {
     return &state;
