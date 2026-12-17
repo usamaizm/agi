@@ -415,3 +415,18 @@ int learning_load(LearningState* l, curiosity_state* curiosity,
     *meta = cand_m;
     return 0;
 }
+
+/* Milestone D (D4): rollback snapshots; see learning_persistence.h. */
+int learning_snapshot_write(const LearningState* l,
+                            const curiosity_state* curiosity,
+                            const MetacognitionState* meta,
+                            const char* path)
+{
+    return learning_save(l, curiosity, meta, path);
+}
+
+int learning_snapshot_read(LearningState* l, curiosity_state* curiosity,
+                           MetacognitionState* meta, const char* path)
+{
+    return learning_load(l, curiosity, meta, path);
+}

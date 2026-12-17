@@ -478,6 +478,31 @@ float learning_get_skill_proficiency(LearningState* l, const char* name) {
     return 0.0f;
 }
 
+/* Milestone D (D4): explicit forgetting. See learning.h for the
+ * contract, including the protected classes these paths respect. */
+int learning_forget_skill(LearningState* l, const char* name) {
+    if (!l || !name || !name[0] || l->skill_count < 0 ||
+        l->skill_count > MAX_SKILLS) return -1;
+    for (int i = 0; i < l->skill_count; i++) {
+        if (strcmp(l->skills[i].name, name) == 0) {
+            for (int j = i + 1; j < l->skill_count; j++)
+                l->skills[j - 1] = l->skills[j];
+            l->skill_count--;
+            memset(&l->skills[l->skill_count], 0, sizeof(Skill));
+            return 0;
+        }
+    }
+    return -1;
+}
+
+int learning_forget_pattern(LearningState* l, int pattern_index) {
+    if (!l || l->pattern_count < 0 || l->pattern_count > MAX_PATTERNS ||
+        pattern_index < 0 || pattern_index >= l->pattern_count) return -1;
+    if (!l->patterns[pattern_index].active) return -1;
+    l->patterns[pattern_index].active = false;
+    return 0;
+}
+
 LearningState* learning_module_state(void) {
     return &learning_state;
 }

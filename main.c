@@ -132,6 +132,7 @@ static void run_interactive(AppRuntimeMode mode) {
                 printf("       curiosity      - Show curiosity state\n");
                 printf("       recall <query> - Recall memories matching query\n");
                 printf("       forget <index> - Forget one verbatim memory item (by slot)\n");
+                printf("       unlearn skill <name> | unlearn pattern <index> - Explicitly forget a learned skill or pattern\n");
                 printf("       migrate        - Import teach: rules from knowledge.dat into the canonical store\n");
                 printf("       run_tests      - Run cognitive module tests\n");
                 printf("       save           - Save knowledge and memory state to disk\n");
@@ -657,6 +658,46 @@ static void run_interactive(AppRuntimeMode mode) {
                            name);
                 } else {
                     printf("[AGI] Could not acquire skill '%s' (the skill table is full).\n", name);
+                }
+                continue;
+            }
+
+            /* Milestone D (D4): explicit forgetting, human-invoked
+             * only. Forgets a named skill or a pattern by index in
+             * the learning store; never touches canonical
+             * assertions or the learning counters. */
+            if (strncmp(io->input, "unlearn ", 8) == 0) {
+                const char* arg = io->input + 8;
+                while (*arg && isspace((unsigned char)*arg)) ++arg;
+                LearningState* l = learning_module_state();
+                if (l && strncmp(arg, "skill ", 6) == 0) {
+                    const char* raw = arg + 6;
+                    while (*raw && isspace((unsigned char)*raw)) ++raw;
+                    char name[24];
+                    strncpy(name, raw, 23);
+                    name[23] = '\0';
+                    char* end = name + strlen(name);
+                    while (end > name && isspace((unsigned char)end[-1])) --end;
+                    *end = '\0';
+                    if (!*name) {
+                        printf("[AGI] Usage: unlearn skill <name>\n");
+                    } else if (learning_forget_skill(l, name) == 0) {
+                        printf("[AGI] Forgot skill '%s'.\n", name);
+                    } else {
+                        printf("[AGI] No skill named '%s'.\n", name);
+                    }
+                } else if (l && strncmp(arg, "pattern ", 8) == 0) {
+                    const char* raw = arg + 8;
+                    while (*raw && isspace((unsigned char)*raw)) ++raw;
+                    if (!isdigit((unsigned char)raw[0]) && raw[0] != '-') {
+                        printf("[AGI] Usage: unlearn pattern <index>\n");
+                    } else if (learning_forget_pattern(l, atoi(raw)) == 0) {
+                        printf("[AGI] Forgot pattern %d.\n", atoi(raw));
+                    } else {
+                        printf("[AGI] No active pattern at index %d.\n", atoi(raw));
+                    }
+                } else {
+                    printf("[AGI] Usage: unlearn skill <name> | unlearn pattern <index>\n");
                 }
                 continue;
             }

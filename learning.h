@@ -127,6 +127,24 @@ int learning_practice_skill(LearningState* l, const char* name);
 int learning_record_scored_practice(LearningState* l, const char* name);
 float learning_get_skill_proficiency(LearningState* l, const char* name);
 
+/* Milestone D (D4): explicit forgetting, human-invoked only (the
+ * REPL `unlearn` command). learning_forget_skill removes the named
+ * skill and compacts the table, preserving the order of the rest;
+ * a learned skill (proficiency > 0.8) is forgettable only this way,
+ * never by a tick. learning_forget_pattern deactivates the pattern
+ * at pattern_index: recognition, prediction, training, checkpoint
+ * and restore already refuse inactive patterns, and the slot is
+ * retained (indices of other patterns, and any outstanding
+ * checkpoint, stay meaningful) rather than recycled. Neither path
+ * touches the learning counters (total_learnings,
+ * successful_learnings, run_ticks): counters are the measurement
+ * and are never forgotten. Neither path references the knowledge
+ * graph: canonical assertions are outside D's forget scope.
+ * Returns 0 on success, -1 on invalid arguments or a missing
+ * skill/pattern with no state change. */
+int learning_forget_skill(LearningState* l, const char* name);
+int learning_forget_pattern(LearningState* l, int pattern_index);
+
 LearningState* learning_module_state(void);
 Module* learning_module(void);
 
