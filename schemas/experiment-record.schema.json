@@ -22,7 +22,7 @@
   ],
   "properties": {
     "schema_version": {
-      "const": "1.0"
+      "enum": ["1.0", "1.1"]
     },
     "experiment_id": {
       "type": "string",
@@ -214,6 +214,28 @@
         "approved",
         "rolled_back"
       ]
+    },
+    "rollback": {
+      "description": "Schema 1.1 (Milestone D, D4): reference to the pre-promotion rollback snapshot. Optional; 1.0 records without it stay valid. snapshot_digest is optional and only present when a digest was actually computed.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["snapshot_file", "store"],
+      "properties": {
+        "snapshot_file": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 256
+        },
+        "store": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "snapshot_digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
     }
   }
 }
