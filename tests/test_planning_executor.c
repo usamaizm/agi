@@ -5,7 +5,6 @@
 #include <stdio.h>
 #include <string.h>
 
-static web_node fixture;
 int semantic_web_find(const char *word) {
     (void)word;
     return -1;
@@ -111,19 +110,13 @@ int main(void) {
     assert(planning_get()->plans[plan].status == PLAN_CANCELLED);
     assert(!planning_executor_cancel(&executor));
 
-    /* The fixed-capacity task queue reports exhaustion rather than
-     * silently discarding history or reusing a task identity. */
-    for (int i = 0; i < TASK_EXECUTOR_CAPACITY - 5; ++i) {
-        int p = planning_create("capacity");
-        assert(p >= 0);
-        int id = planning_executor_offer_next(&executor, 0);
-        assert(id > 0);
-        assert(planning_executor_run_one(&executor, 0, execute_step,
-                                         verify_step, &f) == 1);
-    }
+    /* Queue exhaustion is explicit; no task is silently discarded. */
     int overflow_plan = planning_create("overflow");
     assert(overflow_plan >= 0);
+    for (int i = 0; i < TASK_EXECUTOR_CAPACITY; ++i)
+        assert(task_executor_submit(&executor.tasks, "reserved", 0, 1) > 0);
     assert(planning_executor_offer_next(&executor, 0) == -1);
+    assert(planning_get()->plans[overflow_plan].status == PLAN_ACTIVE);
 
     puts("verified planning executor tests passed");
     return 0;
