@@ -1074,6 +1074,122 @@ static void cognition_promote_sensor_concepts(Cognition* c) {
         track->promoted = 1;
     }
 }
+
+/* Milestone D4 (design §5/§10): learning consolidation. Mirrors the
+ * sensor-promotion step above, over the learning store's skills: a
+ * skill whose proficiency (grown only by scored successful practice,
+ * never bare practice) stays >= 0.8 for 3 consecutive reason steps
+ * AND has a causal or property relation is proposed as a canonical
+ * assertion, status PROPOSED only — never auto-accepted, and the
+ * consolidation step itself promotes nothing. Source is SRC_LEARNING
+ * so provenance distinguishes learned proposals from sensor, teach,
+ * and inference writes; confidence is the skill's proficiency (the
+ * design's "pattern accuracy" for the symbolic learned state that
+ * exists — numeric LearningPatterns are unnamed and carry no
+ * subject/predicate/object, so they cannot consolidate). One
+ * proposal per sustained bout; dropping below threshold re-arms. */
+#define COGNITION_CONSOLIDATION_THRESHOLD 0.8f
+#define COGNITION_CONSOLIDATION_CYCLES 3
+#define COGNITION_MAX_CONSOLIDATION_TRACKED 32
+
+typedef struct {
+    char name[24]; /* Skill.name width */
+    int consecutive;
+    long last_cycle;
+    int proposed; /* set after one proposal attempt per sustained bout */
+} ConsolidationTrack;
+
+static ConsolidationTrack consolidation_tracks[COGNITION_MAX_CONSOLIDATION_TRACKED];
+static int consolidation_track_count = 0;
+
+static void cognition_consolidate_learned_skills(Cognition* c) {
+    if (!c) return;
+    LearningState* l = learning_module_state();
+    if (!l || l->skill_count < 0 || l->skill_count > MAX_SKILLS) return;
+    for (int i = 0; i < l->skill_count; ++i) {
+        const Skill* skill = &l->skills[i];
+        if (!skill->name[0]) continue;
+
+        ConsolidationTrack* track = NULL;
+        for (int t = 0; t < consolidation_track_count; ++t) {
+            if (strcmp(consolidation_tracks[t].name, skill->name) == 0) {
+                track = &consolidation_tracks[t];
+                break;
+            }
+        }
+        if (!track) {
+            if (consolidation_track_count >=
+                COGNITION_MAX_CONSOLIDATION_TRACKED)
+                continue;
+            track = &consolidation_tracks[consolidation_track_count++];
+            safe_strcpy(track->name, skill->name, sizeof(track->name));
+            track->consecutive = 0;
+            track->last_cycle = -1;
+            track->proposed = 0;
+        }
+
+        if (!isfinite(skill->proficiency) ||
+            skill->proficiency < COGNITION_CONSOLIDATION_THRESHOLD) {
+            /* Streak broken: re-arm so a new sustained bout can propose. */
+            track->consecutive = 0;
+            track->proposed = 0;
+            track->last_cycle = c->cycles;
+            continue;
+        }
+        /* Reason steps run on even cycles only, so consecutive even
+         * cycles differ by 2. */
+        if (track->last_cycle == c->cycles - 2) track->consecutive++;
+        else track->consecutive = 1;
+        track->last_cycle = c->cycles;
+        if (track->consecutive < COGNITION_CONSOLIDATION_CYCLES ||
+            track->proposed) continue;
+
+        /* First causal relation about this skill, else first property
+         * relation — same selection rule as sensor promotion. */
+        const Relation* rel = NULL;
+        for (int k = 0; k < c->relation_count && !rel; ++k) {
+            if (strcmp(c->relations[k].from, skill->name) == 0 &&
+                strcmp(c->relations[k].type, "causal") == 0)
+                rel = &c->relations[k];
+        }
+        if (!rel) {
+            for (int k = 0; k < c->relation_count && !rel; ++k) {
+                if (strcmp(c->relations[k].from, skill->name) == 0 &&
+                    strcmp(c->relations[k].type, "property") == 0)
+                    rel = &c->relations[k];
+            }
+        }
+        if (!rel) continue;
+
+        Assertion a;
+        memset(&a, 0, sizeof(a));
+        safe_strcpy(a.subject, skill->name, sizeof(a.subject));
+        safe_strcpy(a.predicate, rel->type, sizeof(a.predicate));
+        safe_strcpy(a.object, rel->to, sizeof(a.object));
+        a.category = ASSERT_INTERPRETIVE;
+        a.source_type = SRC_LEARNING;
+        safe_strcpy(a.source_id, skill->name, sizeof(a.source_id));
+        safe_strcpy(a.method, "learning-consolidation", sizeof(a.method));
+        EpisodicMemoryState* em = episodic_memory_module_state();
+        const EpisodicMemoryEntry* latest =
+            em ? episodic_memory_latest(em) : NULL;
+        a.episode_id = latest ? (int64_t)latest->id : -1;
+        float confidence = skill->proficiency;
+        if (!isfinite(confidence)) confidence = 0.5f;
+        if (confidence < 0.0f) confidence = 0.0f;
+        if (confidence > 1.0f) confidence = 1.0f;
+        a.confidence = confidence;
+        a.status = ASSERT_PROPOSED;
+        a.created_at = time(NULL);
+        a.updated_at = a.created_at;
+        a.supersedes_id = -1;
+        a.retracts_id = -1;
+        a.premise_count = 0;
+        (void)kg_assert_add(&a); /* PROPOSED only; never auto-accept */
+        track->proposed = 1;
+    }
+}
+
 void cognition_run(void* state) {
     Cognition* c = (Cognition*)state;
     if (!c) return;
@@ -1759,6 +1875,7 @@ void cognition_cycle(Cognition* c) {
          * is unchanged (private transitive closure). */
         cognition_drain_knowledge_queries(c);
         cognition_promote_sensor_concepts(c);
+        cognition_consolidate_learned_skills(c);
     }
     t_end = clock();
     c->profile_reason_us += (long)((t_end - t_start) * 1000000 / CLOCKS_PER_SEC);

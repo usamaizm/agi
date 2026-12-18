@@ -53,8 +53,11 @@ typedef enum { /* where it came from */
     SRC_EPISODIC = 5,    /* promoted from an episode */
     SRC_SYSTEM_SEED = 6, /* the 4 seeded nodes / 3 seeded edges */
     SRC_LEGACY = 7,      /* migrated from a v1 triple or knowledge.dat fact */
-    SRC_API = 8          /* programmatic adapter-API assertion (e.g. semantic_memory);
+    SRC_API = 8,         /* programmatic adapter-API assertion (e.g. semantic_memory);
                            * implementation addition, not in the design's §3.1 list */
+    SRC_LEARNING = 9     /* Milestone D4 consolidation: learned skill proposed
+                           * as an assertion; always PROPOSED, never accepted
+                           * by the consolidation step itself */
 } AssertionSourceType;
 
 typedef enum { /* lifecycle */

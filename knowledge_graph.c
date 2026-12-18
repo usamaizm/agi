@@ -214,7 +214,7 @@ static int assertion_input_valid(const Assertion *in) {
     if (!field_fits(in->derivation_method, sizeof(in->derivation_method))) return 0;
     if (!field_fits(in->retraction_reason, sizeof(in->retraction_reason))) return 0;
     if (in->category < ASSERT_FORMAL || in->category > ASSERT_TESTIMONIAL) return 0;
-    if (in->source_type < SRC_USER_TEACH || in->source_type > SRC_API) return 0;
+    if (in->source_type < SRC_USER_TEACH || in->source_type > SRC_LEARNING) return 0;
     /* NaN fails the self-comparison; ±Inf fails the range check. */
     if (in->confidence != in->confidence ||
         in->confidence < 0.0f || in->confidence > 1.0f) return 0;
@@ -642,7 +642,7 @@ static int parse_v2_record(char *line) {
         tmp < ASSERT_FORMAL || tmp > ASSERT_TESTIMONIAL) return -1;
     category = (int)tmp;
     if (parse_u64(f[5], &tmp) != 0 ||
-        tmp < SRC_USER_TEACH || tmp > SRC_API) return -1;
+        tmp < SRC_USER_TEACH || tmp > SRC_LEARNING) return -1;
     source_type = (int)tmp;
     if (parse_i64(f[8], &episode_id) != 0 || episode_id < -1) return -1;
     if (parse_confidence(f[9], &confidence) != 0) return -1;
