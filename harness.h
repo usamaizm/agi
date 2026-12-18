@@ -27,6 +27,10 @@ typedef struct {
      * semantic_memory/snapshot/snapshots). Separate readiness for
      * the same reason as periphery above. */
     int memory_handlers_installed;
+    /* Dummy-handler tranche 3 (emotion/feelings/gut/heart/
+     * intuition/soul). Separate readiness for the same reason as
+     * periphery above. */
+    int affect_handlers_installed;
     int errors;
 } HarnessState;
 

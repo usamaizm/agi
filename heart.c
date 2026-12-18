@@ -1,6 +1,7 @@
 #include "heart.h"
 #include "identity.h"
 #include "emotion.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -22,8 +23,9 @@ void heart_feel(HeartState* h, const char* intuition, float clarity) {
     if (!h || !intuition) return;
     if (h->intuition_count >= MAX_HEART_INTUITIONS) return;
 
-    strncpy(h->intuitions[h->intuition_count].intuition, intuition, 127);
-    h->intuitions[h->intuition_count].intuition[127] = '\0';
+    size_t len = strnlen(intuition, 127);
+    memcpy(h->intuitions[h->intuition_count].intuition, intuition, len);
+    h->intuitions[h->intuition_count].intuition[len] = '\0';
     h->intuitions[h->intuition_count].clarity = clarity;
     h->intuitions[h->intuition_count].timestamp = time(NULL);
     h->intuitions[h->intuition_count].felt_meaning = clarity;
@@ -107,4 +109,34 @@ Module* heart_module(void) {
         module_create(&m, "heart", &heart_state, heart_init, heart_run, heart_cleanup);
     }
     return &m;
+}
+
+/* Text field contract for binary payloads: nonempty,
+ * NUL-terminated within the field, zero-padded past the NUL. */
+static int heart_text_field(const char* field, size_t size) {
+    const char* nul = memchr(field, '\0', size);
+    if (!nul || nul == field) return 0;
+    for (const char* p = nul + 1; p < field + size; p++) {
+        if (*p != '\0') return 0;
+    }
+    return 1;
+}
+
+int heart_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(HeartIntuitionMsg)) {
+        return -1;
+    }
+    HeartIntuitionMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!heart_text_field(payload.intuition,
+                          sizeof(payload.intuition)) ||
+        !isfinite(payload.clarity) || payload.clarity < 0.0f ||
+        payload.clarity > 1.0f) {
+        return -1;
+    }
+    /* heart_feel silently drops when full; reject explicitly. */
+    if (heart_state.intuition_count >= MAX_HEART_INTUITIONS) return -1;
+    heart_feel(&heart_state, payload.intuition, payload.clarity);
+    return 0;
 }

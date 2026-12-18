@@ -21,6 +21,12 @@
 #include "semantic_memory.h"
 #include "snapshot.h"
 #include "snapshots.h"
+#include "emotion.h"
+#include "feelings.h"
+#include "gut.h"
+#include "heart.h"
+#include "intuition.h"
+#include "soul.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -95,6 +101,21 @@ int main(void) {
     snapshot_init(snapshot_module_state());
     snapshots_init(snapshots_module_state());
 
+    /* Dummy-handler tranche 3 affect-cluster modules. */
+    const char* affect_cluster[] = {"emotion", "feelings", "gut",
+                                    "heart", "intuition", "soul"};
+    for (unsigned int i = 0;
+         i < sizeof(affect_cluster) / sizeof(affect_cluster[0]); i++) {
+        KernelModule affect_mod = {0};
+        assert(kernel_register_module(affect_cluster[i], &affect_mod) >= 0);
+    }
+    emotion_init(emotion_module_state());
+    feelings_init(feelings_module_state());
+    gut_init(gut_module_state());
+    heart_init(heart_module_state());
+    intuition_init(intuition_module_state());
+    soul_init(soul_module_state());
+
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
     sensors_init(sensors_module_state());
@@ -111,6 +132,7 @@ int main(void) {
     assert(wiring->handlers_installed == 4);
     assert(wiring->periphery_handlers_installed == 6);
     assert(wiring->memory_handlers_installed == 6);
+    assert(wiring->affect_handlers_installed == 6);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
     assert(wiring->fabric_links == 11);
