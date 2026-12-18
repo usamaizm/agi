@@ -187,7 +187,7 @@ static int valid(Cognition *c) {
     for(int i=0;i<COG_AGENCY_DECISION_HISTORY;i++) {
         const CognAgencyDecision* d=&c->agency_decisions[i];
         if(d->kind<COG_AGENCY_DECISION_NONE||d->kind>COG_AGENCY_DECISION_ABSTAIN||
-           d->reason<COG_AGENCY_REASON_NONE||d->reason>COG_AGENCY_REASON_EVIDENCE_FAILED||
+           d->reason<COG_AGENCY_REASON_NONE||d->reason>COG_AGENCY_REASON_POLICY_DENIED||
            d->outcome<COG_AGENCY_OUTCOME_NONE||d->outcome>COG_AGENCY_OUTCOME_ABSTAINED||
            d->goal_index < -1 || d->goal_index >= MAX_PLANS ||
            d->step_index < -1 || d->step_index >= 6 ||
