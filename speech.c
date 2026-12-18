@@ -45,3 +45,18 @@ Module* speech_module(void) {
     }
     return &m;
 }
+
+static int speech_text_payload(const Message* msg, size_t max) {
+    return msg && msg->size >= 2 && msg->size <= max &&
+           msg->data[msg->size - 1] == '\0' &&
+           memchr(msg->data, '\0', msg->size) == msg->data + msg->size - 1;
+}
+
+int speech_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_REQUEST ||
+        !speech_text_payload(msg, MAX_MESSAGE_SIZE)) {
+        return -1;
+    }
+    speech_say(&state, msg->data);
+    return 0;
+}

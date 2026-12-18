@@ -78,3 +78,20 @@ Module* spatial_module(void) {
     }
     return &m;
 }
+
+int spatial_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(SpatialLandmarkMsg)) {
+        return -1;
+    }
+    SpatialLandmarkMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!isfinite(payload.confidence) || payload.confidence < 0.0f ||
+        payload.confidence > 1.0f) {
+        return -1;
+    }
+    if (spatial_state.count >= 128) return -1;
+    spatial_log_landmark(payload.x, payload.y, payload.type,
+                         payload.confidence);
+    return 0;
+}

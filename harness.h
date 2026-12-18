@@ -17,6 +17,12 @@ typedef struct {
     int sensor_subscriptions;
     int fabric_links;
     int event_subscriptions;
+    /* Dummy-handler tranche 1 (vision/hearing/speech/motor/spatial/io).
+     * Separate from handlers_installed on purpose, like cognition:
+     * the Milestone A connected predicate (handlers_installed == 4)
+     * is unchanged, and a periphery failure degrades loudly without
+     * blocking the sensor path. */
+    int periphery_handlers_installed;
     int errors;
 } HarnessState;
 

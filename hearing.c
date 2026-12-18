@@ -1,4 +1,5 @@
 #include "hearing.h"
+#include <stdio.h>
 #include <string.h>
 
 void hearing_init(void* state) {
@@ -19,8 +20,8 @@ void hearing_cleanup(void* state) {
 
 void hearing_detect(HearingState* h, const char* sound) {
     if (!h || !sound || h->sound_count >= MAX_SOUNDS) return;
-    strncpy(h->sounds[h->sound_count], sound, 63);
-    h->sounds[h->sound_count][63] = '\0';
+    snprintf(h->sounds[h->sound_count], sizeof(h->sounds[0]), "%.*s",
+             (int)sizeof(h->sounds[0]) - 1, sound);
     h->sound_count++;
 }
 
@@ -55,4 +56,20 @@ Module* hearing_module(void) {
         module_create(&m, "hearing", &state, hearing_init, hearing_run, hearing_cleanup);
     }
     return &m;
+}
+
+static int hearing_text_payload(const Message* msg, size_t max) {
+    return msg && msg->size >= 2 && msg->size <= max &&
+           msg->data[msg->size - 1] == '\0' &&
+           memchr(msg->data, '\0', msg->size) == msg->data + msg->size - 1;
+}
+
+int hearing_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        !hearing_text_payload(msg, sizeof(state.sounds[0]))) {
+        return -1;
+    }
+    if (state.sound_count >= MAX_SOUNDS) return -1;
+    hearing_detect(&state, msg->data);
+    return 0;
 }

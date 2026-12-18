@@ -74,3 +74,25 @@ Module* io_module(void) {
         module_create(&m, "io", &io_state, io_init, io_run, io_cleanup);
     return &m;
 }
+
+static int io_text_payload(const Message* msg, size_t max) {
+    return msg && msg->size >= 2 && msg->size <= max &&
+           msg->data[msg->size - 1] == '\0' &&
+           memchr(msg->data, '\0', msg->size) == msg->data + msg->size - 1;
+}
+
+int io_handle_message(const Message* msg) {
+    if (!msg) return -1;
+    if (msg->type == MSG_NOTIFY &&
+        io_text_payload(msg, INPUT_BUFFER_SIZE)) {
+        memcpy(io_state.input, msg->data, msg->size);
+        io_state.input_ready = 1;
+        return 0;
+    }
+    if (msg->type == MSG_REQUEST &&
+        io_text_payload(msg, OUTPUT_BUFFER_SIZE)) {
+        io_write(&io_state, msg->data);
+        return 0;
+    }
+    return -1;
+}

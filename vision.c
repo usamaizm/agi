@@ -1,4 +1,5 @@
 #include "vision.h"
+#include <stdio.h>
 #include <string.h>
 
 void vision_init(void* state) {
@@ -19,8 +20,9 @@ void vision_cleanup(void* state) {
 
 void vision_detect(VisionState* vision, const char* object) {
     if (!vision || !object || vision->object_count >= MAX_OBJECTS) return;
-    strncpy(vision->objects[vision->object_count], object, 63);
-    vision->objects[vision->object_count][63] = '\0';
+    snprintf(vision->objects[vision->object_count],
+             sizeof(vision->objects[0]), "%.*s",
+             (int)sizeof(vision->objects[0]) - 1, object);
     vision->object_count++;
 }
 
@@ -54,4 +56,22 @@ Module* vision_module(void) {
         module_create(&m, "vision", &vision_state, vision_init, vision_run, vision_cleanup);
     }
     return &m;
+}
+
+/* Shared text-payload contract (episodic_memory pattern): nonempty,
+ * NUL-terminated, no interior NUL, bounded by the destination. */
+static int vision_text_payload(const Message* msg, size_t max) {
+    return msg && msg->size >= 2 && msg->size <= max &&
+           msg->data[msg->size - 1] == '\0' &&
+           memchr(msg->data, '\0', msg->size) == msg->data + msg->size - 1;
+}
+
+int vision_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        !vision_text_payload(msg, sizeof(vision_state.objects[0]))) {
+        return -1;
+    }
+    if (vision_state.object_count >= MAX_OBJECTS) return -1;
+    vision_detect(&vision_state, msg->data);
+    return 0;
 }
