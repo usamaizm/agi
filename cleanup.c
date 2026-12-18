@@ -1,5 +1,4 @@
 #include "cleanup.h"
-#include "context.h"
 #include "memory_safety.h"
 #include <stdio.h>
 #include <string.h>
@@ -20,15 +19,13 @@ void cleanup_init(void* state) {
 
 void cleanup_run(void* state) {
     CleanupState* c = (CleanupState*)state;
-    SystemContext* ctx = agi_context();
-    if (!c || !ctx) return;
+    if (!c) return;
 
     for (int i = 0; i < c->target_count; i++) {
         if (c->targets[i].auto_clean) {
             time_t age = time(NULL) - c->targets[i].last_cleaned;
             if (age > 600) {
                 cleanup_execute(c, c->last_type);
-                emit_action(ctx, 1, 0.15f, 37);
                 break;
             }
         }

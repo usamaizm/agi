@@ -82,12 +82,7 @@ void adapt_adjust_learning_rate(AdaptState* a, float success) {
 
 void adapt_run(void* state) {
     AdaptState* a = (AdaptState*)state;
-    SystemContext* ctx = agi_context();
-    if (!a || !ctx) return;
-
-    if (a->adaptation_count > 0 && a->success_rate > 0.4f) {
-        emit_action(ctx, 1, a->success_rate * 0.05f, 106);
-    }
+    if (!a) return;
 
     if (a->failed_attempts > 10) {
         adapt_adjust_learning_rate(a, a->success_rate);

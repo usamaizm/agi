@@ -1,6 +1,5 @@
 #include "experiments.h"
 #include "module.h"
-#include "context.h"
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
@@ -16,22 +15,7 @@ void experiments_init(void* state_ptr) {
 }
 
 void experiments_run(void* state_ptr) {
-    ExperimentsState* ce = (ExperimentsState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!ce || !ctx) return;
-
-    for (int i = 0; i < ce->experiment_count; i++) {
-        Experiment* e = &ce->experiments[i];
-        if (e->status == EXPERIMENT_RUNNING) {
-            if (e->candidate_score > e->baseline_score) {
-                emit_action(ctx, ACTION_REWARD, (e->candidate_score - e->baseline_score) * 0.1f, 0);
-            } else {
-                emit_action(ctx, ACTION_PENALTY, (e->baseline_score - e->candidate_score) * 0.05f, 0);
-            }
-        } else if (e->status == EXPERIMENT_COMPLETE) {
-            emit_action(ctx, ACTION_REWARD, 0.05f, 0);
-        }
-    }
+    (void)state_ptr;
 }
 
 void experiments_cleanup(void* state_ptr) {

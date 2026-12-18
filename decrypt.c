@@ -62,17 +62,7 @@ float decrypt_get_success_rate(DecryptState* d) {
 }
 
 void decrypt_run(void* state) {
-    DecryptState* d = (DecryptState*)state;
-    SystemContext* ctx = agi_context();
-    if (!d || !ctx) return;
-
-    if (d->decryption_count > 0 && d->success_rate > 0.5f) {
-        emit_action(ctx, 1, 0.02f, 101);
-    }
-    
-    if (d->failed_attempts > 5) {
-        emit_action(ctx, 2, 0.1f, 101);
-    }
+    (void)state;
 }
 
 void decrypt_cleanup(void* state) {

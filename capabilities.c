@@ -1,5 +1,4 @@
 #include "capabilities.h"
-#include "context.h"
 #include <string.h>
 
 static CapabilitiesState state = {0};
@@ -11,10 +10,7 @@ void capabilities_init(void* state_ptr) {
 }
 
 void capabilities_run(void* state_ptr) {
-    CapabilitiesState* c = (CapabilitiesState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!c || !ctx) return;
-    if (capabilities_count(c) > 0) emit_action(ctx, ACTION_REWARD, 0.01f, 0);
+    (void)state_ptr;
 }
 
 void capabilities_cleanup(void* state_ptr) {

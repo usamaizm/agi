@@ -1,9 +1,7 @@
 #include "dispatch.h"
-#include "context.h"
 #include "memory_safety.h"
 #include <string.h>
 #include <time.h>
-#include <stdlib.h>
 
 void dispatch_init(void* state) {
     DispatchState* ds = (DispatchState*)state;
@@ -13,14 +11,7 @@ void dispatch_init(void* state) {
 }
 
 void dispatch_run(void* state) {
-    DispatchState* ds = (DispatchState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ds || !ctx) return;
-
-    if (ds->entry_count > 0 && (rand() % 100) < 15) {
-        ds->dispatched_count++;
-        emit_action(ctx, 1, 0.1f, 51);
-    }
+    (void)state;
 }
 
 void dispatch_cleanup(void* state) {

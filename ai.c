@@ -467,8 +467,7 @@ const char* ai_think(AIState* ai, const char* input_text) {
 
 void ai_run(void* state) {
     AIState* ai = (AIState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ctx) return;
+    if (!ai) return;
     
     ai->training_iterations++;
     
@@ -498,10 +497,7 @@ void ai_run(void* state) {
     }
     
     if (AUTO_LEARN_ENABLED && ai->training_iterations % 10 == 0) {
-        int learned = ai_learn_auto(ai);
-        if (learned > 0) {
-            emit_action(ctx, 1, learned * 0.2f, 5);
-        }
+        (void)ai_learn_auto(ai);
     }
     
     ai_forward(ai);
@@ -523,14 +519,6 @@ void ai_run(void* state) {
         ai_self_improve(ai);
     }
     
-    if (ai->training_iterations % 1000 == 0 && ai->total_error > 0.1f) {
-        emit_action(ctx, 1, 0.5f, 10);
-    }
-    
-    float performance = 1.0f - (ai->total_error / 10.0f);
-    if (performance > 0.8f) {
-        emit_action(ctx, 1, 0.3f, 10);
-    }
 }
 
 void ai_cleanup(void* state) {

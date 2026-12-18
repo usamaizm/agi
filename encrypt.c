@@ -57,13 +57,7 @@ float encrypt_get_entropy(EncryptState* e) {
 }
 
 void encrypt_run(void* state) {
-    EncryptState* e = (EncryptState*)state;
-    SystemContext* ctx = agi_context();
-    if (!e || !ctx) return;
-
-    if (e->encryption_count > 0) {
-        emit_action(ctx, 1, 0.02f, 100);
-    }
+    (void)state;
 }
 
 void encrypt_cleanup(void* state) {

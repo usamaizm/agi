@@ -3,7 +3,6 @@
 #include "ai.h"
 #include "emotion.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -15,7 +14,6 @@ void gut_init(void* state) {
     g->overall_state = 0.5f;
     g->last_gut_check = time(NULL);
 
-    gut_feel(g, "alert", 0.5f);
 }
 
 int gut_feel(GutState* g, const char* feeling, float intensity) {
@@ -24,7 +22,7 @@ int gut_feel(GutState* g, const char* feeling, float intensity) {
     strncpy(g->feelings[g->feeling_count].feeling, feeling, 47);
     g->feelings[g->feeling_count].feeling[47] = '\0';
     g->feelings[g->feeling_count].intensity = intensity;
-    g->feelings[g->feeling_count].urgency = intensity * (rand() % 100) / 100.0f;
+    g->feelings[g->feeling_count].urgency = intensity < 0.0f ? 0.0f : (intensity > 1.0f ? 1.0f : intensity);
     g->feelings[g->feeling_count].timestamp = time(NULL);
 
     g->feeling_count++;
@@ -57,37 +55,7 @@ float gut_get_state(GutState* g) {
 }
 
 void gut_run(void* state) {
-    GutState* g = (GutState*)state;
-    SystemContext* ctx = agi_context();
-    if (!g || !ctx) return;
-
-    EmotionState* e = emotion_module_state();
-    AIState* ai = ai_module_state();
-
-    
-    if (e && rand() % 100 < 8) {
-        if (e->dimensions[3] > 0.6f) { 
-            gut_feel(g, "uneasy", e->dimensions[3]);
-        } else if (e->dimensions[4] > 0.6f) { 
-            gut_feel(g, "confident", e->dimensions[4]);
-        }
-    }
-
-    if (ai && ai->total_error > 2.0f && rand() % 100 < 10) {
-        gut_feel(g, "uncertain", ai->total_error / 10.0f);
-    }
-
-    
-    if (gut_respond(g)) {
-        emit_action(ctx, 1, 0.3f, 0); 
-    }
-
-    
-    if (g->overall_state > 0.7f) {
-        emit_action(ctx, 1, g->overall_state * 0.2f, 33);
-    }
-
-    g->last_gut_check = time(NULL);
+    (void)state;
 }
 
 void gut_cleanup(void* state) {

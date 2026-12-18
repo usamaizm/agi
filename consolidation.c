@@ -18,12 +18,10 @@ void consolidation_init(void* state) {
 
 void consolidation_run(void* state) {
     ConsolidationState* c = (ConsolidationState*)state;
-    SystemContext* ctx = agi_context();
-    if (!c || !ctx) return;
+    if (!c) return;
 
     KnowledgeState* k = knowledge_module_state();
     AIState* ai = ai_module_state();
-    ReasoningState* r = reasoning_module_state();
 
     time_t now = time(NULL);
     c->events_since_last++;
@@ -36,7 +34,6 @@ void consolidation_run(void* state) {
         if (k && k->fact_count >= 5) {
             
             
-            emit_action(ctx, 1, c->consolidation_rate * k->fact_count / 10.0f, 3);
             
             
             if (ai && ai->concept_count > 0) {
@@ -48,15 +45,6 @@ void consolidation_run(void* state) {
             }
         }
 
-        
-        if (r && r->chain_count > 0) {
-            
-            for (int i = 0; i < r->chain_count; i++) {
-                if (r->chains[i].strength > 0.7f) {
-                    emit_action(ctx, 1, 0.5f, 4); 
-                }
-            }
-        }
 
         c->events_since_last = 0;
         
@@ -70,10 +58,6 @@ void consolidation_run(void* state) {
         }
     }
 
-    
-    if (c->events_since_last % 10 == 0) {
-        emit_action(ctx, 1, 0.1f, 3);
-    }
 }
 
 void consolidation_cleanup(void* state) {

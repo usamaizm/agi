@@ -1,6 +1,5 @@
 #include "contract.h"
 #include <string.h>
-#include "context.h"
 
 static ContractState state = {0};
 
@@ -11,11 +10,7 @@ void contract_init(void* state_ptr) {
 }
 
 void contract_run(void* state_ptr) {
-    ContractState* cs = (ContractState*)state_ptr;
-    if (!cs) return;
-    if (cs->initialized && cs->current.enforced) {
-        context_add_reward(0.2f, 0);
-    }
+    (void)state_ptr;
 }
 
 void contract_cleanup(void* state_ptr) {

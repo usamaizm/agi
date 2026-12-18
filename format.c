@@ -2,7 +2,6 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdarg.h>
-#include "context.h"
 
 #ifdef __GNUC__
 
@@ -46,11 +45,7 @@ void format_init(void* state) {
 }
 
 void format_run(void* state) {
-    FormatState* fs = (FormatState*)state;
-    if (!fs) return;
-    if (fs->format_count > 0) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state;
 }
 
 void format_cleanup(void* state) {

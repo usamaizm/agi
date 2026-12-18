@@ -1,6 +1,5 @@
 #include "emotion.h"
 #include "knowledge.h"
-#include "goal.h"
 #include "ai.h"
 #include "identity.h"
 #include <stdio.h>
@@ -34,11 +33,9 @@ void emotion_init(void* state) {
 
 void emotion_run(void* state) {
     EmotionState* e = (EmotionState*)state;
-    SystemContext* ctx = agi_context();
-    if (!e || !ctx) return;
+    if (!e) return;
 
     KnowledgeState* k = knowledge_module_state();
-    GoalState* g = goal_module_state();
     AIState* ai = ai_module_state();
     IdentityState* id = identity_module_state();
 
@@ -79,27 +76,8 @@ void emotion_run(void* state) {
     }
 
     
-    if (g && ai) {
-        float goal_progress = 0.0f;
-        int completed_goals = 0;
-        for (int i = 0; i < g->goal_count; i++) {
-            if (g->goals[i].progress >= 1.0f) {
-                completed_goals++;
-            }
-            goal_progress += g->goals[i].progress;
-        }
-        if (g->goal_count > 0) {
-            goal_progress /= g->goal_count;
-        }
-        float ai_performance = 1.0f - (ai->total_error / 10.0f);
-        if (ai_performance < 0.0f) ai_performance = 0.0f;
-        if (ai_performance > 1.0f) ai_performance = 1.0f;
-        
-        e->dimensions[EMOTION_REWARD] = 0.5f * e->dimensions[EMOTION_REWARD] + 0.5f * ((goal_progress + ai_performance) / 2.0f);
-    }
 
-    
-    
+    /* Reward and pleasure remain neutral until explicit task outcomes exist. */
     static float last_error = 0.5f;
     if (ai) {
         float error_change = fabsf(ai->total_error - last_error);
@@ -116,30 +94,9 @@ void emotion_run(void* state) {
     }
 
     
-    if (g) {
-        float achievement = 0.0f;
-        if (g->goal_count > 0) {
-            for (int i = 0; i < g->goal_count; i++) {
-                achievement += g->goals[i].progress;
-            }
-            achievement /= g->goal_count;
-        }
-        e->dimensions[EMOTION_PLEASURE] = 0.7f * e->dimensions[EMOTION_PLEASURE] + 0.3f * achievement;
-    }
 
     
     
-    if (e->dimensions[EMOTION_CURIOSITY] > 0.7f) {
-        emit_action(ctx, 1, e->dimensions[EMOTION_CURIOSITY] * 0.5f, 10); 
-    }
-    
-    if (e->dimensions[EMOTION_STRESS] > 0.7f) {
-        emit_action(ctx, 2, e->dimensions[EMOTION_STRESS] * 0.5f, 10); 
-    }
-    
-    if (e->dimensions[EMOTION_PLEASURE] > 0.7f) {
-        emit_action(ctx, 1, e->dimensions[EMOTION_PLEASURE] * 0.5f, 0); 
-    }
 }
 
 void emotion_cleanup(void* state) {
