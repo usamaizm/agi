@@ -33,6 +33,7 @@ int experiments_create(ExperimentsState* ce, const char* name, const char* targe
     e->baseline_score = baseline_score;
     e->candidate_score = baseline_score;
     e->status = EXPERIMENT_DRAFT;
+    e->snapshot_path[0] = '\0';
     return e->id;
 }
 
@@ -46,6 +47,42 @@ int experiments_complete(ExperimentsState* ce, int id, float candidate_score) {
         }
     }
     return -1;
+}
+
+static Experiment* experiments_find(ExperimentsState* ce, int id) {
+    if (!ce || id <= 0) return NULL;
+    for (int i = 0; i < ce->experiment_count; i++) {
+        if (ce->experiments[i].id == id) return &ce->experiments[i];
+    }
+    return NULL;
+}
+
+int experiments_attach_snapshot(ExperimentsState* ce, int id, const char* snapshot_path) {
+    Experiment* e = experiments_find(ce, id);
+    if (!e || !snapshot_path || !snapshot_path[0]) return -1;
+    if (e->status == EXPERIMENT_ROLLED_BACK) return -1;
+    if (strlen(snapshot_path) >= sizeof(e->snapshot_path)) return -1;
+    strcpy(e->snapshot_path, snapshot_path);
+    return 0;
+}
+
+int experiments_rollback(ExperimentsState* ce, int id,
+                         LearningState* learning,
+                         curiosity_state* curiosity,
+                         MetacognitionState* meta) {
+    Experiment* e = experiments_find(ce, id);
+    if (!e || !learning) return -1;
+    if (e->status == EXPERIMENT_ROLLED_BACK) return -1;
+    if (!e->snapshot_path[0]) return -1;
+    /* Snapshot read validates into a candidate first: on failure
+     * the live store is untouched and the experiment keeps its
+     * prior status, so a corrupt snapshot can never half-apply. */
+    if (learning_snapshot_read(learning, curiosity, meta,
+                               e->snapshot_path) != 0) {
+        return -1;
+    }
+    e->status = EXPERIMENT_ROLLED_BACK;
+    return 0;
 }
 
 const Experiment* experiments_latest(ExperimentsState* ce) {
