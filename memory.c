@@ -429,3 +429,20 @@ agi_status memory_load(MemoryState* mem, const char* filepath) {
     *mem = candidate;
     return AGI_OK;
 }
+
+/* Shared text-payload contract (episodic_memory pattern): nonempty,
+ * NUL-terminated, no interior NUL, bounded by the destination. */
+static int memory_text_payload(const Message* msg, size_t max) {
+    return msg && msg->size >= 2 && msg->size <= max &&
+           msg->data[msg->size - 1] == '\0' &&
+           memchr(msg->data, '\0', msg->size) == msg->data + msg->size - 1;
+}
+
+int memory_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        !memory_text_payload(msg, MAX_MEMORY_SIZE)) {
+        return -1;
+    }
+    return memory_store(&memory_state, msg->data, MEMORY_STM, 0.5f)
+               ? 0 : -1;
+}

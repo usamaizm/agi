@@ -2,6 +2,7 @@
 #define SEMANTIC_MEMORY_H
 
 #include "module.h"
+#include "port.h"
 
 #define SEMANTIC_MEMORY_MAX_CONCEPTS 128
 #define SEMANTIC_MEMORY_MAX_RELATIONS 128
@@ -36,5 +37,23 @@ const SemanticConcept* semantic_memory_find_concept(SemanticMemoryState* sm, con
 
 SemanticMemoryState* semantic_memory_module_state(void);
 Module* semantic_memory_module(void);
+
+/* Binary MSG_NOTIFY payload for semantic_memory_handle_message.
+ * Text fields are NUL-terminated and zero-padded; confidence is
+ * finite, 0..1. */
+typedef struct {
+    char concept[48];
+    char category[32];
+    float confidence;
+} SemanticConceptMsg;
+
+/* Real handler (dummy-handler tranche 2): MSG_NOTIFY with an exact
+ * SemanticConceptMsg payload adds the concept via
+ * semantic_memory_add_concept — a canonical PROPOSED assertion
+ * first, mirrored into the cache only on success; nothing is
+ * accepted. Any other type/size, malformed text field,
+ * non-finite or out-of-range confidence, or a full cache is
+ * rejected (-1) with state untouched. */
+int semantic_memory_handle_message(const Message* msg);
 
 #endif

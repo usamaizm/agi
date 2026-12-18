@@ -1,5 +1,6 @@
 #include "semantic_memory.h"
 #include "knowledge_graph.h"
+#include <math.h>
 #include <string.h>
 #include <time.h>
 
@@ -195,4 +196,35 @@ Module* semantic_memory_module(void) {
         module_create(&m, "semantic_memory", &state, semantic_memory_init, semantic_memory_run, semantic_memory_cleanup);
     }
     return &m;
+}
+
+/* Text field contract for binary payloads: nonempty,
+ * NUL-terminated within the field, zero-padded past the NUL. */
+static int semantic_memory_text_field(const char* field, size_t size) {
+    const char* nul = memchr(field, '\0', size);
+    if (!nul || nul == field) return 0;
+    for (const char* p = nul + 1; p < field + size; p++) {
+        if (*p != '\0') return 0;
+    }
+    return 1;
+}
+
+int semantic_memory_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(SemanticConceptMsg)) {
+        return -1;
+    }
+    SemanticConceptMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!semantic_memory_text_field(payload.concept,
+                                    sizeof(payload.concept)) ||
+        !semantic_memory_text_field(payload.category,
+                                    sizeof(payload.category)) ||
+        !isfinite(payload.confidence) || payload.confidence < 0.0f ||
+        payload.confidence > 1.0f) {
+        return -1;
+    }
+    return semantic_memory_add_concept(&state, payload.concept,
+                                       payload.category,
+                                       payload.confidence) < 0 ? -1 : 0;
 }

@@ -20,6 +20,7 @@
 #include <stdint.h>
 #include <time.h>
 #include "module.h"
+#include "port.h"
 #include "error.h"
 
 #define MAX_MEMORIES 256
@@ -78,5 +79,13 @@ int memory_forget_by_assertion(MemoryState* mem, int64_t assertion_id);
  * by main.c after state_manager_bind. */
 void memory_retraction_forget(int64_t assertion_id);
 void memory_update_time(MemoryState* mem, uint32_t time);
+
+/* Real handler (dummy-handler tranche 2): MSG_NOTIFY with a
+ * NUL-terminated text record stores it short-term at neutral
+ * importance 0.5 (the episodic handler's significance precedent;
+ * no outcome is scored here). Re-storing identical content updates
+ * the existing item, per memory_store. Any other type/payload, or
+ * a full store, is rejected (-1) with state untouched. */
+int memory_handle_message(const Message* msg);
 
 #endif

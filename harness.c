@@ -22,6 +22,12 @@
 #include "motor.h"
 #include "spatial.h"
 #include "io.h"
+#include "memory.h"
+#include "recall.h"
+#include "consolidation.h"
+#include "semantic_memory.h"
+#include "snapshot.h"
+#include "snapshots.h"
 #include "timer.h"
 #include "clock.h"
 
@@ -93,6 +99,20 @@ static const struct {
 };
 static int periphery_ready[sizeof(periphery_handlers) /
                            sizeof(periphery_handlers[0])];
+/* Dummy-handler tranche 2: memory cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} memory_handlers[] = {
+    { "memory", memory_handle_message },
+    { "recall", recall_handle_message },
+    { "consolidation", consolidation_handle_message },
+    { "semantic_memory", semantic_memory_handle_message },
+    { "snapshot", snapshot_handle_message },
+    { "snapshots", snapshots_handle_message }
+};
+static int memory_ready[sizeof(memory_handlers) /
+                        sizeof(memory_handlers[0])];
 
 void harness_init(void) {
     memset(&state, 0, sizeof(state));
@@ -104,6 +124,7 @@ void harness_init(void) {
     agency_timer_id = 0;
     cognition_observations_ready = 0;
     memset(periphery_ready, 0, sizeof(periphery_ready));
+    memset(memory_ready, 0, sizeof(memory_ready));
     sensors_set_cognition_observations_ready(0);
     fabric_init(fabric_state());
     state.initialized = 1;
@@ -180,6 +201,23 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] Periphery handler unavailable: %s.\n",
                     periphery_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 2: install memory-cluster handlers,
+     * same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(memory_handlers) / sizeof(memory_handlers[0]);
+         ++i) {
+        if (memory_ready[i]) continue;
+        if (kernel_get_port(memory_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(memory_handlers[i].name,
+                                      memory_handlers[i].handler) == 0) {
+            memory_ready[i] = 1;
+            state.memory_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] Memory handler unavailable: %s.\n",
+                    memory_handlers[i].name);
         }
     }
 

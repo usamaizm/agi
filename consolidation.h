@@ -2,6 +2,7 @@
 #define CONSOLIDATION_H
 
 #include "module.h"
+#include "port.h"
 #include "knowledge.h"
 #include <time.h>
 
@@ -20,5 +21,12 @@ void consolidation_cleanup(void* state);
 
 ConsolidationState* consolidation_module_state(void);
 Module* consolidation_module(void);
+
+/* Real handler (dummy-handler tranche 2): MSG_NOTIFY with the exact
+ * text "event" counts one event since the last consolidation.
+ * It never triggers consolidation itself — consolidation_run stays
+ * time-gated. Any other type/payload is rejected (-1) with state
+ * untouched. */
+int consolidation_handle_message(const Message* msg);
 
 #endif
