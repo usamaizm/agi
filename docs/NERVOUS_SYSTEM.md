@@ -59,6 +59,21 @@ cites the file (and line, where verified at this commit) it was read from.
 > queues MSG_REQUEST text as output. Unknown types and malformed
 > payloads are rejected with state untouched. Eleven modules now
 > have real handlers; the rest still reject via `dummy_handler`.
+>
+> **Implementation update (2026-12-17, dummy-handler tranche 2):**
+> six memory-cluster modules gained real fail-closed handlers,
+> installed by the harness with separate readiness (the Milestone
+> A connected predicate is unchanged): `memory` stores MSG_NOTIFY
+> text short-term at neutral importance, `recall` logs exact
+> MSG_NOTIFY "success"/"failure" outcome reports, `consolidation`
+> counts exact MSG_NOTIFY "event" notifications without triggering
+> a run, `semantic_memory` adds MSG_NOTIFY `SemanticConceptMsg`
+> concepts as canonical PROPOSED assertions mirrored into its
+> cache, and `snapshot`/`snapshots` define/append MSG_NOTIFY
+> `SnapshotDefineMsg` descriptors (duplicate ids rejected).
+> Unknown types and malformed payloads are rejected with state
+> untouched. Seventeen modules now have real handlers; the rest
+> still reject via `dummy_handler`.
 
 ## Why this document exists
 
