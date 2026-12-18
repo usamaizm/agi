@@ -15,6 +15,12 @@
 #include "motor.h"
 #include "spatial.h"
 #include "io.h"
+#include "memory.h"
+#include "recall.h"
+#include "consolidation.h"
+#include "semantic_memory.h"
+#include "snapshot.h"
+#include "snapshots.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -73,6 +79,22 @@ int main(void) {
     spatial_init(spatial_module_state());
     io_init(io_module_state());
 
+    /* Dummy-handler tranche 2 memory-cluster modules. */
+    const char* memory_cluster[] = {"memory", "recall", "consolidation",
+                                    "semantic_memory", "snapshot",
+                                    "snapshots"};
+    for (unsigned int i = 0;
+         i < sizeof(memory_cluster) / sizeof(memory_cluster[0]); i++) {
+        KernelModule memory_mod = {0};
+        assert(kernel_register_module(memory_cluster[i], &memory_mod) >= 0);
+    }
+    memory_init(memory_module_state());
+    recall_init(recall_module_state());
+    consolidation_init(consolidation_module_state());
+    semantic_memory_init(semantic_memory_module_state());
+    snapshot_init(snapshot_module_state());
+    snapshots_init(snapshots_module_state());
+
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
     sensors_init(sensors_module_state());
@@ -88,6 +110,7 @@ int main(void) {
     assert(wiring->connected);
     assert(wiring->handlers_installed == 4);
     assert(wiring->periphery_handlers_installed == 6);
+    assert(wiring->memory_handlers_installed == 6);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
     assert(wiring->fabric_links == 11);
