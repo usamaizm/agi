@@ -692,3 +692,16 @@ no-regression 0.02, forgetting bound 0.05, Brier worsening bound
 0.05. The baselines recorded in `docs/MILESTONE_STATUS.md` §D
 are predicted by design analysis, to be confirmed by the test
 run; they are not measured values.
+
+
+## 13. Verified planning execution bridge
+
+`planning_executor` connects the planning offer-token contract to the bounded
+`TaskExecutor` queue. It permits one outstanding plan step, invokes a caller
+supplied execution callback, and advances the plan only when a separate
+verification callback returns true. Execution failure, failed verification,
+or deadline expiry fails the step; cancellation invalidates the offer. The
+bridge disables automatic retries because callbacks may have side effects.
+It does not grant action permissions, route callbacks through the
+ActionGateway, persist plans, or provide parallel execution. See
+`docs/PLANNING_EXECUTION.md` for the contract and explicit limitations.
