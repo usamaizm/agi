@@ -11,6 +11,64 @@ void module_create(Module* m, const char* name, void* state,
 }
 
 int main(void) {
+    /* Typed local message path: explicit transitions only. */
+    GoalState* message_goals = goal_module_state();
+    goal_init(message_goals);
+    Message gm = {0};
+    GoalCommandMsg gc = {0};
+    gc.command = GOAL_COMMAND_CREATE;
+    gc.id = 41;
+    gc.priority = 0.7f;
+    strcpy(gc.description, "complete a verified task");
+    gm.type = MSG_REQUEST;
+    gm.size = sizeof(gc);
+    memcpy(gm.data, &gc, sizeof(gc));
+    assert(goal_handle_message(&gm) == 0);
+    assert(message_goals->goal_count == 1);
+    assert(message_goals->goals[0].status == GOAL_PENDING);
+
+    memset(&gc, 0, sizeof(gc));
+    gc.command = GOAL_COMMAND_ACTIVATE;
+    gc.id = 41;
+    memcpy(gm.data, &gc, sizeof(gc));
+    assert(goal_handle_message(&gm) == 0);
+    gc.command = GOAL_COMMAND_UPDATE;
+    gc.progress = 0.4f;
+    memcpy(gm.data, &gc, sizeof(gc));
+    assert(goal_handle_message(&gm) == 0);
+    assert(message_goals->goals[0].progress == 0.4f);
+    gc.command = GOAL_COMMAND_COMPLETE;
+    gc.progress = 0.0f;
+    memcpy(gm.data, &gc, sizeof(gc));
+    assert(goal_handle_message(&gm) == 0);
+    assert(message_goals->goals[0].status == GOAL_COMPLETED);
+
+    int message_goal_count_before = message_goals->goal_count;
+    memset(&gc, 0, sizeof(gc));
+    gc.command = GOAL_COMMAND_CREATE;
+    gc.id = 42;
+    gc.priority = 1.5f;
+    strcpy(gc.description, "invalid priority");
+    memcpy(gm.data, &gc, sizeof(gc));
+    assert(goal_handle_message(&gm) == -1);
+    assert(message_goals->goal_count == message_goal_count_before);
+    gc.priority = 0.5f;
+    gc.description[63] = 'x';
+    memcpy(gm.data, &gc, sizeof(gc));
+    assert(goal_handle_message(&gm) == -1);
+    assert(message_goals->goal_count == message_goal_count_before);
+    gc.description[63] = 0;
+    memcpy(gm.data, &gc, sizeof(gc));
+    gm.is_remote = 1;
+    assert(goal_handle_message(&gm) == -1);
+    gm.is_remote = 0;
+    gm.size--;
+    assert(goal_handle_message(&gm) == -1);
+    gm.size = sizeof(gc);
+    gm.type = MSG_NOTIFY;
+    assert(goal_handle_message(&gm) == -1);
+    assert(message_goals->goal_count == message_goal_count_before);
+
     GoalState state;
     goal_init(&state);
     assert(state.goal_count == 0);

@@ -140,6 +140,67 @@ GoalState* goal_module_state(void) {
     return &goal_state;
 }
 
+static int goal_bytes_are_zero(const void* data, size_t size) {
+    const unsigned char* bytes = (const unsigned char*)data;
+    for (size_t i = 0; i < size; ++i)
+        if (bytes[i] != 0) return 0;
+    return 1;
+}
+
+int goal_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_REQUEST || msg->is_remote ||
+        msg->size != sizeof(GoalCommandMsg) ||
+        msg->size > MAX_MESSAGE_SIZE) return -1;
+
+    GoalCommandMsg command;
+    memcpy(&command, msg->data, sizeof(command));
+    GoalState* g = goal_module_state();
+
+    if (command.command == GOAL_COMMAND_CREATE) {
+        const char* end = (const char*)memchr(command.description, 0,
+                                               sizeof(command.description));
+        if (command.id <= 0 || !end || end == command.description ||
+            !goal_bytes_are_zero(end + 1,
+                sizeof(command.description) -
+                (size_t)(end + 1 - command.description)) ||
+            !isfinite(command.priority) || command.priority < 0.0f ||
+            command.priority > 1.0f || command.progress != 0.0f)
+            return -1;
+        return goal_create(g, command.id, command.description,
+                           command.priority) >= 0 ? 0 : -1;
+    }
+
+    if (command.id <= 0 || command.priority != 0.0f ||
+        !goal_bytes_are_zero(command.description,
+                             sizeof(command.description)))
+        return -1;
+
+    switch ((GoalCommand)command.command) {
+        case GOAL_COMMAND_ACTIVATE:
+            if (command.progress != 0.0f) return -1;
+            return goal_activate(g, command.id);
+        case GOAL_COMMAND_COMPLETE:
+            if (command.progress != 0.0f) return -1;
+            return goal_complete(g, command.id);
+        case GOAL_COMMAND_FAIL:
+            if (command.progress != 0.0f) return -1;
+            return goal_fail(g, command.id);
+        case GOAL_COMMAND_CANCEL:
+            if (command.progress != 0.0f) return -1;
+            return goal_cancel(g, command.id);
+        case GOAL_COMMAND_UPDATE: {
+            int idx = goal_index(g, command.id);
+            if (idx < 0 || g->goals[idx].status != GOAL_ACTIVE ||
+                !isfinite(command.progress) || command.progress < 0.0f ||
+                command.progress > 1.0f) return -1;
+            goal_update(g, command.id, command.progress);
+            return 0;
+        }
+        default:
+            return -1;
+    }
+}
+
 Module* goal_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
