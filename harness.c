@@ -34,6 +34,12 @@
 #include "heart.h"
 #include "intuition.h"
 #include "soul.h"
+#include "morals.h"
+#include "ethics.h"
+#include "faith.h"
+#include "safety.h"
+#include "restrictions.h"
+#include "danger.h"
 #include "timer.h"
 #include "clock.h"
 
@@ -133,6 +139,20 @@ static const struct {
 };
 static int affect_ready[sizeof(affect_handlers) /
                         sizeof(affect_handlers[0])];
+/* Dummy-handler tranche 4: values cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} values_handlers[] = {
+    { "morals", morals_handle_message },
+    { "ethics", ethics_handle_message },
+    { "faith", faith_handle_message },
+    { "safety", safety_handle_message },
+    { "restrictions", restrictions_handle_message },
+    { "danger", danger_handle_message }
+};
+static int values_ready[sizeof(values_handlers) /
+                        sizeof(values_handlers[0])];
 
 void harness_init(void) {
     memset(&state, 0, sizeof(state));
@@ -146,6 +166,7 @@ void harness_init(void) {
     memset(periphery_ready, 0, sizeof(periphery_ready));
     memset(memory_ready, 0, sizeof(memory_ready));
     memset(affect_ready, 0, sizeof(affect_ready));
+    memset(values_ready, 0, sizeof(values_ready));
     sensors_set_cognition_observations_ready(0);
     fabric_init(fabric_state());
     state.initialized = 1;
@@ -256,6 +277,23 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] Affect handler unavailable: %s.\n",
                     affect_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 4: install values-cluster handlers,
+     * same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(values_handlers) / sizeof(values_handlers[0]);
+         ++i) {
+        if (values_ready[i]) continue;
+        if (kernel_get_port(values_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(values_handlers[i].name,
+                                      values_handlers[i].handler) == 0) {
+            values_ready[i] = 1;
+            state.values_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] Values handler unavailable: %s.\n",
+                    values_handlers[i].name);
         }
     }
 

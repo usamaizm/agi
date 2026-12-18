@@ -8,6 +8,7 @@
  */
 
 #include "module.h"
+#include "port.h"
 #include <time.h>
 #include "cognition.h"
 #include <stdbool.h>
@@ -36,6 +37,14 @@ bool safety_check(SafetyState* s, const char* action);
 void safety_log_violation(SafetyState* s, const char* reason);
 void safety_set_cap(SafetyState* s, float cap);
 void safety_enforce_cognition(SafetyState* s, Cognition* cog);
+
+/* Real handler (dummy-handler tranche 4): MSG_REQUEST with exact
+ * NUL-terminated action text asks safety_check; 0 means allowed,
+ * -1 means blocked or malformed (fail-closed). A blocked action
+ * records a violation, as safety_check already does; the handler
+ * changes no policy, cap, or permission. Any other type or
+ * malformed text is rejected (-1) with state untouched. */
+int safety_handle_message(const Message* msg);
 
 SafetyState* safety_module_state(void);
 Module* safety_module(void);

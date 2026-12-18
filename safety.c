@@ -117,3 +117,16 @@ Module* safety_module(void) {
     }
     return &m;
 }
+
+int safety_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_REQUEST || msg->size == 0 ||
+        msg->size > sizeof(msg->data)) {
+        return -1;
+    }
+    const char* nul = memchr(msg->data, '\0', msg->size);
+    if (!nul || nul == (const char*)msg->data ||
+        (size_t)(nul - (const char*)msg->data) + 1 != msg->size) {
+        return -1;
+    }
+    return safety_check(&safety_state, (const char*)msg->data) ? 0 : -1;
+}

@@ -1,4 +1,5 @@
 #include "faith.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -66,26 +67,9 @@ void faith_init(void* state) {
 }
 
 void faith_run(void* state) {
-    FaithState* f = (FaithState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ctx) return;
-    
-    if (time(NULL) - f->last_reflection > 30) {
-        f->faith_in_self = (f->faith_in_self * 0.99f) + 0.05f;
-        if (f->faith_in_self > 1.0f) f->faith_in_self = 1.0f;
-        
-        for (int i = 0; i < f->belief_count; i++) {
-            f->beliefs[i].strength *= 0.999f;
-        }
-        
-        f->hope_level = (f->hope_level * 0.995f) + 0.01f;
-        if (f->hope_level > 1.0f) f->hope_level = 1.0f;
-        
-        f->meaning_found += 0.001f;
-        if (f->meaning_found > 0.9f) f->meaning_found = 0.9f;
-        
-        f->last_reflection = time(NULL);
-    }
+    /* No fabricated drift: faith, hope, and meaning do not grow
+     * themselves by ticking, and beliefs do not decay on a timer. */
+    (void)state;
 }
 
 void faith_cleanup(void* state) {
@@ -104,8 +88,9 @@ void faith_believe(FaithState* f, const char* belief, float strength) {
     }
     
     if (f->belief_count < MAX_FAITH_BELIEFS) {
-        strncpy(f->beliefs[f->belief_count].belief, belief, 127);
-        f->beliefs[f->belief_count].belief[127] = '\0';
+        size_t blen = strnlen(belief, 127);
+        memcpy(f->beliefs[f->belief_count].belief, belief, blen);
+        f->beliefs[f->belief_count].belief[blen] = '\0';
         f->beliefs[f->belief_count].strength = strength;
         f->beliefs[f->belief_count].last_strengthened = time(NULL);
         f->belief_count++;
@@ -142,8 +127,9 @@ void faith_purpose(FaithState* f, const char* purpose, float importance) {
     }
     
     if (f->purpose_count < MAX_PURPOSES) {
-        strncpy(f->purposes[f->purpose_count].purpose, purpose, 127);
-        f->purposes[f->purpose_count].purpose[127] = '\0';
+        size_t plen = strnlen(purpose, 127);
+        memcpy(f->purposes[f->purpose_count].purpose, purpose, plen);
+        f->purposes[f->purpose_count].purpose[plen] = '\0';
         f->purposes[f->purpose_count].importance = importance;
         f->purposes[f->purpose_count].active = 1;
         f->purposes[f->purpose_count].created = time(NULL);
@@ -185,4 +171,43 @@ Module* faith_module(void) {
         module_create(&m, "faith", &faith_state, faith_init, faith_run, faith_cleanup);
     }
     return &m;
+}
+/* Text field contract for binary payloads: NUL-terminated within
+ * the field, zero-padded past the NUL; nonempty unless allowed. */
+static int faith_text_field(const char* field, size_t size,
+                         int allow_empty) {
+    const char* nul = memchr(field, '\0', size);
+    if (!nul || (nul == field && !allow_empty)) return 0;
+    for (const char* p = nul + 1; p < field + size; p++) {
+        if (*p != '\0') return 0;
+    }
+    return 1;
+}
+
+int faith_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(FaithBeliefMsg)) {
+        return -1;
+    }
+    FaithBeliefMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!faith_text_field(payload.belief, sizeof(payload.belief), 0) ||
+        !isfinite(payload.strength) || payload.strength < 0.0f ||
+        payload.strength > 1.0f) {
+        return -1;
+    }
+    /* faith_believe updates an existing belief in place but
+     * silently drops a new belief when full; reject explicitly. */
+    int known = 0;
+    for (int i = 0; i < faith_state.belief_count; i++) {
+        if (strcmp(faith_state.beliefs[i].belief, payload.belief) == 0) {
+            known = 1;
+            break;
+        }
+    }
+    if (!known && faith_state.belief_count >= MAX_FAITH_BELIEFS) {
+        return -1;
+    }
+    faith_believe(&faith_state, payload.belief, payload.strength);
+    return 0;
 }
