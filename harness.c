@@ -28,6 +28,12 @@
 #include "semantic_memory.h"
 #include "snapshot.h"
 #include "snapshots.h"
+#include "emotion.h"
+#include "feelings.h"
+#include "gut.h"
+#include "heart.h"
+#include "intuition.h"
+#include "soul.h"
 #include "timer.h"
 #include "clock.h"
 
@@ -113,6 +119,20 @@ static const struct {
 };
 static int memory_ready[sizeof(memory_handlers) /
                         sizeof(memory_handlers[0])];
+/* Dummy-handler tranche 3: affect cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} affect_handlers[] = {
+    { "emotion", emotion_handle_message },
+    { "feelings", feelings_handle_message },
+    { "gut", gut_handle_message },
+    { "heart", heart_handle_message },
+    { "intuition", intuition_handle_message },
+    { "soul", soul_handle_message }
+};
+static int affect_ready[sizeof(affect_handlers) /
+                        sizeof(affect_handlers[0])];
 
 void harness_init(void) {
     memset(&state, 0, sizeof(state));
@@ -125,6 +145,7 @@ void harness_init(void) {
     cognition_observations_ready = 0;
     memset(periphery_ready, 0, sizeof(periphery_ready));
     memset(memory_ready, 0, sizeof(memory_ready));
+    memset(affect_ready, 0, sizeof(affect_ready));
     sensors_set_cognition_observations_ready(0);
     fabric_init(fabric_state());
     state.initialized = 1;
@@ -218,6 +239,23 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] Memory handler unavailable: %s.\n",
                     memory_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 3: install affect-cluster handlers,
+     * same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(affect_handlers) / sizeof(affect_handlers[0]);
+         ++i) {
+        if (affect_ready[i]) continue;
+        if (kernel_get_port(affect_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(affect_handlers[i].name,
+                                      affect_handlers[i].handler) == 0) {
+            affect_ready[i] = 1;
+            state.affect_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] Affect handler unavailable: %s.\n",
+                    affect_handlers[i].name);
         }
     }
 

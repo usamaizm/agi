@@ -2,6 +2,7 @@
 #include "knowledge.h"
 #include "reasoning.h"
 #include "brain.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -18,8 +19,9 @@ void intuition_init(void* state) {
 int intuition_receive(IntuitionState* i, const char* description, float confidence) {
     if (!i || !description || i->intuition_count >= MAX_INTUITION_ITEMS) return -1;
 
-    strncpy(i->intuitions[i->intuition_count].description, description, 95);
-    i->intuitions[i->intuition_count].description[95] = '\0';
+    size_t len = strnlen(description, 95);
+    memcpy(i->intuitions[i->intuition_count].description, description, len);
+    i->intuitions[i->intuition_count].description[len] = '\0';
     i->intuitions[i->intuition_count].confidence = confidence;
     i->intuitions[i->intuition_count].alignment = 0.5f;
     i->intuitions[i->intuition_count].timestamp = time(NULL);
@@ -73,4 +75,32 @@ Module* intuition_module(void) {
         module_create(&m, "intuition", &intuition_state, intuition_init, intuition_run, intuition_cleanup);
     }
     return &m;
+}
+
+/* Text field contract for binary payloads: nonempty,
+ * NUL-terminated within the field, zero-padded past the NUL. */
+static int intuition_text_field(const char* field, size_t size) {
+    const char* nul = memchr(field, '\0', size);
+    if (!nul || nul == field) return 0;
+    for (const char* p = nul + 1; p < field + size; p++) {
+        if (*p != '\0') return 0;
+    }
+    return 1;
+}
+
+int intuition_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(IntuitionMsg)) {
+        return -1;
+    }
+    IntuitionMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!intuition_text_field(payload.description,
+                              sizeof(payload.description)) ||
+        !isfinite(payload.confidence) || payload.confidence < 0.0f ||
+        payload.confidence > 1.0f) {
+        return -1;
+    }
+    return intuition_receive(&intuition_state, payload.description,
+                             payload.confidence) < 0 ? -1 : 0;
 }

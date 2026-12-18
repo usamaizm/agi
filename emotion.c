@@ -114,3 +114,25 @@ Module* emotion_module(void) {
     }
     return &m;
 }
+
+int emotion_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(EmotionObserveMsg)) {
+        return -1;
+    }
+    EmotionObserveMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    /* Reward and pleasure stay neutral until explicit task
+     * outcomes exist; they are not observable by message. */
+    if (payload.dimension != EMOTION_CURIOSITY &&
+        payload.dimension != EMOTION_ATTENTION &&
+        payload.dimension != EMOTION_STRESS) {
+        return -1;
+    }
+    if (!isfinite(payload.value) || payload.value < 0.0f ||
+        payload.value > 1.0f) {
+        return -1;
+    }
+    emotion_state.dimensions[payload.dimension] = payload.value;
+    return 0;
+}

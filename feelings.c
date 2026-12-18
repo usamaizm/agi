@@ -1,4 +1,5 @@
 #include "feelings.h"
+#include <math.h>
 #include <string.h>
 #include <time.h>
 
@@ -35,17 +36,18 @@ void feelings_sense(FeelingsState* f, const char* feeling, float intensity, cons
     for (int i = 0; i < f->feeling_count; i++) {
         if (strcmp(f->feelings[i].name, feeling) == 0) {
             f->feelings[i].intensity = intensity;
-            if (cause) { strncpy(f->feelings[i].cause, cause, 63); f->feelings[i].cause[63] = '\0'; }
+            if (cause) { size_t clen = strnlen(cause, 63); memcpy(f->feelings[i].cause, cause, clen); f->feelings[i].cause[clen] = '\0'; }
             f->feelings[i].timestamp = time(NULL);
             return;
         }
     }
     
     if (f->feeling_count < MAX_FEELINGS) {
-        strncpy(f->feelings[f->feeling_count].name, feeling, 31);
-        f->feelings[f->feeling_count].name[31] = '\0';
+        size_t nlen = strnlen(feeling, 31);
+        memcpy(f->feelings[f->feeling_count].name, feeling, nlen);
+        f->feelings[f->feeling_count].name[nlen] = '\0';
         f->feelings[f->feeling_count].intensity = intensity;
-        if (cause) { strncpy(f->feelings[f->feeling_count].cause, cause, 63); f->feelings[f->feeling_count].cause[63] = '\0'; }
+        if (cause) { size_t clen = strnlen(cause, 63); memcpy(f->feelings[f->feeling_count].cause, cause, clen); f->feelings[f->feeling_count].cause[clen] = '\0'; }
         f->feelings[f->feeling_count].timestamp = time(NULL);
         f->feeling_count++;
         f->last_feeling_time = time(NULL);
@@ -85,4 +87,44 @@ Module* feelings_module(void) {
         module_create(&m, "feelings", &state, feelings_init, feelings_run, feelings_cleanup);
     }
     return &m;
+}
+
+/* Text field contract for binary payloads: NUL-terminated within
+ * the field, zero-padded past the NUL; nonempty unless allowed. */
+static int feelings_text_field(const char* field, size_t size,
+                               int allow_empty) {
+    const char* nul = memchr(field, '\0', size);
+    if (!nul || (nul == field && !allow_empty)) return 0;
+    for (const char* p = nul + 1; p < field + size; p++) {
+        if (*p != '\0') return 0;
+    }
+    return 1;
+}
+
+int feelings_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(FeelingsSenseMsg)) {
+        return -1;
+    }
+    FeelingsSenseMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!feelings_text_field(payload.name, sizeof(payload.name), 0) ||
+        !feelings_text_field(payload.cause, sizeof(payload.cause), 1) ||
+        !isfinite(payload.intensity) || payload.intensity < 0.0f ||
+        payload.intensity > 1.0f) {
+        return -1;
+    }
+    /* feelings_sense updates an existing name in place but silently
+     * drops a new name when full; reject that case explicitly. */
+    int known = 0;
+    for (int i = 0; i < state.feeling_count; i++) {
+        if (strcmp(state.feelings[i].name, payload.name) == 0) {
+            known = 1;
+            break;
+        }
+    }
+    if (!known && state.feeling_count >= MAX_FEELINGS) return -1;
+    feelings_sense(&state, payload.name, payload.intensity,
+                   payload.cause);
+    return 0;
 }

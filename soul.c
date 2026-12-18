@@ -54,3 +54,13 @@ Module* soul_module(void) {
     }
     return &m;
 }
+
+int soul_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof("moment") ||
+        memcmp(msg->data, "moment", sizeof("moment")) != 0) {
+        return -1;
+    }
+    soul_state.existential_moments++;
+    return 0;
+}

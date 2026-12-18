@@ -2,6 +2,7 @@
 #include "knowledge.h"
 #include "ai.h"
 #include "emotion.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -19,8 +20,9 @@ void gut_init(void* state) {
 int gut_feel(GutState* g, const char* feeling, float intensity) {
     if (!g || !feeling || g->feeling_count >= MAX_GUT_FEELINGS) return -1;
 
-    strncpy(g->feelings[g->feeling_count].feeling, feeling, 47);
-    g->feelings[g->feeling_count].feeling[47] = '\0';
+    size_t len = strnlen(feeling, 47);
+    memcpy(g->feelings[g->feeling_count].feeling, feeling, len);
+    g->feelings[g->feeling_count].feeling[len] = '\0';
     g->feelings[g->feeling_count].intensity = intensity;
     g->feelings[g->feeling_count].urgency = intensity < 0.0f ? 0.0f : (intensity > 1.0f ? 1.0f : intensity);
     g->feelings[g->feeling_count].timestamp = time(NULL);
@@ -75,4 +77,31 @@ Module* gut_module(void) {
         module_create(&m, "gut", &gut_state, gut_init, gut_run, gut_cleanup);
     }
     return &m;
+}
+
+/* Text field contract for binary payloads: nonempty,
+ * NUL-terminated within the field, zero-padded past the NUL. */
+static int gut_text_field(const char* field, size_t size) {
+    const char* nul = memchr(field, '\0', size);
+    if (!nul || nul == field) return 0;
+    for (const char* p = nul + 1; p < field + size; p++) {
+        if (*p != '\0') return 0;
+    }
+    return 1;
+}
+
+int gut_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(GutFeelingMsg)) {
+        return -1;
+    }
+    GutFeelingMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!gut_text_field(payload.feeling, sizeof(payload.feeling)) ||
+        !isfinite(payload.intensity) || payload.intensity < 0.0f ||
+        payload.intensity > 1.0f) {
+        return -1;
+    }
+    return gut_feel(&gut_state, payload.feeling, payload.intensity) < 0
+               ? -1 : 0;
 }

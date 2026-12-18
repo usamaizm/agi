@@ -2,6 +2,8 @@
 #define EMOTION_H
 
 #include "module.h"
+#include "port.h"
+#include <stdint.h>
 #include <time.h>
 
 #define EMOTION_CURIOSITY 0
@@ -20,6 +22,22 @@ typedef struct {
 void emotion_init(void* state);
 void emotion_run(void* state);
 void emotion_cleanup(void* state);
+
+/* Binary MSG_NOTIFY payload for emotion_handle_message. */
+typedef struct {
+    int32_t dimension; /* EMOTION_CURIOSITY/ATTENTION/STRESS only */
+    float value;       /* finite, 0..1 */
+} EmotionObserveMsg;
+
+/* Real handler (dummy-handler tranche 3): MSG_NOTIFY with an exact
+ * EmotionObserveMsg records a producer-reported observation of the
+ * curiosity, attention, or stress dimension. Reward and pleasure
+ * are rejected: they remain neutral until explicit task outcomes
+ * exist (fabricated-reward removal), so no message can synthesize
+ * them. Any other type/size, unknown or reward/pleasure dimension,
+ * or non-finite/out-of-range value is rejected (-1) with state
+ * untouched. */
+int emotion_handle_message(const Message* msg);
 
 EmotionState* emotion_module_state(void);
 Module* emotion_module(void);
