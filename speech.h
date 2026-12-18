@@ -2,6 +2,7 @@
 #define SPEECH_H
 
 #include "module.h"
+#include "port.h"
 
 #define SPEECH_BUFFER_SIZE 512
 #define MAX_VOICES 4
@@ -28,6 +29,12 @@ int speech_is_speaking(SpeechState* s);
 
 
 void speech_say_text(const char* text);
+
+/* Real handler (dummy-handler tranche 1): MSG_REQUEST with
+ * NUL-terminated text stores it as pending speech output via
+ * speech_say. Storage only — no synthesis, no device output, and
+ * speaking stays 0. Any other type/payload is rejected. */
+int speech_handle_message(const Message* msg);
 
 SpeechState* speech_module_state(void);
 Module* speech_module(void);

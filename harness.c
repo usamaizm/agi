@@ -16,6 +16,12 @@
 #include "sensors.h"
 #include "cognition.h"
 #include "working_memory.h"
+#include "vision.h"
+#include "hearing.h"
+#include "speech.h"
+#include "motor.h"
+#include "spatial.h"
+#include "io.h"
 #include "timer.h"
 #include "clock.h"
 
@@ -73,6 +79,20 @@ static int episodic_ready;
  * NOT folded into the connected predicate (handlers_installed == 4
  * stays as Milestone A left it). */
 static int cognition_observations_ready;
+/* Dummy-handler tranche 1: periphery handlers, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} periphery_handlers[] = {
+    { "vision", vision_handle_message },
+    { "hearing", hearing_handle_message },
+    { "speech", speech_handle_message },
+    { "motor", motor_handle_message },
+    { "spatial", spatial_handle_message },
+    { "io", io_handle_message }
+};
+static int periphery_ready[sizeof(periphery_handlers) /
+                           sizeof(periphery_handlers[0])];
 
 void harness_init(void) {
     memset(&state, 0, sizeof(state));
@@ -83,6 +103,7 @@ void harness_init(void) {
     sensor_timer_id = 0;
     agency_timer_id = 0;
     cognition_observations_ready = 0;
+    memset(periphery_ready, 0, sizeof(periphery_ready));
     sensors_set_cognition_observations_ready(0);
     fabric_init(fabric_state());
     state.initialized = 1;
@@ -142,6 +163,25 @@ int harness_connect(void) {
     }
 
 
+
+    /* Dummy-handler tranche 1: install periphery handlers. Failure
+     * is reported and counted in periphery_handlers_installed only;
+     * it does not touch the connected predicate or state.errors
+     * (the cognition precedent). */
+    for (unsigned int i = 0;
+         i < sizeof(periphery_handlers) / sizeof(periphery_handlers[0]);
+         ++i) {
+        if (periphery_ready[i]) continue;
+        if (kernel_get_port(periphery_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(periphery_handlers[i].name,
+                                      periphery_handlers[i].handler) == 0) {
+            periphery_ready[i] = 1;
+            state.periphery_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] Periphery handler unavailable: %s.\n",
+                    periphery_handlers[i].name);
+        }
+    }
 
     if (handler_ready[2] && !episodic_ready) {
         int episodic_port = kernel_get_port("episodic_memory");

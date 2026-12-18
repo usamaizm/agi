@@ -9,6 +9,12 @@
 #include "router.h"
 #include "sensors.h"
 #include "working_memory.h"
+#include "vision.h"
+#include "hearing.h"
+#include "speech.h"
+#include "motor.h"
+#include "spatial.h"
+#include "io.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -53,6 +59,20 @@ int main(void) {
     assert(kernel_register_module("cognition", &cognition_mod) >= 0);
     kernel_set_module_state("cognition", cognition_module_state());
 
+    /* Dummy-handler tranche 1 periphery modules. */
+    const char* periphery[] = {"vision", "hearing", "speech",
+                               "motor", "spatial", "io"};
+    for (unsigned int i = 0; i < sizeof(periphery) / sizeof(periphery[0]); i++) {
+        KernelModule periphery_mod = {0};
+        assert(kernel_register_module(periphery[i], &periphery_mod) >= 0);
+    }
+    vision_init(vision_module_state());
+    hearing_init(hearing_module_state());
+    speech_init(speech_module_state());
+    motor_init(motor_module_state());
+    spatial_init(spatial_module_state());
+    io_init(io_module_state());
+
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
     sensors_init(sensors_module_state());
@@ -67,6 +87,7 @@ int main(void) {
     assert(wiring->initialized);
     assert(wiring->connected);
     assert(wiring->handlers_installed == 4);
+    assert(wiring->periphery_handlers_installed == 6);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
     assert(wiring->fabric_links == 11);

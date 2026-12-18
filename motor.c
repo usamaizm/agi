@@ -80,3 +80,13 @@ Module* motor_module(void) {
         module_create(&m, "motor", &motor_state, motor_init, motor_run, motor_cleanup);
     return &m;
 }
+
+int motor_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY || msg->size != sizeof("advance") ||
+        memcmp(msg->data, "advance", sizeof("advance")) != 0) {
+        return -1;
+    }
+    if (motor_state.plan_count <= 0) return -1;
+    motor_execute_current_plan(&motor_state, NULL);
+    return 0;
+}

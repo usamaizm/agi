@@ -45,8 +45,20 @@ cites the file (and line, where verified at this commit) it was read from.
 > to keystroke-only behavior. This unifies the *driver*, not the whole
 > dispatch path: REPL commands still call cognition directly, stdin is
 > not yet a sensory adapter posting messages, and modules without a
-> real handler (all but working_memory, event_bus, episodic_memory,
-> sensors, cognition) still reject messages via `dummy_handler`.
+> real handler still reject messages via `dummy_handler`.
+>
+> **Implementation update (2026-12-17, dummy-handler tranche 1):**
+> six periphery modules gained real fail-closed handlers, installed
+> by the harness with separate readiness (the Milestone A connected
+> predicate is unchanged): `vision`/`hearing` record MSG_NOTIFY
+> text labels, `speech` stores MSG_REQUEST text (no synthesis
+> claimed), `motor` advances its in-memory plan on the exact
+> MSG_NOTIFY command "advance" (no actuator), `spatial` logs
+> MSG_NOTIFY `SpatialLandmarkMsg` landmarks with validated
+> confidence, and `io` takes MSG_NOTIFY text as pending input and
+> queues MSG_REQUEST text as output. Unknown types and malformed
+> payloads are rejected with state untouched. Eleven modules now
+> have real handlers; the rest still reject via `dummy_handler`.
 
 ## Why this document exists
 
