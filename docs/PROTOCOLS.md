@@ -153,12 +153,22 @@ wins.
 | `MSG_OBSERVATION` | `Observation` struct (`observation.h`) | `sensors.c` | `cognition` |
 | `MSG_NONE` | — | — | unused |
 
-Five modules currently install real handlers beyond the
-supervision default: `working_memory`, `event_bus`, `episodic_memory`,
-`sensors`, and `cognition`. Every other
+Twenty-four modules currently install real handlers beyond the supervision
+default: `working_memory`, `event_bus`, `episodic_memory`, `sensors`,
+`cognition`, six periphery modules, six memory-cluster modules, six
+affect-cluster modules, and `goal`. Every other
 module still uses the default handler, which rejects unhandled messages with a failure result. These modules do not implement message handling.
 That is the honest state of adoption; `NERVOUS_SYSTEM.md` §6.4
 gives the migration order for the rest.
+
+The `goal` handler accepts a fixed-size `GoalCommandMsg` in a local
+`MSG_REQUEST`: create, activate, update progress, complete, fail, or cancel.
+Creation validates a bounded NUL-terminated description and priority in
+[0,1]. Other commands require zeroed unused fields and a valid state
+transition. Remote-origin, wrong-type, wrong-size, malformed, and unknown
+commands are rejected without mutating goal state. This handler does not
+execute a plan or external action; completion remains an explicit
+caller-reported outcome.
 
 ## 5. Request/response
 
