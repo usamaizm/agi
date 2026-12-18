@@ -23,6 +23,10 @@ typedef struct {
      * is unchanged, and a periphery failure degrades loudly without
      * blocking the sensor path. */
     int periphery_handlers_installed;
+    /* Dummy-handler tranche 2 (memory/recall/consolidation/
+     * semantic_memory/snapshot/snapshots). Separate readiness for
+     * the same reason as periphery above. */
+    int memory_handlers_installed;
     int errors;
 } HarnessState;
 

@@ -3,6 +3,7 @@
 #include "ai.h"
 #include "reasoning.h"
 #include <stdio.h>
+#include <limits.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
@@ -78,4 +79,15 @@ Module* consolidation_module(void) {
                       consolidation_init, consolidation_run, consolidation_cleanup);
     }
     return &m;
+}
+
+int consolidation_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof("event") ||
+        memcmp(msg->data, "event", sizeof("event")) != 0) {
+        return -1;
+    }
+    if (consolidation_state.events_since_last >= INT_MAX) return -1;
+    consolidation_state.events_since_last++;
+    return 0;
 }

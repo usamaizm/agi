@@ -1,4 +1,5 @@
 #include "recall.h"
+#include <string.h>
 #include <time.h>
 
 void recall_init(void* state) {
@@ -59,4 +60,20 @@ Module* recall_module(void) {
         module_create(&m, "recall", &recall_state, recall_init, recall_run, recall_cleanup);
     }
     return &m;
+}
+
+int recall_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY) return -1;
+    int success;
+    if (msg->size == sizeof("success") &&
+        memcmp(msg->data, "success", sizeof("success")) == 0) {
+        success = 1;
+    } else if (msg->size == sizeof("failure") &&
+               memcmp(msg->data, "failure", sizeof("failure")) == 0) {
+        success = 0;
+    } else {
+        return -1;
+    }
+    recall_log_attempt(&recall_state, success);
+    return 0;
 }
