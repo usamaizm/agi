@@ -151,6 +151,18 @@ int main(void) {
     assert(harness_state()->fabric_links == 11);
     assert(harness_state()->goal_handlers_installed == 1);
 
+    /* The newly installed goal handler receives a typed local command. */
+    GoalCommandMsg goal_command = {0};
+    goal_command.command = GOAL_COMMAND_CREATE;
+    goal_command.id = 7001;
+    goal_command.priority = 0.6f;
+    strcpy(goal_command.description, "verify the task result");
+    assert(kernel_send(-1, "goal", &goal_command, sizeof(goal_command),
+                       MSG_REQUEST) == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(goal_module_state()->goal_count == 1);
+    assert(goal_module_state()->goals[0].status == GOAL_PENDING);
+
     /* Exercise the connected path: WM stores a request, publishes an event,
      * and the event-bus subscription delivers it to episodic memory. */
     assert(kernel_send(-1, "working_memory", "harness-smoke",
