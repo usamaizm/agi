@@ -74,6 +74,23 @@ cites the file (and line, where verified at this commit) it was read from.
 > Unknown types and malformed payloads are rejected with state
 > untouched. Seventeen modules now have real handlers; the rest
 > still reject via `dummy_handler`.
+>
+> **Implementation update (2026-12-17, dummy-handler tranche 3):**
+> six affect-cluster modules gained real fail-closed handlers,
+> installed by the harness with separate readiness (the Milestone
+> A connected predicate is unchanged): `emotion` records MSG_NOTIFY
+> `EmotionObserveMsg` observations of curiosity/attention/stress
+> only — reward and pleasure reject observation and stay neutral
+> until explicit task outcomes exist — `feelings` senses MSG_NOTIFY
+> `FeelingsSenseMsg` feelings, `gut` records MSG_NOTIFY
+> `GutFeelingMsg` feelings, `heart` records MSG_NOTIFY
+> `HeartIntuitionMsg` intuitions without moving its affect
+> scalars, `intuition` records MSG_NOTIFY `IntuitionMsg`
+> intuitions with source unknown and trust untouched, and `soul`
+> counts exact MSG_NOTIFY "moment" notifications (purpose is not
+> rewritable by message). Unknown types and malformed payloads are
+> rejected with state untouched. Twenty-three modules now have
+> real handlers; the rest still reject via `dummy_handler`.
 
 ## Why this document exists
 
