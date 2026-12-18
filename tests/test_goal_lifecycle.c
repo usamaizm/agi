@@ -43,7 +43,7 @@ int main(void) {
     assert(goal_handle_message(&gm) == 0);
     assert(message_goals->goals[0].status == GOAL_COMPLETED);
 
-    int before = message_goals->goal_count;
+    int message_goal_count_before = message_goals->goal_count;
     memset(&gc, 0, sizeof(gc));
     gc.command = GOAL_COMMAND_CREATE;
     gc.id = 42;
@@ -51,12 +51,12 @@ int main(void) {
     strcpy(gc.description, "invalid priority");
     memcpy(gm.data, &gc, sizeof(gc));
     assert(goal_handle_message(&gm) == -1);
-    assert(message_goals->goal_count == before);
+    assert(message_goals->goal_count == message_goal_count_before);
     gc.priority = 0.5f;
     gc.description[63] = 'x';
     memcpy(gm.data, &gc, sizeof(gc));
     assert(goal_handle_message(&gm) == -1);
-    assert(message_goals->goal_count == before);
+    assert(message_goals->goal_count == message_goal_count_before);
     gc.description[63] = 0;
     memcpy(gm.data, &gc, sizeof(gc));
     gm.is_remote = 1;
@@ -67,7 +67,7 @@ int main(void) {
     gm.size = sizeof(gc);
     gm.type = MSG_NOTIFY;
     assert(goal_handle_message(&gm) == -1);
-    assert(message_goals->goal_count == before);
+    assert(message_goals->goal_count == message_goal_count_before);
 
     GoalState state;
     goal_init(&state);
