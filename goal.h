@@ -2,6 +2,7 @@
 #define GOAL_H
 
 #include "module.h"
+#include "port.h"
 #include <time.h>
 
 #define MAX_GOALS 16
@@ -58,6 +59,11 @@ int goal_cancel(GoalState* g, int id);
 void goal_update(GoalState* g, int id, float progress);
 void goal_check_and_advance(GoalState* g);
 void goal_self_improve(GoalState* g);
+
+/* Fixed-size local command envelope; remote-origin commands are rejected. */
+typedef enum { GOAL_COMMAND_CREATE = 1, GOAL_COMMAND_ACTIVATE, GOAL_COMMAND_COMPLETE, GOAL_COMMAND_FAIL, GOAL_COMMAND_CANCEL, GOAL_COMMAND_UPDATE } GoalCommand;
+typedef struct { int command; int id; float priority; float progress; char description[64]; } GoalCommandMsg;
+int goal_handle_message(const Message* msg);
 
 GoalState* goal_module_state(void);
 Module* goal_module(void);

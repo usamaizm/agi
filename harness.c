@@ -42,6 +42,7 @@
 #include "danger.h"
 #include "timer.h"
 #include "clock.h"
+#include "goal.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -153,6 +154,7 @@ static const struct {
 };
 static int values_ready[sizeof(values_handlers) /
                         sizeof(values_handlers[0])];
+static int goal_ready;
 
 void harness_init(void) {
     memset(&state, 0, sizeof(state));
@@ -167,6 +169,7 @@ void harness_init(void) {
     memset(memory_ready, 0, sizeof(memory_ready));
     memset(affect_ready, 0, sizeof(affect_ready));
     memset(values_ready, 0, sizeof(values_ready));
+    goal_ready = 0;
     sensors_set_cognition_observations_ready(0);
     fabric_init(fabric_state());
     state.initialized = 1;
@@ -294,6 +297,17 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] Values handler unavailable: %s.\n",
                     values_handlers[i].name);
+        }
+    }
+
+    /* Typed local goal commands are a separate readiness slice. */
+    if (!goal_ready) {
+        if (kernel_get_port("goal") >= 0 &&
+            kernel_set_module_handler("goal", goal_handle_message) == 0) {
+            goal_ready = 1;
+            state.goal_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] Goal handler unavailable.\n");
         }
     }
 

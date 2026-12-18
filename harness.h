@@ -35,6 +35,8 @@ typedef struct {
      * restrictions/danger). Separate readiness for the same reason
      * as periphery above. */
     int values_handlers_installed;
+    /* Typed local goal command handler; separate from connected predicate. */
+    int goal_handlers_installed;
     int errors;
 } HarnessState;
 
