@@ -13,18 +13,9 @@ void danger_init(void* st) {
 }
 
 void danger_run(void* st) {
-    DangerState* d = (DangerState*)st;
-    d->overall_threat *= 0.95f;
-    if (d->overall_threat < 0.01f) d->overall_threat = 0.0f;
-    if (time(NULL) - d->last_assessment > 10) {
-        for (int i = 0; i < d->signal_count; i++) {
-            if (d->signals[i].times_detected > 3) {
-                d->signals[i].probability += 0.05f;
-                if (d->signals[i].probability > 1.0f) d->signals[i].probability = 1.0f;
-            }
-        }
-        d->last_assessment = time(NULL);
-    }
+    /* No fabricated drift: threat does not decay and signal
+     * probabilities do not grow on a timer. */
+    (void)st;
 }
 
 void danger_cleanup(void* st) {
@@ -33,8 +24,9 @@ void danger_cleanup(void* st) {
 
 int danger_register_signal(DangerState* d, const char* signal, int severity) {
     if (!d || !signal || d->signal_count >= MAX_DANGER_SIGNALS) return -1;
-    strncpy(d->signals[d->signal_count].signal, signal, MAX_SIGNAL_LEN - 1);
-    d->signals[d->signal_count].signal[MAX_SIGNAL_LEN - 1] = '\0';
+    size_t slen = strnlen(signal, MAX_SIGNAL_LEN - 1);
+    memcpy(d->signals[d->signal_count].signal, signal, slen);
+    d->signals[d->signal_count].signal[slen] = '\0';
     d->signals[d->signal_count].severity = severity;
     d->signals[d->signal_count].probability = 0.3f;
     d->signals[d->signal_count].last_detected = 0;
@@ -77,4 +69,37 @@ Module* danger_module(void) {
         module_create(&m, "danger", &state, danger_init, danger_run, danger_cleanup);
     }
     return &m;
+}
+
+/* Text field contract for binary payloads: NUL-terminated within
+ * the field, zero-padded past the NUL; nonempty unless allowed. */
+static int danger_text_field(const char* field, size_t size,
+                         int allow_empty) {
+    const char* nul = memchr(field, '\0', size);
+    if (!nul || (nul == field && !allow_empty)) return 0;
+    for (const char* p = nul + 1; p < field + size; p++) {
+        if (*p != '\0') return 0;
+    }
+    return 1;
+}
+
+int danger_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(DangerSignalMsg)) {
+        return -1;
+    }
+    DangerSignalMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!danger_text_field(payload.signal, sizeof(payload.signal), 0) ||
+        payload.severity < 0 ||
+        payload.severity > MAX_DANGER_LEVEL) {
+        return -1;
+    }
+    for (int i = 0; i < state.signal_count; i++) {
+        if (strcmp(state.signals[i].signal, payload.signal) == 0) {
+            return -1;
+        }
+    }
+    return danger_register_signal(&state, payload.signal,
+                                  payload.severity);
 }

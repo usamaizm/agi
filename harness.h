@@ -31,6 +31,10 @@ typedef struct {
      * intuition/soul). Separate readiness for the same reason as
      * periphery above. */
     int affect_handlers_installed;
+    /* Dummy-handler tranche 4 (morals/ethics/faith/safety/
+     * restrictions/danger). Separate readiness for the same reason
+     * as periphery above. */
+    int values_handlers_installed;
     int errors;
 } HarnessState;
 
