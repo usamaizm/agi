@@ -27,6 +27,12 @@
 #include "heart.h"
 #include "intuition.h"
 #include "soul.h"
+#include "morals.h"
+#include "ethics.h"
+#include "faith.h"
+#include "safety.h"
+#include "restrictions.h"
+#include "danger.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -116,6 +122,23 @@ int main(void) {
     intuition_init(intuition_module_state());
     soul_init(soul_module_state());
 
+    /* Dummy-handler tranche 4 values-cluster modules. */
+    const char* values_cluster[] = {"morals", "ethics", "faith",
+                                    "safety", "restrictions",
+                                    "danger"};
+    for (unsigned int i = 0;
+         i < sizeof(values_cluster) / sizeof(values_cluster[0]); i++) {
+        KernelModule values_mod = {0};
+        assert(kernel_register_module(values_cluster[i],
+                                      &values_mod) >= 0);
+    }
+    morals_init(morals_module_state());
+    ethics_init(ethics_module_state());
+    faith_init(faith_module_state());
+    safety_init(safety_module_state());
+    restrictions_init(restrictions_module_state());
+    danger_init(danger_module_state());
+
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
     sensors_init(sensors_module_state());
@@ -133,6 +156,7 @@ int main(void) {
     assert(wiring->periphery_handlers_installed == 6);
     assert(wiring->memory_handlers_installed == 6);
     assert(wiring->affect_handlers_installed == 6);
+    assert(wiring->values_handlers_installed == 6);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
     assert(wiring->fabric_links == 11);
