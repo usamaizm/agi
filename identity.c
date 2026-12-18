@@ -48,27 +48,7 @@ void identity_reflect(IdentityState* s) {
 }
 
 void identity_run(void* state) {
-    IdentityState* s = (IdentityState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ctx) return;
-
-    identity_reflect(s);
-    
-    AIState* ai = ai_module_state();
-    KnowledgeState* k = knowledge_module_state();
-    
-    float performance = 0.0f;
-    if (ai && k) {
-        float ai_perf = 1.0f - (ai->total_error / 10.0f);
-        float know_perf = (float)k->fact_count / (float)MAX_FACTS;
-        performance = (ai_perf + know_perf) / 2.0f;
-    }
-    
-    if (performance > 0.6f) {
-        emit_action(ctx, ACTION_REWARD, 1.0f, 0);
-    } else {
-        emit_action(ctx, ACTION_PENALTY, 0.5f, 0);
-    }
+    (void)state;
 }
 
 void identity_cleanup(void* state) {

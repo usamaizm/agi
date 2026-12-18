@@ -1,7 +1,6 @@
 #include "noreturn.h"
 #include <string.h>
 #include <stdarg.h>
-#include "context.h"
 
 static void record_reason(NoreturnState* ns, const char* reason) {
     if (!ns || !reason) return;
@@ -17,11 +16,7 @@ void noreturn_init(void* state) {
 }
 
 void noreturn_run(void* state) {
-    NoreturnState* ns = (NoreturnState*)state;
-    if (!ns) return;
-    if (ns->called_count > 0) {
-        context_add_penalty(0.2f, 0);
-    }
+    (void)state;
 }
 
 void noreturn_cleanup(void* state) {

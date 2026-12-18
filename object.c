@@ -1,6 +1,5 @@
 #include "object.h"
 #include <string.h>
-#include "context.h"
 
 static ObjectState state = {0};
 
@@ -11,11 +10,7 @@ void object_init(void* state_ptr) {
 }
 
 void object_run(void* state_ptr) {
-    ObjectState* os = (ObjectState*)state_ptr;
-    if (!os) return;
-    if (os->initialized && os->current.active) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state_ptr;
 }
 
 void object_cleanup(void* state_ptr) {

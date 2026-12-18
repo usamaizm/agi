@@ -1,9 +1,7 @@
 #include "heart.h"
-#include "knowledge.h"
 #include "identity.h"
 #include "emotion.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -39,10 +37,8 @@ const char* heart_get_intuition(HeartState* h) {
 
 void heart_run(void* state) {
     HeartState* h = (HeartState*)state;
-    SystemContext* ctx = agi_context();
-    if (!h || !ctx) return;
+    if (!h) return;
 
-    KnowledgeState* k = knowledge_module_state();
     IdentityState* id = identity_module_state();
     EmotionState* e = emotion_module_state();
 
@@ -73,16 +69,6 @@ void heart_run(void* state) {
     }
 
     
-    if (k && rand() % 100 < 5) {
-        
-        if (k->fact_count > 5) {
-            int idx = rand() % k->fact_count;
-            char intuition[128];
-            snprintf(intuition, 128, "feel_%s", k->facts[idx]);
-            heart_feel(h, intuition, 0.5f + (rand() % 50) / 100.0f);
-        }
-    }
-
     
     if (h->warmth > 1.0f) h->warmth = 1.0f;
     if (h->warmth < 0.0f) h->warmth = 0.0f;
@@ -96,23 +82,9 @@ void heart_run(void* state) {
     if (h->peace < 0.0f) h->peace = 0.0f;
 
     
-    float emotional_intensity = (h->warmth + h->hope + h->love + h->peace) / 4.0f;
 
     
     
-    if (emotional_intensity > 0.7f) {
-        emit_action(ctx, 1, emotional_intensity * 0.3f, 0);
-    }
-
-    
-    if (h->hope > 0.6f) {
-        emit_action(ctx, 1, h->hope * 0.2f, 3); 
-    }
-
-    
-    if (h->courage > 0.7f) {
-        emit_action(ctx, 1, h->courage * 0.2f, 12); 
-    }
 
     h->last_beat = now;
 }

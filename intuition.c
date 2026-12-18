@@ -3,7 +3,6 @@
 #include "reasoning.h"
 #include "brain.h"
 #include <stdio.h>
-#include <stdlib.h>
 #include <string.h>
 #include <time.h>
 
@@ -54,37 +53,7 @@ float intuition_get_trust(IntuitionState* i) {
 }
 
 void intuition_run(void* state) {
-    IntuitionState* i = (IntuitionState*)state;
-    SystemContext* ctx = agi_context();
-    if (!i || !ctx) return;
-
-    BrainState* b = brain_module_state();
-
-    
-    if (b && b->global_activity > 0.4f && rand() % 100 < 10) {
-        const char* intuitions[] = {
-            "this_is_important",
-            "follow_this_path",
-            "something_feels_right",
-            "trust_the_process",
-            "pattern_recognized"
-        };
-        float conf = 0.3f + (rand() % 70) / 100.0f;
-        intuition_receive(i, intuitions[rand() % 5], conf);
-    }
-
-    
-    intuition_evaluate(i);
-
-    
-    if (i->intuition_count > 10) {
-        i->trust_level += 0.01f;
-    }
-
-    
-    if (i->trust_level > 0.6f) {
-        emit_action(ctx, 1, i->trust_level * 0.25f, 32);
-    }
+    (void)state;
 }
 
 void intuition_cleanup(void* state) {

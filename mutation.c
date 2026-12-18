@@ -1,6 +1,5 @@
 #include "mutation.h"
 #include "module.h"
-#include "context.h"
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
@@ -15,18 +14,7 @@ void mutation_init(void* state_ptr) {
 }
 
 void mutation_run(void* state_ptr) {
-    MutationState* ms = (MutationState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!ms || !ctx) return;
-
-    if (ms->initialized) {
-        float risk_factor = ms->current.risk;
-        if (ms->current.approved && risk_factor < 0.5f) {
-            emit_action(ctx, ACTION_REWARD, 0.1f * (1.0f - risk_factor), 0);
-        } else if (risk_factor > 0.8f) {
-            emit_action(ctx, ACTION_PENALTY, 0.05f * risk_factor, 0);
-        }
-    }
+    (void)state_ptr;
 }
 
 void mutation_cleanup(void* state_ptr) {

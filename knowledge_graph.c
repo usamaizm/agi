@@ -960,7 +960,6 @@ int kg_save(const char *filename) {
  */
 #ifndef KG_CORE_ONLY
 
-#include "context.h"
 #include <time.h>
 
 static KnowledgeGraphState kg_module_state = {0};
@@ -1070,17 +1069,7 @@ int knowledge_graph_load_status(void) {
 
 void knowledge_graph_run(void* state) {
     KnowledgeGraphState* kg = (KnowledgeGraphState*)state;
-    SystemContext* ctx = agi_context();
-    if (!kg || !ctx) return;
-
-    /* Deterministic: the old rand() % 100 ingestion branches fabricated
-     * unprovenanced edges and are gone. No promotion step here — the
-     * cognition-side promotion is Stage B's. */
-    float connectivity = (float)kg->edge_count / 256.0f;
-    if (connectivity > 0.3f) {
-        emit_action(ctx, 1, connectivity * 0.3f, 3);
-    }
-
+    if (!kg) return;
     kg->last_update = time(NULL);
 }
 

@@ -1,5 +1,4 @@
 #include "metric.h"
-#include "context.h"
 #include <string.h>
 #include <stdlib.h>
 
@@ -12,12 +11,7 @@ void metric_init(void* state_ptr) {
 }
 
 void metric_run(void* state_ptr) {
-    MetricState* ms = (MetricState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!ms || !ctx) return;
-    if (ms->initialized && ms->current.weight > 0.0f) {
-        emit_action(ctx, ACTION_REWARD, ms->current.value * ms->current.weight * 0.01f, 0);
-    }
+    (void)state_ptr;
 }
 
 void metric_cleanup(void* state_ptr) {

@@ -1,6 +1,5 @@
 #include "integer.h"
 
-#include "context.h"
 
 #include <stdint.h>
 
@@ -21,10 +20,7 @@ void integer_init(void *state) {
 }
 
 void integer_run(void *state) {
-    IntegerState *integer = state;
-    if (integer && integer->overflow_count > 0) {
-        context_add_penalty(0.1f, 0);
-    }
+    (void)state;
 }
 
 void integer_cleanup(void *state) {

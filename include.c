@@ -1,6 +1,5 @@
 #include "include.h"
 #include <string.h>
-#include "context.h"
 
 static IncludeState state = {0};
 
@@ -11,11 +10,7 @@ void include_init(void* state_ptr) {
 }
 
 void include_run(void* state_ptr) {
-    IncludeState* is = (IncludeState*)state_ptr;
-    if (!is) return;
-    if (is->initialized && is->current.resolved) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state_ptr;
 }
 
 void include_cleanup(void* state_ptr) {
