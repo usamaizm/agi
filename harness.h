@@ -43,13 +43,37 @@ int harness_restore_cognition_handler(void);
  * failure must never block the Milestone A sensor timer. */
 int harness_cognition_observations_ready(void);
 
-/* Arm/cancel the reactor-mode periodic sensor timer. The interval is read
- * from AGI_SENSOR_INTERVAL_MS, defaulting to 1000 ms. */
+/* Arm/cancel the periodic sensor timer (reactor and interactive modes).
+ * The interval is read from AGI_SENSOR_INTERVAL_MS, defaulting to
+ * 1000 ms. */
 int harness_start_periodic_sensors(void);
 void harness_stop_periodic_sensors(void);
-/* Arm/cancel the reactor-mode periodic bounded-agency wakeup. */
+/* Arm/cancel the periodic bounded-agency wakeup (reactor and
+ * interactive modes). */
 int harness_start_periodic_agency(void);
 void harness_stop_periodic_agency(void);
+
+/* Production driver pump for interactive modes: fire due timers and
+ * drain the kernel mailbox dispatch once (bounded by kernel_poll_once's
+ * causal-round limit). Returns 0, or -1 when shutdown was requested. */
+int harness_pump_once(void);
+
+/* Wait for input readiness without letting the nervous system go
+ * quiescent: while waiting, due timers fire and kernel messages are
+ * dispatched through the real handler path, so sensors and bounded
+ * agency keep running between keystrokes. The wait blocks until the
+ * input is readable, the next timer deadline, a signal, or
+ * max_wait_ms elapses (negative max_wait_ms waits indefinitely);
+ * there is no periodic polling sweep.
+ *
+ * Returns 1 when input is readable (including EOF/error pending, so
+ * the caller observes it via its normal read), 0 when max_wait_ms
+ * elapsed or shutdown was requested, and -1 on an invalid descriptor
+ * or wait failure. Messages enqueued by other producers while blocked
+ * are dispatched at the next timer deadline or input event; the
+ * interactive runtime has no producer threads, so no wakeup source
+ * is missed today. */
+int harness_wait_for_input(int input_fd, long max_wait_ms);
 
 /* Read-only diagnostic snapshot of the most recent wiring attempt. */
 const HarnessState* harness_state(void);

@@ -1,7 +1,9 @@
 #include "harness.h"
 
+#include "cognition.h"
 #include "episodic_memory.h"
 #include "fabric.h"
+#include "timer.h"
 #include "event_bus.h"
 #include "kernel.h"
 #include "router.h"
@@ -10,7 +12,14 @@
 
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#ifdef _WIN32
+#include <io.h>
+#else
+#include <unistd.h>
+#endif
 
 static float harness_probe_value = 0.0f;
 
@@ -39,6 +48,13 @@ int main(void) {
     assert(kernel_register_module("episodic_memory", &episodic_mod) >= 0);
     kernel_set_module_state("episodic_memory", episodic_memory_module_state());
 
+    KernelModule cognition_mod = {0};
+    cognition_mod.run_autonomous = cognition_run;
+    assert(kernel_register_module("cognition", &cognition_mod) >= 0);
+    kernel_set_module_state("cognition", cognition_module_state());
+
+    timer_init(timer_module_state());
+    cognition_init(cognition_module_state());
     sensors_init(sensors_module_state());
     working_memory_init(working_memory_module_state());
     event_bus_init(event_bus_module_state());
@@ -141,6 +157,50 @@ int main(void) {
                          "MSG_OBSERVATION") == 1);
     assert(fabric_is_connected(fabric_state(), "event_bus", "episodic_memory",
                                MSG_NOTIFY) == 1);
+
+    /* Production driver: with periodic sensors armed, waiting for
+     * input must keep the nervous system live. No input arrives on
+     * the pipe during the first wait, yet sensor observations must
+     * reach cognition through the real timer -> sensors -> cognition
+     * message path and change cognition state. */
+    assert(harness_cognition_observations_ready() == 1);
+#ifdef _WIN32
+    assert(_putenv_s("AGI_SENSOR_INTERVAL_MS", "20") == 0);
+#else
+    assert(setenv("AGI_SENSOR_INTERVAL_MS", "20", 1) == 0);
+#endif
+    assert(harness_start_periodic_sensors() == 0);
+
+    int pipe_fds[2];
+#ifdef _WIN32
+    assert(_pipe(pipe_fds, 64, 0) == 0);
+#else
+    assert(pipe(pipe_fds) == 0);
+#endif
+    Cognition* cog = cognition_module_state();
+    int perceptions_before = cog->perceptions;
+    int cycles_before = cog->cycles;
+    assert(harness_wait_for_input(pipe_fds[0], 500) == 0);
+    assert(cog->perceptions > perceptions_before);
+    assert(cog->cycles > cycles_before);
+
+    /* Input readiness still wins promptly once a byte arrives. */
+#ifdef _WIN32
+    assert(_write(pipe_fds[1], "x", 1) == 1);
+#else
+    assert(write(pipe_fds[1], "x", 1) == 1);
+#endif
+    assert(harness_wait_for_input(pipe_fds[0], 5000) == 1);
+    assert(harness_wait_for_input(-1, 0) == -1);
+
+    harness_stop_periodic_sensors();
+#ifdef _WIN32
+    _close(pipe_fds[0]);
+    _close(pipe_fds[1]);
+#else
+    close(pipe_fds[0]);
+    close(pipe_fds[1]);
+#endif
 
     kernel_shutdown();
     puts("test_harness: OK");

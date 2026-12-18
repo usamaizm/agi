@@ -35,6 +35,19 @@ cites the file (and line, where verified at this commit) it was read from.
 > dispatch are still separate execution paths; this update does not claim
 > they have been unified.
 
+> **Implementation update (2026-12-17):** interactive modes no longer go
+> quiescent between keystrokes. `--mode terminal` (the default) and
+> `--mode autonomous` arm the same periodic sensor and bounded-agency
+> timers as reactor mode, and the input wait
+> (`harness_wait_for_input`) blocks until input, the next timer
+> deadline, or a signal while dispatching kernel messages through the
+> real handler path — no polling sweep. Arming failure degrades loudly
+> to keystroke-only behavior. This unifies the *driver*, not the whole
+> dispatch path: REPL commands still call cognition directly, stdin is
+> not yet a sensory adapter posting messages, and modules without a
+> real handler (all but working_memory, event_bus, episodic_memory,
+> sensors, cognition) still reject messages via `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a

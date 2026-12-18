@@ -53,6 +53,7 @@
 
 #ifdef _WIN32
 #include <windows.h>
+#include <io.h>
 #else
 #include <unistd.h>
 #endif
@@ -71,6 +72,14 @@ static void print_prompt(void) {
     fflush(stdout);
 }
 
+static int stdin_fd(void) {
+#ifdef _WIN32
+    return _fileno(stdin);
+#else
+    return fileno(stdin);
+#endif
+}
+
 static void run_interactive(AppRuntimeMode mode) {
     if (mode == APP_RUNTIME_AUTONOMOUS) {
         printf("[Autonomous Mode] Type 'quit' to exit, 'help' for commands.\n\n");
@@ -87,8 +96,34 @@ static void run_interactive(AppRuntimeMode mode) {
         return;
     }
 
+    /* Production driver: interactive modes share the reactor's
+     * periodic sensor/agency wakeups instead of going quiescent
+     * between keystrokes. Arming failure degrades loudly to the
+     * old keystroke-only behavior; it never silently claims the
+     * nervous system is live. Agency wakeups remain bounded by
+     * the persisted pause/budget state cognition_agency_tick
+     * already enforces. */
+    int sensors_armed = harness_start_periodic_sensors() == 0;
+    if (!sensors_armed) {
+        fprintf(stderr, "[Main] Periodic sensors unavailable; "
+                        "sensor runtime quiescent in interactive mode.\n");
+    }
+    int agency_armed = harness_start_periodic_agency() == 0;
+    if (!agency_armed) {
+        fprintf(stderr, "[Main] Autonomous agency wakeup unavailable; "
+                        "agency ticks only on input lines.\n");
+    }
+
     while (running) {
         print_prompt();
+
+        int input_ready = harness_wait_for_input(stdin_fd(), -1);
+        if (!running) break;
+        if (input_ready < 0) {
+            fprintf(stderr, "[Main] Input wait failed; ending interactive mode.\n");
+            break;
+        }
+        if (input_ready == 0) continue;
 
         if (fgets(io->input, INPUT_BUFFER_SIZE, stdin) != NULL) {
             io->input[strcspn(io->input, "\n")] = 0;
@@ -748,6 +783,9 @@ static void run_interactive(AppRuntimeMode mode) {
 
         if (feof(stdin)) break;
     }
+
+    if (agency_armed) harness_stop_periodic_agency();
+    if (sensors_armed) harness_stop_periodic_sensors();
 }
 
 static int execute_cli_command(const AppCliRequest* request,
