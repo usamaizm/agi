@@ -1,6 +1,7 @@
 #include "harness.h"
 
 #include "cognition.h"
+#include "goal.h"
 #include "episodic_memory.h"
 #include "fabric.h"
 #include "timer.h"
@@ -71,6 +72,10 @@ int main(void) {
     assert(kernel_register_module("cognition", &cognition_mod) >= 0);
     kernel_set_module_state("cognition", cognition_module_state());
 
+    KernelModule goal_mod = {0};
+    assert(kernel_register_module("goal", &goal_mod) >= 0);
+    goal_init(goal_module_state());
+
     /* Dummy-handler tranche 1 periphery modules. */
     const char* periphery[] = {"vision", "hearing", "speech",
                                "motor", "spatial", "io"};
@@ -133,6 +138,7 @@ int main(void) {
     assert(wiring->periphery_handlers_installed == 6);
     assert(wiring->memory_handlers_installed == 6);
     assert(wiring->affect_handlers_installed == 6);
+    assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
     assert(wiring->fabric_links == 11);
@@ -143,6 +149,7 @@ int main(void) {
     assert(harness_state()->sensor_subscriptions == 3);
     assert(harness_state()->event_subscriptions == 1);
     assert(harness_state()->fabric_links == 11);
+    assert(harness_state()->goal_handlers_installed == 1);
 
     /* Exercise the connected path: WM stores a request, publishes an event,
      * and the event-bus subscription delivers it to episodic memory. */
