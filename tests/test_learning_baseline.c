@@ -329,6 +329,14 @@ int main(void)
     {
         init_cognition_side();
         Cognition* c = cognition_module_state();
+        assert(!cognition_agency_action_is_allowlisted(
+            PERMISSION_EXECUTE, "host.shell", "host:shell"));
+        assert(!cognition_agency_action_is_allowlisted(
+            PERMISSION_NETWORK, "http.get", "external:network"));
+        assert(cognition_agency_action_is_allowlisted(
+            PERMISSION_READ, "agency.inspect_evidence", "cognition:local-knowledge"));
+        assert(cognition_agency_action_is_allowlisted(
+            PERMISSION_WRITE, "agency.record_evidence", "cognition:episodic-memory"));
         cognition_perceive(c, "ember causes heat");
         assert(cognition_agency_enable(c, 2) == 0);
         int proposed = cognition_agency_propose_goal(c, "ember", 0.9f);
@@ -347,6 +355,7 @@ int main(void)
         assert(cognition_agency_tick(c) == 1);
         assert(cognition_agency_tick(c) == 1);
         assert(c->goals[0].status == 2 && c->plans[0].status == 2);
+        assert(c->agency_gateway_executed == 3 && c->agency_gateway_denied == 0);
 
         /* A later goal keeps its stable index; the rejected pending slot
          * receives a terminal plan placeholder instead of shifting state. */
