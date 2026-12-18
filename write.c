@@ -103,13 +103,7 @@ void write_add_to_history(WriteState* w, const char* path) {
 }
 
 void write_run(void* state) {
-    WriteState* w = (WriteState*)state;
-    SystemContext* ctx = agi_context();
-    if (!w || !ctx) return;
-
-    if (w->write_count > 0) {
-        emit_action(ctx, 1, 0.02f, 104);
-    }
+    (void)state;
 }
 
 void write_cleanup(void* state) {

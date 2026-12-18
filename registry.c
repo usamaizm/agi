@@ -1,5 +1,4 @@
 #include "registry.h"
-#include "context.h"
 #include <string.h>
 
 static RegistryState state = {0};
@@ -11,10 +10,7 @@ void registry_init(void* state_ptr) {
 }
 
 void registry_run(void* state_ptr) {
-    RegistryState* r = (RegistryState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!r || !ctx) return;
-    if (r->entry_count > 0) emit_action(ctx, ACTION_REWARD, 0.01f, 0);
+    (void)state_ptr;
 }
 
 void registry_cleanup(void* state_ptr) {

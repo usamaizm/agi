@@ -1,6 +1,5 @@
 #include "patch.h"
 #include "module.h"
-#include "context.h"
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
@@ -15,17 +14,7 @@ void patch_init(void* state_ptr) {
 }
 
 void patch_run(void* state_ptr) {
-    PatchState* ps = (PatchState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!ps || !ctx) return;
-
-    if (ps->initialized) {
-        if (ps->current.applied) {
-            emit_action(ctx, ACTION_REWARD, 0.15f, 0);
-        } else if (ps->current.line_end > ps->current.line_start) {
-            emit_action(ctx, ACTION_REWARD, 0.05f, 0);
-        }
-    }
+    (void)state_ptr;
 }
 
 void patch_cleanup(void* state_ptr) {

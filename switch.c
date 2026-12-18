@@ -1,7 +1,6 @@
 #include "switch.h"
 #include <string.h>
 #include <stdio.h>
-#include "context.h"
 
 
 
@@ -16,11 +15,7 @@ void switch_init(void* state) {
 }
 
 void switch_run(void* state) {
-    SwitchState* ss = (SwitchState*)state;
-    if (!ss) return;
-    if (ss->transition_count > 0) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state;
 }
 
 void switch_cleanup(void* state) {

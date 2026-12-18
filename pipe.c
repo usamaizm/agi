@@ -63,23 +63,7 @@ void pipes_init(void* state) {
 }
 
 void pipes_run(void* state) {
-    PipeManagerState* p = (PipeManagerState*)state;
-    SystemContext* ctx = agi_context();
-    if (!p || !ctx) return;
-
-    int active = 0;
-    for (int i = 0; i < p->pipe_count; i++) {
-        if (!p->pipes[i].active) continue;
-        if (pipe_available(&p->pipes[i]) > 0) {
-            active++;
-        }
-    }
-
-    if (p->pipe_count > 0) {
-        emit_action(ctx, 1, (float)active / p->pipe_count * 0.3f, 22);
-    }
-
-    p->last_activity = time(NULL);
+    (void)state;
 }
 
 void pipes_cleanup(void* state) {

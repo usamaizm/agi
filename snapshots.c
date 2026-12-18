@@ -1,7 +1,5 @@
 #include "snapshots.h"
-#include "context.h"
 #include <string.h>
-#include <stdlib.h>
 
 static SnapshotsState state = {0};
 
@@ -13,12 +11,7 @@ void snapshots_init(void* state_ptr) {
 }
 
 void snapshots_run(void* state_ptr) {
-    SnapshotsState* ss = (SnapshotsState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!ss || !ctx) return;
-    if (ss->snapshot_count > 0 && rand() % 100 < 10) {
-        emit_action(ctx, ACTION_REWARD, 0.03f, 0);
-    }
+    (void)state_ptr;
 }
 
 void snapshots_cleanup(void* state_ptr) {

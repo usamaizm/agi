@@ -1,9 +1,7 @@
 #include "send.h"
-#include "context.h"
 #include "memory_safety.h"
 #include <string.h>
 #include <time.h>
-#include <stdlib.h>
 
 void send_init(void* state) {
     SendState* ss = (SendState*)state;
@@ -14,17 +12,7 @@ void send_init(void* state) {
 }
 
 void send_run(void* state) {
-    SendState* ss = (SendState*)state;
-    SystemContext* ctx = agi_context();
-    if (!ss || !ctx) return;
-
-    if (ss->sent_count > 0 && (rand() % 100) < 10) {
-        emit_action(ctx, 1, 0.08f, 52);
-    }
-
-    if (ss->error_count > 3) {
-        emit_action(ctx, 2, 0.15f, 52);
-    }
+    (void)state;
 }
 
 void send_cleanup(void* state) {

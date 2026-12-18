@@ -1,6 +1,5 @@
 #include "translation_unit.h"
 #include <string.h>
-#include "context.h"
 
 static TranslationUnitState state = {0};
 
@@ -11,11 +10,7 @@ void translation_unit_init(void* state_ptr) {
 }
 
 void translation_unit_run(void* state_ptr) {
-    TranslationUnitState* tu = (TranslationUnitState*)state_ptr;
-    if (!tu) return;
-    if (tu->initialized && tu->current.compiled) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state_ptr;
 }
 
 void translation_unit_cleanup(void* state_ptr) {

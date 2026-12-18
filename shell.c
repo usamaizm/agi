@@ -154,14 +154,7 @@ int shell_execute(ShellState* s, const char* command) {
 }
 
 void shell_run(void* state) {
-    ShellState* s = (ShellState*)state;
-    SystemContext* ctx = agi_context();
-    if (!s || !ctx) return;
-
-    
-    if (s->command_history_count > 0) {
-        emit_action(ctx, 1, 0.2f, 26);
-    }
+    (void)state;
 }
 
 void shell_cleanup(void* state) {

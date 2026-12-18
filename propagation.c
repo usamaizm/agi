@@ -31,8 +31,7 @@ void propagation_enable(PropagationState* p, int enabled) {
 
 void propagation_run(void* state) {
     PropagationState* p = (PropagationState*)state;
-    SystemContext* ctx = agi_context();
-    if (!p || !ctx) return;
+    if (!p) return;
 
     BrainState* b = brain_module_state();
     KnowledgeState* k = knowledge_module_state();
@@ -75,10 +74,6 @@ void propagation_run(void* state) {
     p->signal_strength = total_signal;
 
     
-    if (p->signal_strength > 0.6f) {
-        emit_action(ctx, 1, p->signal_strength * 0.3f, 10); 
-    }
-
     
     for (int i = 0; i < MAX_PROPAGATION_LAYERS; i++) {
         p->layer_values[i] *= p->decay_rate;

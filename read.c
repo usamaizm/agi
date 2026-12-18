@@ -95,13 +95,7 @@ void read_add_to_history(ReadState* r, const char* path) {
 }
 
 void read_run(void* state) {
-    ReadState* r = (ReadState*)state;
-    SystemContext* ctx = agi_context();
-    if (!r || !ctx) return;
-
-    if (r->read_count > 0) {
-        emit_action(ctx, 1, 0.02f, 103);
-    }
+    (void)state;
 }
 
 void read_cleanup(void* state) {
