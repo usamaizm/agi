@@ -39,6 +39,7 @@ The project identity and four defining properties—self-contained, neutral, sel
 - [Nervous-system design](NERVOUS_SYSTEM.md) — proposed signaling architecture; pair with [Protocols](PROTOCOLS.md) for implemented behavior.
 - [Cognition upgrade](COGNITION_UPGRADE.md) — design proposal, not a claim that all described capabilities exist.
 - [Knowledge substrate](../KNOWLEDGE_SUBSTRATE.md) — knowledge-first architecture, epistemic contract, schema, and migration plan.
+- [Promotion evidence contract](PROMOTION_EVIDENCE_CONTRACT.md) — proposed D3 contract for PROPOSED → ACCEPTED promotion; awaiting owner acceptance, nothing promoted under it yet.
 - [Concepts](CONCEPTS.md) — vocabulary and conceptual relationships.
 
 ## Research and evaluation
