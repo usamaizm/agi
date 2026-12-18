@@ -1,6 +1,5 @@
 #include "source_file.h"
 #include <string.h>
-#include "context.h"
 
 static SourceFileState state = {0};
 
@@ -11,11 +10,7 @@ void source_file_init(void* state_ptr) {
 }
 
 void source_file_run(void* state_ptr) {
-    SourceFileState* sf = (SourceFileState*)state_ptr;
-    if (!sf) return;
-    if (sf->initialized && sf->current.path[0] != '\0') {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state_ptr;
 }
 
 void source_file_cleanup(void* state_ptr) {

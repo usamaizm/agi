@@ -1,6 +1,5 @@
 #include "header_file.h"
 #include <string.h>
-#include "context.h"
 
 static HeaderFileState state = {0};
 
@@ -11,11 +10,7 @@ void header_file_init(void* state_ptr) {
 }
 
 void header_file_run(void* state_ptr) {
-    HeaderFileState* hf = (HeaderFileState*)state_ptr;
-    if (!hf) return;
-    if (hf->initialized && hf->current.has_guard) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state_ptr;
 }
 
 void header_file_cleanup(void* state_ptr) {

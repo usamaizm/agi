@@ -41,8 +41,7 @@ float spawn_get_maturity(SpawnState* s) {
 
 void spawn_run(void* state) {
     SpawnState* s = (SpawnState*)state;
-    SystemContext* ctx = agi_context();
-    if (!s || !ctx) return;
+    if (!s) return;
 
     KnowledgeState* k = knowledge_module_state();
     AIState* ai = ai_module_state();
@@ -92,14 +91,6 @@ void spawn_run(void* state) {
     }
 
     
-    if (s->spawn_ready) {
-        emit_action(ctx, 1, 0.4f, 0); 
-    }
-
-    
-    if (s->energy < 0.2f) {
-        emit_action(ctx, 2, 0.3f, 10); 
-    }
 }
 
 void spawn_cleanup(void* state) {

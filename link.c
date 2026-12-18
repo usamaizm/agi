@@ -1,6 +1,5 @@
 #include "link.h"
 #include <stddef.h>
-#include "context.h"
 
 static LinkState state = {0};
 
@@ -53,11 +52,7 @@ void link_init_module(void* s) {
 }
 
 void link_run(void* s) {
-    LinkState* ls = (LinkState*)s;
-    if (!ls) return;
-    if (ls->node_count > 0) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)s;
 }
 
 void link_cleanup(void* s) {

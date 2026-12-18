@@ -1,9 +1,7 @@
 #include "messaging.h"
-#include "context.h"
 #include "memory_safety.h"
 #include <string.h>
 #include <time.h>
-#include <stdlib.h>
 
 static MessagingState state = {0};
 
@@ -16,15 +14,7 @@ void messaging_init(void* s) {
 }
 
 void messaging_run(void* s) {
-    MessagingState* ms = (MessagingState*)s;
-    SystemContext* ctx = agi_context();
-    if (!ms || !ctx) return;
-
-    if (ms->table_count > 0 && (rand() % 100) < 10) {
-        ms->dispatch_count++;
-        ms->last_dispatch_time = time(NULL);
-        emit_action(ctx, 1, 0.12f, 49);
-    }
+    (void)s;
 }
 
 void messaging_cleanup(void* s) {

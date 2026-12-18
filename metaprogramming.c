@@ -22,8 +22,7 @@ void metapgm_init(void* state) {
 
 void metapgm_run(void* state) {
     MetaProgrammingState* m = (MetaProgrammingState*)state;
-    SystemContext* ctx = agi_context();
-    if (!m || !ctx) return;
+    if (!m) return;
 
     time_t now = time(NULL);
 
@@ -49,9 +48,6 @@ void metapgm_run(void* state) {
         }
     }
 
-    if (m->rule_count > 0) {
-        emit_action(ctx, 1, m->adaptation_rate * 0.1f, 0);
-    }
 }
 
 void metapgm_cleanup(void* state) {

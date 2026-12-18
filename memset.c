@@ -1,5 +1,4 @@
 #include "memset.h"
-#include "context.h"
 
 void memset_init(void* state) {
     MemsetState* m = (MemsetState*)state;
@@ -9,12 +8,7 @@ void memset_init(void* state) {
 }
 
 void memset_run(void* state) {
-    MemsetState* m = (MemsetState*)state;
-    SystemContext* ctx = agi_context();
-    if (!m || !ctx) return;
-    if (m->zero_count > 0) {
-        context_add_reward(0.04f, 0);
-    }
+    (void)state;
 }
 
 void memset_cleanup(void* state) {

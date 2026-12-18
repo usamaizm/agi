@@ -1,5 +1,4 @@
 #include "branch.h"
-#include "context.h"
 
 void branch_init(void* state) {
     BranchState* bs = (BranchState*)state;
@@ -10,11 +9,7 @@ void branch_init(void* state) {
 }
 
 void branch_run(void* state) {
-    BranchState* bs = (BranchState*)state;
-    if (!bs) return;
-    if (bs->prediction_accuracy > 0.5f) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state;
 }
 
 void branch_cleanup(void* state) {

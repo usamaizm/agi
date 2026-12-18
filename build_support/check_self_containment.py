@@ -140,6 +140,23 @@ def main():
         clear = body.find("memset(")
         if not guard or (clear >= 0 and guard.start() > clear):
             failures.append(f"{filename}:{function} must reject NULL state before initialization")
+    # Global reward and penalty signals are disabled until an evidence-bearing,
+    # task-correlated outcome API has a real consumer. Periodic modules must not synthesize them.
+    for source_path in sorted(ROOT.glob("*.c")):
+        source = source_path.read_text(encoding="utf-8")
+        if source_path.name != "context.c" and re.search(r"\bcontext_add_(?:reward|penalty)\s*\(", source):
+            failures.append(f"{source_path.name} must not call global reward/penalty APIs directly")
+        run_names = re.findall(r"\b(?:void|int)\s+(\w+_run)\s*\([^;{}]*\)\s*\{", source)
+        for name in run_names:
+            try:
+                body = function_body(source, name)
+            except ValueError as error:
+                failures.append(f"{source_path.name}: {error}")
+                continue
+            if re.search(r"\bcontext_add_(?:reward|penalty)\s*\(", body):
+                failures.append(f"{source_path.name}:{name} must not synthesize reward/penalty from periodic state")
+            if re.search(r"\bemit_action\s*\(\s*[^,]+,\s*(?:ACTION_REWARD|ACTION_PENALTY|1|2)\s*,", body):
+                failures.append(f"{source_path.name}:{name} must not emit global reward/penalty from a periodic callback")
 
     registry = (ROOT / "module_registry.c").read_text(encoding="utf-8")
     try:

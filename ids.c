@@ -1,5 +1,4 @@
 #include "ids.h"
-#include "context.h"
 
 
 
@@ -11,15 +10,7 @@ void ids_init(void* state) {
 }
 
 void ids_run(void* state) {
-    IdsState* is = (IdsState*)state;
-    if (!is) return;
-    int valid_count = 0;
-    for (int i = 0; i < is->count; i++) {
-        if (is->issued_ids[i] > 0) valid_count++;
-    }
-    if (valid_count > 0) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state;
 }
 
 void ids_cleanup(void* state) {

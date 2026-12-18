@@ -1,6 +1,5 @@
 #include "compound.h"
 #include <string.h>
-#include "context.h"
 
 void compound_init(void* state) {
     CompoundState* cs = (CompoundState*)state;
@@ -9,11 +8,7 @@ void compound_init(void* state) {
 }
 
 void compound_run(void* state) {
-    CompoundState* cs = (CompoundState*)state;
-    if (!cs) return;
-    if (cs->compound_count > 0) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state;
 }
 
 void compound_cleanup(void* state) {

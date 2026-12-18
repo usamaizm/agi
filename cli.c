@@ -113,13 +113,7 @@ void cli_set_context(CLIState* c, const char* context) {
 }
 
 void cli_run(void* state) {
-    CLIState* c = (CLIState*)state;
-    SystemContext* ctx = agi_context();
-    if (!c || !ctx) return;
-
-    if (c->verbose_mode && rand() % 100 < 5) {
-        emit_action(ctx, 1, 0.15f, 29);
-    }
+    (void)state;
 }
 
 void cli_cleanup(void* state) {

@@ -1,6 +1,5 @@
 #include "macro_definition.h"
 #include <string.h>
-#include "context.h"
 
 static MacroDefinitionState state = {0};
 
@@ -11,11 +10,7 @@ void macro_definition_init(void* state_ptr) {
 }
 
 void macro_definition_run(void* state_ptr) {
-    MacroDefinitionState* md = (MacroDefinitionState*)state_ptr;
-    if (!md) return;
-    if (md->initialized && md->current.name[0] != '\0') {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state_ptr;
 }
 
 void macro_definition_cleanup(void* state_ptr) {

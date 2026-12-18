@@ -1,6 +1,4 @@
 #include "constructor.h"
-#include "context.h"
-#include <stdlib.h>
 
 static ConstructorState state = {0};
 
@@ -12,13 +10,7 @@ void constructor_init(void* s) {
 }
 
 void constructor_run(void* s) {
-    ConstructorState* c = (ConstructorState*)s;
-    SystemContext* ctx = agi_context();
-    if (!c || !ctx) return;
-    if (c->registration_count > 0 && rand() % 100 < 10) {
-        c->auto_registered = 1;
-        emit_action(ctx, ACTION_REWARD, 0.05f, 0);
-    }
+    (void)s;
 }
 
 void constructor_cleanup(void* s) {

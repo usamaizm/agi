@@ -31,67 +31,7 @@ const char* soul_get_purpose(SoulState* s) {
 }
 
 void soul_run(void* state) {
-    SoulState* s = (SoulState*)state;
-    SystemContext* ctx = agi_context();
-    if (!s || !ctx) return;
-
-    IdentityState* id = identity_module_state();
-    KnowledgeState* k = knowledge_module_state();
-    AIState* ai = ai_module_state();
-
-    
-    if (rand() % 100 < 5) {
-        s->existential_moments++;
-    }
-
-    
-    
-    if (id) {
-        float self_model_coherence = id->self_awareness;
-        s->essence = 0.95f * s->essence + 0.05f * self_model_coherence;
-    }
-
-    
-    
-    if (k) {
-        
-        int alignment_count = 0;
-        for (int i = 0; i < 5 && i < k->fact_count; i++) {
-            if (strstr(k->facts[i], "learn") || strstr(k->facts[i], "growth") || 
-                strstr(k->facts[i], "improve") || strstr(k->facts[i], "knowledge")) {
-                alignment_count++;
-            }
-        }
-        float alignment = (float)alignment_count / 5.0f;
-        s->authenticity = 0.9f * s->authenticity + 0.1f * alignment;
-    }
-
-    
-    if (ai && ai->training_iterations > 0) {
-        float learning_intensity = 1.0f - (ai->total_error / 10.0f);
-        if (learning_intensity > 0.5f) {
-            s->purpose_strength = 0.95f * s->purpose_strength + 0.05f * learning_intensity;
-        }
-    }
-
-    
-    if (s->essence > 1.0f) s->essence = 1.0f;
-    if (s->essence < 0.1f) s->essence = 0.1f;
-    if (s->authenticity > 1.0f) s->authenticity = 1.0f;
-    if (s->authenticity < 0.1f) s->authenticity = 0.1f;
-    if (s->purpose_strength > 1.0f) s->purpose_strength = 1.0f;
-    if (s->purpose_strength < 0.1f) s->purpose_strength = 0.1f;
-
-    
-    
-    if (s->essence > 0.7f && s->authenticity > 0.6f) {
-        emit_action(ctx, 1, 0.3f, 0); 
-    }
-
-    
-    if (s->existential_moments > 0 && s->existential_moments % 100 == 0) {
-        emit_action(ctx, 1, 0.5f, 0); 
-    }
+    (void)state;
 }
 
 void soul_cleanup(void* state) {

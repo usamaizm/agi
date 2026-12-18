@@ -1,6 +1,5 @@
 #include "dependency.h"
 #include <string.h>
-#include "context.h"
 
 static DependencyState state = {0};
 
@@ -11,11 +10,7 @@ void dependency_init(void* state_ptr) {
 }
 
 void dependency_run(void* state_ptr) {
-    DependencyState* ds = (DependencyState*)state_ptr;
-    if (!ds) return;
-    if (ds->initialized && ds->current.satisfied) {
-        context_add_reward(0.2f, 0);
-    }
+    (void)state_ptr;
 }
 
 void dependency_cleanup(void* state_ptr) {

@@ -1,6 +1,5 @@
 #include "symbol.h"
 #include <string.h>
-#include "context.h"
 
 static SymbolState state = {0};
 
@@ -11,11 +10,7 @@ void symbol_init(void* state_ptr) {
 }
 
 void symbol_run(void* state_ptr) {
-    SymbolState* ss = (SymbolState*)state_ptr;
-    if (!ss) return;
-    if (ss->initialized && ss->current.resolved) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state_ptr;
 }
 
 void symbol_cleanup(void* state_ptr) {

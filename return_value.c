@@ -1,6 +1,5 @@
 #include "return_value.h"
 #include <string.h>
-#include "context.h"
 
 static ReturnValueState state = {0};
 
@@ -11,11 +10,7 @@ void return_value_init(void* state_ptr) {
 }
 
 void return_value_run(void* state_ptr) {
-    ReturnValueState* rs = (ReturnValueState*)state_ptr;
-    if (!rs) return;
-    if (rs->initialized && rs->current.type_name[0] != '\0') {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state_ptr;
 }
 
 void return_value_cleanup(void* state_ptr) {

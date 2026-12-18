@@ -1,5 +1,4 @@
 #include "clamp.h"
-#include "context.h"
 #include <stdlib.h>
 
 void clamp_init(void* state) {
@@ -11,12 +10,7 @@ void clamp_init(void* state) {
 }
 
 void clamp_run(void* state) {
-    ClampState* c = (ClampState*)state;
-    SystemContext* ctx = agi_context();
-    if (!c || !ctx) return;
-    if (c->clamp_count > 0) {
-        context_add_reward(0.05f, 0);
-    }
+    (void)state;
 }
 
 void clamp_cleanup(void* state) {

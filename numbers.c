@@ -1,7 +1,6 @@
 #include "numbers.h"
 #include <string.h>
 #include <float.h>
-#include "context.h"
 
 void numbers_init(void* state) {
     NumbersState* ns = (NumbersState*)state;
@@ -14,15 +13,7 @@ void numbers_init(void* state) {
 }
 
 void numbers_run(void* state) {
-    NumbersState* ns = (NumbersState*)state;
-    if (!ns) return;
-    if (ns->count > 0) {
-        ns->total = 0.0f;
-        for (int i = 0; i < ns->count; i++) {
-            ns->total += ns->values[i];
-        }
-        context_add_reward(0.1f, 0);
-    }
+    (void)state;
 }
 
 void numbers_cleanup(void* state) {

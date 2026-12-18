@@ -1,5 +1,4 @@
 #include "stream.h"
-#include "context.h"
 #include "memory_safety.h"
 #include <stdio.h>
 #include <string.h>
@@ -18,8 +17,7 @@ void stream_init(void* state) {
 
 void stream_run(void* state) {
     StreamState* s = (StreamState*)state;
-    SystemContext* ctx = agi_context();
-    if (!s || !ctx) return;
+    if (!s) return;
 
     for (int i = 0; i < s->stream_count; i++) {
         Stream* st = &s->streams[i];
@@ -32,9 +30,6 @@ void stream_run(void* state) {
         }
     }
 
-    if (s->stream_count > 0) {
-        emit_action(ctx, 1, 0.1f, 32);
-    }
 }
 
 void stream_cleanup(void* state) {

@@ -98,13 +98,7 @@ int command_exec(CommandState* c, const char* cmd, void* args) {
 }
 
 void command_run(void* state) {
-    CommandState* c = (CommandState*)state;
-    SystemContext* ctx = agi_context();
-    if (!c || !ctx) return;
-
-    if (c->command_count > 0 && rand() % 100 < 10) {
-        emit_action(ctx, 1, 0.15f, 30);
-    }
+    (void)state;
 }
 
 void command_cleanup(void* state) {

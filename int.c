@@ -1,7 +1,6 @@
 #include "int.h"
 #include <limits.h>
 #include <string.h>
-#include "context.h"
 
 void int_init(void* state) {
     IntState* is = (IntState*)state;
@@ -16,11 +15,7 @@ void int_init(void* state) {
 }
 
 void int_run(void* state) {
-    IntState* is = (IntState*)state;
-    if (!is) return;
-    if (is->overflow_count > 0) {
-        context_add_penalty(0.1f, 0);
-    }
+    (void)state;
 }
 
 void int_cleanup(void* state) {

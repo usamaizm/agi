@@ -1,6 +1,5 @@
 #include "variable.h"
 #include <string.h>
-#include "context.h"
 
 static VariableState state = {0};
 
@@ -11,11 +10,7 @@ void variable_init(void* state_ptr) {
 }
 
 void variable_run(void* state_ptr) {
-    VariableState* vs = (VariableState*)state_ptr;
-    if (!vs) return;
-    if (vs->current.initialized && vs->current.value[0] != '\0') {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state_ptr;
 }
 
 void variable_cleanup(void* state_ptr) {

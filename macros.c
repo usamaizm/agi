@@ -1,7 +1,6 @@
 #include "macros.h"
 #include <string.h>
 #include <stdio.h>
-#include "context.h"
 
 static MacrosState macros_state = {0};
 
@@ -10,11 +9,7 @@ void macros_init(void* state) {
 }
 
 void macros_run(void* state) {
-    MacrosState* ms = (MacrosState*)state;
-    if (!ms) return;
-    if (ms->count > 0) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state;
 }
 
 void macros_cleanup(void* state) {

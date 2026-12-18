@@ -1,6 +1,5 @@
 #include "links.h"
 #include <stdlib.h>
-#include "context.h"
 
 static LinksState links_state = {0};
 
@@ -9,11 +8,7 @@ void links_init(void* state) {
 }
 
 void links_run(void* state) {
-    LinksState* ls = (LinksState*)state;
-    if (!ls) return;
-    if (ls->count > 0) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state;
 }
 
 void links_cleanup(void* state) {

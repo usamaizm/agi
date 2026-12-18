@@ -343,9 +343,8 @@ void knowledge_run(void* state) {
     if (!ctx) return;
 
     if (k->fact_count > k->last_learned_count) {
-        int new_facts = k->fact_count - k->last_learned_count;
-        float reward = new_facts * k->learning_rate * 1.0f;
-        emit_action(ctx, 1, reward, 3);
+        /* Bookkeeping only: new facts are not evidence of a good outcome,
+           so no reward signal is synthesized here. */
         k->last_learned_count = k->fact_count;
         k->last_learned_time = time(NULL);
     }
@@ -363,10 +362,8 @@ void knowledge_run(void* state) {
     }
     
     if (rand() % 100 < 10) {
-        int inferred = knowledge_infer(k);
-        if (inferred > 0) {
-            emit_action(ctx, 1, inferred * 0.5f, 4);
-        }
+        /* Inference stands on its derivations; no reward is minted for it. */
+        knowledge_infer(k);
     }
 
     LanguageState* lang = language_module_state();

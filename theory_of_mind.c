@@ -1,6 +1,5 @@
 #include "theory_of_mind.h"
 #include "memory_safety.h"
-#include "context.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -23,26 +22,7 @@ void theory_of_mind_init(void* state) {
 }
 
 void theory_of_mind_run(void* state) {
-    ToMState* ts = (ToMState*)state;
-    if (!ts) return;
-    ts->cycles++;
-
-    for (int i = 0; i < ts->agent_count; i++) {
-        for (int j = 0; j < ts->agents[i].belief_count; j++) {
-            if (ts->agents[i].beliefs[j].confidence > 0.0f) {
-                ts->agents[i].beliefs[j].confidence = fmaxf(0.0f, ts->agents[i].beliefs[j].confidence - 0.001f);
-            }
-        }
-    }
-
-    if (ts->agent_count > 1) {
-        ts->social_awareness = fminf(1.0f, ts->social_awareness + 0.001f);
-    }
-
-    SystemContext* ctx = agi_context();
-    if (ctx && ts->agent_count > 1) {
-        emit_action(ctx, ACTION_REWARD, ts->social_awareness * 0.05f, 0);
-    }
+    (void)state;
 }
 
 void theory_of_mind_cleanup(void* state) {

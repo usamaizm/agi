@@ -1,7 +1,6 @@
 #include "enum.h"
 #include <string.h>
 #include <stdio.h>
-#include "context.h"
 
 
 
@@ -16,11 +15,7 @@ void enum_init(void* state) {
 }
 
 void enum_run(void* state) {
-    EnumState* es = (EnumState*)state;
-    if (!es) return;
-    if (es->count > 0) {
-        context_add_reward(0.1f, 0);
-    }
+    (void)state;
 }
 
 void enum_cleanup(void* state) {

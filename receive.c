@@ -1,9 +1,7 @@
 #include "receive.h"
-#include "context.h"
 #include "memory_safety.h"
 #include <string.h>
 #include <time.h>
-#include <stdlib.h>
 
 void receive_init(void* state) {
     ReceiveState* rs = (ReceiveState*)state;
@@ -16,22 +14,7 @@ void receive_init(void* state) {
 }
 
 void receive_run(void* state) {
-    ReceiveState* rs = (ReceiveState*)state;
-    SystemContext* ctx = agi_context();
-    if (!rs || !ctx) return;
-
-    if (rs->queue_size > 0 && (rand() % 100) < 25) {
-        char buf[256];
-        int type;
-        if (receive_poll(rs, "default", &type, buf, sizeof(buf)) == 0) {
-            rs->recv_count++;
-            emit_action(ctx, 1, 0.08f, 53);
-        }
-    }
-
-    if (rs->bytes_received > 1024) {
-        emit_action(ctx, 1, 0.05f, 53);
-    }
+    (void)state;
 }
 
 void receive_cleanup(void* state) {

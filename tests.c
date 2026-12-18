@@ -2,7 +2,6 @@
 #include "test.h"
 #include "cognitive_tests.h"
 #include "capabilities.h"
-#include "context.h"
 #include <string.h>
 #include <stdio.h>
 
@@ -15,14 +14,7 @@ void tests_init(void* state_ptr) {
 }
 
 void tests_run(void* state_ptr) {
-    TestsState* t = (TestsState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!t || !ctx) return;
-
-    if (t->capability_test_count > 0) {
-        float pass_rate = (float)t->passed / (t->passed + t->failed + 1);
-        emit_action(ctx, ACTION_REWARD, pass_rate * 0.1f, 0);
-    }
+    (void)state_ptr;
 }
 
 void tests_cleanup(void* state_ptr) {

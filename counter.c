@@ -1,6 +1,4 @@
 #include "counter.h"
-#include "context.h"
-#include <stdlib.h>
 
 void counter_init(void* state) {
     CounterState* c = (CounterState*)state;
@@ -10,15 +8,7 @@ void counter_init(void* state) {
 }
 
 void counter_run(void* state) {
-    CounterState* c = (CounterState*)state;
-    SystemContext* ctx = agi_context();
-    if (!c || !ctx) return;
-    if (rand() % 100 < 20) {
-        counter_increment(c);
-    }
-    if (c->count > 0) {
-        context_add_reward(0.03f, 0);
-    }
+    (void)state;
 }
 
 void counter_cleanup(void* state) {

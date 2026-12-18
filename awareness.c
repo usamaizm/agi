@@ -1,6 +1,5 @@
 #include "awareness.h"
 #include "module.h"
-#include "context.h"
 #include <math.h>
 #include <string.h>
 #include <stdio.h>
@@ -18,8 +17,7 @@ void awareness_init(void* state) {
 
 void awareness_run(void* state) {
     AwarenessState* a = (AwarenessState*)state;
-    SystemContext* ctx = agi_context();
-    if (!a || !ctx) return;
+    if (!a) return;
 
     
     a->alertness *= 0.95f;
@@ -45,9 +43,7 @@ void awareness_run(void* state) {
     for (int i = 0; i < 4; i++) if (a->focus[i] > max_focus) max_focus = a->focus[i];
     a->alertness = fminf(1.0f, a->alertness + max_focus * 0.2f - 0.05f);
 
-    
-    
-    emit_action(ctx, 1, a->alertness * 0.4f, 50);
+
 }
 
 void awareness_cleanup(void* state) {
