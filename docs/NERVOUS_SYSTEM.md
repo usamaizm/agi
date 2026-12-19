@@ -962,6 +962,38 @@ cites the file (and line, where verified at this commit) it was read from.
 > modules now have real handlers; the rest still reject via
 > `dummy_handler`.
 
+> **Implementation update (2026-12-19, dummy-handler tranche 41):**
+> six evolution-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `ai` appends MSG_NOTIFY `AIReportMsg` concepts,
+> `confusion` records MSG_NOTIFY `ConfusionReportMsg`
+> totals, `mutation` records MSG_NOTIFY
+> `MutationReportMsg` descriptors, `mutations` appends
+> MSG_NOTIFY `MutationsReportMsg` descriptors, `spawn`
+> records MSG_NOTIFY `SpawnReportMsg` totals, and
+> `self_improvement_proposal` appends MSG_NOTIFY
+> `SelfImprovementProposalReportMsg` pending proposals.
+> Handlers record and report; they fabricate no concept,
+> confusion, mutation, readiness, or proposal — rand()
+> network weights, tick training against targets derived
+> from other modules' totals, curiosity/confidence drift,
+> formula-derived confusion and spawn energy/maturity
+> with clamping, invented clarification/maturity-check
+> times, text truncation into collisions with duplicates
+> shadowing, stale approval carrying to a new mutation,
+> approved counts stale until a tick, and prefix-matched
+> predictions are removed, and training, clarification,
+> mutation, spawning, testing, promotion, and approval
+> are explicit caller actions only; a report claiming
+> mutation approval or any proposal status past pending
+> rejects, and the neutral ai total_error/curiosity/
+> confidence seeds emotion and identity read are
+> preserved exactly. Unknown types and malformed payloads
+> are rejected with state untouched. Two hundred
+> fifty-two modules now have real handlers; the rest
+> still reject via `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a
