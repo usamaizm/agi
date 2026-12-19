@@ -57,9 +57,9 @@ This repository is **not currently an AGI system**. It contains a C-based protot
 | Area | Current position |
 |---|---|
 | Knowledge representation | A bounded, tested knowledge-graph core, wired as a module; persisted on every shutdown save (`kg_save`, `state_manager.c:224`) and loaded at startup (`knowledge_graph.c:386`) |
-| Runtime | A modular C kernel with an event-driven reactor loop and a first real message path (sensors → working memory): in reactor mode a periodic timer (1000 ms default, `AGI_SENSOR_INTERVAL_MS` override) delivers sensor samples to working memory (Milestone A, PR #113, main `67565f8`); since Milestone B (PR #117, main `83f7907`) typed observations from the same timer also drive cognition in reactor mode |
+| Runtime | A modular C kernel with an event-driven reactor loop and a first real message path (sensors → working memory): in reactor mode a periodic timer (1000 ms default, `AGI_SENSOR_INTERVAL_MS` override) delivers sensor samples to working memory (Milestone A, PR #113, main `67565f8`); since Milestone B (PR #117, main `83f7907`) typed observations from the same timer also drive cognition in reactor mode; 265 of 269 declared modules have real fail-closed message handlers (remaining dummy: knowledge/knowledge_graph/learning/learn, held decision); interactive stdin enters via the `system -> io` message route (#240) |
 | Memory | A bounded persistent memory component; not a complete semantic or autobiographical memory |
-| Interactive learning | Exact-match taught rules; not open-ended machine learning |
+| Interactive learning | Exact-match taught rules entering as PROPOSED only; not open-ended machine learning; REPL `plan <word>` offers planning steps without executing them (#241) |
 | Language integration | Provider-neutral interface; no model provider is configured by default |
 | Cognitive modules | Research experiments with varying maturity |
 | Self-improvement | Design and roadmap; controlled autonomous promotion is not implemented |
