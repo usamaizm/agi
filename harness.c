@@ -197,6 +197,12 @@
 #include "registry.h"
 #include "capabilities.h"
 #include "config.h"
+#include "create.h"
+#include "make.h"
+#include "cleanup.h"
+#include "organize.h"
+#include "run.h"
+#include "construct.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -658,6 +664,20 @@ static const struct {
 };
 static int registry_ready[sizeof(registry_handlers) /
                           sizeof(registry_handlers[0])];
+/* Dummy-handler tranche 31: action cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} action_handlers[] = {
+    { "create", create_handle_message },
+    { "make", make_handle_message },
+    { "cleanup", cleanup_handle_message },
+    { "organize", organize_handle_message },
+    { "run", run_handle_message },
+    { "construct", construct_handle_message }
+};
+static int action_ready[sizeof(action_handlers) /
+                        sizeof(action_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -712,6 +732,7 @@ void harness_init(void) {
     memset(representation_ready, 0, sizeof(representation_ready));
     memset(attribute_ready, 0, sizeof(attribute_ready));
     memset(registry_ready, 0, sizeof(registry_ready));
+    memset(action_ready, 0, sizeof(action_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1310,6 +1331,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Registry handler unavailable: %s.\n",
                     registry_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 31: install action-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(action_handlers) /
+                 sizeof(action_handlers[0]);
+         ++i) {
+        if (action_ready[i]) continue;
+        if (kernel_get_port(action_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(action_handlers[i].name,
+                                      action_handlers[i].handler) == 0) {
+            action_ready[i] = 1;
+            state.action_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Action handler unavailable: %s.\n",
+                    action_handlers[i].name);
         }
     }
 
