@@ -87,6 +87,10 @@ typedef struct {
      * encrypt/decrypt). Separate readiness for the same
      * reason as periphery above. */
     int files_handlers_installed;
+    /* Dummy-handler tranche 18 (source_file/source_files/
+     * header_file/header_files/include/includes). Separate
+     * readiness for the same reason as periphery above. */
+    int source_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;
