@@ -11,6 +11,18 @@ static AppCliRequest parse(int argc, char **argv, int expected_result) {
     return request;
 }
 
+static void assert_help_contains(const char *topic, const char *expected) {
+    FILE *help = tmpfile();
+    assert(help != NULL);
+    app_cli_print_help(help, "agi", topic);
+    rewind(help);
+    char output[2048] = {0};
+    size_t count = fread(output, 1, sizeof(output) - 1, help);
+    output[count] = '\0';
+    assert(strstr(output, expected) != NULL);
+    fclose(help);
+}
+
 int main(void) {
     {
         char *argv[] = {"agi"};
@@ -63,9 +75,79 @@ int main(void) {
         assert(r.action == APP_CLI_INTEGRATIONS_LIST);
     }
     {
+        char *argv[] = {"agi", "status"};
+        AppCliRequest r = parse(2, argv, 0);
+        assert(r.action == APP_CLI_STATUS);
+    }
+    {
         char *argv[] = {"agi", "doctor"};
         AppCliRequest r = parse(2, argv, 0);
         assert(r.action == APP_CLI_DOCTOR);
+    }
+    /* First-slice commands: contextual help, no stray arguments. */
+    {
+        char *argv[] = {"agi", "help"};
+        AppCliRequest r = parse(2, argv, 0);
+        assert(r.action == APP_CLI_HELP);
+        assert(r.help_topic[0] == '\0');
+    }
+    {
+        char *argv[] = {"agi", "--help"};
+        AppCliRequest r = parse(2, argv, 0);
+        assert(r.action == APP_CLI_HELP);
+        assert(r.help_topic[0] == '\0');
+    }
+    {
+        char *argv[] = {"agi", "help", "chat"};
+        AppCliRequest r = parse(3, argv, 0);
+        assert(r.action == APP_CLI_HELP);
+        assert(strcmp(r.help_topic, "chat") == 0);
+    }
+    {
+        char *argv[] = {"agi", "help", "status"};
+        AppCliRequest r = parse(3, argv, 0);
+        assert(r.action == APP_CLI_HELP);
+        assert(strcmp(r.help_topic, "status") == 0);
+    }
+    {
+        char *argv[] = {"agi", "help", "doctor"};
+        AppCliRequest r = parse(3, argv, 0);
+        assert(r.action == APP_CLI_HELP);
+        assert(strcmp(r.help_topic, "doctor") == 0);
+    }
+    {
+        char *argv[] = {"agi", "chat", "--help"};
+        AppCliRequest r = parse(3, argv, 0);
+        assert(r.action == APP_CLI_HELP);
+        assert(strcmp(r.help_topic, "chat") == 0);
+    }
+    {
+        char *argv[] = {"agi", "status", "--help"};
+        AppCliRequest r = parse(3, argv, 0);
+        assert(r.action == APP_CLI_HELP);
+        assert(strcmp(r.help_topic, "status") == 0);
+    }
+    {
+        char *argv[] = {"agi", "doctor", "--help"};
+        AppCliRequest r = parse(3, argv, 0);
+        assert(r.action == APP_CLI_HELP);
+        assert(strcmp(r.help_topic, "doctor") == 0);
+    }
+    {
+        char *argv[] = {"agi", "chat", "extra"};
+        (void)parse(3, argv, -1);
+    }
+    {
+        char *argv[] = {"agi", "status", "extra"};
+        (void)parse(3, argv, -1);
+    }
+    {
+        char *argv[] = {"agi", "doctor", "extra"};
+        (void)parse(3, argv, -1);
+    }
+    {
+        char *argv[] = {"agi", "unknown-command"};
+        (void)parse(2, argv, -1);
     }
     {
         char *argv[] = {"agi", "--version"};
@@ -119,17 +201,13 @@ int main(void) {
         (void)parse(3, argv, -1);
     }
 
-    {
-        FILE *help = tmpfile();
-        assert(help != NULL);
-        app_cli_print_help(help, "agi", "modules");
-        rewind(help);
-        char output[256] = {0};
-        size_t count = fread(output, 1, sizeof(output) - 1, help);
-        output[count] = '\0';
-        assert(strstr(output, "agi modules list") != NULL);
-        fclose(help);
-    }
+    assert_help_contains("modules", "agi modules list");
+    assert_help_contains(NULL, "chat");
+    assert_help_contains(NULL, "status");
+    assert_help_contains(NULL, "doctor");
+    assert_help_contains("chat", "Usage: agi chat");
+    assert_help_contains("status", "Usage: agi status");
+    assert_help_contains("doctor", "Usage: agi doctor");
 
     puts("app CLI parser tests passed");
     return 0;
