@@ -2,6 +2,7 @@
 #define SELF_AWARENESS_H
 
 #include "module.h"
+#include "port.h"
 #include <time.h>
 
 #define MAX_METACOGNITIVE_STATES 16
@@ -39,6 +40,15 @@ void self_awareness_check(SelfAwarenessState* s);
 void self_awareness_reflect(SelfAwarenessState* s, const char* state_desc);
 float self_awareness_get_level(SelfAwarenessState* s);
 int self_awareness_is_aware(SelfAwarenessState* s);
+
+/* Real handler (dummy-handler tranche 5): MSG_NOTIFY with exact
+ * NUL-terminated description text records a producer-reported
+ * metacognitive state (self_awareness_reflect). The handler derives
+ * no self-awareness level or introspection depth from it: those are
+ * never moved by message or by self_awareness_run. Any other type,
+ * malformed or overlong text, or a full history is rejected (-1)
+ * with state untouched. */
+int self_awareness_handle_message(const Message* msg);
 
 SelfAwarenessState* self_awareness_module_state(void);
 Module* self_awareness_module(void);

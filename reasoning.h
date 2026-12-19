@@ -2,6 +2,7 @@
 #define REASONING_H
 
 #include "module.h"
+#include "port.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -159,6 +160,22 @@ int reasoning_induce(ReasoningState* r);
 int reasoning_abduce(ReasoningState* r);
 int reasoning_analogize(ReasoningState* r, int from_hypothesis);
 int reasoning_infer_causal(ReasoningState* r, int cause_idx, int effect_idx);
+
+/* Binary MSG_NOTIFY payload for reasoning_handle_message. Text
+ * field is NUL-terminated and zero-padded. */
+typedef struct {
+    char claim[64];
+    float confidence; /* finite, 0..1 */
+} ReasoningHypothesisMsg;
+
+/* Real handler (dummy-handler tranche 5): MSG_NOTIFY with an exact
+ * ReasoningHypothesisMsg records a producer-reported hypothesis,
+ * unverified, at its producer-reported confidence. Nothing is
+ * verified, accepted, or promoted by message. Any other type/size,
+ * malformed text field, non-finite/out-of-range confidence, or a
+ * full hypothesis table is rejected (-1) with state untouched (no
+ * silent eviction through the message path). */
+int reasoning_handle_message(const Message* msg);
 
 ReasoningState* reasoning_module_state(void);
 Module* reasoning_module(void);

@@ -22,16 +22,11 @@ void consciousness_init(void* state) {
 }
 
 void consciousness_run(void* state) {
-    ConsciousnessState* c = (ConsciousnessState*)state;
-    
-    if (time(NULL) - c->last_conscious_thought > 5) {
-        c->level = (c->level < 5) ? c->level + 1 : 5;
-        c->last_conscious_thought = time(NULL);
-    }
-    
-    for (int i = 0; i < c->focus_index; i++) {
-        c->current_focus[i].attention *= 0.99f;
-    }
+    /* No fabricated drift: the level does not rise and attention
+     * does not decay merely because time passes. State changes only
+     * through recorded stimuli, which no periodic callback
+     * synthesizes. */
+    (void)state;
 }
 
 void consciousness_cleanup(void* state) {
@@ -49,7 +44,9 @@ void consciousness_notice(ConsciousnessState* c, const char* stimulus) {
     }
     
     if (c->focus_index < MAX_AWARENESS - 1) {
-        strncpy(c->current_focus[c->focus_index].focus, stimulus, 63);
+        size_t slen = strnlen(stimulus, 63);
+        memcpy(c->current_focus[c->focus_index].focus, stimulus, slen);
+        c->current_focus[c->focus_index].focus[slen] = '\0';
         c->current_focus[c->focus_index].attention = 1.0f;
         c->current_focus[c->focus_index].timestamp = time(NULL);
         c->focus_index++;
@@ -64,15 +61,11 @@ void consciousness_attend_to(ConsciousnessState* c, const char* subject) {
 }
 
 void consciousness_reflect(ConsciousnessState* c, const char* thought) {
-    if (!c || !thought) return;
-    
-    if (strstr(thought, "I") || strstr(thought, "me") || strstr(thought, "self")) {
-        c->self_reflection += 0.05f;
-        if (c->self_reflection > 1.0f) c->self_reflection = 1.0f;
-    }
-    
-    c->metacognition += 0.02f;
-    if (c->metacognition > 1.0f) c->metacognition = 1.0f;
+    /* Reflection does not raise metacognition or self-reflection
+     * scores: no score is fabricated from the presence of a thought
+     * or from keywords in it. */
+    (void)c;
+    (void)thought;
 }
 
 const char* consciousness_current_focus(ConsciousnessState* c) {
@@ -103,4 +96,29 @@ Module* consciousness_module(void) {
         module_create(&m, "consciousness", &state, consciousness_init, consciousness_run, consciousness_cleanup);
     }
     return &m;
+}
+int consciousness_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY || msg->size < 2 ||
+        msg->size > 64) {
+        return -1;
+    }
+    char stimulus[64];
+    memcpy(stimulus, msg->data, msg->size);
+    if (stimulus[msg->size - 1] != '\0' ||
+        memchr(stimulus, '\0', msg->size - 1) != NULL) {
+        return -1;
+    }
+    ConsciousnessState* c = consciousness_module_state();
+    if (!c || c->focus_index < 0 || c->focus_index > MAX_AWARENESS) {
+        return -1;
+    }
+    for (int i = 0; i < c->focus_index; i++) {
+        if (strcmp(c->current_focus[i].focus, stimulus) == 0) {
+            consciousness_notice(c, stimulus);
+            return 0;
+        }
+    }
+    if (c->focus_index >= MAX_AWARENESS - 1) return -1;
+    consciousness_notice(c, stimulus);
+    return 0;
 }

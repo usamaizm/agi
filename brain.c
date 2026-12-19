@@ -80,8 +80,9 @@ const char* brain_get_active_region(BrainState* b) {
     for (int i = 0; i < b->region_count; i++) {
         if (b->regions[i].activity > highest) {
             highest = b->regions[i].activity;
-            strncpy(result, b->regions[i].name, 31);
-            result[31] = '\0';
+            size_t rlen = strnlen(b->regions[i].name, 31);
+            memcpy(result, b->regions[i].name, rlen);
+            result[rlen] = '\0';
         }
     }
     return result;
@@ -91,66 +92,21 @@ void brain_run(void* state) {
     BrainState* b = (BrainState*)state;
     if (!b) return;
 
-    AIState* ai = ai_module_state();
-    KnowledgeState* k = knowledge_module_state();
-    ReasoningState* r = reasoning_module_state();
-
-    
-    float new_activities[MAX_BRAIN_REGIONS] = {0};
-    for (int i = 0; i < b->region_count; i++) {
-        new_activities[i] = b->regions[i].activity * 0.3f;
+    /* No fabricated drift: activity does not propagate, decay, or
+     * get boosted from other modules' counters by ticking, and
+     * processing_power is not equated to activity by fiat.
+     * global_activity is exactly the mean of the recorded region
+     * activities; regions change only through explicit activation. */
+    int n = b->region_count;
+    if (n < 0) n = 0;
+    if (n > MAX_BRAIN_REGIONS) n = MAX_BRAIN_REGIONS;
+    if (n == 0) {
+        b->global_activity = 0.0f;
+        return;
     }
-
-    for (int i = 0; i < b->connection_count; i++) {
-        Connection* c = &b->connections[i];
-        float input = b->regions[c->from_region].activity * c->strength;
-        new_activities[c->to_region] += input;
-    }
-
-    
-    for (int i = 0; i < b->region_count; i++) {
-        if (new_activities[i] > b->regions[i].threshold) {
-            b->regions[i].activity = new_activities[i];
-        } else {
-            b->regions[i].activity *= 0.95f;
-        }
-        if (b->regions[i].activity > 1.0f) b->regions[i].activity = 1.0f;
-    }
-
-    
     float total = 0.0f;
-    for (int i = 0; i < b->region_count; i++) {
-        total += b->regions[i].activity;
-    }
-    b->global_activity = total / b->region_count;
-
-    
-    
-    if (ai && ai->training_iterations > 0) {
-        for (int i = 0; i < b->region_count; i++) {
-            if (strcmp(b->regions[i].name, "cognition") == 0 ||
-                strcmp(b->regions[i].name, "learning") == 0) {
-                b->regions[i].activity = 0.9f * b->regions[i].activity + 0.1f * (1.0f - ai->total_error / 10.0f);
-            }
-        }
-    }
-
-    
-    if (k && k->fact_count > 30) {
-        b->regions[1].activity = 0.8f * b->regions[1].activity + 0.2f * ((float)k->fact_count / MAX_FACTS);
-    }
-
-    
-    if (r && r->conclusion_count > 3) {
-        b->regions[5].activity = 0.9f;
-    }
-
-    
-    b->processing_power = b->global_activity;
-
-    
-    
-    b->last_thought = time(NULL);
+    for (int i = 0; i < n; i++) total += b->regions[i].activity;
+    b->global_activity = total / n;
 }
 
 void brain_cleanup(void* state) {
@@ -171,4 +127,25 @@ Module* brain_module(void) {
         module_create(&m, "brain", &brain_state, brain_init, brain_run, brain_cleanup);
     }
     return &m;
+}
+int brain_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY || msg->size < 2 ||
+        msg->size > 32) {
+        return -1;
+    }
+    char name[32];
+    memcpy(name, msg->data, msg->size);
+    if (name[msg->size - 1] != '\0' ||
+        memchr(name, '\0', msg->size - 1) != NULL) {
+        return -1;
+    }
+    int n = brain_state.region_count;
+    if (n < 0 || n > MAX_BRAIN_REGIONS) return -1;
+    for (int i = 0; i < n; i++) {
+        if (strcmp(brain_state.regions[i].name, name) == 0) {
+            brain_activate_region(&brain_state, name);
+            return 0;
+        }
+    }
+    return -1;
 }
