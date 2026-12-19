@@ -665,7 +665,13 @@ Persistence (DQ4, proposed): `learning.dat` v1
 (tag, length, payload) sections: tag 1 `LearningState`, tag 2 the
 curiosity UCB state, tag 3 the metacognition counters
 (predictions_observed, outcomes_observed, orphan_outcomes,
-expired_predictions). Unknown tags are skipped on load. Saves are
+expired_predictions), tag 4 a SHA-256 digest (in-repo `sha256.c`,
+FIPS 180-4) over the complete bytes of every preceding section,
+always written last and verified on load (final, exactly once,
+exact length, exact match, else reject with live state untouched).
+Pre-digest files without tag 4 still load on the FNV-1a checksum
+alone. The digest is integrity, not authentication (no key).
+Unknown tags are skipped on load. Saves are
 atomic (temp + fsync + rename); loads decode into a candidate
 before replacing live state. The metacognition open-prediction
 table is transient. The cognition snapshot is v2
