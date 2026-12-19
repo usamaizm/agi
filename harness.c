@@ -79,6 +79,12 @@
 #include "audit.h"
 #include "warnings.h"
 #include "complaints.h"
+#include "ipc.h"
+#include "ports.h"
+#include "pipe.h"
+#include "pipes.h"
+#include "pipeline.h"
+#include "pipelines.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -260,6 +266,20 @@ static const struct {
 };
 static int diagnostics_ready[sizeof(diagnostics_handlers) /
                              sizeof(diagnostics_handlers[0])];
+/* Dummy-handler tranche 11: ipc cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} ipc_handlers[] = {
+    { "ipc", ipc_handle_message },
+    { "ports", ports_handle_message },
+    { "pipe", pipe_handle_message },
+    { "pipes", pipes_handle_message },
+    { "pipeline", pipeline_handle_message },
+    { "pipelines", pipelines_handle_message }
+};
+static int ipc_ready[sizeof(ipc_handlers) /
+                     sizeof(ipc_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -294,6 +314,7 @@ void harness_init(void) {
     memset(observability_ready, 0, sizeof(observability_ready));
     memset(identity_ready, 0, sizeof(identity_ready));
     memset(diagnostics_ready, 0, sizeof(diagnostics_ready));
+    memset(ipc_ready, 0, sizeof(ipc_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -528,6 +549,23 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] Diagnostics handler unavailable: %s.\n",
                     diagnostics_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 11: install ipc-cluster handlers,
+     * same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(ipc_handlers) / sizeof(ipc_handlers[0]);
+         ++i) {
+        if (ipc_ready[i]) continue;
+        if (kernel_get_port(ipc_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(ipc_handlers[i].name,
+                                      ipc_handlers[i].handler) == 0) {
+            ipc_ready[i] = 1;
+            state.ipc_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] IPC handler unavailable: %s.\n",
+                    ipc_handlers[i].name);
         }
     }
 

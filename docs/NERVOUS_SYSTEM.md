@@ -213,6 +213,24 @@ cites the file (and line, where verified at this commit) it was read from.
 > event times are removed. Unknown types and malformed payloads
 > are rejected with state untouched. Sixty-six modules now have
 > real handlers; the rest still reject via `dummy_handler`.
+> **Implementation update (2026-12-18, dummy-handler tranche 11):**
+> six ipc-cluster modules gained real fail-closed handlers,
+> installed by the harness with separate readiness (the
+> Milestone A connected predicate is unchanged): `ipc` creates
+> MSG_NOTIFY `IpcChannelMsg` channels, `ports` registers
+> MSG_NOTIFY `PortsRegisterMsg` ports, `pipe` appends MSG_NOTIFY
+> `PipeCreateMsg` pipes, `pipes` connects MSG_NOTIFY
+> `PipesConnectMsg` connections, and `pipeline`/`pipelines`
+> record MSG_NOTIFY `PipelineCreateMsg`/`PipelinesCreateMsg`
+> stage lists. Handlers record and report; they fabricate no
+> traffic, delivery, execution, or throughput — tick-driven
+> pipeline execution/rotation, `rand()` throughput, discarded-
+> payload send/receive claims, payload truncation, undelivered-
+> byte overwrite, duplicate shadowing, and invented activity
+> times are removed, and execution is refused until a real
+> stage executor exists. Unknown types and malformed payloads
+> are rejected with state untouched. Seventy-two modules now
+> have real handlers; the rest still reject via `dummy_handler`.
 
 ## Why this document exists
 

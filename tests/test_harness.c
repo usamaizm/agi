@@ -70,6 +70,12 @@
 #include "audit.h"
 #include "warnings.h"
 #include "complaints.h"
+#include "ipc.h"
+#include "ports.h"
+#include "pipe.h"
+#include "pipes.h"
+#include "pipeline.h"
+#include "pipelines.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -284,6 +290,20 @@ int main(void) {
     audit_init(audit_module_state());
     warnings_init(warnings_module_state());
     complaints_init(complaints_module_state());
+    /* Dummy-handler tranche 11 ipc-cluster modules. */
+    const char* ipc_cluster[] = {"ipc", "ports", "pipe",
+                                 "pipes", "pipeline", "pipelines"};
+    for (unsigned int i = 0;
+         i < sizeof(ipc_cluster) / sizeof(ipc_cluster[0]); i++) {
+        KernelModule ipc_mod = {0};
+        assert(kernel_register_module(ipc_cluster[i], &ipc_mod) >= 0);
+    }
+    ipc_init(ipc_module_state());
+    ports_init(ports_module_state());
+    pipes_init(pipes_module_state());
+    pipes_connection_init(pipes_connection_state());
+    pipeline_init(pipeline_module_state());
+    pipelines_init(pipelines_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -309,6 +329,7 @@ int main(void) {
     assert(wiring->observability_handlers_installed == 6);
     assert(wiring->identity_handlers_installed == 6);
     assert(wiring->diagnostics_handlers_installed == 6);
+    assert(wiring->ipc_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
