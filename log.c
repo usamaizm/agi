@@ -1,3 +1,9 @@
+/*
+ * log.c — the latest single log entry, exact. Invalid levels
+ * and over-long entries reject instead of truncating or
+ * clamping into a different record; an unreported entry has
+ * timestamp 0, not an invented event time.
+ */
 #include "log.h"
 #include <stdio.h>
 #include <string.h>
@@ -5,12 +11,18 @@
 
 static LogState log_state = {0};
 
+static int log_level_valid(LogLevel level) {
+    return level == LOG_LEVEL_INFO || level == LOG_LEVEL_WARN ||
+           level == LOG_LEVEL_ERROR || level == LOG_LEVEL_DEBUG;
+}
+
 void log_init(void* state) {
     LogState* ls = (LogState*)state;
+    if (!ls) return;
+    memset(ls, 0, sizeof(LogState));
     ls->level = LOG_LEVEL_INFO;
     ls->active = true;
-    ls->timestamp = time(NULL);
-    ls->entry[0] = '\0';
+    ls->timestamp = 0; /* no entry reported yet */
 }
 
 void log_run(void* state) {
@@ -26,17 +38,22 @@ void log_cleanup(void* state) {
 }
 
 void log_write(LogState* ls, LogLevel level, const char* msg) {
-    if (!ls || !msg) return;
+    if (!ls || !msg || !msg[0] || !log_level_valid(level) ||
+        strlen(msg) >= sizeof(ls->entry)) {
+        return;
+    }
+    memset(ls->entry, 0, sizeof(ls->entry));
+    memcpy(ls->entry, msg, strlen(msg));
     ls->level = level;
-    strncpy(ls->entry, msg, LOG_ENTRY_MAX - 1);
-    ls->entry[LOG_ENTRY_MAX - 1] = '\0';
     ls->timestamp = time(NULL);
+    ls->active = true;
 }
 
 void log_clear(LogState* ls) {
     if (ls) {
-        ls->entry[0] = '\0';
+        memset(ls->entry, 0, sizeof(ls->entry));
         ls->level = LOG_LEVEL_INFO;
+        ls->timestamp = 0;
     }
 }
 
@@ -56,6 +73,35 @@ const char* log_level_name(LogLevel level) {
         case LOG_LEVEL_DEBUG: return "DEBUG";
         default: return "UNKNOWN";
     }
+}
+
+static int log_padded_field(const char* field, size_t size) {
+    size_t len = 0;
+    while (len < size && field[len] != '\0') len++;
+    if (len == 0 || len == size) return 0;
+    for (size_t i = len + 1; i < size; i++) {
+        if (field[i] != '\0') return 0;
+    }
+    return 1;
+}
+
+int log_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY || msg->size != sizeof(LogMsg)) {
+        return -1;
+    }
+    LogMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!log_level_valid((LogLevel)payload.level) ||
+        payload.timestamp < 0 ||
+        !log_padded_field(payload.entry, sizeof(payload.entry))) {
+        return -1;
+    }
+    memset(log_state.entry, 0, sizeof(log_state.entry));
+    memcpy(log_state.entry, payload.entry, strlen(payload.entry));
+    log_state.level = (LogLevel)payload.level;
+    log_state.timestamp = (time_t)payload.timestamp;
+    log_state.active = true;
+    return 0;
 }
 
 LogState* log_module_state(void) {
