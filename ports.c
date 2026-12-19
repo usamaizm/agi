@@ -1,85 +1,65 @@
 /*
- * ports.c — legacy in-process managed-port compatibility API.
- * Autonomous traffic is disabled because no real producers/consumers are
- * registered; explicit send calls are the only source of messages.
+ * ports.c — legacy in-process managed ports, exact. Ports are
+ * registered explicitly (seeded topology at init, then producer
+ * reports); explicit sends queue payloads verbatim. Nothing
+ * truncates a payload, invents traffic, or stamps activity
+ * that did not happen.
  */
 #include "ports.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
 
-#define PORT_MSG_BUFFER 512
-
-static char message_buffers[MAX_MANAGED_PORTS][PORT_MSG_BUFFER];
 static PortsState ports_state = {0};
 
-void ports_init(void* state) {
-    PortsState* p = (PortsState*)state;
-    p->port_count = 0;
-    p->last_activity = time(NULL);
-
-    
-    ports_register(p, "identity");
-    ports_register(p, "goal");
-    ports_register(p, "knowledge");
-    ports_register(p, "reasoning");
-    ports_register(p, "io");
-    ports_register(p, "language");
-    ports_register(p, "vision");
-    ports_register(p, "hearing");
-    ports_register(p, "speech");
-    ports_register(p, "ai");
-    ports_register(p, "network");
-    ports_register(p, "motor");
-    ports_register(p, "emotion");
-    ports_register(p, "consolidation");
-    ports_register(p, "brain");
-    ports_register(p, "soul");
-    ports_register(p, "heart");
-    ports_register(p, "knowledge_graph");
-    ports_register(p, "vitals");
-    ports_register(p, "notes");
-    ports_register(p, "propagation");
-    ports_register(p, "backup");
-    ports_register(p, "spawn");
-    ports_register(p, "reproduction");
-    ports_register(p, "confusion");
-    ports_register(p, "goals");
-    ports_register(p, "pipe");
-    ports_register(p, "pipes");
-    ports_register(p, "pipeline");
-    ports_register(p, "pipelines");
-    ports_register(p, "ports");
-}
-
-int ports_register(PortsState* p, const char* name) {
-    if (!p || !name || p->port_count >= MAX_MANAGED_PORTS) return -1;
-
-    
-    for (int i = 0; i < p->port_count; i++) {
-        if (strcmp(p->ports[i].name, name) == 0) {
-            return p->ports[i].port_id;
-        }
+static int ports_register_at(PortsState* p, const char* name, time_t created) {
+    if (!p || !name || !name[0] || strlen(name) >= 32 ||
+        p->port_count >= MAX_MANAGED_PORTS) {
+        return -1;
     }
-
+    for (int i = 0; i < p->port_count; i++) {
+        if (strcmp(p->ports[i].name, name) == 0) return -1;
+    }
     ManagedPort* port = &p->ports[p->port_count];
-    strncpy(port->name, name, 31);
-    port->name[31] = '\0';
+    memset(port, 0, sizeof(*port));
+    memcpy(port->name, name, strlen(name));
     port->port_id = p->port_count;
-    port->message_count = 0;
-    port->max_messages = 4;
+    port->max_messages = PORT_MAX_MESSAGES;
     port->active = 1;
-    port->created = time(NULL);
-
+    port->created = created;
     p->port_count++;
     return port->port_id;
 }
 
+void ports_init(void* state) {
+    PortsState* p = (PortsState*)state;
+    if (!p) return;
+    memset(p, 0, sizeof(*p));
+    /* Seeded declared topology; no traffic has occurred. */
+    time_t now = time(NULL);
+    const char* seeds[] = {
+        "identity", "goal", "knowledge", "reasoning", "io",
+        "language", "vision", "hearing", "speech", "ai",
+        "network", "motor", "emotion", "consolidation", "brain",
+        "soul", "heart", "knowledge_graph", "vitals", "notes",
+        "propagation", "backup", "spawn", "reproduction",
+        "confusion", "goals", "pipe", "pipes", "pipeline",
+        "pipelines", "ports"
+    };
+    for (unsigned int i = 0; i < sizeof(seeds) / sizeof(seeds[0]); i++) {
+        ports_register_at(p, seeds[i], now);
+    }
+}
+
+int ports_register(PortsState* p, const char* name) {
+    return ports_register_at(p, name, time(NULL));
+}
+
 int ports_unregister(PortsState* p, const char* name) {
     if (!p || !name) return -1;
-
     for (int i = 0; i < p->port_count; i++) {
         if (strcmp(p->ports[i].name, name) == 0) {
+            if (!p->ports[i].active) return -1;
             p->ports[i].active = 0;
             return 0;
         }
@@ -87,59 +67,54 @@ int ports_unregister(PortsState* p, const char* name) {
     return -1;
 }
 
-int ports_send_to(PortsState* p, const char* from, const char* to, const void* data, int size) {
-    if (!p || !from || !to || !data || size <= 0) return -1;
+static int ports_queue(ManagedPort* port, const void* data, int size) {
+    if (port->message_count >= port->max_messages) return -1;
+    memcpy(port->slots[port->message_count], data, (size_t)size);
+    port->slot_sizes[port->message_count] = size;
+    port->message_count++;
+    return size;
+}
 
+int ports_send_to(PortsState* p, const char* from, const char* to,
+                  const void* data, int size) {
+    if (!p || !from || !to || !data || size <= 0 ||
+        size > PORT_SLOT_SIZE) {
+        return -1;
+    }
     int from_idx = -1, to_idx = -1;
-
     for (int i = 0; i < p->port_count; i++) {
         if (p->ports[i].active) {
             if (strcmp(p->ports[i].name, from) == 0) from_idx = i;
             if (strcmp(p->ports[i].name, to) == 0) to_idx = i;
         }
     }
-
     if (from_idx < 0 || to_idx < 0) return -1;
-
-    
-    if (p->ports[to_idx].message_count < p->ports[to_idx].max_messages) {
-        if (size > 128) size = 128;
-        memcpy(message_buffers[to_idx] + p->ports[to_idx].message_count * 128, data, size);
-        p->ports[to_idx].message_count++;
-        p->last_activity = time(NULL);
-        return size;
-    }
-
-    return -1;
+    if (ports_queue(&p->ports[to_idx], data, size) < 0) return -1;
+    p->last_activity = time(NULL);
+    return size;
 }
 
-int ports_broadcast(PortsState* p, const char* from, const void* data, int size) {
-    if (!p || !from || !data || size <= 0) return 0;
-
-    int sent = 0;
+int ports_broadcast(PortsState* p, const char* from, const void* data,
+                    int size) {
+    if (!p || !from || !data || size <= 0 || size > PORT_SLOT_SIZE) {
+        return 0;
+    }
     int from_idx = -1;
-
     for (int i = 0; i < p->port_count; i++) {
         if (p->ports[i].active && strcmp(p->ports[i].name, from) == 0) {
             from_idx = i;
             break;
         }
     }
-
     if (from_idx < 0) return 0;
-
+    int sent = 0;
     for (int i = 0; i < p->port_count; i++) {
-        if (i != from_idx && p->ports[i].active) {
-            if (p->ports[i].message_count < p->ports[i].max_messages) {
-                if (size > 128) size = 128;
-                memcpy(message_buffers[i] + p->ports[i].message_count * 128, data, size);
-                p->ports[i].message_count++;
-                sent++;
-            }
+        if (i != from_idx && p->ports[i].active &&
+            ports_queue(&p->ports[i], data, size) >= 0) {
+            sent++;
         }
     }
-
-    p->last_activity = time(NULL);
+    if (sent > 0) p->last_activity = time(NULL);
     return sent;
 }
 
@@ -163,6 +138,31 @@ void ports_cleanup(void* state) {
     }
 }
 
+static int ports_padded_field(const char* field, size_t size) {
+    size_t len = 0;
+    while (len < size && field[len] != '\0') len++;
+    if (len == 0 || len == size) return 0;
+    for (size_t i = len + 1; i < size; i++) {
+        if (field[i] != '\0') return 0;
+    }
+    return 1;
+}
+
+int ports_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(PortsRegisterMsg)) {
+        return -1;
+    }
+    PortsRegisterMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (payload.timestamp < 0 ||
+        !ports_padded_field(payload.name, sizeof(payload.name))) {
+        return -1;
+    }
+    return ports_register_at(&ports_state, payload.name,
+                             (time_t)payload.timestamp) >= 0 ? 0 : -1;
+}
+
 PortsState* ports_module_state(void) {
     return &ports_state;
 }
@@ -170,7 +170,7 @@ PortsState* ports_module_state(void) {
 Module* ports_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "ports", &ports_state, 
+        module_create(&m, "ports", &ports_state,
                       ports_init, ports_run, ports_cleanup);
     }
     return &m;
