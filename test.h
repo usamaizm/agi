@@ -36,9 +36,10 @@ void test_cleanup(void* state);
  * reported-only entry of the same name. A name that does
  * not fit whole is never truncated into a collision. */
 int test_register(TestState* ts, const char* name, TestFn fn);
-/* Runs callable entries exactly; reported-only entries are
- * counted skipped, never claimed passed or failed.
- * Returns the failed count, or -1 on NULL/invalid state. */
+/* Runs callable entries exactly, printing each actual
+ * result; reported-only entries are counted and printed
+ * skipped, never claimed passed or failed. Returns the
+ * failed count, or -1 on NULL/invalid state. */
 int test_run_all(TestState* ts);
 int test_run_suite(TestState* ts, const char* suite_name);
 void test_report(TestState* ts);

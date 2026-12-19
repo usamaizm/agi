@@ -1,5 +1,6 @@
 #include "test.h"
 
+#include <stdio.h>
 #include <string.h>
 #include <time.h>
 
@@ -58,6 +59,10 @@ int test_register(TestState* ts, const char* name, TestFn fn) {
     return 0;
 }
 
+/* Explicit runs print each actual result exactly as it
+ * happens — the REPL run_tests command is built on this
+ * output. Printing fabricates nothing: reported-only
+ * entries print [SKIP], never a claimed pass or fail. */
 static int test_run_entries(TestState* ts, const char* suite_name) {
     int passed = 0;
     int failed = 0;
@@ -68,6 +73,7 @@ static int test_run_entries(TestState* ts, const char* suite_name) {
             continue;
         }
         if (!ts->tests[i].fn) {
+            printf("  %-40s [SKIP]\n", ts->tests[i].name);
             skipped++;
             continue;
         }
@@ -77,6 +83,11 @@ static int test_run_entries(TestState* ts, const char* suite_name) {
         ts->tests[i].duration_ms =
             (long)((end - start) * 1000 / CLOCKS_PER_SEC);
         ts->tests[i].passed = (result == 0);
+        printf("  %-40s %s (%ldms)", ts->tests[i].name,
+               ts->tests[i].passed ? "[PASS]" : "[FAIL]",
+               ts->tests[i].duration_ms);
+        if (!ts->tests[i].passed) printf(" rc=%d", result);
+        printf("\n");
         if (ts->tests[i].passed) passed++; else failed++;
     }
     ts->passed = passed;
@@ -87,7 +98,10 @@ static int test_run_entries(TestState* ts, const char* suite_name) {
 
 int test_run_all(TestState* ts) {
     if (!ts || !test_counts_valid(ts)) return -1;
-    return test_run_entries(ts, NULL);
+    printf("[Test] Running %d tests...\n", ts->test_count);
+    int failed = test_run_entries(ts, NULL);
+    test_report(ts);
+    return failed;
 }
 
 int test_run_suite(TestState* ts, const char* suite_name) {
@@ -95,19 +109,26 @@ int test_run_suite(TestState* ts, const char* suite_name) {
         !test_counts_valid(ts)) {
         return -1;
     }
-    return test_run_entries(ts, suite_name);
+    int failed = test_run_entries(ts, suite_name);
+    printf("[Suite %s] %d tests: %d passed, %d failed, "
+           "%d skipped\n",
+           suite_name, ts->passed + ts->failed + ts->skipped,
+           ts->passed, ts->failed, ts->skipped);
+    return failed;
 }
 
 void test_report(TestState* ts) {
-    /* Reporting prints and counts nothing; totals are read
-     * from state exactly as recorded. */
-    (void)ts;
+    if (!ts) return;
+    printf("\n[Test Report] %d total, %d passed, %d failed, "
+           "%d skipped\n",
+           ts->test_count, ts->passed, ts->failed, ts->skipped);
 }
 
 int test_assert(TestState* ts, bool condition, const char* msg) {
     if (!ts || !test_counts_valid(ts)) return -1;
-    (void)msg;
     if (!condition) {
+        printf("[ASSERT] FAIL: %s\n",
+               msg ? msg : "assertion failed");
         ts->failed++;
         return -1;
     }
