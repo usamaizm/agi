@@ -538,6 +538,29 @@ cites the file (and line, where verified at this commit) it was read from.
 > modules now have real handlers; the rest still reject
 > via `dummy_handler`.
 
+> **Implementation update (2026-12-18, dummy-handler tranche 26):**
+> six lexical-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `token` records MSG_NOTIFY `TokenReportMsg`
+> descriptors, `tokens` appends MSG_NOTIFY
+> `TokenReportMsg` descriptors, `scan` appends MSG_NOTIFY
+> `ScanReportMsg` outcomes, `scanning` appends MSG_NOTIFY
+> `ScanningReportMsg` patterns, `enum` appends MSG_NOTIFY
+> `EnumReportMsg` entries, and `switch` records MSG_NOTIFY
+> `SwitchReportMsg` descriptors. Handlers record and
+> report; they fabricate no token, position, weight, scan,
+> hit, or transition — silent truncation into collisions,
+> invented token positions and weights, a registered label
+> reported found by fiat, random scan hits, duplicate
+> entries silently shadowing, and non-transitions counted
+> are removed, and tokenization, scanning, and transitions
+> are producer assertions only; nothing is tokenized,
+> scanned, or transitioned by message. Unknown types and
+> malformed payloads are rejected with state untouched.
+> One hundred sixty-two modules now have real handlers;
+> the rest still reject via `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a
