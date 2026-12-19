@@ -743,6 +743,30 @@ cites the file (and line, where verified at this commit) it was read from.
 > Two hundred four modules now have real handlers; the
 > rest still reject via `dummy_handler`.
 
+> **Implementation update (2026-12-18, dummy-handler tranche 34):**
+> six xmacro-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `x` records MSG_NOTIFY `XReportMsg` state, `x_y` records
+> MSG_NOTIFY `XYReportMsg` state, `x_y_z` records MSG_NOTIFY
+> `XYZReportMsg` state, `x_y_z_t` records MSG_NOTIFY
+> `XYZTReportMsg` state, `x_macro` appends MSG_NOTIFY
+> `XMacroReportMsg` entries, and `token_paste` records
+> MSG_NOTIFY `TokenPasteReportMsg` totals. Handlers record
+> and report; they fabricate no value, sum, product,
+> magnitude, entry, paste, or stringification — tick-counted
+> calls and updates, derived values stale until a tick,
+> overflowing sums, products, and magnitudes, clamped and
+> truncated macro definitions and expansions counted as
+> whole, and a token-paste demo walk inventing pastes and
+> stringifications on every tick are removed, and setting,
+> updating, defining, expanding, pasting, and stringifying
+> are producer assertions only; nothing is set, updated,
+> defined, expanded, pasted, or stringified by message.
+> Unknown types and malformed payloads are rejected with
+> state untouched. Two hundred ten modules now have real
+> handlers; the rest still reject via `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a

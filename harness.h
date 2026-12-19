@@ -152,6 +152,10 @@ typedef struct {
      * compound/compounds). Separate readiness for the same
      * reason as periphery above. */
     int primitive_handlers_installed;
+    /* Dummy-handler tranche 34 (x/x_y/x_y_z/x_y_z_t/
+     * x_macro/token_paste). Separate readiness for the
+     * same reason as periphery above. */
+    int xmacro_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

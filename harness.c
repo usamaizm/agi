@@ -215,6 +215,12 @@
 #include "links.h"
 #include "compound.h"
 #include "compounds.h"
+#include "x.h"
+#include "x_y.h"
+#include "x_y_z.h"
+#include "x_y_z_t.h"
+#include "x_macro.h"
+#include "token_paste.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -718,6 +724,20 @@ static const struct {
 };
 static int primitive_ready[sizeof(primitive_handlers) /
                            sizeof(primitive_handlers[0])];
+/* Dummy-handler tranche 34: xmacro cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} xmacro_handlers[] = {
+    { "x", x_handle_message },
+    { "x_y", x_y_handle_message },
+    { "x_y_z", x_y_z_handle_message },
+    { "x_y_z_t", x_y_z_t_handle_message },
+    { "x_macro", x_macro_handle_message },
+    { "token_paste", token_paste_handle_message }
+};
+static int xmacro_ready[sizeof(xmacro_handlers) /
+                        sizeof(xmacro_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -775,6 +795,7 @@ void harness_init(void) {
     memset(action_ready, 0, sizeof(action_ready));
     memset(channel_ready, 0, sizeof(channel_ready));
     memset(primitive_ready, 0, sizeof(primitive_ready));
+    memset(xmacro_ready, 0, sizeof(xmacro_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1430,6 +1451,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Primitive handler unavailable: %s.\n",
                     primitive_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 34: install xmacro-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(xmacro_handlers) /
+                 sizeof(xmacro_handlers[0]);
+         ++i) {
+        if (xmacro_ready[i]) continue;
+        if (kernel_get_port(xmacro_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(xmacro_handlers[i].name,
+                                      xmacro_handlers[i].handler) == 0) {
+            xmacro_ready[i] = 1;
+            state.xmacro_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Xmacro handler unavailable: %s.\n",
+                    xmacro_handlers[i].name);
         }
     }
 
