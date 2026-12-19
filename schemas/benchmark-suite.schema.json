@@ -159,6 +159,14 @@
             "type": "string",
             "minLength": 1
           },
+          "split": {
+            "type": "string",
+            "enum": [
+              "train",
+              "development",
+              "held_out"
+            ]
+          },
           "operation": {
             "type": "string",
             "pattern": "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)+$"
