@@ -47,6 +47,7 @@
 #include "migration.h"
 #include "module_registry.h"
 #include "autonomous.h"
+#include "planning_executor.h"
 #include "safety.h"
 #include "world_map.h"
 #include "object_library.h"
@@ -180,6 +181,9 @@ static void run_interactive(AppRuntimeMode mode) {
                 printf("       agency resume [1-64] - Resume with a bounded action budget\n");
                 printf("       agency reject N - Reject a pending goal\n");
                 printf("       agency prioritize N P - Set pending goal priority (0-1)\n");
+                printf("       plan <word>    - Create a learning plan and offer its next step (not executed)\n");
+                printf("       plan status    - Show learning-plan / offered-step state\n");
+                printf("       plan cancel    - Cancel the offered step and its plan\n");
                 printf("       safety         - Show safety policy configuration (not enforcement)\n");
                 printf("       beliefs        - Show current hypotheses and observed relations\n");
                 printf("       drives         - Show available motivational indicators\n");
@@ -300,6 +304,77 @@ static void run_interactive(AppRuntimeMode mode) {
                     printf("[Agency] Resumed with an action budget of %ld.\n", budget);
                 } else {
                     printf("[Agency] Budget must be an integer from 1 to 64.\n");
+                }
+                continue;
+            }
+
+            /* Planning-executor production caller (offer-only):
+             * `plan <word>` creates a learning plan in the planning
+             * singleton and offers its next step through the bounded
+             * executor queue, presenting the step to the user. The
+             * step is never executed or advanced here: plan steps are
+             * questions ("Ask what X means."), and no independent
+             * verifier exists in the REPL to check an answer, so
+             * running one would either fabricate verification or
+             * fail the plan for not yet knowing. No action is taken,
+             * so no gateway action is claimed; agency ticks and
+             * their gateway-gated actions are unchanged. */
+            if (strncmp(io->input, "plan ", 5) == 0 ||
+                strcmp(io->input, "plan") == 0) {
+                static PlanningExecutor plan_executor;
+                static int plan_executor_ready = 0;
+                if (!plan_executor_ready) {
+                    planning_executor_init(&plan_executor);
+                    plan_executor_ready = 1;
+                }
+                const char* arg = io->input + 4;
+                while (*arg == ' ') arg++;
+                if (strcmp(arg, "status") == 0) {
+                    planning_state* ps = planning_get();
+                    printf("[Plan] plans=%d completed=%d offered=%s\n",
+                           ps ? ps->plan_count : 0,
+                           ps ? ps->plans_completed : 0,
+                           plan_executor.outstanding ? "yes" : "no");
+                    if (plan_executor.outstanding) {
+                        const ExecTask* task = planning_executor_get(
+                            &plan_executor, plan_executor.task_id);
+                        if (task)
+                            printf("[Plan] awaiting verified outcome: %s\n",
+                                   task->payload);
+                    }
+                } else if (strcmp(arg, "cancel") == 0) {
+                    if (planning_executor_cancel(&plan_executor))
+                        printf("[Plan] Offered step and its plan cancelled.\n");
+                    else
+                        printf("[Plan] No offered step to cancel.\n");
+                } else if (arg[0] && !strchr(arg, ' ')) {
+                    if (plan_executor.outstanding) {
+                        printf("[Plan] A step is already offered; "
+                               "'plan status' or 'plan cancel' first.\n");
+                    } else if (planning_create(arg) < 0) {
+                        printf("[Plan] Could not create a plan for '%s'.\n", arg);
+                    } else {
+                        /* Deadline 0 = no deadline: the step waits for
+                         * a verified outcome, it does not expire into
+                         * a fabricated failure while unanswered. */
+                        int task_id = planning_executor_offer_next(
+                            &plan_executor, 0);
+                        const ExecTask* task = task_id > 0
+                            ? planning_executor_get(&plan_executor,
+                                                    (uint32_t)task_id)
+                            : NULL;
+                        if (task)
+                            printf("[Plan] %s\n"
+                                   "[Plan] Step offered, not executed or "
+                                   "advanced; it advances only on a "
+                                   "verified outcome.\n", task->payload);
+                        else
+                            printf("[Plan] Plan created but no step could "
+                                   "be offered.\n");
+                    }
+                } else {
+                    printf("[Plan] Usage: plan <word> | plan status | "
+                           "plan cancel\n");
                 }
                 continue;
             }
