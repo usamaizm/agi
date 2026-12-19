@@ -124,6 +124,10 @@ typedef struct {
      * enum/switch). Separate readiness for the same reason
      * as periphery above. */
     int lexical_handlers_installed;
+    /* Dummy-handler tranche 27 (branch/noreturn/alignment/
+     * pack/offset/scope). Separate readiness for the
+     * same reason as periphery above. */
+    int layout_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

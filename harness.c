@@ -173,6 +173,12 @@
 #include "scanning.h"
 #include "enum.h"
 #include "switch.h"
+#include "branch.h"
+#include "noreturn.h"
+#include "alignment.h"
+#include "pack.h"
+#include "offset.h"
+#include "scope.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -578,6 +584,20 @@ static const struct {
 };
 static int lexical_ready[sizeof(lexical_handlers) /
                          sizeof(lexical_handlers[0])];
+/* Dummy-handler tranche 27: layout cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} layout_handlers[] = {
+    { "branch", branch_handle_message },
+    { "noreturn", noreturn_handle_message },
+    { "alignment", alignment_handle_message },
+    { "pack", pack_handle_message },
+    { "offset", offset_handle_message },
+    { "scope", scope_handle_message }
+};
+static int layout_ready[sizeof(layout_handlers) /
+                        sizeof(layout_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -628,6 +648,7 @@ void harness_init(void) {
     memset(change_ready, 0, sizeof(change_ready));
     memset(build_ready, 0, sizeof(build_ready));
     memset(lexical_ready, 0, sizeof(lexical_ready));
+    memset(layout_ready, 0, sizeof(layout_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1150,6 +1171,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Lexical handler unavailable: %s.\n",
                     lexical_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 27: install layout-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(layout_handlers) /
+                 sizeof(layout_handlers[0]);
+         ++i) {
+        if (layout_ready[i]) continue;
+        if (kernel_get_port(layout_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(layout_handlers[i].name,
+                                      layout_handlers[i].handler) == 0) {
+            layout_ready[i] = 1;
+            state.layout_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Layout handler unavailable: %s.\n",
+                    layout_handlers[i].name);
         }
     }
 
