@@ -1,64 +1,140 @@
 #include "world_model.h"
+
+#include <math.h>
 #include <string.h>
 #include <time.h>
 
 static WorldModelState state = {0};
 
-void world_model_init(void* state_ptr) {
-    WorldModelState* wm = (WorldModelState*)state_ptr;
-    if (!wm) return;
-    memset(wm, 0, sizeof(WorldModelState));
-}
-
-void world_model_run(void* state_ptr) {
-    (void)state_ptr;
-}
-
-void world_model_cleanup(void* state_ptr) {
-    (void)state_ptr;
-}
-
-int world_model_observe_entity(WorldModelState* wm, const char* name, const char* type, float confidence) {
-    if (!wm || !name || !type) return -1;
-    for (int i = 0; i < wm->entity_count; i++) {
-        if (strcmp(wm->entities[i].name, name) == 0) {
-            strncpy(wm->entities[i].type, type, sizeof(wm->entities[i].type) - 1);
-            wm->entities[i].type[sizeof(wm->entities[i].type) - 1] = '\0';
-            wm->entities[i].confidence = confidence;
-            wm->entities[i].last_seen = time(NULL);
-            return i;
-        }
+/* Text NUL-terminated within the field, zero-padded past
+ * the NUL, and nonempty. */
+static int world_model_field(const char* field, size_t size) {
+    size_t i = 0;
+    while (i < size && field[i] != '\0') i++;
+    if (i == size || i == 0) return 0;
+    for (i++; i < size; i++) {
+        if (field[i] != '\0') return 0;
     }
-    if (wm->entity_count >= WORLD_MODEL_MAX_ENTITIES) return -1;
-    WorldEntity* e = &wm->entities[wm->entity_count++];
-    strncpy(e->name, name, sizeof(e->name) - 1);
-    e->name[sizeof(e->name) - 1] = '\0';
-    strncpy(e->type, type, sizeof(e->type) - 1);
-    e->type[sizeof(e->type) - 1] = '\0';
+    return 1;
+}
+
+static int world_model_unit(float value) {
+    return isfinite(value) && value >= 0.0f && value <= 1.0f;
+}
+
+static int world_model_counts_valid(const WorldModelState* wm) {
+    return wm->entity_count >= 0 &&
+           wm->entity_count <= WORLD_MODEL_MAX_ENTITIES &&
+           wm->relation_count >= 0 &&
+           wm->relation_count <= WORLD_MODEL_MAX_RELATIONS;
+}
+
+void world_model_init(void* state_) {
+    WorldModelState* wm = (WorldModelState*)state_;
+    if (!wm) return;
+    memset(wm, 0, sizeof(*wm));
+}
+
+void world_model_run(void* state_) {
+    (void)state_;
+}
+
+void world_model_cleanup(void* state_) {
+    world_model_init(state_);
+}
+
+int world_model_observe_entity(WorldModelState* wm, const char* name,
+                               const char* type, float confidence) {
+    if (!wm || !name || name[0] == '\0' ||
+        strlen(name) >= sizeof(wm->entities[0].name) || !type ||
+        type[0] == '\0' ||
+        strlen(type) >= sizeof(wm->entities[0].type) ||
+        !world_model_unit(confidence) ||
+        !world_model_counts_valid(wm) ||
+        wm->entity_count >= WORLD_MODEL_MAX_ENTITIES) {
+        return -1;
+    }
+    for (int i = 0; i < wm->entity_count; i++) {
+        if (strcmp(wm->entities[i].name, name) == 0) return -1;
+    }
+    WorldEntity* e = &wm->entities[wm->entity_count];
+    memset(e, 0, sizeof(*e));
+    strcpy(e->name, name);
+    strcpy(e->type, type);
     e->confidence = confidence;
     e->last_seen = time(NULL);
+    wm->entity_count++;
     return wm->entity_count - 1;
 }
 
-int world_model_add_relation(WorldModelState* wm, const char* from, const char* relation, const char* to, float confidence) {
-    if (!wm || !from || !relation || !to || wm->relation_count >= WORLD_MODEL_MAX_RELATIONS) return -1;
-    WorldRelation* r = &wm->relations[wm->relation_count++];
-    strncpy(r->from, from, sizeof(r->from) - 1);
-    r->from[sizeof(r->from) - 1] = '\0';
-    strncpy(r->relation, relation, sizeof(r->relation) - 1);
-    r->relation[sizeof(r->relation) - 1] = '\0';
-    strncpy(r->to, to, sizeof(r->to) - 1);
-    r->to[sizeof(r->to) - 1] = '\0';
+int world_model_add_relation(WorldModelState* wm, const char* from,
+                             const char* relation, const char* to,
+                             float confidence) {
+    if (!wm || !from || from[0] == '\0' ||
+        strlen(from) >= sizeof(wm->relations[0].from) || !relation ||
+        relation[0] == '\0' ||
+        strlen(relation) >= sizeof(wm->relations[0].relation) || !to ||
+        to[0] == '\0' || strlen(to) >= sizeof(wm->relations[0].to) ||
+        !world_model_unit(confidence) ||
+        !world_model_counts_valid(wm) ||
+        wm->relation_count >= WORLD_MODEL_MAX_RELATIONS) {
+        return -1;
+    }
+    for (int i = 0; i < wm->relation_count; i++) {
+        if (strcmp(wm->relations[i].from, from) == 0 &&
+            strcmp(wm->relations[i].relation, relation) == 0 &&
+            strcmp(wm->relations[i].to, to) == 0) {
+            return -1;
+        }
+    }
+    WorldRelation* r = &wm->relations[wm->relation_count];
+    memset(r, 0, sizeof(*r));
+    strcpy(r->from, from);
+    strcpy(r->relation, relation);
+    strcpy(r->to, to);
     r->confidence = confidence;
+    wm->relation_count++;
     return wm->relation_count - 1;
 }
 
-const WorldEntity* world_model_find_entity(WorldModelState* wm, const char* name) {
-    if (!wm || !name) return NULL;
+const WorldEntity* world_model_find_entity(WorldModelState* wm,
+                                           const char* name) {
+    if (!wm || !name || !world_model_counts_valid(wm)) return NULL;
     for (int i = 0; i < wm->entity_count; i++) {
-        if (strcmp(wm->entities[i].name, name) == 0) return &wm->entities[i];
+        if (strcmp(wm->entities[i].name, name) == 0) {
+            return &wm->entities[i];
+        }
     }
     return NULL;
+}
+
+int world_model_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(WorldModelReportMsg)) {
+        return -1;
+    }
+    WorldModelReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!world_model_field(payload.name, sizeof(payload.name)) ||
+        !world_model_field(payload.type, sizeof(payload.type)) ||
+        !world_model_unit(payload.confidence) ||
+        payload.last_seen < 0 || !world_model_counts_valid(&state) ||
+        state.entity_count >= WORLD_MODEL_MAX_ENTITIES) {
+        return -1;
+    }
+    for (int i = 0; i < state.entity_count; i++) {
+        if (strcmp(state.entities[i].name, payload.name) == 0) {
+            return -1;
+        }
+    }
+    WorldEntity* e = &state.entities[state.entity_count];
+    memset(e, 0, sizeof(*e));
+    memcpy(e->name, payload.name, sizeof(e->name));
+    memcpy(e->type, payload.type, sizeof(e->type));
+    e->confidence = payload.confidence;
+    e->last_seen = (time_t)payload.last_seen;
+    state.entity_count++;
+    return 0;
 }
 
 WorldModelState* world_model_module_state(void) {
@@ -68,7 +144,8 @@ WorldModelState* world_model_module_state(void) {
 Module* world_model_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "world_model", &state, world_model_init, world_model_run, world_model_cleanup);
+        module_create(&m, "world_model", &state, world_model_init,
+                      world_model_run, world_model_cleanup);
     }
     return &m;
 }

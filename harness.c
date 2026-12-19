@@ -233,6 +233,12 @@
 #include "reproduction.h"
 #include "self_preservation.h"
 #include "resource_budget.h"
+#include "self.h"
+#include "logic.h"
+#include "neural.h"
+#include "world_model.h"
+#include "evaluator.h"
+#include "propagation.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -778,6 +784,20 @@ static const struct {
 };
 static int growth_ready[sizeof(growth_handlers) /
                         sizeof(growth_handlers[0])];
+/* Dummy-handler tranche 37: model cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} model_handlers[] = {
+    { "self", self_handle_message },
+    { "logic", logic_handle_message },
+    { "neural", neural_handle_message },
+    { "world_model", world_model_handle_message },
+    { "evaluator", evaluator_handle_message },
+    { "propagation", propagation_handle_message }
+};
+static int model_ready[sizeof(model_handlers) /
+                       sizeof(model_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -838,6 +858,7 @@ void harness_init(void) {
     memset(xmacro_ready, 0, sizeof(xmacro_ready));
     memset(structure_ready, 0, sizeof(structure_ready));
     memset(growth_ready, 0, sizeof(growth_ready));
+    memset(model_ready, 0, sizeof(model_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1550,6 +1571,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Growth handler unavailable: %s.\n",
                     growth_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 37: install model-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(model_handlers) /
+                 sizeof(model_handlers[0]);
+         ++i) {
+        if (model_ready[i]) continue;
+        if (kernel_get_port(model_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(model_handlers[i].name,
+                                      model_handlers[i].handler) == 0) {
+            model_ready[i] = 1;
+            state.model_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Model handler unavailable: %s.\n",
+                    model_handlers[i].name);
         }
     }
 

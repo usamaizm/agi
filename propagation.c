@@ -1,90 +1,63 @@
 #include "propagation.h"
-#include "brain.h"
-#include "knowledge.h"
-#include "ai.h"
-#include <stdio.h>
-#include <stdlib.h>
-#include <time.h>
+
+#include <math.h>
+#include <string.h>
 
 static PropagationState propagation_state = {0};
 
-void propagation_init(void* state) {
-    PropagationState* p = (PropagationState*)state;
-    for (int i = 0; i < MAX_PROPAGATION_LAYERS; i++) {
-        p->layer_values[i] = 0.0f;
-    }
-    p->signal_strength = 0.5f;
-    p->decay_rate = 0.95f;
-    p->propagation_enabled = 1;
+static int propagation_unit(float value) {
+    return isfinite(value) && value >= 0.0f && value <= 1.0f;
+}
+
+void propagation_init(void* state_) {
+    PropagationState* p = (PropagationState*)state_;
+    if (!p) return;
+    memset(p, 0, sizeof(*p));
+}
+
+void propagation_run(void* state_) {
+    /* Ticking propagates, decays, and reads nothing. */
+    (void)state_;
+}
+
+void propagation_cleanup(void* state_) {
+    propagation_init(state_);
 }
 
 void propagation_signal(PropagationState* p, float strength) {
-    if (!p) return;
+    if (!p || !propagation_unit(strength)) return;
     p->signal_strength = strength;
     p->layer_values[0] = strength;
 }
 
 void propagation_enable(PropagationState* p, int enabled) {
-    if (!p) return;
+    if (!p || (enabled != 0 && enabled != 1)) return;
     p->propagation_enabled = enabled;
 }
 
-void propagation_run(void* state) {
-    PropagationState* p = (PropagationState*)state;
-    if (!p) return;
-
-    BrainState* b = brain_module_state();
-    KnowledgeState* k = knowledge_module_state();
-    AIState* ai = ai_module_state();
-
-    if (!p->propagation_enabled) return;
-
-    
-    if (b) {
-        float brain_input = b->global_activity;
-        p->layer_values[0] = 0.7f * p->layer_values[0] + 0.3f * brain_input;
+int propagation_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(PropagationReportMsg)) {
+        return -1;
     }
-
-    
-    if (k && k->fact_count > 0) {
-        float knowledge_signal = (float)k->fact_count / MAX_FACTS;
-        p->signal_strength = 0.8f * p->signal_strength + 0.2f * knowledge_signal;
-    }
-
-    
-    if (ai) {
-        float ai_signal = 1.0f - ai->total_error / 10.0f;
-        if (ai_signal < 0) ai_signal = 0;
-        p->layer_values[1] = 0.9f * p->layer_values[1] + 0.1f * ai_signal;
-    }
-
-    
+    PropagationReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
     for (int i = 0; i < MAX_PROPAGATION_LAYERS; i++) {
-        if (i < MAX_PROPAGATION_LAYERS - 1) {
-            p->layer_values[i+1] = p->layer_values[i] * p->decay_rate;
-        }
+        if (!propagation_unit(payload.layer_values[i])) return -1;
     }
-
-    
-    float total_signal = 0.0f;
-    for (int i = 0; i < MAX_PROPAGATION_LAYERS; i++) {
-        total_signal += p->layer_values[i];
+    if (!propagation_unit(payload.signal_strength) ||
+        !propagation_unit(payload.decay_rate) ||
+        (payload.propagation_enabled != 0 &&
+         payload.propagation_enabled != 1)) {
+        return -1;
     }
-    total_signal /= MAX_PROPAGATION_LAYERS;
-    p->signal_strength = total_signal;
-
-    
-    
-    for (int i = 0; i < MAX_PROPAGATION_LAYERS; i++) {
-        p->layer_values[i] *= p->decay_rate;
-    }
-}
-
-void propagation_cleanup(void* state) {
-    PropagationState* p = (PropagationState*)state;
-    if (p) {
-        printf("[Propagation] Final signal: %.2f\n", p->signal_strength);
-    }
+    memcpy(propagation_state.layer_values, payload.layer_values,
+           sizeof(propagation_state.layer_values));
+    propagation_state.signal_strength = payload.signal_strength;
+    propagation_state.decay_rate = payload.decay_rate;
+    propagation_state.propagation_enabled =
+        payload.propagation_enabled;
+    return 0;
 }
 
 PropagationState* propagation_module_state(void) {
@@ -94,8 +67,9 @@ PropagationState* propagation_module_state(void) {
 Module* propagation_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "propagation", &propagation_state, 
-                     propagation_init, propagation_run, propagation_cleanup);
+        module_create(&m, "propagation", &propagation_state,
+                      propagation_init, propagation_run,
+                      propagation_cleanup);
     }
     return &m;
 }
