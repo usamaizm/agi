@@ -1,9 +1,7 @@
 #include "self_improvement_proposal.h"
 #include "module.h"
-#include "context.h"
 #include <math.h>
 #include <string.h>
-#include <stdio.h>
 
 static SelfImprovementProposalState state = {0};
 
@@ -16,8 +14,19 @@ static SelfImprovementProposal* find_proposal(SelfImprovementProposalState* sp, 
     return NULL;
 }
 
-static int valid_text(const char* value) {
-    return value && value[0] != '\0';
+static int valid_text(const char* value, size_t size) {
+    return value && value[0] != '\0' && strlen(value) < size;
+}
+
+static int valid_field(const char* field, size_t size,
+                       int allow_empty) {
+    size_t i = 0;
+    while (i < size && field[i] != '\0') i++;
+    if (i == size || (i == 0 && !allow_empty)) return 0;
+    for (i++; i < size; i++) {
+        if (field[i] != '\0') return 0;
+    }
+    return 1;
 }
 
 static int valid_scores(float expected_gain, float risk) {
@@ -29,8 +38,11 @@ static int valid_scores(float expected_gain, float risk) {
 static int add_proposal(SelfImprovementProposalState* sp, int parent_id,
                         const char* target_module, const char* change_type,
                         const char* rationale, float expected_gain, float risk) {
-    if (!sp || !valid_text(target_module) || !valid_text(change_type) ||
-        !valid_text(rationale) || !valid_scores(expected_gain, risk) ||
+    if (!sp ||
+        !valid_text(target_module, sizeof(sp->proposals[0].target_module)) ||
+        !valid_text(change_type, sizeof(sp->proposals[0].change_type)) ||
+        !valid_text(rationale, sizeof(sp->proposals[0].rationale)) ||
+        !valid_scores(expected_gain, risk) ||
         sp->proposal_count < 0 || sp->proposal_count >= SELF_IMPROVEMENT_MAX_PROPOSALS ||
         sp->next_id <= 0) return -1;
 
@@ -49,11 +61,13 @@ static int add_proposal(SelfImprovementProposalState* sp, int parent_id,
     p->id = sp->next_id++;
     p->parent_id = parent_id;
     p->depth = depth;
-    strncpy(p->target_module, target_module, sizeof(p->target_module) - 1);
-    strncpy(p->change_type, change_type, sizeof(p->change_type) - 1);
-    strncpy(p->rationale, rationale, sizeof(p->rationale) - 1);
+    strcpy(p->target_module, target_module);
+    strcpy(p->change_type, change_type);
+    strcpy(p->rationale, rationale);
     p->expected_gain = expected_gain;
     p->risk = risk;
+    p->baseline_score = -1.0f;
+    p->candidate_score = -1.0f;
     p->status = SELF_IMPROVEMENT_PENDING;
     sp->proposal_count++;
     return p->id;
@@ -64,7 +78,6 @@ void self_improvement_proposal_init(void* state_ptr) {
     if (!sp) return;
     memset(sp, 0, sizeof(SelfImprovementProposalState));
     sp->next_id = 1;
-    printf("[SelfImprovementProposal] Module initialized\n");
 }
 
 void self_improvement_proposal_run(void* state_ptr) {
@@ -74,7 +87,7 @@ void self_improvement_proposal_run(void* state_ptr) {
 }
 
 void self_improvement_proposal_cleanup(void* state_ptr) {
-    (void)state_ptr;
+    self_improvement_proposal_init(state_ptr);
 }
 
 int self_improvement_proposal_add(SelfImprovementProposalState* sp,
@@ -112,7 +125,8 @@ int self_improvement_proposal_record_result(SelfImprovementProposalState* sp, in
     SelfImprovementProposal* p = find_proposal(sp, id);
     if (!p || p->status != SELF_IMPROVEMENT_TESTING || p->result_recorded ||
         !isfinite(baseline_score) || !isfinite(candidate_score) ||
-        !isfinite(minimum_gain) || minimum_gain < 0.0f) return -1;
+        !isfinite(minimum_gain) || minimum_gain < 0.0f ||
+        !isfinite(baseline_score + minimum_gain)) return -1;
     p->baseline_score = baseline_score;
     p->candidate_score = candidate_score;
     p->result_recorded = 1;
@@ -172,6 +186,60 @@ static int count_children_recursive(const SelfImprovementProposalState* sp, int 
 int self_improvement_proposal_descendant_count(const SelfImprovementProposalState* sp, int id) {
     if (!self_improvement_proposal_get(sp, id)) return -1;
     return count_children_recursive(sp, id, 0);
+}
+
+int self_improvement_proposal_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(SelfImprovementProposalReportMsg)) {
+        return -1;
+    }
+    SelfImprovementProposalReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    int totals_only = payload.target_module[0] == '\0';
+    if (!valid_field(payload.target_module,
+                     sizeof(payload.target_module), 1) ||
+        !valid_field(payload.change_type,
+                     sizeof(payload.change_type), totals_only) ||
+        !valid_field(payload.rationale,
+                     sizeof(payload.rationale), totals_only) ||
+        state.proposal_count < 0 ||
+        state.proposal_count > SELF_IMPROVEMENT_MAX_PROPOSALS ||
+        state.next_id <= 0) {
+        return -1;
+    }
+    if (totals_only) {
+        if (payload.change_type[0] != '\0' ||
+            payload.rationale[0] != '\0' ||
+            payload.expected_gain != -1.0f ||
+            payload.risk != -1.0f ||
+            payload.baseline_score != -1.0f ||
+            payload.candidate_score != -1.0f ||
+            payload.parent_id != 0 ||
+            payload.status != SELF_IMPROVEMENT_PENDING ||
+            payload.result_recorded != 0 ||
+            payload.proposal_count != state.proposal_count ||
+            payload.next_id != state.next_id) {
+            return -1;
+        }
+        return 0;
+    }
+    if (payload.status != SELF_IMPROVEMENT_PENDING ||
+        payload.result_recorded != 0 ||
+        payload.baseline_score != -1.0f ||
+        payload.candidate_score != -1.0f ||
+        payload.parent_id < 0 ||
+        payload.proposal_count != state.proposal_count + 1 ||
+        payload.next_id != state.next_id + 1) {
+        return -1;
+    }
+    /* add_proposal re-validates text, scores, parent, depth,
+     * and capacity before mutating; payload text is already
+     * message-bounded inside the stored field sizes. */
+    int id = add_proposal(&state, payload.parent_id,
+                          payload.target_module,
+                          payload.change_type, payload.rationale,
+                          payload.expected_gain, payload.risk);
+    return id > 0 ? 0 : -1;
 }
 
 SelfImprovementProposalState* self_improvement_proposal_module_state(void) {

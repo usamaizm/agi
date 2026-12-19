@@ -1,17 +1,12 @@
 #include "ai.h"
-#include "knowledge.h"
-#include "language.h"
-#include "memory_safety.h"
+
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
-#include <stdlib.h>
-#include <math.h>
 #include <time.h>
 
-#define AUTO_LEARN_ENABLED 1
 #define HYPOTHESIS_COUNT 8
 #define PATTERN_WINDOW 16
-#define PREDICTION_HORIZON 4
 
 typedef struct {
     char observation[128];
@@ -45,6 +40,73 @@ static time_t last_learn_time = 0;
 
 static AIState ai_state = {0};
 
+static int ai_field(const char* field, size_t size, int allow_empty) {
+    size_t i = 0;
+    while (i < size && field[i] != '\0') i++;
+    if (i == size || (i == 0 && !allow_empty)) return 0;
+    for (i++; i < size; i++) {
+        if (field[i] != '\0') return 0;
+    }
+    return 1;
+}
+
+static int ai_unit(float value) {
+    return isfinite(value) && value >= 0.0f && value <= 1.0f;
+}
+
+static int ai_counts_valid(const AIState* ai) {
+    return ai &&
+           ai->input_layer.neuron_count >= 0 &&
+           ai->input_layer.neuron_count <= MAX_INPUTS &&
+           ai->hidden_layer.neuron_count >= 0 &&
+           ai->hidden_layer.neuron_count <= MAX_HIDDEN &&
+           ai->output_layer.neuron_count >= 0 &&
+           ai->output_layer.neuron_count <= MAX_OUTPUTS &&
+           ai->training_iterations >= 0 &&
+           isfinite(ai->total_error) && ai->total_error >= 0.0f &&
+           ai->memory_count >= 0 && ai->memory_count <= MAX_MEMORY &&
+           ai->concept_count >= 0 &&
+           ai->concept_count <= MAX_CONCEPTS &&
+           ai->improvement_count >= 0 &&
+           ai->improvement_count <= MAX_IMPROVEMENTS &&
+           ai_unit(ai->curiosity) && ai_unit(ai->confidence) &&
+           ai->last_self_check >= 0;
+}
+
+static int ai_neurons_finite(const AIState* ai) {
+    for (int i = 0; i < ai->input_layer.neuron_count; i++) {
+        const Neuron* n = &ai->input_layer.neurons[i];
+        if (!isfinite(n->bias) || !isfinite(n->activation) ||
+            !isfinite(n->learning_rate) || n->learning_rate <= 0.0f) {
+            return 0;
+        }
+        for (int j = 0; j < MAX_HIDDEN; j++) {
+            if (!isfinite(n->hidden_weights[j])) return 0;
+        }
+    }
+    for (int i = 0; i < ai->hidden_layer.neuron_count; i++) {
+        const Neuron* n = &ai->hidden_layer.neurons[i];
+        if (!isfinite(n->bias) || !isfinite(n->activation) ||
+            !isfinite(n->learning_rate) || n->learning_rate <= 0.0f) {
+            return 0;
+        }
+        for (int j = 0; j < MAX_INPUTS; j++) {
+            if (!isfinite(n->weights[j])) return 0;
+        }
+    }
+    for (int i = 0; i < ai->output_layer.neuron_count; i++) {
+        const Neuron* n = &ai->output_layer.neurons[i];
+        if (!isfinite(n->bias) || !isfinite(n->activation) ||
+            !isfinite(n->learning_rate) || n->learning_rate <= 0.0f) {
+            return 0;
+        }
+        for (int j = 0; j < MAX_HIDDEN; j++) {
+            if (!isfinite(n->hidden_weights[j])) return 0;
+        }
+    }
+    return 1;
+}
+
 float ai_sigmoid(float x) {
     if (x < -20.0f) return 0.0f;
     if (x > 20.0f) return 1.0f;
@@ -58,176 +120,162 @@ float ai_sigmoid_derivative(float x) {
 
 void ai_init(void* state) {
     AIState* ai = (AIState*)state;
+    if (!ai) return;
+    memset(ai, 0, sizeof(*ai));
     ai->input_layer.neuron_count = MAX_INPUTS;
     ai->hidden_layer.neuron_count = MAX_HIDDEN;
     ai->output_layer.neuron_count = MAX_OUTPUTS;
-    
+    /* Weights/biases stay zero: no rand() initialization
+     * fabricates a trained network. The declared learning
+     * rate and the neutral curiosity/confidence/total_error
+     * seeds are preserved exactly — emotion and identity
+     * read total_error/confidence on every tick. */
     for (int i = 0; i < MAX_INPUTS; i++) {
-        ai->input_layer.neurons[i].bias = (float)rand() / RAND_MAX * 2.0f - 1.0f;
         ai->input_layer.neurons[i].learning_rate = 0.1f;
-        ai->input_layer.neurons[i].activation = 0.0f;
-        ai->input_layer.neurons[i].prev_error = 0.0f;
-        for (int j = 0; j < MAX_HIDDEN; j++) {
-            ai->input_layer.neurons[i].hidden_weights[j] = (float)rand() / RAND_MAX * 2.0f - 1.0f;
-        }
     }
-    
     for (int i = 0; i < MAX_HIDDEN; i++) {
-        ai->hidden_layer.neurons[i].bias = (float)rand() / RAND_MAX * 2.0f - 1.0f;
         ai->hidden_layer.neurons[i].learning_rate = 0.1f;
-        ai->hidden_layer.neurons[i].activation = 0.0f;
-        ai->hidden_layer.neurons[i].prev_error = 0.0f;
-        for (int j = 0; j < MAX_INPUTS; j++) {
-            ai->hidden_layer.neurons[i].weights[j] = (float)rand() / RAND_MAX * 2.0f - 1.0f;
-        }
     }
-    
     for (int i = 0; i < MAX_OUTPUTS; i++) {
-        ai->output_layer.neurons[i].bias = (float)rand() / RAND_MAX * 2.0f - 1.0f;
         ai->output_layer.neurons[i].learning_rate = 0.1f;
-        ai->output_layer.neurons[i].activation = 0.0f;
-        ai->output_layer.neurons[i].prev_error = 0.0f;
-        for (int j = 0; j < MAX_HIDDEN; j++) {
-            ai->output_layer.neurons[i].hidden_weights[j] = (float)rand() / RAND_MAX * 2.0f - 1.0f;
-        }
     }
-    
-    ai->training_iterations = 0;
-    ai->total_error = 0.0f;
-    ai->memory_count = 0;
-    ai->concept_count = 0;
-    ai->improvement_count = 0;
     ai->curiosity = 0.5f;
     ai->confidence = 0.5f;
-    ai->last_self_check = time(NULL);
-    
+    memset(obs_buffer, 0, sizeof(obs_buffer));
+    memset(hypotheses, 0, sizeof(hypotheses));
+    memset(associations, 0, sizeof(associations));
     obs_head = 0;
     hyp_count = 0;
     assoc_count = 0;
-    last_learn_time = time(NULL);
+    last_learn_time = 0;
 }
 
 void ai_observe(AIState* ai, const char* observation) {
-    if (!ai || !observation || AUTO_LEARN_ENABLED == 0) return;
-    
-    strncpy(obs_buffer[obs_head].observation, observation, 127);
-    obs_buffer[obs_head].observation[127] = '\0';
+    if (!ai_counts_valid(ai) || !observation ||
+        observation[0] == '\0' ||
+        strlen(observation) >= sizeof(obs_buffer[0].observation)) {
+        return;
+    }
+    memset(&obs_buffer[obs_head], 0, sizeof(obs_buffer[obs_head]));
+    strcpy(obs_buffer[obs_head].observation, observation);
     obs_buffer[obs_head].timestamp = time(NULL);
-    
     size_t len = strlen(observation);
     for (size_t i = 0; i < 8 && i < len; i++) {
-        obs_buffer[obs_head].encoding[i] = (float)observation[i] / 128.0f;
+        obs_buffer[obs_head].encoding[i] =
+            (float)(unsigned char)observation[i] / 128.0f;
     }
-    for (size_t i = len; i < 8; i++) {
-        obs_buffer[obs_head].encoding[i] = 0.0f;
-    }
-    
     obs_head = (obs_head + 1) % PATTERN_WINDOW;
-    
-    if (strcmp(observation, "teach:") != 0 && strlen(observation) > 2) {
+    if (strcmp(observation, "teach:") != 0 && len > 2) {
         ai_form_hypothesis(ai, observation);
     }
 }
 
 void ai_form_hypothesis(AIState* ai, const char* new_obs) {
-    if (!ai || !new_obs || hyp_count >= HYPOTHESIS_COUNT) return;
-    
+    if (!ai_counts_valid(ai) || !new_obs || new_obs[0] == '\0' ||
+        strlen(new_obs) >= 128 || hyp_count >= HYPOTHESIS_COUNT ||
+        hyp_count < 0 || assoc_count < 0 || assoc_count > 64) {
+        return;
+    }
     int pcount = 0;
     for (int i = 0; i < PATTERN_WINDOW; i++) {
         if (obs_buffer[i].observation[0] != '\0') pcount++;
     }
     if (pcount < 3) return;
-    
+
     char tokens[4][32] = {{0}};
     int tcount = 0;
     char buf[128];
-    strncpy(buf, new_obs, 127);
-    buf[127] = '\0';
-    
+    strcpy(buf, new_obs);
     char* tok = strtok(buf, " ");
-    while (tok && tcount < 4) {
-        strncpy(tokens[tcount], tok, 31);
+    while (tok) {
+        /* Extra or oversize tokens reject instead of
+         * truncating or silently dropping. */
+        if (tcount >= 4 || strlen(tok) >= sizeof(tokens[0])) return;
+        strcpy(tokens[tcount], tok);
         tcount++;
         tok = strtok(NULL, " ");
     }
-    
-    if (tcount >= 2) {
-        for (int i = 0; i < assoc_count; i++) {
-            if (strcmp(associations[i].antecedent, tokens[0]) == 0) {
-                associations[i].count++;
-                associations[i].probability = (float)associations[i].count / (float)(associations[i].count + 2);
+    if (tcount < 2) return;
+
+    for (int i = 0; i < assoc_count; i++) {
+        if (strcmp(associations[i].antecedent, tokens[0]) == 0) {
+            if (strcmp(associations[i].consequent, tokens[1]) != 0) {
                 return;
             }
-        }
-        
-        if (assoc_count < 64) {
-            safe_strcpy(associations[assoc_count].antecedent, tokens[0],
-                        sizeof(associations[assoc_count].antecedent));
-            if (tcount > 1) {
-                safe_strcpy(associations[assoc_count].consequent, tokens[1],
-                            sizeof(associations[assoc_count].consequent));
-            } else {
-                safe_strcpy(associations[assoc_count].consequent, "",
-                            sizeof(associations[assoc_count].consequent));
-            }
-            associations[assoc_count].probability = 0.5f;
-            associations[assoc_count].count = 1;
-            assoc_count++;
+            associations[i].count++;
+            associations[i].probability =
+                (float)associations[i].count /
+                (float)(associations[i].count + 2);
+            return;
         }
     }
-    
-    if (hyp_count < HYPOTHESIS_COUNT) {
-        snprintf(hypotheses[hyp_count].pattern, 63, "%s -> ?", tokens[0]);
-        hypotheses[hyp_count].prediction[0] = '\0';
-        hypotheses[hyp_count].confidence = 0.3f;
-        hypotheses[hyp_count].support = pcount;
-        hypotheses[hyp_count].created = time(NULL);
-        hypotheses[hyp_count].verified = 0;
-        hyp_count++;
+    if (assoc_count >= 64) return;
+    char pattern[64];
+    if (snprintf(pattern, sizeof(pattern), "%s -> ?", tokens[0]) >=
+        (int)sizeof(pattern)) {
+        return;
     }
-    
+    for (int i = 0; i < hyp_count; i++) {
+        if (strcmp(hypotheses[i].pattern, pattern) == 0) return;
+    }
+    memset(&associations[assoc_count], 0,
+           sizeof(associations[assoc_count]));
+    strcpy(associations[assoc_count].antecedent, tokens[0]);
+    strcpy(associations[assoc_count].consequent, tokens[1]);
+    associations[assoc_count].probability = 0.5f;
+    associations[assoc_count].count = 1;
+    assoc_count++;
+
+    memset(&hypotheses[hyp_count], 0, sizeof(hypotheses[hyp_count]));
+    strcpy(hypotheses[hyp_count].pattern, pattern);
+    hypotheses[hyp_count].confidence = 0.3f;
+    hypotheses[hyp_count].support = pcount;
+    hypotheses[hyp_count].created = time(NULL);
+    hyp_count++;
     last_learn_time = time(NULL);
 }
 
 const char* ai_predict(AIState* ai, const char* antecedent) {
-    if (!ai || !antecedent) return NULL;
-    
+    if (!ai_counts_valid(ai) || !antecedent ||
+        antecedent[0] == '\0' || assoc_count < 0 ||
+        assoc_count > 64) {
+        return NULL;
+    }
     static char prediction[64];
     prediction[0] = '\0';
-    
     float best_prob = 0.0f;
     int best_idx = -1;
-    
     for (int i = 0; i < assoc_count; i++) {
-        if (strncmp(associations[i].antecedent, antecedent, 8) == 0) {
-            if (associations[i].probability > best_prob) {
-                best_prob = associations[i].probability;
-                best_idx = i;
-            }
+        /* Exact antecedent only: an 8-byte prefix match
+         * fabricated predictions for other antecedents. */
+        if (strcmp(associations[i].antecedent, antecedent) == 0 &&
+            isfinite(associations[i].probability) &&
+            associations[i].probability > best_prob) {
+            best_prob = associations[i].probability;
+            best_idx = i;
         }
     }
-    
     if (best_idx >= 0 && associations[best_idx].consequent[0] != '\0') {
-        snprintf(prediction, 64, "%s (%.0f%%)", associations[best_idx].consequent, best_prob * 100);
+        if (snprintf(prediction, sizeof(prediction), "%s (%.0f%%)",
+                     associations[best_idx].consequent,
+                     (double)(best_prob * 100.0f)) >=
+            (int)sizeof(prediction)) {
+            return NULL;
+        }
         return prediction;
     }
-    
-    for (int i = 0; i < hyp_count; i++) {
-        if (strncmp(hypotheses[i].pattern, antecedent, strlen(antecedent)) == 0) {
-            if (hypotheses[i].confidence > best_prob && hypotheses[i].prediction[0] != '\0') {
-                best_prob = hypotheses[i].confidence;
-                snprintf(prediction, 64, "%s (%.0f%%)", hypotheses[i].prediction, best_prob * 100);
-                return prediction;
-            }
-        }
-    }
-    
     return NULL;
 }
 
-void ai_verify_hypothesis(AIState* ai, const char* antecedent, const char* consequent) {
-    if (!ai || !antecedent || !consequent) return;
-    
+void ai_verify_hypothesis(AIState* ai, const char* antecedent,
+                          const char* consequent) {
+    if (!ai_counts_valid(ai) || !antecedent ||
+        antecedent[0] == '\0' || !consequent ||
+        consequent[0] == '\0' ||
+        strlen(consequent) >= sizeof(associations[0].consequent) ||
+        assoc_count < 0 || assoc_count > 64) {
+        return;
+    }
     for (int i = 0; i < assoc_count; i++) {
         if (strcmp(associations[i].antecedent, antecedent) == 0) {
             if (strcmp(associations[i].consequent, consequent) == 0) {
@@ -236,7 +284,9 @@ void ai_verify_hypothesis(AIState* ai, const char* antecedent, const char* conse
             } else {
                 associations[i].probability *= 0.5f;
                 associations[i].count = 1;
-                strncpy(associations[i].consequent, consequent, 31);
+                memset(associations[i].consequent, 0,
+                       sizeof(associations[i].consequent));
+                strcpy(associations[i].consequent, consequent);
             }
             return;
         }
@@ -244,65 +294,85 @@ void ai_verify_hypothesis(AIState* ai, const char* antecedent, const char* conse
 }
 
 int ai_learn_auto(AIState* ai) {
-    if (!ai || AUTO_LEARN_ENABLED == 0) return 0;
-    
+    if (!ai_counts_valid(ai) || assoc_count < 0 || assoc_count > 64 ||
+        hyp_count < 0 || hyp_count > HYPOTHESIS_COUNT) {
+        return 0;
+    }
     int learned = 0;
-    
     if (obs_head < 2) return 0;
-    
     for (int i = 0; i < assoc_count; i++) {
-        if (associations[i].probability < 0.9f && associations[i].count > 1) {
+        if (!ai_unit(associations[i].probability)) continue;
+        if (associations[i].probability < 0.9f &&
+            associations[i].count > 1) {
             associations[i].probability += 0.05f;
-            if (associations[i].probability > 1.0f) associations[i].probability = 1.0f;
+            if (associations[i].probability > 1.0f) {
+                associations[i].probability = 1.0f;
+            }
             if (associations[i].probability > 0.5f) learned++;
         }
     }
-    
     for (int i = 0; i < hyp_count; i++) {
-        if (hypotheses[i].confidence < 0.8f && hypotheses[i].support > 3) {
+        if (!ai_unit(hypotheses[i].confidence)) continue;
+        if (hypotheses[i].confidence < 0.8f &&
+            hypotheses[i].support > 3) {
             hypotheses[i].confidence += 0.02f;
-            if (hypotheses[i].confidence > 0.8f) hypotheses[i].confidence = 0.8f;
+            if (hypotheses[i].confidence > 0.8f) {
+                hypotheses[i].confidence = 0.8f;
+            }
             learned++;
         }
     }
-    
-    if (time(NULL) - last_learn_time > 60) {
+    if (last_learn_time > 0 && time(NULL) - last_learn_time > 60) {
         learned += ai_learn_auto_recurse(ai);
     }
-    
     return learned;
 }
 
 int ai_learn_auto_recurse(AIState* ai) {
-    (void)ai;
+    if (!ai_counts_valid(ai) || assoc_count < 0 || assoc_count > 64 ||
+        hyp_count < 0 || hyp_count > HYPOTHESIS_COUNT) {
+        return 0;
+    }
     int learned = 0;
-    
     for (int i = 0; i < assoc_count; i++) {
         for (int j = 0; j < assoc_count; j++) {
             if (i == j) continue;
-            if (strcmp(associations[i].consequent, associations[j].antecedent) == 0 &&
-                associations[i].probability > 0.6f && associations[j].probability > 0.6f) {
-                
+            if (strcmp(associations[i].consequent,
+                       associations[j].antecedent) == 0 &&
+                ai_unit(associations[i].probability) &&
+                ai_unit(associations[j].probability) &&
+                associations[i].probability > 0.6f &&
+                associations[j].probability > 0.6f) {
                 char transit[sizeof(associations[0].antecedent) +
                              sizeof(associations[0].consequent) + 4];
-                snprintf(transit, sizeof(transit), "%.*s -> %.*s",
-                         (int)sizeof(associations[0].antecedent) - 1, associations[i].antecedent,
-                         (int)sizeof(associations[0].consequent) - 1, associations[j].consequent);
-                
+                if (snprintf(transit, sizeof(transit), "%s -> %s",
+                             associations[i].antecedent,
+                             associations[j].consequent) >=
+                    (int)sizeof(transit)) {
+                    continue;
+                }
                 int exists = 0;
                 for (int k = 0; k < hyp_count; k++) {
-                    if (strncmp(hypotheses[k].pattern, transit, 40) == 0) {
+                    if (strcmp(hypotheses[k].pattern, transit) == 0) {
                         exists = 1;
-                        hypotheses[k].confidence += 0.1f;
-                        if (hypotheses[k].confidence > 0.9f) hypotheses[k].confidence = 0.9f;
+                        if (ai_unit(hypotheses[k].confidence)) {
+                            hypotheses[k].confidence += 0.1f;
+                            if (hypotheses[k].confidence > 0.9f) {
+                                hypotheses[k].confidence = 0.9f;
+                            }
+                        }
                         break;
                     }
                 }
-                
-                if (!exists && hyp_count < HYPOTHESIS_COUNT) {
-                    safe_strcpy(hypotheses[hyp_count].pattern, transit,
-                                sizeof(hypotheses[hyp_count].pattern));
-                    hypotheses[hyp_count].confidence = associations[i].probability * associations[j].probability;
+                if (!exists && hyp_count < HYPOTHESIS_COUNT &&
+                    strlen(transit) <
+                        sizeof(hypotheses[0].pattern)) {
+                    memset(&hypotheses[hyp_count], 0,
+                           sizeof(hypotheses[hyp_count]));
+                    strcpy(hypotheses[hyp_count].pattern, transit);
+                    hypotheses[hyp_count].confidence =
+                        associations[i].probability *
+                        associations[j].probability;
                     hypotheses[hyp_count].support = 2;
                     hypotheses[hyp_count].created = time(NULL);
                     hyp_count++;
@@ -311,278 +381,254 @@ int ai_learn_auto_recurse(AIState* ai) {
             }
         }
     }
-    
     return learned;
 }
 
 void ai_forward(AIState* ai) {
+    if (!ai_counts_valid(ai) || !ai_neurons_finite(ai)) return;
+    float hidden[MAX_HIDDEN] = {0};
+    float output[MAX_OUTPUTS] = {0};
     for (int i = 0; i < ai->hidden_layer.neuron_count; i++) {
         float sum = ai->hidden_layer.neurons[i].bias;
         for (int j = 0; j < ai->input_layer.neuron_count; j++) {
-            sum += ai->input_layer.neurons[j].activation * 
+            sum += ai->input_layer.neurons[j].activation *
                    ai->hidden_layer.neurons[i].weights[j];
         }
-        ai->hidden_layer.neurons[i].activation = ai_sigmoid(sum);
+        if (!isfinite(sum)) return;
+        hidden[i] = ai_sigmoid(sum);
     }
-    
     for (int i = 0; i < ai->output_layer.neuron_count; i++) {
         float sum = ai->output_layer.neurons[i].bias;
         for (int j = 0; j < ai->hidden_layer.neuron_count; j++) {
-            sum += ai->hidden_layer.neurons[j].activation * 
+            sum += hidden[j] *
                    ai->output_layer.neurons[i].hidden_weights[j];
         }
-        ai->output_layer.neurons[i].activation = ai_sigmoid(sum);
+        if (!isfinite(sum)) return;
+        output[i] = ai_sigmoid(sum);
+    }
+    for (int i = 0; i < ai->hidden_layer.neuron_count; i++) {
+        ai->hidden_layer.neurons[i].activation = hidden[i];
+    }
+    for (int i = 0; i < ai->output_layer.neuron_count; i++) {
+        ai->output_layer.neurons[i].activation = output[i];
     }
 }
 
 void ai_backward(AIState* ai, float* target) {
-    for (int i = 0; i < ai->output_layer.neuron_count; i++) {
-        float error = target[i] - ai->output_layer.neurons[i].activation;
-        ai->output_layer.neurons[i].gradient = error * 
-            ai_sigmoid_derivative(ai->output_layer.neurons[i].activation);
+    if (!ai_counts_valid(ai) || !target ||
+        !ai_neurons_finite(ai)) {
+        return;
     }
-    
+    for (int i = 0; i < ai->output_layer.neuron_count; i++) {
+        if (!isfinite(target[i])) return;
+    }
+    float out_grad[MAX_OUTPUTS] = {0};
+    float hid_grad[MAX_HIDDEN] = {0};
+    for (int i = 0; i < ai->output_layer.neuron_count; i++) {
+        float error =
+            target[i] - ai->output_layer.neurons[i].activation;
+        out_grad[i] = error * ai_sigmoid_derivative(
+                                  ai->output_layer.neurons[i]
+                                      .activation);
+        if (!isfinite(out_grad[i])) return;
+    }
     for (int i = 0; i < ai->hidden_layer.neuron_count; i++) {
         float error = 0.0f;
         for (int j = 0; j < ai->output_layer.neuron_count; j++) {
-            error += ai->output_layer.neurons[j].gradient * 
+            error += out_grad[j] *
                      ai->output_layer.neurons[j].hidden_weights[i];
         }
-        ai->hidden_layer.neurons[i].gradient = error * 
-            ai_sigmoid_derivative(ai->hidden_layer.neurons[i].activation);
+        hid_grad[i] = error * ai_sigmoid_derivative(
+                                  ai->hidden_layer.neurons[i]
+                                      .activation);
+        if (!isfinite(hid_grad[i])) return;
     }
-    
+    float total_error = 0.0f;
     for (int i = 0; i < ai->output_layer.neuron_count; i++) {
+        float diff =
+            target[i] - ai->output_layer.neurons[i].activation;
+        total_error += diff * diff;
+    }
+    if (!isfinite(total_error)) return;
+    for (int i = 0; i < ai->output_layer.neuron_count; i++) {
+        ai->output_layer.neurons[i].gradient = out_grad[i];
         for (int j = 0; j < ai->hidden_layer.neuron_count; j++) {
-            ai->output_layer.neurons[i].hidden_weights[j] += 
-                ai->output_layer.neurons[i].gradient * 
-                ai->hidden_layer.neurons[j].activation * 
+            ai->output_layer.neurons[i].hidden_weights[j] +=
+                out_grad[i] *
+                ai->hidden_layer.neurons[j].activation *
                 ai->output_layer.neurons[i].learning_rate;
         }
     }
-    
     for (int i = 0; i < ai->hidden_layer.neuron_count; i++) {
+        ai->hidden_layer.neurons[i].gradient = hid_grad[i];
         for (int j = 0; j < ai->input_layer.neuron_count; j++) {
-            ai->hidden_layer.neurons[i].weights[j] += 
-                ai->hidden_layer.neurons[i].gradient * 
-                ai->input_layer.neurons[j].activation * 
+            ai->hidden_layer.neurons[i].weights[j] +=
+                hid_grad[i] *
+                ai->input_layer.neurons[j].activation *
                 ai->hidden_layer.neurons[i].learning_rate;
         }
-    }
-    
-    float total_error = 0.0f;
-    for (int i = 0; i < ai->output_layer.neuron_count; i++) {
-        float diff = target[i] - ai->output_layer.neurons[i].activation;
-        total_error += diff * diff;
     }
     ai->total_error = total_error;
 }
 
 void ai_encode_input(AIState* ai, const char* text, float* output) {
     if (!ai || !text || !output) return;
-    
     size_t len = strlen(text);
-    for (int i = 0; i < MAX_INPUTS; i++) {
-        output[i] = 0.0f;
-    }
-    
+    for (int i = 0; i < MAX_INPUTS; i++) output[i] = 0.0f;
     for (size_t i = 0; i < len && i < MAX_INPUTS; i++) {
-        output[i] = (float)text[i] / 128.0f;
+        output[i] = (float)(unsigned char)text[i] / 128.0f;
     }
-    
     int word_count = 0;
     for (int i = 0; text[i]; i++) {
         if (text[i] == ' ') word_count++;
     }
     if (len > 0) word_count++;
-    
     if (MAX_INPUTS > 1 && word_count < MAX_INPUTS) {
         output[MAX_INPUTS - 1] = (float)word_count / 10.0f;
     }
 }
 
-int ai_decode_output(AIState* ai, float* output, char* text, int max_len) {
+int ai_decode_output(AIState* ai, float* output, char* text,
+                     int max_len) {
     if (!ai || !output || !text || max_len <= 0) return 0;
-    
-    float threshold = 0.5f;
+    for (int i = 0; i < MAX_OUTPUTS; i++) {
+        if (!ai_unit(output[i])) {
+            text[0] = '\0';
+            return 0;
+        }
+    }
     int count = 0;
     text[0] = '\0';
-    
     for (int i = 0; i < MAX_OUTPUTS && count < max_len - 1; i++) {
-        if (output[i] > threshold) {
+        if (output[i] > 0.5f) {
             text[count++] = (char)(output[i] * 26 + 'a');
         }
     }
     text[count] = '\0';
-    
     return count;
 }
 
-void ai_train_on_io(AIState* ai, const char* input_text, const char* target_text) {
-    if (!ai || !input_text || !target_text) return;
-    
+void ai_train_on_io(AIState* ai, const char* input_text,
+                    const char* target_text) {
+    if (!ai_counts_valid(ai) || !input_text ||
+        input_text[0] == '\0' || !target_text ||
+        target_text[0] == '\0' ||
+        ai->input_layer.neuron_count != MAX_INPUTS ||
+        ai->output_layer.neuron_count != MAX_OUTPUTS) {
+        return;
+    }
     float input_enc[MAX_INPUTS] = {0};
     float target_enc[MAX_OUTPUTS] = {0};
-    
     ai_encode_input(ai, input_text, input_enc);
-    
     size_t tlen = strlen(target_text);
     for (size_t i = 0; i < MAX_OUTPUTS && i < tlen; i++) {
-        target_enc[i] = (float)target_text[i] / 128.0f;
+        target_enc[i] =
+            (float)(unsigned char)target_text[i] / 128.0f;
     }
-    
     for (int i = 0; i < MAX_INPUTS; i++) {
         ai->input_layer.neurons[i].activation = input_enc[i];
     }
-    
     ai_forward(ai);
     ai_backward(ai, target_enc);
 }
 
 const char* ai_think(AIState* ai, const char* input_text) {
-    if (!ai || !input_text) return NULL;
-    
+    if (!ai_counts_valid(ai) || !input_text ||
+        input_text[0] == '\0' ||
+        ai->input_layer.neuron_count != MAX_INPUTS ||
+        ai->output_layer.neuron_count != MAX_OUTPUTS) {
+        return NULL;
+    }
     static char response[128];
-    
     float input_enc[MAX_INPUTS] = {0};
     ai_encode_input(ai, input_text, input_enc);
-    
     for (int i = 0; i < MAX_INPUTS; i++) {
         ai->input_layer.neurons[i].activation = input_enc[i];
     }
-    
     ai_forward(ai);
-    
     float out_acts[MAX_OUTPUTS];
-    for (int i = 0; i < MAX_OUTPUTS; i++) out_acts[i] = ai->output_layer.neurons[i].activation;
-    int out_len = ai_decode_output(ai, out_acts, response, 127);
-    response[out_len] = '\0';
-    
-    if (response[0] == '\0') {
-        snprintf(response, 127, "processing %d", ai->training_iterations);
+    for (int i = 0; i < MAX_OUTPUTS; i++) {
+        out_acts[i] = ai->output_layer.neurons[i].activation;
     }
-    
+    int out_len = ai_decode_output(ai, out_acts, response,
+                                   (int)sizeof(response));
+    response[out_len] = '\0';
+    /* No fabricated "processing N" fallback: an empty
+     * decode stays empty. */
     return response;
 }
 
 void ai_run(void* state) {
-    AIState* ai = (AIState*)state;
-    if (!ai) return;
-    
-    ai->training_iterations++;
-    
-    KnowledgeState* k = knowledge_module_state();
-    LanguageState* lang = language_module_state();
-    
-    if (lang && lang->token_count > 0) {
-        char input_buf[128] = {0};
-        size_t remaining = sizeof(input_buf) - 1;
-        for (int i = 0; i < lang->token_count && i < 10; i++) {
-            size_t tlen = strlen(lang->tokens[i]);
-            if (tlen + 1 > remaining) break;
-            memcpy(input_buf + strlen(input_buf), lang->tokens[i], tlen);
-            input_buf[strlen(input_buf)] = ' ';
-            remaining -= tlen + 1;
-        }
-        size_t len = strlen(input_buf);
-        if (len > 0 && input_buf[len - 1] == ' ') input_buf[len - 1] = '\0';
-        
-        ai_observe(ai, input_buf);
-        ai_train_on_io(ai, input_buf, lang->sentence);
-        
-        const char* thought = ai_think(ai, input_buf);
-        if (thought && strlen(thought) > 0) {
-            ai_add_concept(ai, thought);
-        }
-    }
-    
-    if (AUTO_LEARN_ENABLED && ai->training_iterations % 10 == 0) {
-        (void)ai_learn_auto(ai);
-    }
-    
-    ai_forward(ai);
-    
-    float target[MAX_OUTPUTS] = {0.5f, 0.5f, 0.5f, 0.5f};
-    if (k) {
-        target[0] = (float)k->fact_count / (float)MAX_FACTS;
-        target[1] = ai->confidence;
-        target[2] = ai->curiosity;
-        target[3] = 1.0f - ai->total_error;
-    }
-    ai_backward(ai, target);
-    
-    if (ai->training_iterations % 100 == 0) {
-        ai_adapt_learning_rate(ai);
-    }
-    
-    if (ai->training_iterations % 500 == 0) {
-        ai_self_improve(ai);
-    }
-    
+    /* No tick training: the loop previously trained against
+     * fabricated targets derived from other modules' totals
+     * and drifted curiosity/confidence. Training, observing,
+     * and self-improvement are explicit caller actions. */
+    (void)state;
 }
 
 void ai_cleanup(void* state) {
-    AIState* ai = (AIState*)state;
-    printf("[AI] Trained for %d iterations, final error: %.4f\n",
-           ai->training_iterations, ai->total_error);
-}
-
-AIState* ai_module_state(void) {
-    return &ai_state;
+    ai_init(state);
 }
 
 void ai_remember(AIState* ai, const char* key, const char* value) {
-    if (!ai || !key || !value) return;
-    if (ai->memory_count >= MAX_MEMORY) return;
-    
+    if (!ai_counts_valid(ai) || !key || key[0] == '\0' ||
+        strlen(key) >= sizeof(ai->memories[0].key) ||
+        !value || value[0] == '\0' ||
+        strlen(value) >= sizeof(ai->memories[0].value)) {
+        return;
+    }
     for (int i = 0; i < ai->memory_count; i++) {
         if (strcmp(ai->memories[i].key, key) == 0) {
-            strncpy(ai->memories[i].value, value, 255);
+            memset(ai->memories[i].value, 0,
+                   sizeof(ai->memories[i].value));
+            strcpy(ai->memories[i].value, value);
             ai->memories[i].strength = 1.0f;
             return;
         }
     }
-    
-    strncpy(ai->memories[ai->memory_count].key, key, 63);
-    ai->memories[ai->memory_count].key[63] = '\0';
-    strncpy(ai->memories[ai->memory_count].value, value, 255);
-    ai->memories[ai->memory_count].value[255] = '\0';
+    if (ai->memory_count >= MAX_MEMORY) return;
+    memset(&ai->memories[ai->memory_count], 0,
+           sizeof(ai->memories[ai->memory_count]));
+    strcpy(ai->memories[ai->memory_count].key, key);
+    strcpy(ai->memories[ai->memory_count].value, value);
     ai->memories[ai->memory_count].strength = 1.0f;
     ai->memory_count++;
 }
 
 const char* ai_recall(AIState* ai, const char* key) {
-    if (!ai || !key) return NULL;
-    
+    if (!ai_counts_valid(ai) || !key || key[0] == '\0') return NULL;
     float best_strength = 0.0f;
     static char best_value[256];
     best_value[0] = '\0';
-    
     for (int i = 0; i < ai->memory_count; i++) {
-        if (strcmp(ai->memories[i].key, key) == 0) {
-            if (ai->memories[i].strength > best_strength) {
-                best_strength = ai->memories[i].strength;
-                strncpy(best_value, ai->memories[i].value, 255);
-                best_value[255] = '\0';
-            }
+        if (strcmp(ai->memories[i].key, key) == 0 &&
+            ai_unit(ai->memories[i].strength) &&
+            ai->memories[i].strength > best_strength &&
+            ai_field(ai->memories[i].value,
+                     sizeof(ai->memories[i].value), 0)) {
+            best_strength = ai->memories[i].strength;
+            memset(best_value, 0, sizeof(best_value));
+            strcpy(best_value, ai->memories[i].value);
         }
     }
-    
     return best_value[0] ? best_value : NULL;
 }
 
 void ai_add_concept(AIState* ai, const char* concept) {
-    if (!ai || !concept || ai->concept_count >= MAX_CONCEPTS) return;
-    
+    if (!ai_counts_valid(ai) || !concept || concept[0] == '\0' ||
+        strlen(concept) >= sizeof(ai->concepts[0].concept)) {
+        return;
+    }
     for (int i = 0; i < ai->concept_count; i++) {
         if (strcmp(ai->concepts[i].concept, concept) == 0) {
             ai->concepts[i].strength = 1.0f;
             return;
         }
     }
-    
-    strncpy(ai->concepts[ai->concept_count].concept, concept, 63);
-    ai->concepts[ai->concept_count].concept[63] = '\0';
+    if (ai->concept_count >= MAX_CONCEPTS) return;
+    memset(&ai->concepts[ai->concept_count], 0,
+           sizeof(ai->concepts[ai->concept_count]));
+    strcpy(ai->concepts[ai->concept_count].concept, concept);
     ai->concepts[ai->concept_count].strength = 1.0f;
     ai->concepts[ai->concept_count].usage_count = 0;
     ai->concepts[ai->concept_count].last_used = time(NULL);
@@ -590,8 +636,10 @@ void ai_add_concept(AIState* ai, const char* concept) {
 }
 
 void ai_use_concept(AIState* ai, const char* concept) {
-    if (!ai || !concept) return;
-    
+    if (!ai_counts_valid(ai) || !concept || concept[0] == '\0' ||
+        strlen(concept) >= sizeof(ai->concepts[0].concept)) {
+        return;
+    }
     for (int i = 0; i < ai->concept_count; i++) {
         if (strcmp(ai->concepts[i].concept, concept) == 0) {
             ai->concepts[i].usage_count++;
@@ -600,97 +648,154 @@ void ai_use_concept(AIState* ai, const char* concept) {
             return;
         }
     }
-    
     ai_add_concept(ai, concept);
 }
 
 void ai_adapt_learning_rate(AIState* ai) {
-    if (!ai || ai->training_iterations < 10) return;
-    
-    float improvement = ai->hidden_layer.neurons[0].prev_error - ai->total_error;
-    
-    for (int i = 0; i < MAX_HIDDEN; i++) {
-        float current_lr = ai->hidden_layer.neurons[i].learning_rate;
-        if (improvement > 0) {
-            ai->hidden_layer.neurons[i].learning_rate = current_lr * 1.1f;
-        } else {
-            ai->hidden_layer.neurons[i].learning_rate = current_lr * 0.9f;
-        }
-        if (ai->hidden_layer.neurons[i].learning_rate < 0.01f) {
-            ai->hidden_layer.neurons[i].learning_rate = 0.01f;
-        }
-        if (ai->hidden_layer.neurons[i].learning_rate > 1.0f) {
-            ai->hidden_layer.neurons[i].learning_rate = 1.0f;
-        }
+    if (!ai_counts_valid(ai) || ai->training_iterations < 10 ||
+        !ai_neurons_finite(ai) ||
+        !isfinite(ai->hidden_layer.neurons[0].prev_error)) {
+        return;
     }
-    
-    for (int i = 0; i < MAX_OUTPUTS; i++) {
-        float current_lr = ai->output_layer.neurons[i].learning_rate;
-        if (improvement > 0) {
-            ai->output_layer.neurons[i].learning_rate = current_lr * 1.1f;
-        } else {
-            ai->output_layer.neurons[i].learning_rate = current_lr * 0.9f;
-        }
-        if (ai->output_layer.neurons[i].learning_rate < 0.01f) {
-            ai->output_layer.neurons[i].learning_rate = 0.01f;
-        }
-        if (ai->output_layer.neurons[i].learning_rate > 1.0f) {
-            ai->output_layer.neurons[i].learning_rate = 1.0f;
-        }
+    float improvement =
+        ai->hidden_layer.neurons[0].prev_error - ai->total_error;
+    if (!isfinite(improvement)) return;
+    for (int i = 0; i < ai->hidden_layer.neuron_count; i++) {
+        float lr = ai->hidden_layer.neurons[i].learning_rate *
+                   (improvement > 0 ? 1.1f : 0.9f);
+        if (lr < 0.01f) lr = 0.01f;
+        if (lr > 1.0f) lr = 1.0f;
+        ai->hidden_layer.neurons[i].learning_rate = lr;
     }
-    
-    for (int i = 0; i < MAX_HIDDEN; i++) {
+    for (int i = 0; i < ai->output_layer.neuron_count; i++) {
+        float lr = ai->output_layer.neurons[i].learning_rate *
+                   (improvement > 0 ? 1.1f : 0.9f);
+        if (lr < 0.01f) lr = 0.01f;
+        if (lr > 1.0f) lr = 1.0f;
+        ai->output_layer.neurons[i].learning_rate = lr;
+    }
+    for (int i = 0; i < ai->hidden_layer.neuron_count; i++) {
         ai->hidden_layer.neurons[i].prev_error = ai->total_error;
     }
 }
 
 void ai_self_improve(AIState* ai) {
-    if (!ai || ai->improvement_count >= MAX_IMPROVEMENTS) return;
-    
-    if (ai->curiosity < 1.0f) {
-        ai->curiosity += 0.01f;
-    }
-    
+    if (!ai_counts_valid(ai)) return;
+    if (ai->curiosity < 1.0f) ai->curiosity += 0.01f;
+    if (ai->curiosity > 1.0f) ai->curiosity = 1.0f;
     if (ai->total_error < 1.0f) {
-        if (ai->confidence < 1.0f) {
-            ai->confidence += 0.02f;
-        }
+        if (ai->confidence < 1.0f) ai->confidence += 0.02f;
+        if (ai->confidence > 1.0f) ai->confidence = 1.0f;
     } else {
-        if (ai->confidence > 0.1f) {
-            ai->confidence -= 0.01f;
-        }
+        if (ai->confidence > 0.1f) ai->confidence -= 0.01f;
+        if (ai->confidence < 0.0f) ai->confidence = 0.0f;
     }
-    
-    if (ai->training_iterations % 1000 == 0 && ai->training_iterations > 0) {
+    if (ai->training_iterations % 1000 == 0 &&
+        ai->training_iterations > 0 &&
+        ai->improvement_count < MAX_IMPROVEMENTS &&
+        ai->hidden_layer.neuron_count > 0) {
         float avg_lr = 0.0f;
-        for (int i = 0; i < MAX_HIDDEN; i++) {
+        for (int i = 0; i < ai->hidden_layer.neuron_count; i++) {
+            if (!isfinite(ai->hidden_layer.neurons[i]
+                              .learning_rate)) {
+                return;
+            }
             avg_lr += ai->hidden_layer.neurons[i].learning_rate;
         }
-        avg_lr /= MAX_HIDDEN;
-        
+        avg_lr /= (float)ai->hidden_layer.neuron_count;
         char imp[128];
-        snprintf(imp, 128, "avg_lr=%.3f,error=%.4f,conf=%.2f", 
-                 avg_lr, ai->total_error, ai->confidence);
-        
-        safe_strcpy(ai->improvements[ai->improvement_count].improvement, imp,
-                    sizeof(ai->improvements[ai->improvement_count].improvement));
-        ai->improvements[ai->improvement_count].impact = 1.0f - ai->total_error;
-        ai->improvements[ai->improvement_count].timestamp = time(NULL);
+        if (snprintf(imp, sizeof(imp),
+                     "avg_lr=%.3f,error=%.4f,conf=%.2f",
+                     (double)avg_lr, (double)ai->total_error,
+                     (double)ai->confidence) >= (int)sizeof(imp)) {
+            return;
+        }
+        memset(&ai->improvements[ai->improvement_count], 0,
+               sizeof(ai->improvements[ai->improvement_count]));
+        strcpy(ai->improvements[ai->improvement_count].improvement,
+               imp);
+        ai->improvements[ai->improvement_count].impact =
+            1.0f - ai->total_error;
+        ai->improvements[ai->improvement_count].timestamp =
+            time(NULL);
         ai->improvement_count++;
-        
-        for (int i = 0; i < MAX_HIDDEN; i++) {
+        for (int i = 0; i < ai->hidden_layer.neuron_count; i++) {
             ai->hidden_layer.neurons[i].learning_rate = 0.1f;
         }
-        for (int i = 0; i < MAX_OUTPUTS; i++) {
+        for (int i = 0; i < ai->output_layer.neuron_count; i++) {
             ai->output_layer.neurons[i].learning_rate = 0.1f;
         }
     }
 }
 
+int ai_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(AIReportMsg)) {
+        return -1;
+    }
+    AIReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    int totals_only = payload.concept[0] == '\0';
+    int new_concept_count =
+        ai_state.concept_count + (totals_only ? 0 : 1);
+    if (!ai_field(payload.concept, sizeof(payload.concept), 1) ||
+        payload.training_iterations < 0 ||
+        !isfinite(payload.total_error) || payload.total_error < 0.0f ||
+        payload.memory_count != ai_state.memory_count ||
+        payload.concept_count != new_concept_count ||
+        payload.improvement_count != ai_state.improvement_count ||
+        !ai_unit(payload.curiosity) ||
+        !ai_unit(payload.confidence) ||
+        payload.last_self_check < 0 ||
+        !ai_counts_valid(&ai_state)) {
+        return -1;
+    }
+    if (totals_only) {
+        if (payload.strength != -1.0f || payload.usage_count != 0 ||
+            payload.last_used != 0) {
+            return -1;
+        }
+    } else {
+        if (!ai_unit(payload.strength) || payload.usage_count < 0 ||
+            payload.last_used < 0 ||
+            ai_state.concept_count >= MAX_CONCEPTS) {
+            return -1;
+        }
+        for (int i = 0; i < ai_state.concept_count; i++) {
+            if (strcmp(ai_state.concepts[i].concept,
+                       payload.concept) == 0) {
+                return -1;
+            }
+        }
+        memset(&ai_state.concepts[ai_state.concept_count], 0,
+               sizeof(ai_state.concepts[ai_state.concept_count]));
+        strcpy(ai_state.concepts[ai_state.concept_count].concept,
+               payload.concept);
+        ai_state.concepts[ai_state.concept_count].strength =
+            payload.strength;
+        ai_state.concepts[ai_state.concept_count].usage_count =
+            payload.usage_count;
+        ai_state.concepts[ai_state.concept_count].last_used =
+            (time_t)payload.last_used;
+        ai_state.concept_count++;
+    }
+    ai_state.training_iterations = payload.training_iterations;
+    ai_state.total_error = payload.total_error;
+    ai_state.curiosity = payload.curiosity;
+    ai_state.confidence = payload.confidence;
+    ai_state.last_self_check = (time_t)payload.last_self_check;
+    return 0;
+}
+
+AIState* ai_module_state(void) {
+    return &ai_state;
+}
+
 Module* ai_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "ai", &ai_state, ai_init, ai_run, ai_cleanup);
+        module_create(&m, "ai", &ai_state, ai_init, ai_run,
+                      ai_cleanup);
     }
     return &m;
 }
