@@ -2,6 +2,7 @@
 #include "accumulators.h"
 #include "arch.h"
 #include "knowledge_graph.h"
+#include <math.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -20,16 +21,18 @@ void code_generation_run(void* state_ptr) {
 }
 
 void code_generation_cleanup(void* state_ptr) {
-    (void)state_ptr;
+    code_generation_init(state_ptr);
 }
 
 void codegen_program_init(CodegenProgram* p, const char* experiment_id) {
     if (!p) return;
     memset(p, 0, sizeof(*p));
-    if (experiment_id) {
-        strncpy(p->experiment_id, experiment_id, sizeof(p->experiment_id) - 1);
-        p->experiment_id[sizeof(p->experiment_id) - 1] = '\0';
+    if (experiment_id &&
+        strlen(experiment_id) < sizeof(p->experiment_id)) {
+        strcpy(p->experiment_id, experiment_id);
     }
+    /* Oversize id stays empty: refused at interpret time
+     * instead of truncating into another experiment. */
     strncpy(p->target_arch, arch_name(), sizeof(p->target_arch) - 1);
     p->target_arch[sizeof(p->target_arch) - 1] = '\0';
 }
@@ -41,6 +44,23 @@ agi_status codegen_validate(const CodegenProgram* p) {
         p->string_count < 0 || p->string_count > CODEGEN_MAX_STRINGS) {
         state.programs_rejected++;
         return AGI_REPORT(AGI_ERR_INVALID, "codegen_validate: size out of range");
+    }
+    for (int i = 0; i < p->const_count; i++) {
+        if (!isfinite(p->constants[i])) {
+            state.programs_rejected++;
+            return AGI_REPORT(AGI_ERR_INVALID, "codegen_validate: non-finite constant");
+        }
+    }
+    if (!memchr(p->experiment_id, '\0', sizeof(p->experiment_id)) ||
+        !memchr(p->target_arch, '\0', sizeof(p->target_arch))) {
+        state.programs_rejected++;
+        return AGI_REPORT(AGI_ERR_INVALID, "codegen_validate: unterminated id/arch");
+    }
+    for (int i = 0; i < p->string_count; i++) {
+        if (!memchr(p->strings[i], '\0', sizeof(p->strings[i]))) {
+            state.programs_rejected++;
+            return AGI_REPORT(AGI_ERR_INVALID, "codegen_validate: unterminated string");
+        }
     }
     for (int i = 0; i < p->code_len; i++) {
         CodegenInstr instr = p->code[i];
@@ -134,6 +154,11 @@ agi_status codegen_interpret(const CodegenProgram* p, const CodegenInputs* in,
     if (in->count < 0 || in->count > CODEGEN_MAX_INPUTS) {
         return AGI_REPORT(AGI_ERR_INVALID, "codegen_interpret: input count out of range");
     }
+    for (int i = 0; i < in->count; i++) {
+        if (!isfinite(in->values[i])) {
+            return AGI_REPORT(AGI_ERR_INVALID, "codegen_interpret: non-finite input");
+        }
+    }
     agi_status st = codegen_validate(p);
     if (st != AGI_OK) return st;
 
@@ -186,6 +211,9 @@ agi_status codegen_interpret(const CodegenProgram* p, const CodegenInputs* in,
                 } else {
                     a = (a < b) ? 1.0f : 0.0f;
                 }
+                if (!isfinite(a)) {
+                    return AGI_REPORT(AGI_ERR_INVALID, "codegen_interpret: non-finite result");
+                }
                 st = stack_push(stack, &sp, a);
                 if (st != AGI_OK) return st;
                 break;
@@ -211,8 +239,13 @@ agi_status codegen_interpret(const CodegenProgram* p, const CodegenInputs* in,
                 }
                 out->values[out->count++] = a;
                 break;
-            case CG_OP_ACC_READ:
-                st = stack_push(stack, &sp, accumulator_get(p->strings[instr.arg]));
+            case CG_OP_ACC_READ: {
+                float acc_value = accumulator_get(p->strings[instr.arg]);
+                if (!isfinite(acc_value)) {
+                    return AGI_REPORT(AGI_ERR_INVALID, "codegen_interpret: non-finite accumulator");
+                }
+                st = stack_push(stack, &sp, acc_value);
+            }
                 if (st != AGI_OK) return st;
                 break;
             case CG_OP_KG_QUERY: {
@@ -257,6 +290,28 @@ agi_status codegen_interpret(const CodegenProgram* p, const CodegenInputs* in,
     }
     state.programs_interpreted++;
     return AGI_OK;   /* fell off the end: implicit halt */
+}
+
+int code_generation_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(CodeGenerationReportMsg)) {
+        return -1;
+    }
+    CodeGenerationReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (payload.programs_validated !=
+            (int64_t)state.programs_validated ||
+        payload.programs_rejected !=
+            (int64_t)state.programs_rejected ||
+        payload.programs_interpreted !=
+            (int64_t)state.programs_interpreted ||
+        payload.steps_executed != (int64_t)state.steps_executed ||
+        payload.budget_exhaustions !=
+            (int64_t)state.budget_exhaustions ||
+        payload.run_count != (int64_t)state.run_count) {
+        return -1;
+    }
+    return 0;
 }
 
 CodeGenerationState* code_generation_module_state(void) {

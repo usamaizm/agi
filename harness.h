@@ -186,6 +186,11 @@ typedef struct {
      * mutations/spawn/self_improvement_proposal). Separate
      * readiness for the same reason as periphery above. */
     int evolution_handlers_installed;
+    /* Dummy-handler tranche 42 (code_generation/migration/
+     * experiments/identity/metacognition/calibration).
+     * Separate readiness for the same reason as periphery
+     * above. */
+    int integrity_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

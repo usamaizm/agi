@@ -26,6 +26,7 @@
 
 #include "module.h"
 #include "error.h"
+#include "port.h"
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -79,6 +80,35 @@ void metacognition_set_abstain_threshold(float threshold);
 void metacognition_record_impasse(const char* raw_input);
 int metacognition_impasse_count(void);
 void metacognition_record_conflict(const char* subject, const char* predicate);
+
+/* Binary MSG_NOTIFY payload: a totals-only assertion
+ * against live metacognition state. Every counter and
+ * policy field must match exactly; a report claiming a
+ * different abstention/impasse/conflict total rejects
+ * untouched. No prediction, outcome, or abstention is
+ * ever accepted by message: those stay explicit caller
+ * actions (observe/abstain/record). */
+typedef struct {
+    int64_t open_count;
+    int64_t predictions_observed;
+    int64_t outcomes_observed;
+    int64_t orphan_outcomes;
+    int64_t expired_predictions;
+    int64_t dropped_predictions;
+    int64_t abstentions;
+    int64_t impasse_count;
+    int64_t conflict_count;
+    float abstain_threshold;
+    float abstain_brier_limit;
+    int64_t abstain_min_samples;
+    int64_t prediction_timeout_ms;
+} MetacognitionReportMsg;
+
+/* Real handler (dummy-handler tranche 42): MSG_NOTIFY
+ * MetacognitionReportMsg validates the producer-reported
+ * totals. Unknown types and malformed payloads reject
+ * (-1) with state untouched. */
+int metacognition_handle_message(const Message* msg);
 
 MetacognitionState* metacognition_module_state(void);
 Module* metacognition_module(void);

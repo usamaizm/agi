@@ -1,6 +1,7 @@
 #include "metacognition.h"
 #include "calibration.h"
 #include "clock.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -32,18 +33,29 @@ void metacognition_run(void* state_ptr) {
 }
 
 void metacognition_cleanup(void* state_ptr) {
-    (void)state_ptr;
+    metacognition_init(state_ptr);
 }
 
 void metacognition_observe_prediction(long prediction_id, float confidence, const char* source_module) {
+    if (!isfinite(confidence) || confidence < 0.0f ||
+        confidence > 1.0f ||
+        (source_module &&
+         strlen(source_module) >= METACOGNITION_SOURCE_MAX)) {
+        return;
+    }
+    for (int i = 0; i < METACOGNITION_MAX_OPEN; i++) {
+        if (state.open[i].active &&
+            state.open[i].prediction_id == prediction_id) {
+            return;   /* duplicate open id: untouched */
+        }
+    }
     for (int i = 0; i < METACOGNITION_MAX_OPEN; i++) {
         OpenPrediction* p = &state.open[i];
         if (p->active) continue;
         p->prediction_id = prediction_id;
         p->confidence = confidence;
         if (source_module) {
-            strncpy(p->source, source_module, sizeof(p->source) - 1);
-            p->source[sizeof(p->source) - 1] = '\0';
+            strcpy(p->source, source_module);
         } else {
             p->source[0] = '\0';
         }
@@ -58,6 +70,7 @@ void metacognition_observe_prediction(long prediction_id, float confidence, cons
 }
 
 void metacognition_observe_outcome(long prediction_id, int correct) {
+    if (correct != 0 && correct != 1) return;
     for (int i = 0; i < METACOGNITION_MAX_OPEN; i++) {
         OpenPrediction* p = &state.open[i];
         if (!p->active || p->prediction_id != prediction_id) continue;
@@ -92,6 +105,14 @@ bool metacognition_should_abstain(const char* query_kind, float confidence, char
             return true;
         }
     }
+    if (!isfinite(confidence)) {
+        if (reason_out && reason_max > 0) {
+            snprintf(reason_out, reason_max,
+                     "confidence is not finite");
+        }
+        state.abstentions++;
+        return true;
+    }
     if (confidence < state.abstain_threshold) {
         if (reason_out && reason_max > 0) {
             snprintf(reason_out, reason_max, "confidence %.3f below threshold %.3f",
@@ -107,17 +128,19 @@ bool metacognition_should_abstain(const char* query_kind, float confidence, char
 }
 
 void metacognition_set_abstain_threshold(float threshold) {
+    if (!isfinite(threshold)) return;
     if (threshold < 0.0f) threshold = 0.0f;
     if (threshold > 1.0f) threshold = 1.0f;
     state.abstain_threshold = threshold;
 }
 
 void metacognition_record_impasse(const char* raw_input) {
-    state.impasse_count++;
-    if (raw_input) {
-        strncpy(state.last_impasse_input, raw_input, sizeof(state.last_impasse_input) - 1);
-        state.last_impasse_input[sizeof(state.last_impasse_input) - 1] = '\0';
+    if (!raw_input || raw_input[0] == '\0' ||
+        strlen(raw_input) >= sizeof(state.last_impasse_input)) {
+        return;
     }
+    state.impasse_count++;
+    strcpy(state.last_impasse_input, raw_input);
 }
 
 int metacognition_impasse_count(void) {
@@ -125,15 +148,47 @@ int metacognition_impasse_count(void) {
 }
 
 void metacognition_record_conflict(const char* subject, const char* predicate) {
+    if (!subject || subject[0] == '\0' ||
+        strlen(subject) >= sizeof(state.last_conflict_subject) ||
+        !predicate || predicate[0] == '\0' ||
+        strlen(predicate) >= sizeof(state.last_conflict_predicate)) {
+        return;
+    }
     state.conflict_count++;
-    if (subject) {
-        strncpy(state.last_conflict_subject, subject, sizeof(state.last_conflict_subject) - 1);
-        state.last_conflict_subject[sizeof(state.last_conflict_subject) - 1] = '\0';
+    strcpy(state.last_conflict_subject, subject);
+    strcpy(state.last_conflict_predicate, predicate);
+}
+
+int metacognition_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(MetacognitionReportMsg)) {
+        return -1;
     }
-    if (predicate) {
-        strncpy(state.last_conflict_predicate, predicate, sizeof(state.last_conflict_predicate) - 1);
-        state.last_conflict_predicate[sizeof(state.last_conflict_predicate) - 1] = '\0';
+    MetacognitionReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (payload.open_count != (int64_t)state.open_count ||
+        payload.predictions_observed !=
+            (int64_t)state.predictions_observed ||
+        payload.outcomes_observed !=
+            (int64_t)state.outcomes_observed ||
+        payload.orphan_outcomes !=
+            (int64_t)state.orphan_outcomes ||
+        payload.expired_predictions !=
+            (int64_t)state.expired_predictions ||
+        payload.dropped_predictions !=
+            (int64_t)state.dropped_predictions ||
+        payload.abstentions != (int64_t)state.abstentions ||
+        payload.impasse_count != (int64_t)state.impasse_count ||
+        payload.conflict_count != (int64_t)state.conflict_count ||
+        payload.abstain_threshold != state.abstain_threshold ||
+        payload.abstain_brier_limit != state.abstain_brier_limit ||
+        payload.abstain_min_samples !=
+            (int64_t)state.abstain_min_samples ||
+        payload.prediction_timeout_ms !=
+            state.prediction_timeout_ms) {
+        return -1;
     }
+    return 0;
 }
 
 MetacognitionState* metacognition_module_state(void) {

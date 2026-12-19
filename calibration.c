@@ -1,5 +1,6 @@
 #include "calibration.h"
 #include "clock.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -16,13 +17,16 @@ void calibration_run(void* state_ptr) {
 }
 
 void calibration_cleanup(void* state_ptr) {
-    (void)state_ptr;
+    calibration_init(state_ptr);
 }
 
 static agi_status append_record(long prediction_id, float confidence, int outcome,
                                 const char* source_module, int persist) {
-    if (confidence < 0.0f || confidence > 1.0f || (outcome != 0 && outcome != 1) ||
-        !source_module) {
+    if (!isfinite(confidence) || confidence < 0.0f ||
+        confidence > 1.0f || (outcome != 0 && outcome != 1) ||
+        !source_module || source_module[0] == '\0' ||
+        strlen(source_module) >= CALIBRATION_SOURCE_MAX ||
+        strchr(source_module, ' ') != NULL) {
         return AGI_REPORT(AGI_ERR_INVALID, "calibration_record: bad confidence/outcome/source");
     }
     if (state.count >= CALIBRATION_MAX_RECORDS) {
@@ -33,8 +37,7 @@ static agi_status append_record(long prediction_id, float confidence, int outcom
     r->prediction_id = prediction_id;
     r->confidence = confidence;
     r->outcome = outcome;
-    strncpy(r->source, source_module, sizeof(r->source) - 1);
-    r->source[sizeof(r->source) - 1] = '\0';
+    strcpy(r->source, source_module);
     r->recorded_ms = clock_now_ms();
 
     if (persist && state.persist_path[0] != '\0') {
@@ -112,7 +115,8 @@ agi_status calibration_set_persist_path(const char* path) {
         state.persist_path[0] = '\0';
         return AGI_OK;
     }
-    if (strlen(path) >= sizeof(state.persist_path)) {
+    if (path[0] == '\0' ||
+        strlen(path) >= sizeof(state.persist_path)) {
         return AGI_REPORT(AGI_ERR_INVALID, "calibration_set_persist_path: path too long");
     }
     strncpy(state.persist_path, path, sizeof(state.persist_path) - 1);
@@ -132,8 +136,8 @@ agi_status calibration_load(void) {
         long id;
         float conf;
         int outcome;
-        char source[CALIBRATION_SOURCE_MAX];
-        if (sscanf(line, "%ld %f %d %31s", &id, &conf, &outcome, source) != 4) {
+        char source[64];
+        if (sscanf(line, "%ld %f %d %63s", &id, &conf, &outcome, source) != 4) {
             result = AGI_REPORT(AGI_ERR_IO, "calibration_load: malformed line");
             break;
         }
@@ -142,6 +146,27 @@ agi_status calibration_load(void) {
     }
     fclose(f);
     return result;
+}
+
+int calibration_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(CalibrationReportMsg)) {
+        return -1;
+    }
+    CalibrationReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (state.count < 0 || state.count > CALIBRATION_MAX_RECORDS ||
+        state.dropped_full < 0 ||
+        payload.count != (int64_t)state.count ||
+        payload.dropped_full != (int64_t)state.dropped_full ||
+        payload.brier != calibration_brier() ||
+        (payload.persist_enabled != 0 &&
+         payload.persist_enabled != 1) ||
+        payload.persist_enabled !=
+            (state.persist_path[0] != '\0' ? 1 : 0)) {
+        return -1;
+    }
+    return 0;
 }
 
 CalibrationState* calibration_module_state(void) {
