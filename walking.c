@@ -1,4 +1,6 @@
 #include "walking.h"
+#include <math.h>
+#include <string.h>
 
 void walking_init(void* state) {
     WalkingState* ws = (WalkingState*)state;
@@ -10,20 +12,9 @@ void walking_init(void* state) {
 }
 
 void walking_run(void* state) {
-    WalkingState* ws = (WalkingState*)state;
-    ws->gait_phase += 0.05f;
-    if (ws->gait_phase > 1.0f) {
-        ws->gait_phase -= 1.0f;
-    }
-    if (ws->cadence > 0.0f) {
-        ws->balance += (0.95f - ws->balance) * 0.01f;
-    }
-    if (ws->terrain_type == TERRAIN_ROUGH) {
-        ws->balance *= 0.995f;
-    }
-    if (ws->balance < 0.3f) {
-        ws->cadence *= 0.9f;
-    }
+    /* No fabricated drift: gait phase, balance, and cadence do
+     * not move on a timer; they change only on producer reports. */
+    (void)state;
 }
 
 void walking_cleanup(void* state) {
@@ -31,20 +22,11 @@ void walking_cleanup(void* state) {
 }
 
 void walking_step(WalkingState* ws) {
+    /* Counts one producer-reported step. Cadence, gait phase, and
+     * balance are not derived from the count; they are recorded
+     * only from producer reports. */
     if (!ws) return;
     ws->step_count++;
-    ws->cadence = 60.0f / (1.0f + (float)(ws->step_count % 10) * 0.1f);
-    ws->gait_phase = 0.0f;
-    float terrain_penalty = 1.0f;
-    switch (ws->terrain_type) {
-        case TERRAIN_UPHILL:   terrain_penalty = 0.85f; break;
-        case TERRAIN_DOWNHILL: terrain_penalty = 1.1f;  break;
-        case TERRAIN_ROUGH:    terrain_penalty = 0.7f;  break;
-        case TERRAIN_STAIRS:   terrain_penalty = 0.6f;  break;
-        default: break;
-    }
-    ws->balance *= terrain_penalty;
-    if (ws->balance > 1.0f) ws->balance = 1.0f;
 }
 
 float walking_get_cadence(WalkingState* ws) {
@@ -67,4 +49,29 @@ Module* walking_module(void) {
         module_create(&m, "walking", &state, walking_init, walking_run, walking_cleanup);
     }
     return &m;
+}
+
+int walking_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(WalkingReportMsg)) {
+        return -1;
+    }
+    WalkingReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (payload.step_count < 0 ||
+        !isfinite(payload.cadence) || payload.cadence < 0.0f ||
+        !isfinite(payload.balance) || payload.balance < 0.0f ||
+        payload.balance > 1.0f ||
+        !isfinite(payload.gait_phase) || payload.gait_phase < 0.0f ||
+        payload.gait_phase > 1.0f ||
+        payload.terrain_type < TERRAIN_FLAT ||
+        payload.terrain_type > TERRAIN_STAIRS) {
+        return -1;
+    }
+    state.step_count = payload.step_count;
+    state.cadence = payload.cadence;
+    state.balance = payload.balance;
+    state.gait_phase = payload.gait_phase;
+    state.terrain_type = payload.terrain_type;
+    return 0;
 }
