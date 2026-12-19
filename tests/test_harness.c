@@ -171,6 +171,12 @@
 #include "pack.h"
 #include "offset.h"
 #include "scope.h"
+#include "value.h"
+#include "values.h"
+#include "bitfield.h"
+#include "complex_numbers.h"
+#include "flex_array.h"
+#include "void_pointer.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -667,6 +673,26 @@ int main(void) {
     pack_init(pack_module_state());
     offset_init(offset_module_state());
     scope_init(scope_module_state());
+    /* Dummy-handler tranche 28 representation-cluster modules. */
+    const char* representation_cluster[] = {"value", "values",
+                                            "bitfield",
+                                            "complex_numbers",
+                                            "flex_array",
+                                            "void_pointer"};
+    for (unsigned int i = 0;
+         i < sizeof(representation_cluster) /
+                 sizeof(representation_cluster[0]);
+         i++) {
+        KernelModule representation_mod = {0};
+        assert(kernel_register_module(representation_cluster[i],
+                                      &representation_mod) >= 0);
+    }
+    value_init(value_module_state());
+    values_init(values_module_state());
+    bitfield_init(bitfield_module_state());
+    complex_numbers_init(complex_numbers_module_state());
+    flex_array_init(flex_array_module_state());
+    void_pointer_init(void_pointer_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -709,6 +735,7 @@ int main(void) {
     assert(wiring->build_handlers_installed == 6);
     assert(wiring->lexical_handlers_installed == 6);
     assert(wiring->layout_handlers_installed == 6);
+    assert(wiring->representation_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);

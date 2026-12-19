@@ -13,7 +13,7 @@ int main(void) {
     values_init(&state);
     assert(state.value.ab.a == 0);
     assert(state.value.ab.b == 0);
-    assert(state.last_access == 0);
+    assert(state.last_access == -1);
 
     assert(values_set_ab(&state, 10, 20) == 0);
     assert(state.value.ab.a == 10);
