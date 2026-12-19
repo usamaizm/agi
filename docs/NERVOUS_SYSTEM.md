@@ -287,6 +287,23 @@ cites the file (and line, where verified at this commit) it was read from.
 > a real transport exists. Unknown types and malformed payloads
 > are rejected with state untouched. Ninety modules now have
 > real handlers; the rest still reject via `dummy_handler`.
+> **Implementation update (2026-12-18, dummy-handler tranche 15):**
+> six alerting-cluster modules gained real fail-closed handlers,
+> installed by the harness with separate readiness (the
+> Milestone A connected predicate is unchanged): `alert` records
+> MSG_NOTIFY `AlertReportMsg` state, `alertness` appends MSG_NOTIFY
+> `AlertnessSnapshotMsg` snapshots, `warning` records MSG_NOTIFY
+> `WarningIssueMsg` warnings, `error` records MSG_NOTIFY
+> `ErrorReportMsg` errors, `errors` appends MSG_NOTIFY
+> `ErrorsLogMsg` entries, and `restriction` records MSG_NOTIFY
+> `RestrictionReportMsg` restrictions. Handlers record and
+> report; they fabricate no level, warning, error, or penalty —
+> invented initial levels, per-tick decay/fatigue/penalty
+> compounding, synthesized snapshots, silent replacement,
+> truncation, clamping, and ring-buffer eviction are removed.
+> Unknown types and malformed payloads are rejected with state
+> untouched. Ninety-six modules now have real handlers; the
+> rest still reject via `dummy_handler`.
 
 ## Why this document exists
 

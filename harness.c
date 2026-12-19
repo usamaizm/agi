@@ -101,6 +101,12 @@
 #include "socket.h"
 #include "sockets.h"
 #include "server.h"
+#include "alert.h"
+#include "alertness.h"
+#include "warning.h"
+#include "error.h"
+#include "errors.h"
+#include "restriction.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -338,6 +344,20 @@ static const struct {
 };
 static int transport_ready[sizeof(transport_handlers) /
                            sizeof(transport_handlers[0])];
+/* Dummy-handler tranche 15: alerting cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} alerting_handlers[] = {
+    { "alert", alert_handle_message },
+    { "alertness", alertness_handle_message },
+    { "warning", warning_handle_message },
+    { "error", error_handle_message },
+    { "errors", errors_handle_message },
+    { "restriction", restriction_handle_message }
+};
+static int alerting_ready[sizeof(alerting_handlers) /
+                          sizeof(alerting_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -376,6 +396,7 @@ void harness_init(void) {
     memset(time_ready, 0, sizeof(time_ready));
     memset(network_ready, 0, sizeof(network_ready));
     memset(transport_ready, 0, sizeof(transport_ready));
+    memset(alerting_ready, 0, sizeof(alerting_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -678,6 +699,23 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] Transport handler unavailable: %s.\n",
                     transport_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 15: install alerting-cluster handlers,
+     * same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(alerting_handlers) / sizeof(alerting_handlers[0]);
+         ++i) {
+        if (alerting_ready[i]) continue;
+        if (kernel_get_port(alerting_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(alerting_handlers[i].name,
+                                      alerting_handlers[i].handler) == 0) {
+            alerting_ready[i] = 1;
+            state.alerting_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] Alerting handler unavailable: %s.\n",
+                    alerting_handlers[i].name);
         }
     }
 

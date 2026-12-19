@@ -7,10 +7,7 @@ static ErrorState error_state = {0};
 
 void error_init(void* state) {
     ErrorState* e = (ErrorState*)state;
-    e->active = false;
-    e->code = AGI_OK;
-    e->message[0] = '\0';
-    e->timestamp = 0;
+    if (e) memset(e, 0, sizeof(*e));
 }
 
 void error_run(void* state) {
@@ -24,20 +21,50 @@ void error_cleanup(void* state) {
     }
 }
 
-void error_set(ErrorState* e, agi_status code, const char* msg) {
-    if (!e || !msg) return;
-    e->code = code;
-    strncpy(e->message, msg, MAX_ERROR_MSG - 1);
-    e->message[MAX_ERROR_MSG - 1] = '\0';
+static int valid_message_text(const char* text, size_t cap) {
+    size_t len = 0;
+    while (len < cap && text[len]) {
+        unsigned char c = (unsigned char)text[len];
+        if (c < ' ' || c == 0x7f) return 0;
+        len++;
+    }
+    if (len == 0 || len == cap) return 0;
+    for (size_t i = len + 1; i < cap; i++)
+        if (text[i]) return 0;
+    return 1;
+}
+
+static int valid_message_cstr(const char* text) {
+    if (!text || !text[0] || strlen(text) >= MAX_ERROR_MSG) return 0;
+    for (const char* p = text; *p; p++) {
+        unsigned char c = (unsigned char)*p;
+        if (c < ' ' || c == 0x7f) return 0;
+    }
+    return 1;
+}
+
+static int valid_code(int code) {
+    return code >= AGI_ERR_INVALID && code <= AGI_ERR_STATE;
+}
+
+static int record_error(ErrorState* e, int code, const char* msg,
+                        time_t timestamp) {
+    if (e->active) return -1;
+    memset(e->message, 0, sizeof(e->message));
+    memcpy(e->message, msg, strlen(msg) + 1);
+    e->code = (agi_status)code;
+    e->timestamp = timestamp;
     e->active = true;
-    e->timestamp = time(NULL);
+    return 0;
+}
+
+void error_set(ErrorState* e, agi_status code, const char* msg) {
+    if (!e || !valid_code((int)code) || !valid_message_cstr(msg)) return;
+    (void)record_error(e, (int)code, msg, time(NULL));
 }
 
 void error_clear(ErrorState* e) {
-    if (!e) return;
-    e->active = false;
-    e->code = AGI_OK;
-    e->message[0] = '\0';
+    if (e) memset(e, 0, sizeof(*e));
 }
 
 const char* error_get_message(ErrorState* e) {
@@ -52,6 +79,21 @@ bool error_has_error(ErrorState* e) {
     return e && e->active;
 }
 
+int error_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(ErrorReportMsg)) {
+        return -1;
+    }
+    ErrorReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!valid_message_text(payload.message, sizeof(payload.message)) ||
+        !valid_code((int)payload.code) || payload.timestamp < 0) {
+        return -1;
+    }
+    return record_error(&error_state, (int)payload.code, payload.message,
+                        (time_t)payload.timestamp);
+}
+
 ErrorState* error_module_state(void) {
     return &error_state;
 }
@@ -60,7 +102,7 @@ Module* error_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
         module_create(&m, "error", &error_state,
-                     error_init, error_run, error_cleanup);
+                      error_init, error_run, error_cleanup);
     }
     return &m;
 }

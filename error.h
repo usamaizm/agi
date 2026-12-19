@@ -15,8 +15,9 @@
  * The convention helpers are static inline (header-only) by design:
  * every translation unit, including the test binaries that link
  * individual .c files, can use them without any build-system or link
- * changes. (This header also includes module.h for the module below;
- * that header is declarations only, so the property is preserved.)
+ * changes. (This header also includes module.h and port.h for the
+ * module below; both are declarations only, so the property is
+ * preserved.)
  *
  * Below the convention is the error module itself: a single-slot
  * current-error state, registered as the "error" module. The bounded
@@ -24,6 +25,7 @@
  */
 
 #include "module.h"
+#include "port.h"
 #include <stdbool.h>
 #include <stdio.h>
 
@@ -85,11 +87,30 @@ void error_init(void* state);
 void error_run(void* state);
 void error_cleanup(void* state);
 
+/* Set records exactly or not at all: AGI_OK, empty/over-long
+ * messages, and an already-active error are no-ops, never
+ * truncation or silent replacement. */
 void error_set(ErrorState* e, agi_status code, const char* msg);
 void error_clear(ErrorState* e);
 const char* error_get_message(ErrorState* e);
 agi_status error_get_code(ErrorState* e);
 bool error_has_error(ErrorState* e);
+
+/* Binary MSG_NOTIFY payload for error_handle_message. The
+ * message field is bounded at 240 by MAX_MESSAGE_SIZE; the
+ * explicit API above accepts up to MAX_ERROR_MSG - 1. */
+typedef struct {
+    char message[240]; /* zero-padded, non-empty */
+    int32_t code;      /* agi_status, AGI_ERR_INVALID..AGI_ERR_STATE */
+    int64_t timestamp; /* >= 0, producer-reported seconds */
+} ErrorReportMsg;
+
+/* Real handler (dummy-handler tranche 15): MSG_NOTIFY
+ * ErrorReportMsg records one producer-reported error exactly;
+ * while an error is active it rejects instead of silently
+ * replacing it. Unknown types and malformed payloads reject
+ * (-1) with state untouched. */
+int error_handle_message(const Message* msg);
 
 ErrorState* error_module_state(void);
 Module* error_module(void);
