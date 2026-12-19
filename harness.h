@@ -112,6 +112,10 @@ typedef struct {
      * invariant/invariants/contract/contracts). Separate
      * readiness for the same reason as periphery above. */
     int contract_handlers_installed;
+    /* Dummy-handler tranche 24 (patch/patches/review/
+     * reviews/track/tracking). Separate readiness for the
+     * same reason as periphery above. */
+    int change_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;
