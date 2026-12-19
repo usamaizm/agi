@@ -183,6 +183,12 @@
 #include "weak.h"
 #include "path_hint.h"
 #include "case_range.h"
+#include "module_manifest.h"
+#include "feature_flag.h"
+#include "feature_flags.h"
+#include "registry.h"
+#include "capabilities.h"
+#include "config.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -717,6 +723,25 @@ int main(void) {
     weak_init(weak_module_state());
     path_hint_init(path_hint_module_state());
     case_range_init(case_range_module_state());
+    /* Dummy-handler tranche 30 registry-cluster modules. */
+    const char* registry_cluster[] = {"module_manifest",
+                                      "feature_flag",
+                                      "feature_flags", "registry",
+                                      "capabilities", "config"};
+    for (unsigned int i = 0;
+         i < sizeof(registry_cluster) /
+                 sizeof(registry_cluster[0]);
+         i++) {
+        KernelModule registry_mod = {0};
+        assert(kernel_register_module(registry_cluster[i],
+                                      &registry_mod) >= 0);
+    }
+    module_manifest_init(module_manifest_module_state());
+    feature_flag_init(feature_flag_module_state());
+    feature_flags_init(feature_flags_module_state());
+    registry_init(registry_module_state());
+    capabilities_init(capabilities_module_state());
+    config_init(config_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -761,6 +786,7 @@ int main(void) {
     assert(wiring->layout_handlers_installed == 6);
     assert(wiring->representation_handlers_installed == 6);
     assert(wiring->attribute_handlers_installed == 6);
+    assert(wiring->registry_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
