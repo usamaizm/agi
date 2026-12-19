@@ -12,9 +12,19 @@
  *   tag 2: curiosity UCB state (drive, options, c parameter)
  *   tag 3: metacognition counters (predictions_observed,
  *          outcomes_observed, orphan_outcomes, expired_predictions)
+ *   tag 4: SHA-256 digest (32 bytes, Milestone D4) over the
+ *          complete bytes (tag, length, payload) of every section
+ *          before it, in file order. Writers always append it as
+ *          the final section. On load it must be final, appear at
+ *          most once, and match exactly, or the file is rejected
+ *          with live state untouched. Files written before the
+ *          digest existed have no tag 4 and still load, checked
+ *          by the FNV-1a header checksum only (legacy acceptance;
+ *          the digest is integrity, not authentication -- there
+ *          is no key, so it does not stop a deliberate rewrite).
  * Unknown section tags are skipped on load, so later stages can add
  * sections (e.g. D3's experiment section) without breaking v1
- * readers. The metacognition open-prediction table is transient
+ * readers; an unknown section before the digest is covered by it. The metacognition open-prediction table is transient
  * and is never persisted. The abstain policy fields are likewise
  * not persisted (they reset to their init defaults on load); a
  * later stage may add them as a section.
@@ -46,9 +56,9 @@ int learning_load(LearningState* l, curiosity_state* curiosity,
  * learning_save); reads validate magic, version, length and the
  * payload checksum and decode into a candidate first, so a
  * corrupt or truncated snapshot returns -1 and leaves the live
- * state untouched (via learning_load). The integrity check is the
- * format's FNV-1a payload checksum; the design's SHA-256 snapshot
- * digest is not implemented here and no digest is claimed.
+ * state untouched (via learning_load). Integrity is the format's
+ * FNV-1a payload checksum plus the design's SHA-256 snapshot
+ * digest (tag 4, above); a digest mismatch rejects the snapshot.
  * Snapshot scope is the learning store only (patterns, skills,
  * experiences, curiosity, metacognition counters); it never
  * contains or restores knowledge-graph assertions.
