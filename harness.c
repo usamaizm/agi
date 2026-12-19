@@ -131,6 +131,12 @@
 #include "translation_units.h"
 #include "namespace.h"
 #include "namespaces.h"
+#include "function.h"
+#include "functions.h"
+#include "parameter.h"
+#include "parameters.h"
+#include "return_value.h"
+#include "return_values.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -438,6 +444,20 @@ static const struct {
 };
 static int translation_ready[sizeof(translation_handlers) /
                              sizeof(translation_handlers[0])];
+/* Dummy-handler tranche 20: function cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} function_handlers[] = {
+    { "function", function_handle_message },
+    { "functions", functions_handle_message },
+    { "parameter", parameter_handle_message },
+    { "parameters", parameters_handle_message },
+    { "return_value", return_value_handle_message },
+    { "return_values", return_values_handle_message }
+};
+static int function_ready[sizeof(function_handlers) /
+                          sizeof(function_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -479,6 +499,7 @@ void harness_init(void) {
     memset(alerting_ready, 0, sizeof(alerting_ready));
     memset(numeric_ready, 0, sizeof(numeric_ready));
     memset(files_ready, 0, sizeof(files_ready));
+    memset(function_ready, 0, sizeof(function_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -868,6 +889,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Translation handler unavailable: %s.\n",
                     translation_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 20: install function-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(function_handlers) /
+                 sizeof(function_handlers[0]);
+         ++i) {
+        if (function_ready[i]) continue;
+        if (kernel_get_port(function_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(function_handlers[i].name,
+                                      function_handlers[i].handler) == 0) {
+            function_ready[i] = 1;
+            state.function_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Function handler unavailable: %s.\n",
+                    function_handlers[i].name);
         }
     }
 
