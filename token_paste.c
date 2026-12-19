@@ -1,60 +1,82 @@
 #include "token_paste.h"
+
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
-
-#define XSTR(a, b) TOKEN_PASTE(a, b)
-#define STR(a) STRINGIFY(a)
 
 int MAKE_VAR(42) = 4242;
 int MAKE_VAR(99) = 9999;
 
-void token_paste_init(void* state) {
-    TokenPasteState* ts = (TokenPasteState*)state;
-    ts->paste_count = 0;
-    ts->stringify_count = 0;
-    ts->last_stringified[0] = '\0';
-    ts->expanded_value = 0;
+static TokenPasteState state = {0};
+
+void token_paste_init(void* state_) {
+    TokenPasteState* ts = (TokenPasteState*)state_;
+    if (!ts) return;
+    memset(ts, 0, sizeof(TokenPasteState));
 }
 
-void token_paste_run(void* state) {
-    TokenPasteState* ts = (TokenPasteState*)state;
-
-    ts->paste_count++;
-
-    ts->expanded_value = MAKE_VAR(42);
-    ts->stringify_count++;
-    snprintf(ts->last_stringified, sizeof(ts->last_stringified),
-             "var_42 = %d", ts->expanded_value);
-
-    ts->paste_count++;
-    int val99 = MAKE_VAR(99);
-    ts->expanded_value += val99;
-
-    printf("[token_paste] var_42=%d var_99=%d sum=%d\n",
-           MAKE_VAR(42), MAKE_VAR(99), MAKE_VAR(42) + MAKE_VAR(99));
-    printf("[token_paste] stringified: var_42 = \"%s\"\n", ts->last_stringified);
-    printf("[token_paste] STRINGIFY(42) = \"%s\"\n", STRINGIFY(42));
+void token_paste_run(void* state_) {
+    /* Ticking pastes and stringifies nothing; the demo
+     * var_42/var_99 walk is removed. */
+    (void)state_;
 }
 
-void token_paste_cleanup(void* state) {
-    (void)state;
+void token_paste_cleanup(void* state_) {
+    token_paste_init(state_);
 }
 
 const char* token_paste_stringify(int x) {
     static char buf[32];
-    snprintf(buf, sizeof(buf), "%s(%d)", STRINGIFY(x), x);
+    snprintf(buf, sizeof(buf), "%d", x);
     return buf;
 }
 
 int token_paste_combine(int a, int b) {
-    return a + b;
+    int64_t sum = (int64_t)a + (int64_t)b;
+    if (sum > INT_MAX) return INT_MAX;
+    if (sum < INT_MIN) return INT_MIN;
+    return (int)sum;
 }
 
 int token_paste_count(TokenPasteState* ts) {
-    return ts ? ts->paste_count : 0;
+    return ts ? ts->paste_count : -1;
 }
 
-static TokenPasteState state = {0};
+static int valid_last(const char* text, size_t size,
+                      int stringify_count) {
+    size_t i = 0;
+    while (i < size && text[i] != '\0') i++;
+    if (i == size) return 0;
+    if ((stringify_count > 0) != (i > 0)) return 0;
+    for (i++; i < size; i++) {
+        if (text[i] != '\0') return 0;
+    }
+    return 1;
+}
+
+int token_paste_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(TokenPasteReportMsg)) {
+        return -1;
+    }
+    TokenPasteReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (payload.paste_count < 0 || payload.stringify_count < 0 ||
+        (payload.paste_count == 0 &&
+         payload.stringify_count == 0 &&
+         payload.expanded_value != 0) ||
+        !valid_last(payload.last_stringified,
+                    sizeof(payload.last_stringified),
+                    payload.stringify_count)) {
+        return -1;
+    }
+    state.paste_count = payload.paste_count;
+    state.stringify_count = payload.stringify_count;
+    state.expanded_value = payload.expanded_value;
+    memcpy(state.last_stringified, payload.last_stringified,
+           sizeof(state.last_stringified));
+    return 0;
+}
 
 TokenPasteState* token_paste_module_state(void) {
     return &state;
@@ -64,7 +86,8 @@ Module* token_paste_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
         module_create(&m, "token_paste", &state,
-                      token_paste_init, token_paste_run, token_paste_cleanup);
+                      token_paste_init, token_paste_run,
+                      token_paste_cleanup);
     }
     return &m;
 }
