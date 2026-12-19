@@ -26,6 +26,7 @@
  */
 
 #include "module.h"
+#include "port.h"
 #include <stdint.h>
 #include <stdbool.h>
 
@@ -58,6 +59,24 @@ float neuron_hill(float x, float K);
 void neuron_decay(LifNeuron* n, int64_t now_ms);
 bool neuron_integrate(LifNeuron* n, float input, int64_t now_ms);   /* true iff fired */
 void neuron_defaults(LifNeuron* n, int64_t now_ms);                 /* reset with module defaults */
+
+/* Binary MSG_NOTIFY payload: records the producer-reported
+ * default parameters and run count exactly. Threshold must
+ * be finite and positive, decay finite and non-negative,
+ * refractory and run count non-negative; nothing integrates
+ * or fires by message. */
+typedef struct {
+    float default_threshold;
+    float default_decay_per_ms;
+    int64_t default_refractory_ms;
+    int64_t run_count;
+} NeuronReportMsg;
+
+/* Real handler (dummy-handler tranche 39): MSG_NOTIFY
+ * NeuronReportMsg records the producer-reported totals
+ * exactly. Unknown types and malformed payloads reject
+ * (-1) with state untouched. */
+int neuron_handle_message(const Message* msg);
 
 NeuronState* neuron_module_state(void);
 Module* neuron_module(void);

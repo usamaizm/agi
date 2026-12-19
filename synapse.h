@@ -23,6 +23,7 @@
  */
 
 #include "module.h"
+#include "port.h"
 #include "nervous_system.h"
 
 typedef NervousChannel Synapse;
@@ -48,8 +49,26 @@ NervousChannel* synapse_find(NervousSystemState* ns, const char* source, const c
 float synapse_transmit(Synapse* s, float pre_output);   /* weight * pre_output; stamps last_pre_ms */
 void synapse_stdp(Synapse* s, int64_t pre_ms, int64_t post_ms);
 void synapse_set_weight(Synapse* s, float weight);      /* clamped to [SYNAPSE_W_MIN, SYNAPSE_W_MAX] */
+/* Records exactly 0 or 1; any other value records nothing. */
 void synapse_set_stdp_enabled(Synapse* s, int enabled);
+/* -1 on NULL instead of inventing a non-reflex channel. */
 int synapse_is_reflex(const Synapse* s);
+
+/* Binary MSG_NOTIFY payload: records the producer-reported
+ * transmit/STDP/run totals exactly (all non-negative).
+ * Nothing transmits and no weight changes by message;
+ * STDP enablement is never asserted by message. */
+typedef struct {
+    int64_t transmit_count;
+    int64_t stdp_updates;
+    int64_t run_count;
+} SynapseReportMsg;
+
+/* Real handler (dummy-handler tranche 39): MSG_NOTIFY
+ * SynapseReportMsg records the producer-reported totals
+ * exactly. Unknown types and malformed payloads reject
+ * (-1) with state untouched. */
+int synapse_handle_message(const Message* msg);
 
 SynapseState* synapse_module_state(void);
 Module* synapse_module(void);

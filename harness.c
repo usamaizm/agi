@@ -245,6 +245,12 @@
 #include "adapt.h"
 #include "test.h"
 #include "void.h"
+#include "neuron.h"
+#include "synapse.h"
+#include "nervous_system.h"
+#include "drive.h"
+#include "theory_of_mind.h"
+#include "counter_factual.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -818,6 +824,20 @@ static const struct {
 };
 static int metacode_ready[sizeof(metacode_handlers) /
                           sizeof(metacode_handlers[0])];
+/* Dummy-handler tranche 39: substrate cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} substrate_handlers[] = {
+    { "neuron", neuron_handle_message },
+    { "synapse", synapse_handle_message },
+    { "nervous_system", nervous_system_handle_message },
+    { "drive", drive_handle_message },
+    { "theory_of_mind", theory_of_mind_handle_message },
+    { "counter_factual", counter_factual_handle_message }
+};
+static int substrate_ready[sizeof(substrate_handlers) /
+                           sizeof(substrate_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -880,6 +900,7 @@ void harness_init(void) {
     memset(growth_ready, 0, sizeof(growth_ready));
     memset(model_ready, 0, sizeof(model_ready));
     memset(metacode_ready, 0, sizeof(metacode_ready));
+    memset(substrate_ready, 0, sizeof(substrate_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1630,6 +1651,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Metacode handler unavailable: %s.\n",
                     metacode_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 39: install substrate-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(substrate_handlers) /
+                 sizeof(substrate_handlers[0]);
+         ++i) {
+        if (substrate_ready[i]) continue;
+        if (kernel_get_port(substrate_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(substrate_handlers[i].name,
+                                      substrate_handlers[i].handler) == 0) {
+            substrate_ready[i] = 1;
+            state.substrate_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Substrate handler unavailable: %s.\n",
+                    substrate_handlers[i].name);
         }
     }
 

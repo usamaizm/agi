@@ -21,11 +21,15 @@ void neuron_run(void* state_ptr) {
 }
 
 void neuron_cleanup(void* state_ptr) {
-    (void)state_ptr;
+    neuron_init(state_ptr);
 }
 
 void neuron_reset(LifNeuron* n, float threshold, float decay_per_ms, int64_t refractory_ms, int64_t now_ms) {
-    if (!n) return;
+    /* Invalid parameters record nothing: the integrator is
+     * left exactly as it was. */
+    if (!n || !isfinite(threshold) || threshold <= 0.0f ||
+        !isfinite(decay_per_ms) || decay_per_ms < 0.0f ||
+        refractory_ms < 0) return;
     memset(n, 0, sizeof(*n));
     n->threshold = threshold;
     n->decay_per_ms = decay_per_ms;
@@ -35,6 +39,7 @@ void neuron_reset(LifNeuron* n, float threshold, float decay_per_ms, int64_t ref
 }
 
 float neuron_hill(float x, float K) {
+    if (!isfinite(x) || !isfinite(K)) return NAN;
     if (K <= 0.0f) return x;   /* degenerate threshold: pass input through */
     float ax = fabsf(x);
     float xn = powf(ax, NEURON_HILL_N);
@@ -55,7 +60,10 @@ void neuron_decay(LifNeuron* n, int64_t now_ms) {
 }
 
 bool neuron_integrate(LifNeuron* n, float input, int64_t now_ms) {
-    if (!n) return false;
+    /* A non-finite input integrates nothing and counts as
+     * neither a firing nor an absorption. */
+    if (!n || !isfinite(input) || !isfinite(n->threshold) ||
+        n->threshold <= 0.0f) return false;
     neuron_decay(n, now_ms);
     n->potential += neuron_hill(input, n->threshold);
     if (n->potential >= n->threshold &&
@@ -72,6 +80,28 @@ bool neuron_integrate(LifNeuron* n, float input, int64_t now_ms) {
 void neuron_defaults(LifNeuron* n, int64_t now_ms) {
     neuron_reset(n, state.default_threshold, state.default_decay_per_ms,
                  state.default_refractory_ms, now_ms);
+}
+
+int neuron_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(NeuronReportMsg)) {
+        return -1;
+    }
+    NeuronReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!isfinite(payload.default_threshold) ||
+        payload.default_threshold <= 0.0f ||
+        !isfinite(payload.default_decay_per_ms) ||
+        payload.default_decay_per_ms < 0.0f ||
+        payload.default_refractory_ms < 0 ||
+        payload.run_count < 0) {
+        return -1;
+    }
+    state.default_threshold = payload.default_threshold;
+    state.default_decay_per_ms = payload.default_decay_per_ms;
+    state.default_refractory_ms = payload.default_refractory_ms;
+    state.run_count = (long)payload.run_count;
+    return 0;
 }
 
 NeuronState* neuron_module_state(void) {
