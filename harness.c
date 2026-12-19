@@ -191,6 +191,12 @@
 #include "weak.h"
 #include "path_hint.h"
 #include "case_range.h"
+#include "module_manifest.h"
+#include "feature_flag.h"
+#include "feature_flags.h"
+#include "registry.h"
+#include "capabilities.h"
+#include "config.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -638,6 +644,20 @@ static const struct {
 };
 static int attribute_ready[sizeof(attribute_handlers) /
                            sizeof(attribute_handlers[0])];
+/* Dummy-handler tranche 30: registry cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} registry_handlers[] = {
+    { "module_manifest", module_manifest_handle_message },
+    { "feature_flag", feature_flag_handle_message },
+    { "feature_flags", feature_flags_handle_message },
+    { "registry", registry_handle_message },
+    { "capabilities", capabilities_handle_message },
+    { "config", config_handle_message }
+};
+static int registry_ready[sizeof(registry_handlers) /
+                          sizeof(registry_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -691,6 +711,7 @@ void harness_init(void) {
     memset(layout_ready, 0, sizeof(layout_ready));
     memset(representation_ready, 0, sizeof(representation_ready));
     memset(attribute_ready, 0, sizeof(attribute_ready));
+    memset(registry_ready, 0, sizeof(registry_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1270,6 +1291,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Attribute handler unavailable: %s.\n",
                     attribute_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 30: install registry-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(registry_handlers) /
+                 sizeof(registry_handlers[0]);
+         ++i) {
+        if (registry_ready[i]) continue;
+        if (kernel_get_port(registry_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(registry_handlers[i].name,
+                                      registry_handlers[i].handler) == 0) {
+            registry_ready[i] = 1;
+            state.registry_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Registry handler unavailable: %s.\n",
+                    registry_handlers[i].name);
         }
     }
 

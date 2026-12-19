@@ -136,6 +136,10 @@ typedef struct {
      * weak/path_hint/case_range). Separate readiness for
      * the same reason as periphery above. */
     int attribute_handlers_installed;
+    /* Dummy-handler tranche 30 (module_manifest/feature_flag/
+     * feature_flags/registry/capabilities/config). Separate
+     * readiness for the same reason as periphery above. */
+    int registry_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

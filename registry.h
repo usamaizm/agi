@@ -2,6 +2,8 @@
 #define REGISTRY_H
 
 #include "module.h"
+#include "port.h"
+#include <stdint.h>
 
 /*
  * registry — generic named-entry registry mechanism.
@@ -44,6 +46,26 @@ int registry_has(RegistryState* r, const char* name);          /* 1 if present a
 const char* registry_owner(RegistryState* r, const char* name);
 int registry_set_enabled(RegistryState* r, const char* name, int enabled);
 int registry_count(RegistryState* r);
+
+/* Binary MSG_NOTIFY payload for registry_handle_message: one
+ * producer-reported entry, appended exactly; nothing is
+ * registered or enabled by message beyond the report. name
+ * and owner are nonempty zero-padded text; enabled is
+ * exactly 0 or 1. A duplicate name+owner rejects (the
+ * explicit API's documented duplicate counting is not
+ * invoked by message). */
+typedef struct {
+    char name[REGISTRY_NAME_MAX];   /* zero-padded */
+    char owner[REGISTRY_OWNER_MAX]; /* zero-padded */
+    int32_t value;                  /* as reported */
+    int32_t enabled;                /* exactly 0 or 1 */
+} RegistryReportMsg;
+
+/* Real handler (dummy-handler tranche 30): MSG_NOTIFY
+ * RegistryReportMsg appends the producer-reported entry
+ * exactly. Unknown types and malformed payloads reject (-1)
+ * with state untouched. */
+int registry_handle_message(const Message* msg);
 
 RegistryState* registry_module_state(void);
 Module* registry_module(void);

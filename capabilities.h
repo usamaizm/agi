@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "registry.h"
+#include <stdint.h>
 
 /*
  * capabilities — the system's capability table.
@@ -37,6 +38,25 @@ int capabilities_has(CapabilitiesState* c, const char* capability);
 const char* capabilities_owner(CapabilitiesState* c, const char* capability);
 int capabilities_set_enabled(CapabilitiesState* c, const char* capability, int enabled);
 int capabilities_count(CapabilitiesState* c);
+
+/* Binary MSG_NOTIFY payload for capabilities_handle_message:
+ * one producer-reported capability entry, appended exactly;
+ * nothing is granted or enabled by message beyond the
+ * report. name and module_name are nonempty zero-padded
+ * text; risk_level is >= 0 as reported; enabled is exactly
+ * 0 or 1. A duplicate capability name rejects. */
+typedef struct {
+    char name[48];        /* zero-padded */
+    char module_name[32]; /* zero-padded */
+    int32_t risk_level;   /* >= 0, as reported */
+    int32_t enabled;      /* exactly 0 or 1 */
+} CapabilitiesReportMsg;
+
+/* Real handler (dummy-handler tranche 30): MSG_NOTIFY
+ * CapabilitiesReportMsg appends the producer-reported entry
+ * exactly. Unknown types and malformed payloads reject (-1)
+ * with state untouched. */
+int capabilities_handle_message(const Message* msg);
 
 CapabilitiesState* capabilities_module_state(void);
 Module* capabilities_module(void);
