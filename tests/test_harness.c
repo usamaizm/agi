@@ -195,6 +195,12 @@
 #include "organize.h"
 #include "run.h"
 #include "construct.h"
+#include "send.h"
+#include "receive.h"
+#include "stream.h"
+#include "i2p.h"
+#include "p2p.h"
+#include "api.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -765,6 +771,23 @@ int main(void) {
     organize_init(organize_module_state());
     run_init(run_module_state());
     construct_init(construct_module_state());
+    /* Dummy-handler tranche 32 channel-cluster modules. */
+    const char* channel_cluster[] = {"send", "receive", "stream",
+                                     "i2p", "p2p", "api"};
+    for (unsigned int i = 0;
+         i < sizeof(channel_cluster) /
+                 sizeof(channel_cluster[0]);
+         i++) {
+        KernelModule channel_mod = {0};
+        assert(kernel_register_module(channel_cluster[i],
+                                      &channel_mod) >= 0);
+    }
+    send_init(send_module_state());
+    receive_init(receive_module_state());
+    stream_init(stream_module_state());
+    i2p_init(i2p_module_state());
+    p2p_init(p2p_module_state());
+    api_init(api_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -811,6 +834,7 @@ int main(void) {
     assert(wiring->attribute_handlers_installed == 6);
     assert(wiring->registry_handlers_installed == 6);
     assert(wiring->action_handlers_installed == 6);
+    assert(wiring->channel_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);

@@ -2,8 +2,10 @@
 #define STREAM_H
 
 #include "module.h"
+#include "port.h"
 #include <stdbool.h>
 #include <stddef.h>
+#include <stdint.h>
 #include <time.h>
 
 #define MAX_STREAMS 16
@@ -56,6 +58,13 @@ void stream_init(void* state);
 void stream_run(void* state);
 void stream_cleanup(void* state);
 
+/* Create records a stream exactly: name nonempty and never
+ * truncated, duplicates reject. Write records one chunk
+ * whole (size <= STREAM_BUFFER_SIZE, never truncated);
+ * read consumes a chunk only when it fits whole in the
+ * caller's buffer. Broadcast is refused: no delivery to
+ * subscriber ports exists, so none is claimed. Available
+ * is -1 for an unknown stream, never an invented 0. */
 int stream_create(StreamState* sm, const char* name, StreamType type);
 int stream_open(StreamState* sm, const char* name);
 int stream_close(StreamState* sm, const char* name);
@@ -65,6 +74,29 @@ int stream_write(StreamState* sm, const char* name, const void* data, size_t siz
 int stream_read(StreamState* sm, const char* name, void* data, size_t* size);
 int stream_available(StreamState* sm, const char* name);
 int stream_broadcast(StreamState* sm, const char* name, const void* data, size_t size);
+
+/* Binary MSG_NOTIFY payload: one producer-reported stream
+ * descriptor, appended exactly; nothing is streamed by
+ * message. Name nonempty zero-padded, type and status in
+ * range, total_bytes >= 0, times >= 0 with last_activity
+ * no earlier than created_at (0 = unreported). Chunks and
+ * subscribers are unreported, so the recorded stream has
+ * none; total_bytes_transferred grows by the reported
+ * total_bytes, total_chunks_processed is untouched. */
+typedef struct {
+    char name[32]; /* zero-padded */
+    int32_t type;
+    int32_t status;
+    int64_t total_bytes;
+    int64_t created_at;
+    int64_t last_activity;
+} StreamReportMsg;
+
+/* Real handler (dummy-handler tranche 32): MSG_NOTIFY
+ * StreamReportMsg appends the producer-reported descriptor
+ * exactly. Unknown types and malformed payloads reject (-1)
+ * with state untouched. */
+int stream_handle_message(const Message* msg);
 
 StreamState* stream_module_state(void);
 Module* stream_module(void);

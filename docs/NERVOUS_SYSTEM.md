@@ -691,6 +691,33 @@ cites the file (and line, where verified at this commit) it was read from.
 > untouched. One hundred ninety-two modules now have real
 > handlers; the rest still reject via `dummy_handler`.
 
+
+> **Implementation update (2026-12-18, dummy-handler tranche 32):**
+> six channel-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `send` records MSG_NOTIFY `SendReportMsg` totals,
+> `receive` appends MSG_NOTIFY `ReceiveReportMsg` entries,
+> `stream` appends MSG_NOTIFY `StreamReportMsg`
+> descriptors, `i2p` appends MSG_NOTIFY `I2PReportMsg`
+> tunnel/peer descriptors, `p2p` appends MSG_NOTIFY
+> `P2PReportMsg` peers, and `api` appends MSG_NOTIFY
+> `APIReportMsg` endpoints. Handlers record and report;
+> they fabricate no send, reception, stream, tunnel, peer,
+> or API call — sends counted to ports never looked up,
+> truncated receive entries and polls, stream chunks
+> consumed and truncated on tick/write/read, broadcast
+> writes counted as deliveries, and API calls returning
+> empty success are removed, and sending, receiving,
+> streaming, tunnelling, connecting, and calling are
+> producer assertions only; nothing is sent, received,
+> streamed, tunnelled, connected, or called by message,
+> and the i2p/p2p operations remain unsupported. Unknown
+> types and malformed payloads are rejected with state
+> untouched. One hundred ninety-eight modules now have
+> real handlers; the rest still reject via
+> `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a

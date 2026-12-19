@@ -203,6 +203,12 @@
 #include "organize.h"
 #include "run.h"
 #include "construct.h"
+#include "send.h"
+#include "receive.h"
+#include "stream.h"
+#include "i2p.h"
+#include "p2p.h"
+#include "api.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -678,6 +684,20 @@ static const struct {
 };
 static int action_ready[sizeof(action_handlers) /
                         sizeof(action_handlers[0])];
+/* Dummy-handler tranche 32: channel cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} channel_handlers[] = {
+    { "send", send_handle_message },
+    { "receive", receive_handle_message },
+    { "stream", stream_handle_message },
+    { "i2p", i2p_handle_message },
+    { "p2p", p2p_handle_message },
+    { "api", api_handle_message }
+};
+static int channel_ready[sizeof(channel_handlers) /
+                         sizeof(channel_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -733,6 +753,7 @@ void harness_init(void) {
     memset(attribute_ready, 0, sizeof(attribute_ready));
     memset(registry_ready, 0, sizeof(registry_ready));
     memset(action_ready, 0, sizeof(action_ready));
+    memset(channel_ready, 0, sizeof(channel_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1350,6 +1371,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Action handler unavailable: %s.\n",
                     action_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 32: install channel-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(channel_handlers) /
+                 sizeof(channel_handlers[0]);
+         ++i) {
+        if (channel_ready[i]) continue;
+        if (kernel_get_port(channel_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(channel_handlers[i].name,
+                                      channel_handlers[i].handler) == 0) {
+            channel_ready[i] = 1;
+            state.channel_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Channel handler unavailable: %s.\n",
+                    channel_handlers[i].name);
         }
     }
 
