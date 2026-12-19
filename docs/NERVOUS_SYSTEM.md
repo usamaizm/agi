@@ -614,6 +614,33 @@ cites the file (and line, where verified at this commit) it was read from.
 > modules now have real handlers; the rest still reject
 > via `dummy_handler`.
 
+> **Implementation update (2026-12-18, dummy-handler tranche 29):**
+> six attribute-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `unused` records MSG_NOTIFY `UnusedReportMsg`
+> declaration totals, `must_check` records MSG_NOTIFY
+> `MustCheckReportMsg` call totals, `format` records
+> MSG_NOTIFY `FormatReportMsg` format totals, `weak`
+> records MSG_NOTIFY `WeakReportMsg` weak-symbol totals,
+> `path_hint` records MSG_NOTIFY `PathHintReportMsg`
+> call totals, and `case_range` records MSG_NOTIFY
+> `CaseRangeReportMsg` classification totals. Handlers
+> record and report; they fabricate no declaration,
+> check, format, override, path, or category — demo
+> declarations, calls, hot/inline/noinline work, a cold
+> error, and classifications counted and printed on
+> every tick, a weak default failure inventing an
+> override, truncated format strings and symbols, NULL
+> dereferences, and overflowing arithmetic are removed,
+> and declaring, checking, formatting, installing,
+> calling, and classifying are producer assertions
+> only; nothing is declared, checked, formatted,
+> installed, called, or classified by message. Unknown
+> types and malformed payloads are rejected with state
+> untouched. One hundred eighty modules now have real
+> handlers; the rest still reject via `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a

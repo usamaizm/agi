@@ -177,6 +177,12 @@
 #include "complex_numbers.h"
 #include "flex_array.h"
 #include "void_pointer.h"
+#include "unused.h"
+#include "must_check.h"
+#include "format.h"
+#include "weak.h"
+#include "path_hint.h"
+#include "case_range.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -693,6 +699,24 @@ int main(void) {
     complex_numbers_init(complex_numbers_module_state());
     flex_array_init(flex_array_module_state());
     void_pointer_init(void_pointer_module_state());
+    /* Dummy-handler tranche 29 attribute-cluster modules. */
+    const char* attribute_cluster[] = {"unused", "must_check",
+                                       "format", "weak",
+                                       "path_hint", "case_range"};
+    for (unsigned int i = 0;
+         i < sizeof(attribute_cluster) /
+                 sizeof(attribute_cluster[0]);
+         i++) {
+        KernelModule attribute_mod = {0};
+        assert(kernel_register_module(attribute_cluster[i],
+                                      &attribute_mod) >= 0);
+    }
+    unused_init(unused_module_state());
+    must_check_init(must_check_module_state());
+    format_init(format_module_state());
+    weak_init(weak_module_state());
+    path_hint_init(path_hint_module_state());
+    case_range_init(case_range_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -736,6 +760,7 @@ int main(void) {
     assert(wiring->lexical_handlers_installed == 6);
     assert(wiring->layout_handlers_installed == 6);
     assert(wiring->representation_handlers_installed == 6);
+    assert(wiring->attribute_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);

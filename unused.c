@@ -1,52 +1,80 @@
 #include "unused.h"
-#include <stdio.h>
+#include <limits.h>
 #include <string.h>
 
+static UnusedState unused_state = {0};
+
+static int unused_padded_label(const char* field, size_t size,
+                               int allow_empty) {
+    size_t i = 0;
+    while (i < size && field[i] != '\0') i++;
+    if (i == size || (i == 0 && !allow_empty)) return 0;
+    for (i++; i < size; i++) {
+        if (field[i] != '\0') return 0;
+    }
+    return 1;
+}
+
+static int unused_scaled(int x, int factor) {
+    if (x > INT_MAX / factor) return INT_MAX;
+    if (x < INT_MIN / factor) return INT_MIN;
+    return x * factor;
+}
+
 int unused_referenced_fn(int x) {
-    return x * 2;
+    return unused_scaled(x, 2);
 }
 
 UNUSED static int unused_static_fn(int x) {
-    return x * 3;
+    return unused_scaled(x, 3);
 }
 
 USED static int used_in_linker_fn(int x) {
-    return x * 4;
+    return unused_scaled(x, 4);
 }
 
 void unused_init(void* state) {
-    UnusedState* us = (UnusedState*)state;
-    us->unreferenced_count = 0;
-    us->referenced_count = 0;
-    us->total_decls = 0;
-    us->last_label[0] = '\0';
+    if (state) memset(state, 0, sizeof(UnusedState));
 }
 
 void unused_run(void* state) {
-    UnusedState* us = (UnusedState*)state;
-
-    int r1 = unused_referenced_fn(5);
-    us->referenced_count++;
-    us->total_decls = 3;
-
-    int r2 = used_in_linker_fn(10);
-    us->referenced_count++;
-
-    strncpy(us->last_label, "referenced_fn", sizeof(us->last_label) - 1);
-    us->last_label[sizeof(us->last_label) - 1] = '\0';
-
-    printf("[unused] referenced_fn(5)=%d used_in_linker_fn(10)=%d\n", r1, r2);
-    printf("[unused] %d decls: %d referenced, %d unreferenced\n",
-           us->total_decls, us->referenced_count,
-           us->total_decls - us->referenced_count);
-    printf("[unused] note: unused_static_fn won't warn due to UNUSED attr\n");
-}
-
-void unused_cleanup(void* state) {
+    /* Ticking declares and references nothing. */
     (void)state;
 }
 
-static UnusedState unused_state = {0};
+void unused_cleanup(void* state) {
+    unused_init(state);
+}
+
+int unused_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(UnusedReportMsg)) {
+        return -1;
+    }
+    UnusedReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (payload.unreferenced_count < 0 ||
+        payload.referenced_count < 0 ||
+        payload.total_decls < 0 ||
+        payload.unreferenced_count >
+            INT_MAX - payload.referenced_count ||
+        payload.total_decls != payload.unreferenced_count +
+                                   payload.referenced_count ||
+        !unused_padded_label(payload.last_label,
+                             sizeof(payload.last_label),
+                             payload.total_decls == 0) ||
+        (payload.total_decls == 0 &&
+         payload.last_label[0] != '\0')) {
+        return -1;
+    }
+    memset(&unused_state, 0, sizeof(unused_state));
+    unused_state.unreferenced_count = payload.unreferenced_count;
+    unused_state.referenced_count = payload.referenced_count;
+    unused_state.total_decls = payload.total_decls;
+    memcpy(unused_state.last_label, payload.last_label,
+           sizeof(unused_state.last_label));
+    return 0;
+}
 
 UnusedState* unused_module_state(void) {
     return &unused_state;
