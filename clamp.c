@@ -1,12 +1,13 @@
 #include "clamp.h"
-#include <stdlib.h>
+#include <limits.h>
+#include <math.h>
+#include <string.h>
+
+static ClampState clamp_state = {0};
 
 void clamp_init(void* state) {
     ClampState* c = (ClampState*)state;
-    c->clamp_count = 0;
-    c->last_lo = 0;
-    c->last_hi = 0;
-    c->last_val = 0;
+    if (c) memset(c, 0, sizeof(*c));
 }
 
 void clamp_run(void* state) {
@@ -14,12 +15,18 @@ void clamp_run(void* state) {
 }
 
 void clamp_cleanup(void* state) {
-    (void)state;
+    ClampState* c = (ClampState*)state;
+    if (c) memset(c, 0, sizeof(*c));
+}
+
+static void record_count(ClampState* c) {
+    if (c->clamp_count < INT_MAX) c->clamp_count++;
 }
 
 int clamp_int(int x, int lo, int hi) {
+    if (lo > hi) return x;
     ClampState* c = clamp_module_state();
-    c->clamp_count++;
+    record_count(c);
     c->last_lo = lo;
     c->last_hi = hi;
     c->last_val = x;
@@ -29,17 +36,41 @@ int clamp_int(int x, int lo, int hi) {
 }
 
 float clamp_float(float x, float lo, float hi) {
+    if (!isfinite(x) || !isfinite(lo) || !isfinite(hi) || lo > hi) {
+        return x;
+    }
     ClampState* c = clamp_module_state();
-    c->clamp_count++;
-    c->last_lo = (int)lo;
-    c->last_hi = (int)hi;
-    c->last_val = (int)x;
+    record_count(c);
+    /* Recorded in float fields exactly; the int fields are
+     * not a truncated copy of a float operation. */
+    c->last_lo_f = lo;
+    c->last_hi_f = hi;
+    c->last_val_f = x;
     if (x < lo) return lo;
     if (x > hi) return hi;
     return x;
 }
 
-static ClampState clamp_state = {0};
+int clamp_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(ClampReportMsg)) {
+        return -1;
+    }
+    ClampReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    int32_t expected = payload.val < payload.lo ? payload.lo
+                       : payload.val > payload.hi ? payload.hi
+                                                  : payload.val;
+    if (payload.lo > payload.hi || payload.result != expected ||
+        clamp_state.clamp_count >= INT_MAX) {
+        return -1;
+    }
+    clamp_state.clamp_count++;
+    clamp_state.last_lo = (int)payload.lo;
+    clamp_state.last_hi = (int)payload.hi;
+    clamp_state.last_val = (int)payload.val;
+    return 0;
+}
 
 ClampState* clamp_module_state(void) {
     return &clamp_state;

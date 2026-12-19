@@ -79,6 +79,10 @@ typedef struct {
      * errors/restriction). Separate readiness for the same
      * reason as periphery above. */
     int alerting_handlers_installed;
+    /* Dummy-handler tranche 16 (counter/clamp/int/integer/
+     * number/numbers). Separate readiness for the same
+     * reason as periphery above. */
+    int numeric_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

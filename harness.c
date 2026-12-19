@@ -107,6 +107,12 @@
 #include "error.h"
 #include "errors.h"
 #include "restriction.h"
+#include "counter.h"
+#include "clamp.h"
+#include "int.h"
+#include "integer.h"
+#include "number.h"
+#include "numbers.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -358,6 +364,20 @@ static const struct {
 };
 static int alerting_ready[sizeof(alerting_handlers) /
                           sizeof(alerting_handlers[0])];
+/* Dummy-handler tranche 16: numeric cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} numeric_handlers[] = {
+    { "counter", counter_handle_message },
+    { "clamp", clamp_handle_message },
+    { "int", int_handle_message },
+    { "integer", integer_handle_message },
+    { "number", number_handle_message },
+    { "numbers", numbers_handle_message }
+};
+static int numeric_ready[sizeof(numeric_handlers) /
+                         sizeof(numeric_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -397,6 +417,7 @@ void harness_init(void) {
     memset(network_ready, 0, sizeof(network_ready));
     memset(transport_ready, 0, sizeof(transport_ready));
     memset(alerting_ready, 0, sizeof(alerting_ready));
+    memset(numeric_ready, 0, sizeof(numeric_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -716,6 +737,23 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] Alerting handler unavailable: %s.\n",
                     alerting_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 16: install numeric-cluster handlers,
+     * same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(numeric_handlers) / sizeof(numeric_handlers[0]);
+         ++i) {
+        if (numeric_ready[i]) continue;
+        if (kernel_get_port(numeric_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(numeric_handlers[i].name,
+                                      numeric_handlers[i].handler) == 0) {
+            numeric_ready[i] = 1;
+            state.numeric_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] Numeric handler unavailable: %s.\n",
+                    numeric_handlers[i].name);
         }
     }
 
