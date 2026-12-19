@@ -2,6 +2,7 @@
 #define INTERNET_H
 
 #include "module.h"
+#include "port.h"
 #include "http.h"
 #include <time.h>
 
@@ -34,6 +35,20 @@ void internet_cleanup(void* state);
 int internet_request(InternetState* i, const char* url, HTTPMethod method, const char* data);
 int internet_download(InternetState* i, const char* url, const char* filename);
 char* internet_get_response(InternetState* i, int index);
+
+/* Binary MSG_NOTIFY payload for internet_handle_message. */
+typedef struct {
+    char url[128]; /* zero-padded, non-empty */
+    int method;    /* HTTPMethod, 0..HTTP_METHOD_HEAD */
+} InternetRequestMsg;
+
+/* Real handler (dummy-handler tranche 13): MSG_NOTIFY
+ * InternetRequestMsg records one intended request exactly
+ * (status 0, empty response, timestamp 0 = unperformed) and
+ * sends nothing; connected/byte counters are untouched and a
+ * full table rejects. Unknown types and malformed payloads
+ * reject (-1) with state untouched. */
+int internet_handle_message(const Message* msg);
 
 InternetState* internet_module_state(void);
 Module* internet_get_module(void);

@@ -89,6 +89,12 @@
 #include "calendar.h"
 #include "date.h"
 #include "history.h"
+#include "network.h"
+#include "networks.h"
+#include "internet.h"
+#include "ip.h"
+#include "ipv4.h"
+#include "ipv6.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -298,6 +304,20 @@ static const struct {
 };
 static int time_ready[sizeof(time_handlers) /
                       sizeof(time_handlers[0])];
+/* Dummy-handler tranche 13: network cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} network_handlers[] = {
+    { "network", network_handle_message },
+    { "networks", networks_handle_message },
+    { "internet", internet_handle_message },
+    { "ip", ip_handle_message },
+    { "ipv4", ipv4_handle_message },
+    { "ipv6", ipv6_handle_message }
+};
+static int network_ready[sizeof(network_handlers) /
+                         sizeof(network_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -334,6 +354,7 @@ void harness_init(void) {
     memset(diagnostics_ready, 0, sizeof(diagnostics_ready));
     memset(ipc_ready, 0, sizeof(ipc_ready));
     memset(time_ready, 0, sizeof(time_ready));
+    memset(network_ready, 0, sizeof(network_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -602,6 +623,23 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] Time handler unavailable: %s.\n",
                     time_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 13: install network-cluster handlers,
+     * same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(network_handlers) / sizeof(network_handlers[0]);
+         ++i) {
+        if (network_ready[i]) continue;
+        if (kernel_get_port(network_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(network_handlers[i].name,
+                                      network_handlers[i].handler) == 0) {
+            network_ready[i] = 1;
+            state.network_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] Network handler unavailable: %s.\n",
+                    network_handlers[i].name);
         }
     }
 
