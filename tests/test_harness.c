@@ -153,6 +153,12 @@
 #include "reviews.h"
 #include "track.h"
 #include "tracking.h"
+#include "macro.h"
+#include "macros.h"
+#include "compile.h"
+#include "compiler.h"
+#include "compiling.h"
+#include "dispatch.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -595,6 +601,24 @@ int main(void) {
     reviews_init(reviews_module_state());
     track_init(track_module_state());
     tracking_init(tracking_module_state());
+    /* Dummy-handler tranche 25 build-cluster modules. */
+    const char* build_cluster[] = {"macro", "macros",
+                                   "compile", "compiler",
+                                   "compiling", "dispatch"};
+    for (unsigned int i = 0;
+         i < sizeof(build_cluster) /
+                 sizeof(build_cluster[0]);
+         i++) {
+        KernelModule build_mod = {0};
+        assert(kernel_register_module(build_cluster[i],
+                                      &build_mod) >= 0);
+    }
+    macro_init(macro_module_state());
+    macros_init(macros_module_state());
+    compile_init(compile_module_state());
+    compiler_init(compiler_module_state());
+    compiling_init(compiling_module_state());
+    dispatch_init(dispatch_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -634,6 +658,7 @@ int main(void) {
     assert(wiring->type_handlers_installed == 6);
     assert(wiring->contract_handlers_installed == 6);
     assert(wiring->change_handlers_installed == 6);
+    assert(wiring->build_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
