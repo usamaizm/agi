@@ -255,6 +255,12 @@
 #include "mutations.h"
 #include "spawn.h"
 #include "self_improvement_proposal.h"
+#include "code_generation.h"
+#include "migration.h"
+#include "experiments.h"
+#include "identity.h"
+#include "metacognition.h"
+#include "calibration.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -1001,6 +1007,27 @@ int main(void) {
         assert(kernel_register_module(evolution_cluster[i],
                                       &evolution_mod) >= 0);
     }
+    /* Dummy-handler tranche 42 integrity-cluster modules. */
+    const char* integrity_cluster[] = {"code_generation",
+                                       "migration",
+                                       "experiments",
+                                       "identity",
+                                       "metacognition",
+                                       "calibration"};
+    for (unsigned int i = 0;
+         i < sizeof(integrity_cluster) /
+                 sizeof(integrity_cluster[0]);
+         i++) {
+        KernelModule integrity_mod = {0};
+        assert(kernel_register_module(integrity_cluster[i],
+                                      &integrity_mod) >= 0);
+    }
+    code_generation_init(code_generation_module_state());
+    migration_init(migration_module_state());
+    experiments_init(experiments_module_state());
+    identity_init(identity_module_state());
+    metacognition_init(metacognition_module_state());
+    calibration_init(calibration_module_state());
     ai_init(ai_module_state());
     confusion_init(confusion_module_state());
     mutation_init(mutation_module_state());
@@ -1064,6 +1091,7 @@ int main(void) {
     assert(wiring->substrate_handlers_installed == 6);
     assert(wiring->interface_handlers_installed == 6);
     assert(wiring->evolution_handlers_installed == 6);
+    assert(wiring->integrity_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
