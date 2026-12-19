@@ -164,6 +164,24 @@ cites the file (and line, where verified at this commit) it was read from.
 > are removed. Unknown types and malformed payloads are rejected
 > with state untouched. Forty-eight modules now have real
 > handlers; the rest still reject via `dummy_handler`.
+> **Implementation update (2026-12-18, dummy-handler tranche 8):**
+> six observability-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness (the
+> Milestone A connected predicate is unchanged): `telemetry`
+> applies MSG_NOTIFY `TelemetryCounterMsg` deltas exactly,
+> `health` records MSG_NOTIFY `HealthMetricMsg` producer metrics
+> (unreported metrics stay NAN), `health_check` records MSG_NOTIFY
+> `HealthCheckMsg` descriptors, `health_checks` appends them with
+> counts exact on append, and `metric`/`metrics` record/append
+> MSG_NOTIFY `MetricMsg` descriptors. Handlers record and report;
+> they fabricate no health score, ok flag, count, or metric — the
+> invented weighted overall-health assessment, 1.0 initial
+> overall, epoch-time "uptime", tick-overwritten ok flags, stale
+> tick-only counts, silent duplicate replacement, truncation
+> collisions, and unchecked NaN/overflow are removed. Unknown
+> types and malformed payloads are rejected with state untouched.
+> Fifty-four modules now have real handlers; the rest still
+> reject via `dummy_handler`.
 
 ## Why this document exists
 
