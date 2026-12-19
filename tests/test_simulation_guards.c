@@ -7,7 +7,7 @@
 int main(void) {
     RunState run = {0};
     run_init(&run);
-    assert(run.task_count == 3);
+    assert(run.task_count == 0); /* init invents no demo tasks */
     int task_id = run_schedule(&run, "verify-output", 1, 10);
     assert(task_id >= 0);
     run_run(&run);
