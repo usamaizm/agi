@@ -75,6 +75,10 @@ typedef struct {
      * server). Separate readiness for the same reason as periphery
      * above. */
     int transport_handlers_installed;
+    /* Dummy-handler tranche 15 (alert/alertness/warning/error/
+     * errors/restriction). Separate readiness for the same
+     * reason as periphery above. */
+    int alerting_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

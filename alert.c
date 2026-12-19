@@ -1,67 +1,44 @@
 #include "alert.h"
+#include <math.h>
+#include <string.h>
 #include <time.h>
+
+static AlertState alert_state = {0};
 
 void alert_init(void* state) {
     AlertState* a = (AlertState*)state;
-    a->level = 0.8f;
-    a->arousal = 0.7f;
-    a->readiness = 0.6f;
-    a->vigilance = 0.5f;
-    a->last_alert_time = time(NULL);
-    a->is_awake = 1;
+    /* Unreported levels stay 0; no level is invented. */
+    if (a) memset(a, 0, sizeof(*a));
 }
 
 void alert_run(void* state) {
-    AlertState* a = (AlertState*)state;
-    
-    if (!a->is_awake) {
-        a->level *= 0.95f;
-        return;
-    }
-    
-    time_t idle = time(NULL) - a->last_alert_time;
-    
-    if (idle > 10) {
-        a->level *= 0.98f;
-        a->vigilance *= 0.99f;
-    }
-    
-    if (idle > 60) {
-        a->level *= 0.95f;
-    }
-    
-    if (a->level < 0.3f && a->is_awake) {
-        a->level += 0.01f;
-    }
+    /* No tick drift: levels change only by producer report. */
+    (void)state;
 }
 
 void alert_cleanup(void* state) {
-    (void)state;
+    AlertState* a = (AlertState*)state;
+    if (a) memset(a, 0, sizeof(*a));
 }
 
 void alert_wake(AlertState* a) {
     if (!a) return;
     a->is_awake = 1;
-    a->level = 0.9f;
-    a->arousal = 0.8f;
-    a->readiness = 0.7f;
     a->last_alert_time = time(NULL);
 }
 
 void alert_sleep(AlertState* a) {
     if (!a) return;
     a->is_awake = 0;
-    a->level *= 0.5f;
 }
 
 void alert_stimulate(AlertState* a, float intensity) {
-    if (!a) return;
-    a->level += intensity * 0.2f;
-    if (a->level > 1.0f) a->level = 1.0f;
-    a->arousal += intensity * 0.1f;
-    if (a->arousal > 1.0f) a->arousal = 1.0f;
-    a->vigilance += intensity * 0.15f;
-    if (a->vigilance > 1.0f) a->vigilance = 1.0f;
+    if (!a || !isfinite(intensity) || intensity < 0.0f ||
+        intensity > 1.0f) {
+        return;
+    }
+    /* A stimulus is an event, not a level: stamp it and let
+     * the producer report any resulting levels. */
     a->last_alert_time = time(NULL);
 }
 
@@ -69,7 +46,32 @@ float alert_get_level(AlertState* a) {
     return a ? a->level : 0.0f;
 }
 
-static AlertState alert_state = {0};
+static int valid_unit(float v) {
+    return isfinite(v) && v >= 0.0f && v <= 1.0f;
+}
+
+int alert_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(AlertReportMsg)) {
+        return -1;
+    }
+    AlertReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!valid_unit(payload.level) || !valid_unit(payload.arousal) ||
+        !valid_unit(payload.readiness) ||
+        !valid_unit(payload.vigilance) ||
+        (payload.is_awake != 0 && payload.is_awake != 1) ||
+        payload.last_alert_time < 0) {
+        return -1;
+    }
+    alert_state.level = payload.level;
+    alert_state.arousal = payload.arousal;
+    alert_state.readiness = payload.readiness;
+    alert_state.vigilance = payload.vigilance;
+    alert_state.is_awake = (int)payload.is_awake;
+    alert_state.last_alert_time = (time_t)payload.last_alert_time;
+    return 0;
+}
 
 AlertState* alert_module_state(void) {
     return &alert_state;
