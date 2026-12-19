@@ -99,6 +99,12 @@
 #include "error.h"
 #include "errors.h"
 #include "restriction.h"
+#include "counter.h"
+#include "clamp.h"
+#include "int.h"
+#include "integer.h"
+#include "number.h"
+#include "numbers.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -384,6 +390,21 @@ int main(void) {
     error_init(error_module_state());
     errors_init(errors_module_state());
     restriction_init(restriction_module_state());
+    /* Dummy-handler tranche 16 numeric-cluster modules. */
+    const char* numeric_cluster[] = {"counter", "clamp", "int",
+                                     "integer", "number", "numbers"};
+    for (unsigned int i = 0;
+         i < sizeof(numeric_cluster) / sizeof(numeric_cluster[0]); i++) {
+        KernelModule numeric_mod = {0};
+        assert(kernel_register_module(numeric_cluster[i],
+                                      &numeric_mod) >= 0);
+    }
+    counter_init(counter_module_state());
+    clamp_init(clamp_module_state());
+    int_init(int_module_state());
+    integer_init(integer_module_state());
+    number_init(number_module_state());
+    numbers_init(numbers_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -414,6 +435,7 @@ int main(void) {
     assert(wiring->network_handlers_installed == 6);
     assert(wiring->transport_handlers_installed == 6);
     assert(wiring->alerting_handlers_installed == 6);
+    assert(wiring->numeric_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);

@@ -1,7 +1,8 @@
 #include "integer.h"
 
-
+#include <limits.h>
 #include <stdint.h>
+#include <string.h>
 
 void integer_init(void *state) {
     IntegerState *integer = state;
@@ -24,18 +25,34 @@ void integer_run(void *state) {
 }
 
 void integer_cleanup(void *state) {
-    (void)state;
+    IntegerState *integer = state;
+    if (integer) {
+        memset(integer, 0, sizeof(*integer));
+    }
+}
+
+static int valid_state(const IntegerState *integer) {
+    return integer && integer->min <= integer->max &&
+           integer->value >= integer->min &&
+           integer->value <= integer->max &&
+           integer->precision >= 0 && integer->overflow_count >= 0;
+}
+
+static void count_overflow(IntegerState *integer) {
+    if (integer->overflow_count < INT_MAX) {
+        integer->overflow_count++;
+    }
 }
 
 void integer_set(IntegerState *integer, int64_t value) {
-    if (!integer) {
+    if (!valid_state(integer)) {
         return;
     }
     if (value < integer->min) {
-        integer->overflow_count++;
+        count_overflow(integer);
         value = integer->min;
     } else if (value > integer->max) {
-        integer->overflow_count++;
+        count_overflow(integer);
         value = integer->max;
     }
     integer->value = value;
@@ -46,15 +63,15 @@ int64_t integer_get(IntegerState *integer) {
 }
 
 void integer_add(IntegerState *integer, int64_t delta) {
-    if (!integer) {
+    if (!valid_state(integer)) {
         return;
     }
 
     if (delta > 0 && integer->value > integer->max - delta) {
-        integer->overflow_count++;
+        count_overflow(integer);
         integer->value = integer->max;
     } else if (delta < 0 && integer->value < integer->min - delta) {
-        integer->overflow_count++;
+        count_overflow(integer);
         integer->value = integer->min;
     } else {
         integer->value += delta;
@@ -62,7 +79,7 @@ void integer_add(IntegerState *integer, int64_t delta) {
 }
 
 void integer_multiply(IntegerState *integer, int64_t factor) {
-    if (!integer) {
+    if (!valid_state(integer)) {
         return;
     }
     if (factor == 0 || integer->value == 0) {
@@ -89,7 +106,7 @@ void integer_multiply(IntegerState *integer, int64_t factor) {
     }
 
     if (overflow) {
-        integer->overflow_count++;
+        count_overflow(integer);
         integer->value = ((value < 0) == (factor < 0)) ? maximum : minimum;
         return;
     }
@@ -98,6 +115,27 @@ void integer_multiply(IntegerState *integer, int64_t factor) {
 }
 
 static IntegerState state = {0};
+
+int integer_handle_message(const Message *msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(IntegerReportMsg)) {
+        return -1;
+    }
+    IntegerReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (payload.min > payload.max || payload.value < payload.min ||
+        payload.value > payload.max || payload.precision < 0 ||
+        payload.overflow_count < 0) {
+        return -1;
+    }
+    state.value = payload.value;
+    state.min = payload.min;
+    state.max = payload.max;
+    state.precision = (int)payload.precision;
+    state.overflow_count = (int)payload.overflow_count;
+    state.flags = (int)payload.flags;
+    return 0;
+}
 
 IntegerState *integer_module_state(void) {
     return &state;
