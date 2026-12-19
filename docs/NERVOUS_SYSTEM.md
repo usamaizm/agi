@@ -147,6 +147,23 @@ cites the file (and line, where verified at this commit) it was read from.
 > and malformed payloads are rejected with state untouched.
 > Forty-two modules now have real handlers (including tranche
 > 5's mind cluster); the rest still reject via `dummy_handler`.
+> **Implementation update (2026-12-18, dummy-handler tranche 7):**
+> six language-cluster modules gained real fail-closed handlers,
+> installed by the harness with separate readiness (the Milestone
+> A connected predicate is unchanged): `language` tokenizes
+> MSG_NOTIFY text only (no generation, model, or speech),
+> `vocabulary` records MSG_NOTIFY `VocabWordMsg` words,
+> `localization` activates already-registered locales by
+> MSG_NOTIFY code, `translate` sets direction between
+> already-registered languages, `messaging` dispatches to
+> already-registered ports, and `messenger` logs MSG_NOTIFY
+> `MessengerLogMsg` as undelivered. Handlers record and report;
+> they fabricate no salience, similarity, fluency, or confidence
+> — word-use salience boosts, same-type similarity, relation
+> strength, language fluency, and translation-confidence drift
+> are removed. Unknown types and malformed payloads are rejected
+> with state untouched. Forty-eight modules now have real
+> handlers; the rest still reject via `dummy_handler`.
 
 ## Why this document exists
 

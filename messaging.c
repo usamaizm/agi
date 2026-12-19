@@ -69,3 +69,38 @@ Module* messaging_module(void) {
     }
     return &m;
 }
+
+/* Zero-padded fixed field: nonempty, NUL-terminated, all padding
+ * after the terminator is zero. */
+static int messaging_padded_field(const char* field, size_t size) {
+    size_t len = 0;
+    while (len < size && field[len] != '\0') len++;
+    if (len == 0 || len == size) return 0;
+    for (size_t i = len + 1; i < size; i++) {
+        if (field[i] != '\0') return 0;
+    }
+    return 1;
+}
+
+int messaging_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(MessagingDispatchMsg)) {
+        return -1;
+    }
+    MessagingDispatchMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!messaging_padded_field(payload.dst, sizeof(payload.dst)) ||
+        payload.type <= MSG_NONE || payload.type > MSG_OBSERVATION) {
+        return -1;
+    }
+    int registered = 0;
+    for (int i = 0; i < state.table_count; i++) {
+        if (strcmp(state.handler_table[i].port, payload.dst) == 0) {
+            registered = 1;
+            break;
+        }
+    }
+    if (!registered) return -1;
+    return messaging_dispatch(&state, "messaging", payload.dst,
+                              payload.type, NULL, 0) == 0 ? 0 : -1;
+}

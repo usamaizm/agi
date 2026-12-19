@@ -55,6 +55,12 @@
 #include "stand.h"
 #include "running.h"
 #include "vitals.h"
+#include "language.h"
+#include "vocabulary.h"
+#include "localization.h"
+#include "translate.h"
+#include "messaging.h"
+#include "messenger.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -180,6 +186,20 @@ static const struct {
 };
 static int body_ready[sizeof(body_handlers) /
                       sizeof(body_handlers[0])];
+/* Dummy-handler tranche 7: language cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} language_handlers[] = {
+    { "language", language_handle_message },
+    { "vocabulary", vocabulary_handle_message },
+    { "localization", localization_handle_message },
+    { "translate", translate_handle_message },
+    { "messaging", messaging_handle_message },
+    { "messenger", messenger_handle_message }
+};
+static int language_ready[sizeof(language_handlers) /
+                          sizeof(language_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -210,6 +230,7 @@ void harness_init(void) {
     memset(affect_ready, 0, sizeof(affect_ready));
     memset(values_ready, 0, sizeof(values_ready));
     memset(body_ready, 0, sizeof(body_ready));
+    memset(language_ready, 0, sizeof(language_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -373,6 +394,23 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] Body handler unavailable: %s.\n",
                     body_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 7: install language-cluster handlers,
+     * same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(language_handlers) / sizeof(language_handlers[0]);
+         ++i) {
+        if (language_ready[i]) continue;
+        if (kernel_get_port(language_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(language_handlers[i].name,
+                                      language_handlers[i].handler) == 0) {
+            language_ready[i] = 1;
+            state.language_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] Language handler unavailable: %s.\n",
+                    language_handlers[i].name);
         }
     }
 

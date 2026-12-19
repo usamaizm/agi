@@ -105,7 +105,7 @@ void vocabulary_add_word(VocabularyState* v, const char* word, WordType type) {
                 sizeof(v->words[v->word_count].word));
     v->words[v->word_count].type = type;
     v->words[v->word_count].count = 1;
-    v->words[v->word_count].salience = 0.5f;
+    v->words[v->word_count].salience = 0.0f; /* no invented salience */
     v->words[v->word_count].last_used = time(NULL);
     v->words[v->word_count].example_count = 0;
     v->word_count++;
@@ -167,8 +167,7 @@ void vocabulary_use_word(VocabularyState* v, const char* word) {
         if (strcmp(v->words[i].word, word_lower) == 0) {
             v->words[i].count++;
             v->words[i].last_used = time(NULL);
-            v->words[i].salience += 0.1f;
-            if (v->words[i].salience > 1.0f) v->words[i].salience = 1.0f;
+            /* Use counts; it does not boost salience. */
             return;
         }
     }
@@ -212,22 +211,6 @@ const char* vocabulary_get_definition(VocabularyState* v, const char* word) {
     return NULL;
 }
 
-static VocabWord* find_word(VocabularyState* v, const char* word) {
-    if (!v || !word) return NULL;
-
-    char word_lower[VOCAB_WORD_LEN] = {0};
-    int j = 0;
-    for (int i = 0; word[i] && j < VOCAB_WORD_LEN - 1; i++) {
-        word_lower[j++] = (char)tolower((unsigned char)word[i]);
-    }
-
-    for (int i = 0; i < v->word_count; i++) {
-        if (strcmp(v->words[i].word, word_lower) == 0) {
-            return &v->words[i];
-        }
-    }
-    return NULL;
-}
 
 void vocabulary_relate(VocabularyState* v, const char* from, const char* to, RelationType type) {
     if (!v || !from || !to || v->relation_count >= VOCAB_MAX_WORDS * 2) return;
@@ -235,7 +218,7 @@ void vocabulary_relate(VocabularyState* v, const char* from, const char* to, Rel
     for (int i = 0; i < v->relation_count; i++) {
         if (strcmp(v->relations[i].from, from) == 0 &&
             strcmp(v->relations[i].to, to) == 0) {
-            v->relations[i].strength = 1.0f;
+            /* Re-relating invents no strength. */
             return;
         }
     }
@@ -243,7 +226,7 @@ void vocabulary_relate(VocabularyState* v, const char* from, const char* to, Rel
     strncpy(v->relations[v->relation_count].from, from, VOCAB_WORD_LEN - 1);
     strncpy(v->relations[v->relation_count].to, to, VOCAB_WORD_LEN - 1);
     v->relations[v->relation_count].type = type;
-    v->relations[v->relation_count].strength = 1.0f;
+    v->relations[v->relation_count].strength = 0.0f; /* unmeasured */
     v->relation_count++;
 }
 
@@ -252,12 +235,8 @@ float vocabulary_similarity(VocabularyState* v, const char* w1, const char* w2) 
 
     if (strcmp(w1, w2) == 0) return 1.0f;
 
-    VocabWord* word1 = find_word(v, w1);
-    VocabWord* word2 = find_word(v, w2);
-
-    if (word1 && word2 && word1->type == word2->type) {
-        return 0.5f;
-    }
+    /* Same type is not similarity evidence; only a recorded
+     * synonym relation carries a (producer-set) strength. */
 
     for (int i = 0; i < v->relation_count; i++) {
         if ((strcmp(v->relations[i].from, w1) == 0 &&
@@ -266,9 +245,6 @@ float vocabulary_similarity(VocabularyState* v, const char* w1, const char* w2) 
              strcmp(v->relations[i].to, w1) == 0)) {
             if (v->relations[i].type == REL_SYNONYM) {
                 return v->relations[i].strength;
-            }
-            if (v->relations[i].type == REL_ASSOCIATED) {
-                return v->relations[i].strength * 0.7f;
             }
         }
     }
@@ -286,4 +262,34 @@ Module* vocabulary_module(void) {
         module_create(&m, "vocabulary", &vocabulary_state, vocabulary_init, vocabulary_run, vocabulary_cleanup);
     }
     return &m;
+}
+/* Zero-padded fixed field: nonempty, NUL-terminated, all padding
+ * after the terminator is zero. */
+static int vocabulary_padded_field(const char* field, size_t size) {
+    size_t len = 0;
+    while (len < size && field[len] != '\0') len++;
+    if (len == 0 || len == size) return 0;
+    for (size_t i = len + 1; i < size; i++) {
+        if (field[i] != '\0') return 0;
+    }
+    return 1;
+}
+
+int vocabulary_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(VocabWordMsg)) {
+        return -1;
+    }
+    VocabWordMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!vocabulary_padded_field(payload.word, sizeof(payload.word)) ||
+        payload.type < WORD_TYPE_UNKNOWN ||
+        payload.type > WORD_TYPE_INTERJECTION ||
+        vocabulary_state.word_count >= VOCAB_MAX_WORDS ||
+        vocabulary_lookup(&vocabulary_state, payload.word) != NULL) {
+        return -1;
+    }
+    vocabulary_add_word(&vocabulary_state, payload.word,
+                        (WordType)payload.type);
+    return vocabulary_lookup(&vocabulary_state, payload.word) ? 0 : -1;
 }

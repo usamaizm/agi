@@ -95,7 +95,7 @@ void translate_add_language(TranslateState* t, const char* code, const char* nam
     lang->code[7] = '\0';
     strncpy(lang->name, name, 31);
     lang->name[31] = '\0';
-    lang->fluency = 0.7f;
+    lang->fluency = 0.0f; /* no invented fluency */
 }
 
 void translate_set_direction(TranslateState* t, const char* source, const char* target) {
@@ -152,13 +152,11 @@ int translate_text(TranslateState* t, const char* input, char* output, int outpu
 
     t->translation_count++;
 
-    if (success) {
-        float delta = 1.0f - t->avg_confidence;
-        t->avg_confidence += delta / t->translation_count;
-    } else {
+    if (!success) {
         t->failed_translations++;
-        t->avg_confidence *= 0.95f;
     }
+    /* avg_confidence is producer evidence only; a dictionary hit
+     * or miss here does not move it. */
 
     return success;
 }
@@ -166,18 +164,9 @@ int translate_text(TranslateState* t, const char* input, char* output, int outpu
 float translate_get_confidence(TranslateState* t, const char* text) {
     if (!t || !text) return 0.0f;
 
-    float confidence = t->avg_confidence;
-
-    if (strchr(text, ' ') == NULL) {
-        confidence *= 0.8f;
-    } else {
-        confidence *= 1.1f;
-    }
-
-    if (confidence > 1.0f) confidence = 1.0f;
-    if (confidence < 0.0f) confidence = 0.0f;
-
-    return confidence;
+    (void)text;
+    /* No length-based fabrication: report recorded evidence only. */
+    return t->avg_confidence;
 }
 
 void translate_run(void* state) {
@@ -209,4 +198,43 @@ Module* translate_module(void) {
         module_create(&m, "translate", &translate_state, translate_init, translate_run, translate_cleanup);
     }
     return &m;
+}
+
+/* Zero-padded fixed field: nonempty, NUL-terminated, all padding
+ * after the terminator is zero. */
+static int translate_padded_field(const char* field, size_t size) {
+    size_t len = 0;
+    while (len < size && field[len] != '\0') len++;
+    if (len == 0 || len == size) return 0;
+    for (size_t i = len + 1; i < size; i++) {
+        if (field[i] != '\0') return 0;
+    }
+    return 1;
+}
+
+static int translate_registered(const char* code) {
+    for (int i = 0; i < translate_state.language_count; i++) {
+        if (strcmp(translate_state.languages[i].code, code) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+int translate_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(TranslateDirectionMsg)) {
+        return -1;
+    }
+    TranslateDirectionMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!translate_padded_field(payload.source, sizeof(payload.source)) ||
+        !translate_padded_field(payload.target, sizeof(payload.target)) ||
+        !translate_registered(payload.source) ||
+        !translate_registered(payload.target)) {
+        return -1;
+    }
+    translate_set_direction(&translate_state, payload.source,
+                            payload.target);
+    return 0;
 }

@@ -43,6 +43,10 @@ typedef struct {
      * vitals). Separate readiness for the same reason as periphery
      * above. */
     int body_handlers_installed;
+    /* Dummy-handler tranche 7 (language/vocabulary/localization/
+     * translate/messaging/messenger). Separate readiness for the
+     * same reason as periphery above. */
+    int language_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

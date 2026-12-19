@@ -46,6 +46,12 @@
 #include "stand.h"
 #include "running.h"
 #include "vitals.h"
+#include "language.h"
+#include "vocabulary.h"
+#include "localization.h"
+#include "translate.h"
+#include "messaging.h"
+#include "messenger.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -186,6 +192,24 @@ int main(void) {
     stand_init(stand_module_state());
     running_init(running_module_state());
     vitals_init(vitals_module_state());
+    /* Dummy-handler tranche 7 language-cluster modules. */
+    const char* language_cluster[] = {"language", "vocabulary",
+                                      "localization", "translate",
+                                      "messaging", "messenger"};
+    for (unsigned int i = 0;
+         i < sizeof(language_cluster) / sizeof(language_cluster[0]);
+         i++) {
+        KernelModule language_mod = {0};
+        assert(kernel_register_module(language_cluster[i],
+                                      &language_mod) >= 0);
+    }
+    /* language_init loads the semantic web; the handler needs only
+     * tokenizer state, which is zero-initialized. */
+    vocabulary_init(vocabulary_module_state());
+    localization_init(localization_module_state());
+    translate_init(translate_module_state());
+    messaging_init(messaging_module_state());
+    messenger_init(messenger_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -207,6 +231,7 @@ int main(void) {
     assert(wiring->values_handlers_installed == 6);
     assert(wiring->mind_handlers_installed == 6);
     assert(wiring->body_handlers_installed == 6);
+    assert(wiring->language_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);

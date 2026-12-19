@@ -496,3 +496,22 @@ Module* localization_module(void) {
     }
     return &m;
 }
+
+/* Shared text-payload contract (episodic_memory pattern): nonempty,
+ * NUL-terminated, no interior NUL, bounded by the destination. */
+static int localization_text_payload(const Message* msg, size_t max) {
+    return msg && msg->size >= 2 && msg->size <= max &&
+           msg->data[msg->size - 1] == '\0' &&
+           memchr(msg->data, '\0', msg->size) == msg->data + msg->size - 1;
+}
+
+int localization_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        !localization_text_payload(msg, MAX_LOCALE_CODE)) {
+        return -1;
+    }
+    if (!localization_get_locale(&localization_state, msg->data)) {
+        return -1;
+    }
+    return localization_set_locale(&localization_state, msg->data);
+}

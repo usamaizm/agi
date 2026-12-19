@@ -2,6 +2,7 @@
 #define TRANSLATE_H
 
 #include "module.h"
+#include "port.h"
 #include <time.h>
 
 #define MAX_LANGUAGES 16
@@ -42,6 +43,19 @@ void translate_add_language(TranslateState* t, const char* code, const char* nam
 void translate_set_direction(TranslateState* t, const char* source, const char* target);
 int translate_text(TranslateState* t, const char* input, char* output, int output_size);
 float translate_get_confidence(TranslateState* t, const char* text);
+
+/* Binary MSG_NOTIFY payload for translate_handle_message. */
+typedef struct {
+    char source[8]; /* nonempty, zero-padded, registered code */
+    char target[8]; /* nonempty, zero-padded, registered code */
+} TranslateDirectionMsg;
+
+/* Real handler (dummy-handler tranche 7): MSG_NOTIFY
+ * TranslateDirectionMsg sets the translation direction only
+ * when both codes are already-registered languages; anything
+ * else rejects (-1) with state untouched. No fluency or
+ * confidence is invented. */
+int translate_handle_message(const Message* msg);
 
 TranslateState* translate_module_state(void);
 Module* translate_module(void);

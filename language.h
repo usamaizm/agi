@@ -10,6 +10,7 @@
  */
 
 #include "module.h"
+#include "port.h"
 #include <stddef.h>
 
 #ifndef MAX_TOKENS
@@ -42,6 +43,13 @@ const char* language_generate(LanguageState* lang);
  * for the reasoning consult, which counts ACCEPTED assertions only.
  * Returns 1 with the result in output, else 0. */
 int language_taught_rule_lookup(const char* input, char* output, size_t output_size);
+
+/* Real handler (dummy-handler tranche 7): MSG_NOTIFY text payload
+ * (nonempty, NUL-terminated, <= MAX_MESSAGE_SIZE) is tokenized
+ * only. No response is generated, no model consulted, nothing
+ * spoken. Any other type/payload is rejected (-1), state
+ * untouched. */
+int language_handle_message(const Message* msg);
 
 LanguageState* language_module_state(void);
 Module* language_module(void);
