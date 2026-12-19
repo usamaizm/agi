@@ -305,6 +305,25 @@ cites the file (and line, where verified at this commit) it was read from.
 > untouched. Ninety-six modules now have real handlers; the
 > rest still reject via `dummy_handler`.
 
+> **Implementation update (2026-12-18, dummy-handler tranche 16):**
+> six numeric-cluster modules gained real fail-closed handlers,
+> installed by the harness with separate readiness (the
+> Milestone A connected predicate is unchanged): `counter`
+> records MSG_NOTIFY `CounterReportMsg` counters, `clamp`
+> records MSG_NOTIFY `ClampReportMsg` operations, `int`
+> records MSG_NOTIFY `IntReportMsg` state, `integer` records
+> MSG_NOTIFY `IntegerReportMsg` state, `number` records
+> MSG_NOTIFY `NumberReportMsg` numbers, and `numbers` appends
+> MSG_NOTIFY `NumbersAppendMsg` values. Handlers record and
+> report; they fabricate no count, bound, value, or average —
+> invented counter maximum/wrap policy, silent wrap and
+> truncation, non-finite values, undefined float-to-int
+> conversion, and empty-table zeroes are removed, and
+> saturation is counted exactly instead of wrapping. Unknown
+> types and malformed payloads are rejected with state
+> untouched. One hundred two modules now have real handlers;
+> the rest still reject via `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a
