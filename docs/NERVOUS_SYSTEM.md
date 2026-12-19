@@ -109,6 +109,26 @@ cites the file (and line, where verified at this commit) it was read from.
 > Unknown types and malformed payloads are rejected with state
 > untouched. Twenty-nine modules now have real handlers; the rest
 > still reject via `dummy_handler`.
+>
+> **Implementation update (2026-12-18, dummy-handler tranche 5):**
+> six mind-cluster modules gained real fail-closed handlers,
+> installed by the harness with separate readiness (the Milestone
+> A connected predicate is unchanged): `awareness` records
+> MSG_NOTIFY `AwarenessSenseMsg` readings, `attention` focuses
+> MSG_NOTIFY `AttentionFocusMsg` targets, `reasoning` records
+> MSG_NOTIFY `ReasoningHypothesisMsg` hypotheses unverified,
+> `consciousness` notices MSG_NOTIFY stimulus text,
+> `self_awareness` records MSG_NOTIFY metacognitive descriptions,
+> and `brain` activates MSG_NOTIFY named regions (unknown regions
+> rejected). Handlers record and report; they never fabricate
+> mind — the periodic drift that decayed/boosted alertness,
+> decayed the attention span and counted focus by ticking, raised
+> the consciousness level and self-awareness level, and propagated
+> or boosted brain-region activity is removed, and reflection no
+> longer inflates metacognition or introspection scores. Unknown
+> types and malformed payloads are rejected with state untouched.
+> Thirty-six modules now have real handlers; the rest still reject
+> via `dummy_handler`.
 
 ## Why this document exists
 
