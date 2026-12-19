@@ -117,6 +117,12 @@
 #include "header_files.h"
 #include "include.h"
 #include "includes.h"
+#include "macro_definition.h"
+#include "macro_definitions.h"
+#include "translation_unit.h"
+#include "translation_units.h"
+#include "namespace.h"
+#include "namespaces.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -448,6 +454,26 @@ int main(void) {
     header_files_init(header_files_module_state());
     include_init(include_module_state());
     includes_init(includes_module_state());
+    /* Dummy-handler tranche 19 translation-cluster modules. */
+    const char* translation_cluster[] = {"macro_definition",
+                                         "macro_definitions",
+                                         "translation_unit",
+                                         "translation_units",
+                                         "namespace", "namespaces"};
+    for (unsigned int i = 0;
+         i < sizeof(translation_cluster) /
+                 sizeof(translation_cluster[0]);
+         i++) {
+        KernelModule translation_mod = {0};
+        assert(kernel_register_module(translation_cluster[i],
+                                      &translation_mod) >= 0);
+    }
+    macro_definition_init(macro_definition_module_state());
+    macro_definitions_init(macro_definitions_module_state());
+    translation_unit_init(translation_unit_module_state());
+    translation_units_init(translation_units_module_state());
+    namespace_init(namespace_module_state());
+    namespaces_init(namespaces_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -481,6 +507,7 @@ int main(void) {
     assert(wiring->numeric_handlers_installed == 6);
     assert(wiring->files_handlers_installed == 6);
     assert(wiring->source_handlers_installed == 6);
+    assert(wiring->translation_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
