@@ -343,6 +343,27 @@ cites the file (and line, where verified at this commit) it was read from.
 > message. Unknown types and malformed payloads are rejected
 > with state untouched. One hundred eight modules now have
 > real handlers; the rest still reject via `dummy_handler`.
+>
+> **Implementation update (2026-12-18, dummy-handler tranche 18):**
+> six source-cluster modules gained real fail-closed handlers,
+> installed by the harness with separate readiness (the
+> Milestone A connected predicate is unchanged): `source_file`
+> records MSG_NOTIFY `SourceFileReportMsg` descriptors,
+> `source_files` appends MSG_NOTIFY `SourceFileReportMsg`
+> descriptors, `header_file` records MSG_NOTIFY
+> `HeaderFileReportMsg` descriptors, `header_files` appends
+> MSG_NOTIFY `HeaderFileReportMsg` descriptors, `include`
+> records MSG_NOTIFY `IncludeReportMsg` edges, and `includes`
+> appends MSG_NOTIFY `IncludeReportMsg` edges. Handlers record
+> and report; they fabricate no path, count, guard, or
+> resolution — silent truncation into collisions, stale
+> counts and flags carried across redefinition, duplicate
+> entries silently replacing earlier ones, and derived
+> counts stale until a tick are removed, and resolution and
+> guard presence are producer assertions only. Unknown types
+> and malformed payloads are rejected with state untouched.
+> One hundred fourteen modules now have real handlers; the
+> rest still reject via `dummy_handler`.
 
 ## Why this document exists
 
