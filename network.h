@@ -2,6 +2,7 @@
 #define NETWORK_H
 
 #include "module.h"
+#include "port.h"
 
 #define NETWORK_ERR_UNSUPPORTED (-2) /* No network transport is implemented. */
 #define MAX_URL_LENGTH 256
@@ -25,6 +26,18 @@ void network_cleanup(void* state);
 int network_fetch(NetworkState* net, const char* url);
 const char* network_get_response(NetworkState* net);
 bool network_is_connected(NetworkState* net);
+
+/* Binary MSG_NOTIFY payload for network_handle_message. */
+typedef struct {
+    char url[MAX_URL_LENGTH]; /* zero-padded, non-empty */
+} NetworkUrlMsg;
+
+/* Real handler (dummy-handler tranche 13): MSG_NOTIFY
+ * NetworkUrlMsg records the producer-declared endpoint exactly
+ * and fetches nothing; connected/status/response/headers are
+ * untouched. Unknown types and malformed payloads reject (-1)
+ * with state untouched. */
+int network_handle_message(const Message* msg);
 
 NetworkState* network_module_state(void);
 Module* network_module(void);

@@ -250,6 +250,25 @@ cites the file (and line, where verified at this commit) it was read from.
 > payloads are rejected with state untouched. Seventy-eight
 > modules now have real handlers; the rest still reject via
 > `dummy_handler`.
+> **Implementation update (2026-12-18, dummy-handler tranche 13):**
+> six network-cluster modules gained real fail-closed handlers,
+> installed by the harness with separate readiness (the
+> Milestone A connected predicate is unchanged): `network`
+> records MSG_NOTIFY `NetworkUrlMsg` endpoints, `networks`
+> appends MSG_NOTIFY `NetworksProfileMsg` profiles, `internet`
+> records MSG_NOTIFY `InternetRequestMsg` intended requests,
+> `ip` appends MSG_NOTIFY `IPInterfaceMsg` interfaces, and
+> `ipv4`/`ipv6` apply MSG_NOTIFY `IPv4ConfigureMsg`/
+> `IPv6ConfigureMsg` configurations exactly. Handlers record
+> and report; they fabricate no connection, traffic, response,
+> or address — name/address truncation, wrapping parsers,
+> partial configuration on invalid input, invented interface-up
+> and default-netmask claims, and stale configuration are
+> removed, and fetch/connect/DHCP remain explicitly unsupported
+> until a real transport exists. Unknown types and malformed
+> payloads are rejected with state untouched. Eighty-four
+> modules now have real handlers; the rest still reject via
+> `dummy_handler`.
 
 ## Why this document exists
 

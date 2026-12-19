@@ -67,6 +67,10 @@ typedef struct {
      * timer). Separate readiness for the same reason as periphery
      * above. */
     int time_handlers_installed;
+    /* Dummy-handler tranche 13 (network/networks/internet/ip/
+     * ipv4/ipv6). Separate readiness for the same reason as
+     * periphery above. */
+    int network_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;
