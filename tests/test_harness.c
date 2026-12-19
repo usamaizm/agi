@@ -219,6 +219,12 @@
 #include "spine.h"
 #include "jump.h"
 #include "restrict.h"
+#include "aspirations.h"
+#include "creativity.h"
+#include "improve.h"
+#include "reproduction.h"
+#include "self_preservation.h"
+#include "resource_budget.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -860,6 +866,25 @@ int main(void) {
     spine_init(spine_module_state());
     jump_init(jump_module_state());
     restrict_init(restrict_module_state());
+    /* Dummy-handler tranche 36 growth-cluster modules. */
+    const char* growth_cluster[] = {"aspirations", "creativity",
+                                    "improve", "reproduction",
+                                    "self_preservation",
+                                    "resource_budget"};
+    for (unsigned int i = 0;
+         i < sizeof(growth_cluster) /
+                 sizeof(growth_cluster[0]);
+         i++) {
+        KernelModule growth_mod = {0};
+        assert(kernel_register_module(growth_cluster[i],
+                                      &growth_mod) >= 0);
+    }
+    aspirations_init(aspirations_module_state());
+    creativity_init(creativity_module_state());
+    improve_init(improve_module_state());
+    reproduction_init(reproduction_module_state());
+    self_preservation_init(self_preservation_module_state());
+    resource_budget_init(resource_budget_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -910,6 +935,7 @@ int main(void) {
     assert(wiring->primitive_handlers_installed == 6);
     assert(wiring->xmacro_handlers_installed == 6);
     assert(wiring->structure_handlers_installed == 6);
+    assert(wiring->growth_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
