@@ -141,6 +141,12 @@
 #include "types.h"
 #include "field.h"
 #include "fields.h"
+#include "dependency.h"
+#include "dependencies.h"
+#include "invariant.h"
+#include "invariants.h"
+#include "contract.h"
+#include "contracts.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -547,6 +553,24 @@ int main(void) {
     types_init(types_module_state());
     field_init(field_module_state());
     fields_init(fields_module_state());
+    /* Dummy-handler tranche 23 contract-cluster modules. */
+    const char* contract_cluster[] = {"dependency", "dependencies",
+                                      "invariant", "invariants",
+                                      "contract", "contracts"};
+    for (unsigned int i = 0;
+         i < sizeof(contract_cluster) /
+                 sizeof(contract_cluster[0]);
+         i++) {
+        KernelModule contract_mod = {0};
+        assert(kernel_register_module(contract_cluster[i],
+                                      &contract_mod) >= 0);
+    }
+    dependency_init(dependency_module_state());
+    dependencies_init(dependencies_module_state());
+    invariant_init(invariant_module_state());
+    invariants_init(invariants_module_state());
+    contract_init(contract_module_state());
+    contracts_init(contracts_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -584,6 +608,7 @@ int main(void) {
     assert(wiring->function_handlers_installed == 6);
     assert(wiring->variable_handlers_installed == 6);
     assert(wiring->type_handlers_installed == 6);
+    assert(wiring->contract_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
