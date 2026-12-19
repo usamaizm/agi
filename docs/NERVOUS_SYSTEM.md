@@ -587,6 +587,33 @@ cites the file (and line, where verified at this commit) it was read from.
 > modules now have real handlers; the rest still reject
 > via `dummy_handler`.
 
+> **Implementation update (2026-12-18, dummy-handler tranche 28):**
+> six representation-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `value` records MSG_NOTIFY `ValueReportMsg` union state,
+> `values` records MSG_NOTIFY `ValuesReportMsg` slots,
+> `bitfield` records MSG_NOTIFY `BitfieldReportMsg`
+> fields, `complex_numbers` records MSG_NOTIFY
+> `ComplexReportMsg` values, `flex_array` records
+> MSG_NOTIFY `FlexArrayReportMsg` totals, and
+> `void_pointer` records MSG_NOTIFY
+> `VoidPointerReportMsg` counters. Handlers record and
+> report; they fabricate no value, flag, complex result,
+> array, or buffer content — demo values, flags, complex
+> sums, arrays, and buffer writes counted and printed on
+> every tick, coerced bitfield flags, getters counting as
+> complex operations, non-finite values accepted, a
+> wrapping flexible-array size, and int access past the
+> end of the 64-byte void-pointer buffer are removed, and
+> setting, packing, computing, allocating, writing, and
+> reading are producer assertions only; nothing is set,
+> packed, computed, allocated, written, or read by
+> message. Unknown types and malformed payloads are
+> rejected with state untouched. One hundred seventy-four
+> modules now have real handlers; the rest still reject
+> via `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a
