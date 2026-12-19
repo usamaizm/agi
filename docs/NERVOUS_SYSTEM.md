@@ -182,6 +182,21 @@ cites the file (and line, where verified at this commit) it was read from.
 > types and malformed payloads are rejected with state untouched.
 > Fifty-four modules now have real handlers; the rest still
 > reject via `dummy_handler`.
+> **Implementation update (2026-12-18, dummy-handler tranche 9):**
+> six identity-cluster modules gained real fail-closed handlers,
+> installed by the harness with separate readiness (the Milestone
+> A connected predicate is unchanged): `id` records MSG_NOTIFY
+> `IdPrefixMsg` prefixes (issuing no id), `ids` records MSG_NOTIFY
+> `IdsRecordMsg` ids, `identification` records MSG_NOTIFY
+> `IdentificationMsg` identifications, `identifications` appends
+> them, and `name`/`names` record MSG_NOTIFY `NameMsg`/`NamesMsg`
+> names. Handlers record and report; identity is not trust —
+> nothing is verified by message, and the wrap-around id
+> issuance, duplicate-id reissue, recycled-slot validity,
+> stale-metadata carryover, silent duplicate shadowing, and
+> truncation collisions are removed. Unknown types and malformed
+> payloads are rejected with state untouched. Sixty modules now
+> have real handlers; the rest still reject via `dummy_handler`.
 
 ## Why this document exists
 

@@ -51,6 +51,10 @@ typedef struct {
      * health_checks/metric/metrics). Separate readiness for the
      * same reason as periphery above. */
     int observability_handlers_installed;
+    /* Dummy-handler tranche 9 (id/ids/identification/
+     * identifications/name/names). Separate readiness for the
+     * same reason as periphery above. */
+    int identity_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

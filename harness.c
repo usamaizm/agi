@@ -67,6 +67,12 @@
 #include "health_checks.h"
 #include "metric.h"
 #include "metrics.h"
+#include "id.h"
+#include "ids.h"
+#include "identification.h"
+#include "identifications.h"
+#include "name.h"
+#include "names.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -220,6 +226,20 @@ static const struct {
 };
 static int observability_ready[sizeof(observability_handlers) /
                                sizeof(observability_handlers[0])];
+/* Dummy-handler tranche 9: identity cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} identity_handlers[] = {
+    { "id", id_handle_message },
+    { "ids", ids_handle_message },
+    { "identification", identification_handle_message },
+    { "identifications", identifications_handle_message },
+    { "name", name_handle_message },
+    { "names", names_handle_message }
+};
+static int identity_ready[sizeof(identity_handlers) /
+                          sizeof(identity_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -252,6 +272,7 @@ void harness_init(void) {
     memset(body_ready, 0, sizeof(body_ready));
     memset(language_ready, 0, sizeof(language_ready));
     memset(observability_ready, 0, sizeof(observability_ready));
+    memset(identity_ready, 0, sizeof(identity_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -450,6 +471,24 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] Observability handler unavailable: %s.\n",
                     observability_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 9: install identity-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(identity_handlers) /
+                 sizeof(identity_handlers[0]);
+         ++i) {
+        if (identity_ready[i]) continue;
+        if (kernel_get_port(identity_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(identity_handlers[i].name,
+                                      identity_handlers[i].handler) == 0) {
+            identity_ready[i] = 1;
+            state.identity_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] Identity handler unavailable: %s.\n",
+                    identity_handlers[i].name);
         }
     }
 

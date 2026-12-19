@@ -58,6 +58,12 @@
 #include "health_checks.h"
 #include "metric.h"
 #include "metrics.h"
+#include "id.h"
+#include "ids.h"
+#include "identification.h"
+#include "identifications.h"
+#include "name.h"
+#include "names.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -235,6 +241,25 @@ int main(void) {
     health_checks_init(health_checks_module_state());
     metric_init(metric_module_state());
     metrics_init(metrics_module_state());
+    /* Dummy-handler tranche 9 identity-cluster modules. */
+    const char* identity_cluster[] = {"id", "ids",
+                                      "identification",
+                                      "identifications",
+                                      "name", "names"};
+    for (unsigned int i = 0;
+         i < sizeof(identity_cluster) /
+                 sizeof(identity_cluster[0]);
+         i++) {
+        KernelModule identity_mod = {0};
+        assert(kernel_register_module(identity_cluster[i],
+                                      &identity_mod) >= 0);
+    }
+    id_init(id_module_state());
+    ids_init(ids_module_state());
+    identification_init(identification_module_state());
+    identifications_init(identifications_module_state());
+    name_init(name_module_state());
+    names_init(names_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -258,6 +283,7 @@ int main(void) {
     assert(wiring->body_handlers_installed == 6);
     assert(wiring->language_handlers_installed == 6);
     assert(wiring->observability_handlers_installed == 6);
+    assert(wiring->identity_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
