@@ -861,6 +861,38 @@ cites the file (and line, where verified at this commit) it was read from.
 > twenty-eight modules now have real handlers; the rest
 > still reject via `dummy_handler`.
 
+> **Implementation update (2026-12-19, dummy-handler tranche 38):**
+> six metacode-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `metaprogramming` appends MSG_NOTIFY
+> `MetaprogrammingReportMsg` rules, `programming` appends
+> MSG_NOTIFY `ProgrammingReportMsg` programs, `evolve`
+> records MSG_NOTIFY `EvolveReportMsg` totals, `adapt`
+> appends MSG_NOTIFY `AdaptReportMsg` adaptations, `test`
+> appends MSG_NOTIFY `TestReportMsg` entries, and `void`
+> appends MSG_NOTIFY `VoidReportMsg` nodes. Handlers record
+> and report; they fabricate no rule, program, population,
+> adaptation, test result, or node — invented learning and
+> adaptation rates, reflection enablement, and rule-strength
+> drift, a rule application and code write claiming success
+> nothing performed, tick execution counting, compilation
+> and execution claimed for uninterpreted text, a variable
+> invented at 0, a `rand()` population and diversity
+> injection, fitness clamped, improvement invented by
+> construction, a success rate derived by formula, tests run
+> on every tick, and invented inhibition and threshold with
+> tick firing stamps and activation decay are removed, and
+> modifying, compiling, running, evolving, tuning, and
+> firing are producer assertions only; nothing is modified,
+> compiled, run, evolved, tuned, or fired by message, and
+> rule application, code writing, compilation, program
+> execution, and auto-tuning are refused until real adapters
+> exist. Unknown types and malformed payloads are rejected
+> with state untouched. Two hundred thirty-four modules now
+> have real handlers; the rest still reject via
+> `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a
