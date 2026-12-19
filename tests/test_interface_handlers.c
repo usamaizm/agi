@@ -52,10 +52,11 @@ static void reject_all_types(int (*handler)(const Message*),
 }
 
 static int cli_calls;
-static const char* cli_last_arg;
+static char cli_last_arg[128];
 static int cli_probe(const char* arg) {
     cli_calls++;
-    cli_last_arg = arg;
+    /* arg is borrowed for the callback only; copy it. */
+    strcpy(cli_last_arg, arg);
     return 7;
 }
 
