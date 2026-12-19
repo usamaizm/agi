@@ -8,6 +8,12 @@
 #include "event_bus.h"
 #include "kernel.h"
 #include "router.h"
+#include "scheduler.h"
+#include "reactor.h"
+#include "accumulators.h"
+#include "modules.h"
+#include "x_macros_module.h"
+#include "tests.h"
 #include "sensors.h"
 #include "working_memory.h"
 #include "vision.h"
@@ -1022,6 +1028,31 @@ int main(void) {
         assert(kernel_register_module(integrity_cluster[i],
                                       &integrity_mod) >= 0);
     }
+    /* Dummy-handler tranche 43 kernel-cluster modules
+     * (ports 258-264 in registration order). */
+    const char* kernel_cluster[] = {"scheduler", "router",
+                                    "reactor",
+                                    "accumulators",
+                                    "modules", "x_macros",
+                                    "tests"};
+    int kernel_first_port = -1;
+    for (unsigned int i = 0;
+         i < sizeof(kernel_cluster) /
+                 sizeof(kernel_cluster[0]);
+         i++) {
+        KernelModule kernel_mod = {0};
+        int kernel_port = kernel_register_module(
+            kernel_cluster[i], &kernel_mod);
+        assert(kernel_port >= 0);
+        if (kernel_first_port < 0) kernel_first_port = kernel_port;
+        assert(kernel_port == kernel_first_port + (int)i);
+    }
+    scheduler_init(scheduler_module_state());
+    reactor_init(reactor_module_state());
+    accumulators_init(accumulators_module_state());
+    modules_init(modules_module_state());
+    x_macros_init(x_macros_module_state());
+    tests_init(tests_module_state());
     code_generation_init(code_generation_module_state());
     migration_init(migration_module_state());
     experiments_init(experiments_module_state());
@@ -1092,6 +1123,7 @@ int main(void) {
     assert(wiring->interface_handlers_installed == 6);
     assert(wiring->evolution_handlers_installed == 6);
     assert(wiring->integrity_handlers_installed == 6);
+    assert(wiring->kernel_handlers_installed == 7);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);

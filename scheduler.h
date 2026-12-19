@@ -10,6 +10,7 @@
  */
 
 #include "module.h"
+#include "port.h"
 #include <stdint.h>
 
 #define SCHEDULER_MAX_CAPABILITIES 320
@@ -90,6 +91,31 @@ double scheduler_default_score(const SchedulerWork* work,
                                const SchedulerCapability* capability,
                                uint64_t now_ms, const SchedulerPolicyConfig* config,
                                void* user_data);
+
+/* Binary MSG_NOTIFY payload: a totals-only assertion
+ * against the live scheduler module state. Every field
+ * must match current state exactly; a report claiming
+ * different arbitration totals rejects untouched. No
+ * capability or work is ever accepted by message:
+ * registering, submitting, selecting, and cancelling
+ * stay the explicit scheduler_* paths, and the kernel's
+ * own arbitration state is never touched here. */
+typedef struct {
+    int64_t capability_count;
+    int64_t enabled_capability_count;
+    int64_t pending_count;
+    uint64_t last_selected_id;
+    uint64_t submitted;
+    uint64_t selected;
+    uint64_t cancelled;
+    uint64_t rejected;
+} SchedulerReportMsg;
+
+/* Real handler (dummy-handler tranche 43): MSG_NOTIFY
+ * SchedulerReportMsg validates the producer-reported
+ * totals. Unknown types and malformed payloads reject
+ * (-1) with state untouched. */
+int scheduler_handle_message(const Message* msg);
 
 SchedulerState* scheduler_module_state(void);
 Module* scheduler_module(void);

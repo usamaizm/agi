@@ -32,7 +32,7 @@ void scheduler_init(void* state_ptr) {
 
 /* The scheduler is a service, not a periodically-running module. */
 void scheduler_run(void* state_ptr) { (void)state_ptr; }
-void scheduler_cleanup(void* state_ptr) { (void)state_ptr; }
+void scheduler_cleanup(void* state_ptr) { scheduler_init(state_ptr); }
 
 int scheduler_register_capability(SchedulerState* s, const char* name, int base_priority) {
     if (!s || !name || !name[0] ||
@@ -176,6 +176,36 @@ void scheduler_report_outcome(SchedulerState* s, const char* name, int succeeded
     c->runtime_ewma_ms = c->completed + c->failed == 0
         ? runtime_ms : (1.0 - alpha) * c->runtime_ewma_ms + alpha * runtime_ms;
     if (succeeded) ++c->completed; else ++c->failed;
+}
+
+int scheduler_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(SchedulerReportMsg)) {
+        return -1;
+    }
+    SchedulerReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (state.capability_count < 0 ||
+        state.capability_count > SCHEDULER_MAX_CAPABILITIES ||
+        state.pending_count < 0 ||
+        state.pending_count > SCHEDULER_MAX_PENDING) {
+        return -1;
+    }
+    int64_t enabled = 0;
+    for (int i = 0; i < state.capability_count; i++) {
+        if (state.capabilities[i].enabled) enabled++;
+    }
+    if (payload.capability_count != (int64_t)state.capability_count ||
+        payload.enabled_capability_count != enabled ||
+        payload.pending_count != (int64_t)state.pending_count ||
+        payload.last_selected_id != state.last_selected_id ||
+        payload.submitted != state.submitted ||
+        payload.selected != state.selected ||
+        payload.cancelled != state.cancelled ||
+        payload.rejected != state.rejected) {
+        return -1;
+    }
+    return 0;
 }
 
 SchedulerState* scheduler_module_state(void) { return &state; }

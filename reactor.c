@@ -31,7 +31,7 @@ void reactor_run(void* state_ptr) {
 }
 
 void reactor_cleanup(void* state_ptr) {
-    (void)state_ptr;
+    reactor_init(state_ptr);
     /* The registry-wide cleanup chain exists since 2026-12-06
      * (module_registry_cleanup_all, generated chains); main runs
      * it at shutdown after save-on-exit. The reactor itself holds
@@ -63,7 +63,8 @@ void reactor_request_stop(void) {
 }
 
 static SupervisedModule* supervision_entry(const char* module_name, int create) {
-    if (!module_name) return NULL;
+    if (!module_name || !module_name[0] ||
+        strlen(module_name) >= REACTOR_NAME_MAX) return NULL;
     for (int i = 0; i < REACTOR_MAX_SUPERVISED; i++) {
         if (state.supervised[i].name[0] &&
             strcmp(state.supervised[i].name, module_name) == 0) {
@@ -134,6 +135,7 @@ void reactor_note_handler_result(const char* module_name, int result) {
 }
 
 void reactor_set_failure_threshold(const char* module_name, int threshold) {
+    if (threshold < 0) return;
     SupervisedModule* e = supervision_entry(module_name, 1);
     if (e) e->failure_threshold = threshold;
 }
@@ -144,6 +146,53 @@ void reactor_set_restart_hook(int (*restart_fn)(const char* module_name)) {
 
 const SupervisedModule* reactor_supervision_for(const char* module_name) {
     return supervision_entry(module_name, 0);
+}
+
+int reactor_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(ReactorReportMsg)) {
+        return -1;
+    }
+    ReactorReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (state.supervised_count < 0 ||
+        state.supervised_count > REACTOR_MAX_SUPERVISED ||
+        state.default_failure_threshold < 0 ||
+        state.max_restarts < 0 || state.iterations < 0 ||
+        state.restarts_total < 0 || state.escalations_total < 0 ||
+        (payload.stop_requested != 0 &&
+         payload.stop_requested != 1)) {
+        return -1;
+    }
+    int64_t disabled = 0;
+    int64_t calls = 0;
+    int64_t failures = 0;
+    int64_t named = 0;
+    for (int i = 0; i < REACTOR_MAX_SUPERVISED; i++) {
+        const SupervisedModule* e = &state.supervised[i];
+        if (!e->name[0]) continue;
+        named++;
+        if (e->disabled) disabled++;
+        calls += (int64_t)e->handler_calls;
+        failures += (int64_t)e->handler_failures;
+    }
+    if (payload.supervised_count != (int64_t)state.supervised_count ||
+        payload.supervised_count != named ||
+        payload.disabled_count != disabled ||
+        payload.default_failure_threshold !=
+            (int64_t)state.default_failure_threshold ||
+        payload.max_restarts != (int64_t)state.max_restarts ||
+        payload.iterations != (int64_t)state.iterations ||
+        payload.restarts_total != (int64_t)state.restarts_total ||
+        payload.escalations_total !=
+            (int64_t)state.escalations_total ||
+        payload.handler_calls != calls ||
+        payload.handler_failures != failures ||
+        payload.stop_requested !=
+            (state.stop_requested ? 1 : 0)) {
+        return -1;
+    }
+    return 0;
 }
 
 ReactorState* reactor_module_state(void) {

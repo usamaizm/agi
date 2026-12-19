@@ -8,6 +8,7 @@
  */
 
 #include "router.h"
+#include <math.h>
 #include <string.h>
 
 static RouterState state = {0};
@@ -67,11 +68,16 @@ void router_run(void* state_ptr) {
 }
 
 void router_cleanup(void* state_ptr) {
-    (void)state_ptr;
+    router_init(state_ptr);
 }
 
 int router_allow(RouterState* r, const char* source, const char* target, const char* signal_type, int allowed, int advisory_only) {
-    if (!r || !source || !target || !signal_type || r->rule_count >= ROUTER_MAX_RULES) return -1;
+    if (!r || !source || !target || !signal_type ||
+        !source[0] || !target[0] || !signal_type[0] ||
+        strlen(source) >= sizeof(r->rules[0].source) ||
+        strlen(target) >= sizeof(r->rules[0].target) ||
+        strlen(signal_type) >= sizeof(r->rules[0].signal_type) ||
+        r->rule_count >= ROUTER_MAX_RULES) return -1;
     RouterRule* rule = &r->rules[r->rule_count++];
     strncpy(rule->source, source, sizeof(rule->source) - 1);
     rule->source[sizeof(rule->source) - 1] = '\0';
@@ -102,7 +108,11 @@ int router_is_allowed(RouterState* r, const char* source, const char* target, co
 }
 
 int router_add_signal(RouterState* r, const char* source, const char* target, float priority) {
-    if (!r || !source || !target || r->signal_count >= ROUTER_MAX_SIGNALS) return -1;
+    if (!r || !source || !target || !source[0] || !target[0] ||
+        strlen(source) >= sizeof(r->signals[0].source) ||
+        strlen(target) >= sizeof(r->signals[0].target) ||
+        !isfinite(priority) ||
+        r->signal_count >= ROUTER_MAX_SIGNALS) return -1;
     RouterSignal* s = &r->signals[r->signal_count++];
     strncpy(s->source, source, sizeof(s->source) - 1);
     s->source[sizeof(s->source) - 1] = '\0';
@@ -122,6 +132,42 @@ void router_clear(RouterState* r) {
     if (!r) return;
     r->signal_count = 0;
     r->current_target[0] = '\0';
+}
+
+int router_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(RouterReportMsg)) {
+        return -1;
+    }
+    RouterReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (state.rule_count < 0 || state.rule_count > ROUTER_MAX_RULES ||
+        state.signal_count < 0 ||
+        state.signal_count > ROUTER_MAX_SIGNALS ||
+        state.routed_count < 0 || state.blocked_skips < 0 ||
+        !memchr(state.current_target, '\0',
+                sizeof(state.current_target)) ||
+        !memchr(payload.current_target, '\0',
+                sizeof(payload.current_target))) {
+        return -1;
+    }
+    size_t target_len = strlen(payload.current_target);
+    for (size_t i = target_len; i < sizeof(payload.current_target); i++) {
+        if (payload.current_target[i] != '\0') return -1;
+    }
+    int64_t active = 0;
+    for (int i = 0; i < state.signal_count; i++) {
+        if (state.signals[i].active) active++;
+    }
+    if (payload.rule_count != (int64_t)state.rule_count ||
+        payload.signal_count != (int64_t)state.signal_count ||
+        payload.active_signal_count != active ||
+        payload.routed_count != (int64_t)state.routed_count ||
+        payload.blocked_skips != (int64_t)state.blocked_skips ||
+        strcmp(payload.current_target, state.current_target) != 0) {
+        return -1;
+    }
+    return 0;
 }
 
 RouterState* router_module_state(void) {

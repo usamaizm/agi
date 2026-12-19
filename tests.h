@@ -2,6 +2,8 @@
 #define TESTS_H
 
 #include "module.h"
+#include "port.h"
+#include <stdint.h>
 
 /*
  * tests — the test-suite collection.
@@ -45,6 +47,28 @@ int tests_register_all(void);
 int tests_capability_register(TestsState* t, const char* module_name, const char* capability);
 int tests_capability_record_result(TestsState* t, const char* capability, int passed);
 int tests_capability_score(TestsState* t);
+
+/* Binary MSG_NOTIFY payload: a totals-only assertion
+ * against the live test-suite tracker. Every field
+ * (suites_registered exactly 0/1, score = passed -
+ * failed) must match current state exactly; a report
+ * claiming different results rejects untouched. No
+ * suite or result is ever accepted by message:
+ * registering suites and recording results stay the
+ * explicit tests_* paths, and nothing runs by message. */
+typedef struct {
+    int64_t capability_test_count;
+    int64_t passed;
+    int64_t failed;
+    int64_t score;
+    int32_t suites_registered;
+} TestsReportMsg;
+
+/* Real handler (dummy-handler tranche 43): MSG_NOTIFY
+ * TestsReportMsg validates the producer-reported
+ * totals. Unknown types and malformed payloads reject
+ * (-1) with state untouched. */
+int tests_handle_message(const Message* msg);
 
 TestsState* tests_module_state(void);
 Module* tests_module(void);

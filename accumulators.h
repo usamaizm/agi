@@ -28,6 +28,7 @@
 
 #include "module.h"
 #include "error.h"
+#include "port.h"
 #include <stdint.h>
 
 #define ACCUMULATOR_MAX 64
@@ -78,6 +79,26 @@ float accumulator_pid(const char* name, float kp, float ki, float kd, int64_t no
 agi_status accumulator_watchdog(const char* name, int64_t timeout_ms, int port);
 agi_status accumulator_on_threshold(const char* name, float threshold, int port);
 Accumulator* accumulator_find(const char* name);
+
+/* Binary MSG_NOTIFY payload: a totals-only assertion
+ * against the live homeostatic table. Every field must
+ * match current state exactly; a report claiming
+ * different totals rejects untouched, and validating
+ * never applies leak. No value is ever accepted by
+ * message: creating, feeding, and arming stay the
+ * explicit accumulator_* paths. */
+typedef struct {
+    int64_t count;
+    int64_t active_count;
+    int64_t watchdog_alerts;
+    int64_t threshold_alerts;
+} AccumulatorsReportMsg;
+
+/* Real handler (dummy-handler tranche 43): MSG_NOTIFY
+ * AccumulatorsReportMsg validates the producer-reported
+ * totals. Unknown types and malformed payloads reject
+ * (-1) with state untouched. */
+int accumulators_handle_message(const Message* msg);
 
 AccumulatorsState* accumulators_module_state(void);
 Module* accumulators_module(void);

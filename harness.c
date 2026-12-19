@@ -269,6 +269,13 @@
 #include "identity.h"
 #include "metacognition.h"
 #include "calibration.h"
+#include "scheduler.h"
+#include "router.h"
+#include "reactor.h"
+#include "accumulators.h"
+#include "modules.h"
+#include "x_macros_module.h"
+#include "tests.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -899,6 +906,21 @@ static const struct {
 };
 static int integrity_ready[sizeof(integrity_handlers) /
                            sizeof(integrity_handlers[0])];
+/* Dummy-handler tranche 43: kernel cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} kernel_handlers[] = {
+    { "scheduler", scheduler_handle_message },
+    { "router", router_handle_message },
+    { "reactor", reactor_handle_message },
+    { "accumulators", accumulators_handle_message },
+    { "modules", modules_handle_message },
+    { "x_macros", x_macros_handle_message },
+    { "tests", tests_handle_message }
+};
+static int kernel_ready[sizeof(kernel_handlers) /
+                        sizeof(kernel_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -965,6 +987,7 @@ void harness_init(void) {
     memset(interface_ready, 0, sizeof(interface_ready));
     memset(evolution_ready, 0, sizeof(evolution_ready));
     memset(integrity_ready, 0, sizeof(integrity_ready));
+    memset(kernel_ready, 0, sizeof(kernel_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1791,6 +1814,28 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Integrity handler unavailable: %s.\n",
                     integrity_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 43: install kernel-cluster
+     * handlers, same separate-readiness contract as tranche 1.
+     * These handlers only validate reported totals against
+     * live state; arbitration, routing, supervision, and
+     * homeostasis tables are never mutated by a message. */
+    for (unsigned int i = 0;
+         i < sizeof(kernel_handlers) /
+                 sizeof(kernel_handlers[0]);
+         ++i) {
+        if (kernel_ready[i]) continue;
+        if (kernel_get_port(kernel_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(kernel_handlers[i].name,
+                                      kernel_handlers[i].handler) == 0) {
+            kernel_ready[i] = 1;
+            state.kernel_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Kernel handler unavailable: %s.\n",
+                    kernel_handlers[i].name);
         }
     }
 

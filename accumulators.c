@@ -13,7 +13,7 @@ void accumulators_init(void* state_ptr) {
 }
 
 void accumulators_cleanup(void* state_ptr) {
-    (void)state_ptr;
+    accumulators_init(state_ptr);
 }
 
 Accumulator* accumulator_find(const char* name) {
@@ -43,7 +43,10 @@ static float clamp_value(const Accumulator* a, float value) {
 }
 
 agi_status accumulator_create(const char* name, float setpoint, float leak_per_ms, float min, float max) {
-    if (!name || name[0] == '\0' || strlen(name) >= ACCUMULATOR_NAME_MAX || min > max) {
+    if (!name || name[0] == '\0' || strlen(name) >= ACCUMULATOR_NAME_MAX ||
+        !isfinite(setpoint) || !isfinite(leak_per_ms) ||
+        !isfinite(min) || !isfinite(max) || min > max ||
+        leak_per_ms < 0.0f || setpoint < min || setpoint > max) {
         return AGI_REPORT(AGI_ERR_INVALID, "accumulator_create: bad name or range");
     }
     if (accumulator_find(name)) {
@@ -74,6 +77,9 @@ agi_status accumulator_create(const char* name, float setpoint, float leak_per_m
 agi_status accumulator_set_max_add(const char* name, float max_add) {
     Accumulator* a = accumulator_find(name);
     if (!a) return AGI_REPORT(AGI_ERR_NOT_FOUND, "accumulator_set_max_add: unknown accumulator");
+    if (!isfinite(max_add)) {
+        return AGI_REPORT(AGI_ERR_INVALID, "accumulator_set_max_add: non-finite max_add");
+    }
     a->max_add = max_add < 0.0f ? 0.0f : max_add;
     return AGI_OK;
 }
@@ -82,6 +88,10 @@ void accumulator_add(const char* name, float delta) {
     Accumulator* a = accumulator_find(name);
     if (!a) {
         AGI_REPORT(AGI_ERR_NOT_FOUND, "accumulator_add: unknown accumulator");
+        return;
+    }
+    if (!isfinite(delta)) {
+        AGI_REPORT(AGI_ERR_INVALID, "accumulator_add: non-finite delta");
         return;
     }
     int64_t now = clock_now_ms();
@@ -121,6 +131,10 @@ float accumulator_pid(const char* name, float kp, float ki, float kd, int64_t no
         AGI_REPORT(AGI_ERR_NOT_FOUND, "accumulator_pid: unknown accumulator");
         return 0.0f;
     }
+    if (!isfinite(kp) || !isfinite(ki) || !isfinite(kd)) {
+        AGI_REPORT(AGI_ERR_INVALID, "accumulator_pid: non-finite gain");
+        return 0.0f;
+    }
     apply_leak(a, now_ms);
     float error = a->setpoint - a->value;
     int64_t dt_ms = now_ms - a->prev_pid_ms;
@@ -156,7 +170,9 @@ agi_status accumulator_watchdog(const char* name, int64_t timeout_ms, int port) 
 agi_status accumulator_on_threshold(const char* name, float threshold, int port) {
     Accumulator* a = accumulator_find(name);
     if (!a) return AGI_REPORT(AGI_ERR_NOT_FOUND, "accumulator_on_threshold: unknown accumulator");
-    if (port < 0) return AGI_REPORT(AGI_ERR_INVALID, "accumulator_on_threshold: bad port");
+    if (port < 0 || !isfinite(threshold)) {
+        return AGI_REPORT(AGI_ERR_INVALID, "accumulator_on_threshold: bad threshold or port");
+    }
     a->threshold = threshold;
     a->threshold_port = port;
     a->threshold_armed = 1;
@@ -192,6 +208,31 @@ void accumulators_run(void* state_ptr) {
             }
         }
     }
+}
+
+int accumulators_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(AccumulatorsReportMsg)) {
+        return -1;
+    }
+    AccumulatorsReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (state.count < 0 || state.count > ACCUMULATOR_MAX ||
+        state.watchdog_alerts < 0 || state.threshold_alerts < 0) {
+        return -1;
+    }
+    int64_t active = 0;
+    for (int i = 0; i < ACCUMULATOR_MAX; i++) {
+        if (state.items[i].active) active++;
+    }
+    if (payload.count != (int64_t)state.count ||
+        payload.active_count != active ||
+        payload.watchdog_alerts != (int64_t)state.watchdog_alerts ||
+        payload.threshold_alerts !=
+            (int64_t)state.threshold_alerts) {
+        return -1;
+    }
+    return 0;
 }
 
 AccumulatorsState* accumulators_module_state(void) {

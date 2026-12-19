@@ -191,6 +191,10 @@ typedef struct {
      * Separate readiness for the same reason as periphery
      * above. */
     int integrity_handlers_installed;
+    /* Dummy-handler tranche 43 (scheduler/router/reactor/
+     * accumulators/modules/x_macros/tests). Separate
+     * readiness for the same reason as periphery above. */
+    int kernel_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

@@ -35,6 +35,8 @@
  */
 
 #include "module.h"
+#include "port.h"
+#include <stdint.h>
 
 #define ROUTER_MAX_RULES 256
 #define ROUTER_MAX_SIGNALS 64
@@ -82,6 +84,28 @@ int router_add_signal(RouterState* r, const char* source, const char* target, fl
 const char* router_select(RouterState* r);
 /* Discard all pending signals and clear current_target; rules are retained. */
 void router_clear(RouterState* r);
+
+/* Binary MSG_NOTIFY payload: a totals-only assertion
+ * against the live routing table. Every field, including
+ * current_target (zero-padded), must match current state
+ * exactly; a report claiming different routing totals
+ * rejects untouched. No rule or signal is ever accepted
+ * by message: allowing, signalling, selecting, and
+ * clearing stay the explicit router_* paths. */
+typedef struct {
+    int64_t rule_count;
+    int64_t signal_count;
+    int64_t active_signal_count;
+    int64_t routed_count;
+    int64_t blocked_skips;
+    char current_target[32];
+} RouterReportMsg;
+
+/* Real handler (dummy-handler tranche 43): MSG_NOTIFY
+ * RouterReportMsg validates the producer-reported
+ * totals. Unknown types and malformed payloads reject
+ * (-1) with state untouched. */
+int router_handle_message(const Message* msg);
 
 RouterState* router_module_state(void);
 Module* router_module(void);
