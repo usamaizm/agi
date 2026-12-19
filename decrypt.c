@@ -1,64 +1,98 @@
 #include "decrypt.h"
-#include <stdio.h>
+
+#include <limits.h>
+#include <math.h>
 #include <string.h>
-#include <time.h>
 
 static DecryptState decrypt_state = {0};
 
+static void decrypt_update_rate(DecryptState* d) {
+    long total = d->decryption_count + d->failed_attempts;
+    d->success_rate = total > 0
+        ? (float)d->decryption_count / (float)total
+        : NAN;
+}
+
 void decrypt_init(void* state) {
     DecryptState* d = (DecryptState*)state;
-    d->key_length = 0;
-    d->algorithm = 1;
-    d->decryption_count = 0;
-    d->success_rate = 1.0f;
-    d->failed_attempts = 0;
-    d->key[0] = '\0';
-    printf("[Decrypt] Module initialized\n");
+    if (!d) return;
+    /* No key, algorithm, count, or success rate is
+     * invented; the rate is unreported (NAN) until an
+     * attempt is actually counted. */
+    memset(d, 0, sizeof(*d));
+    d->success_rate = NAN;
 }
 
 void decrypt_set_key(DecryptState* d, const char* key) {
-    if (!d || !key) return;
-    strncpy(d->key, key, MAX_KEY_LENGTH - 1);
-    d->key[MAX_KEY_LENGTH - 1] = '\0';
-    d->key_length = strlen(d->key);
+    if (!d || !key || key[0] == '\0' ||
+        strlen(key) >= MAX_KEY_LENGTH) {
+        return;
+    }
+    strcpy(d->key, key);
+    d->key_length = strlen(key);
 }
 
 char decrypt_char(DecryptState* d, char c, size_t position) {
-    if (!d || d->key_length == 0) return c;
-    
+    if (!d || d->key_length == 0 ||
+        d->key_length >= MAX_KEY_LENGTH) {
+        return c;
+    }
     int key_char = (unsigned char)d->key[position % d->key_length];
     int shift = (key_char + (int)(position % 256U)) % 256;
     return (char)(((unsigned char)c - shift + 256) % 256);
 }
 
-int decrypt_data(DecryptState* d, const char* input, char* output, int output_size) {
-    if (!d || !input || !output || output_size <= 0) return -1;
-    
-    size_t input_len = strlen(input);
-    if (input_len >= (size_t)output_size) {
-        input_len = (size_t)output_size - 1;
+int decrypt_data(DecryptState* d, const char* input, char* output,
+                 int output_size) {
+    if (!d || !input || !output || output_size <= 0 ||
+        strlen(input) >= (size_t)output_size ||
+        d->decryption_count < 0 || d->failed_attempts < 0) {
+        return -1;
     }
-    
+    if (d->key_length == 0 || d->key_length >= MAX_KEY_LENGTH) {
+        if (d->failed_attempts == INT_MAX) return -1;
+        d->failed_attempts++;
+        decrypt_update_rate(d);
+        return -1;
+    }
+    if (d->decryption_count == LONG_MAX) return -1;
+    size_t input_len = strlen(input);
     for (size_t i = 0; i < input_len; i++) {
         output[i] = decrypt_char(d, input[i], i);
     }
     output[input_len] = '\0';
-    
-    if (d->key_length == 0) {
-        d->failed_attempts++;
-    } else {
-        d->decryption_count++;
-    }
-    
-    if (d->decryption_count + d->failed_attempts > 0) {
-        d->success_rate = (float)d->decryption_count / (d->decryption_count + d->failed_attempts);
-    }
-    
-    return d->key_length > 0 ? 0 : -1;
+    d->decryption_count++;
+    decrypt_update_rate(d);
+    return 0;
 }
 
 float decrypt_get_success_rate(DecryptState* d) {
-    return d ? d->success_rate : 0.0f;
+    return d ? d->success_rate : NAN;
+}
+
+int decrypt_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(DecryptReportMsg)) {
+        return -1;
+    }
+    DecryptReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    long total = (long)payload.decryption_count +
+                 (long)payload.failed_attempts;
+    float exact_rate = total > 0
+        ? (float)payload.decryption_count / (float)total
+        : NAN;
+    if (payload.algorithm < 0 || payload.decryption_count < 0 ||
+        payload.failed_attempts < 0 ||
+        (total == 0 && !isnan(payload.success_rate)) ||
+        (total > 0 && payload.success_rate != exact_rate)) {
+        return -1;
+    }
+    decrypt_state.algorithm = (int)payload.algorithm;
+    decrypt_state.decryption_count = (long)payload.decryption_count;
+    decrypt_state.failed_attempts = (int)payload.failed_attempts;
+    decrypt_state.success_rate = payload.success_rate;
+    return 0;
 }
 
 void decrypt_run(void* state) {
@@ -67,11 +101,7 @@ void decrypt_run(void* state) {
 
 void decrypt_cleanup(void* state) {
     DecryptState* d = (DecryptState*)state;
-    if (d) {
-        printf("[Decrypt] Total decryptions: %ld\n", d->decryption_count);
-        printf("[Decrypt] Failed attempts: %d\n", d->failed_attempts);
-        printf("[Decrypt] Success rate: %.2f%%\n", d->success_rate * 100.0f);
-    }
+    if (d) memset(d, 0, sizeof(*d));
 }
 
 DecryptState* decrypt_module_state(void) {

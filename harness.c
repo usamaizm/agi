@@ -113,6 +113,12 @@
 #include "integer.h"
 #include "number.h"
 #include "numbers.h"
+#include "read.h"
+#include "write.h"
+#include "notes.h"
+#include "backup.h"
+#include "encrypt.h"
+#include "decrypt.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -378,6 +384,20 @@ static const struct {
 };
 static int numeric_ready[sizeof(numeric_handlers) /
                          sizeof(numeric_handlers[0])];
+/* Dummy-handler tranche 17: files cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} files_handlers[] = {
+    { "read", read_handle_message },
+    { "write", write_handle_message },
+    { "notes", notes_handle_message },
+    { "backup", backup_handle_message },
+    { "encrypt", encrypt_handle_message },
+    { "decrypt", decrypt_handle_message }
+};
+static int files_ready[sizeof(files_handlers) /
+                       sizeof(files_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -418,6 +438,7 @@ void harness_init(void) {
     memset(transport_ready, 0, sizeof(transport_ready));
     memset(alerting_ready, 0, sizeof(alerting_ready));
     memset(numeric_ready, 0, sizeof(numeric_ready));
+    memset(files_ready, 0, sizeof(files_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -754,6 +775,23 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] Numeric handler unavailable: %s.\n",
                     numeric_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 17: install files-cluster handlers,
+     * same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(files_handlers) / sizeof(files_handlers[0]);
+         ++i) {
+        if (files_ready[i]) continue;
+        if (kernel_get_port(files_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(files_handlers[i].name,
+                                      files_handlers[i].handler) == 0) {
+            files_ready[i] = 1;
+            state.files_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] Files handler unavailable: %s.\n",
+                    files_handlers[i].name);
         }
     }
 

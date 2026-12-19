@@ -1,63 +1,73 @@
 #include "read.h"
+
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
-#include <time.h>
-
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <unistd.h>
-#include <sys/stat.h>
-#endif
 
 static ReadState read_state = {0};
 
+/* Nonempty text filling the field, zero-padded past the NUL. */
+static int read_padded_field(const char* field, size_t size) {
+    size_t i = 0;
+    while (i < size && field[i] != '\0') i++;
+    if (i == 0 || i == size) return 0;
+    for (i++; i < size; i++) {
+        if (field[i] != '\0') return 0;
+    }
+    return 1;
+}
+
+static int read_history_index(const ReadState* r, const char* path) {
+    for (int i = 0; i < r->history_count; i++) {
+        if (strcmp(r->history[i], path) == 0) return i;
+    }
+    return -1;
+}
+
+static int read_history_valid(const ReadState* r) {
+    return r->history_count >= 0 &&
+           r->history_count <= MAX_READ_HISTORY;
+}
+
 void read_init(void* state) {
     ReadState* r = (ReadState*)state;
-    r->path[0] = '\0';
-    r->buffer[0] = '\0';
-    r->bytes_read = 0;
-    r->read_count = 0;
-    r->total_bytes_read = 0;
-    r->last_read = 0;
-    r->history_count = 0;
-    printf("[Read] Module initialized\n");
+    /* Nothing read yet: no path, buffer, count, or history
+     * is invented, and no stale history survives re-init. */
+    if (r) memset(r, 0, sizeof(*r));
 }
 
 int read_file(ReadState* r, const char* path) {
-    if (!r || !path) return -1;
-
-    FILE* fp = fopen(path, "rb");
-    if (!fp) {
+    if (!r || !path || path[0] == '\0' ||
+        strlen(path) >= MAX_FILE_PATH || !read_history_valid(r) ||
+        r->read_count == LONG_MAX) {
         return -1;
     }
-
-    fseek(fp, 0, SEEK_END);
-    long size = ftell(fp);
-    fseek(fp, 0, SEEK_SET);
-
-    if (size < 0) {
+    /* A new path must fit the history before anything moves. */
+    if (read_history_index(r, path) < 0 &&
+        r->history_count >= MAX_READ_HISTORY) {
+        return -1;
+    }
+    FILE* fp = fopen(path, "rb");
+    if (!fp) return -1;
+    char buffer[MAX_READ_BUFFER];
+    long size = -1;
+    if (fseek(fp, 0, SEEK_END) == 0) size = ftell(fp);
+    if (size < 0 || size >= MAX_READ_BUFFER ||
+        fseek(fp, 0, SEEK_SET) != 0 ||
+        fread(buffer, 1, (size_t)size, fp) != (size_t)size) {
         fclose(fp);
         return -1;
     }
-
-    if (size >= MAX_READ_BUFFER) {
-        size = MAX_READ_BUFFER - 1;
-    }
-
-    size_t bytes = fread(r->buffer, 1, size, fp);
     fclose(fp);
-
-    r->buffer[bytes] = '\0';
-    r->bytes_read = (int)bytes;
-    strncpy(r->path, path, MAX_FILE_PATH - 1);
-    r->path[MAX_FILE_PATH - 1] = '\0';
+    if (r->total_bytes_read > (size_t)-1 - (size_t)size) return -1;
+    memcpy(r->buffer, buffer, (size_t)size);
+    r->buffer[size] = '\0';
+    r->bytes_read = (int)size;
+    strcpy(r->path, path);
     r->last_read = time(NULL);
     r->read_count++;
-    r->total_bytes_read += bytes;
-
+    r->total_bytes_read += (size_t)size;
     read_add_to_history(r, path);
-
     return r->bytes_read;
 }
 
@@ -70,28 +80,53 @@ int read_get_bytes(ReadState* r) {
 }
 
 int read_has_file(ReadState* r) {
-    if (!r) return 0;
+    if (!r || r->path[0] == '\0') return 0;
     FILE* fp = fopen(r->path, "rb");
-    if (fp) {
-        fclose(fp);
-        return 1;
-    }
-    return 0;
+    if (!fp) return 0;
+    fclose(fp);
+    return 1;
 }
 
 void read_add_to_history(ReadState* r, const char* path) {
-    if (!r || !path) return;
-
-    for (int i = 0; i < r->history_count; i++) {
-        if (strcmp(r->history[i], path) == 0) {
-            return;
-        }
+    if (!r || !path || path[0] == '\0' ||
+        strlen(path) >= MAX_FILE_PATH || !read_history_valid(r) ||
+        r->history_count >= MAX_READ_HISTORY ||
+        read_history_index(r, path) >= 0) {
+        return;
     }
+    strcpy(r->history[r->history_count++], path);
+}
 
-    if (r->history_count < MAX_READ_HISTORY) {
-        strncpy(r->history[r->history_count++], path, MAX_FILE_PATH - 1);
-        r->history[r->history_count - 1][MAX_FILE_PATH - 1] = '\0';
+int read_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(ReadReportMsg) ||
+        !read_history_valid(&read_state)) {
+        return -1;
     }
+    ReadReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!read_padded_field(payload.path, sizeof(payload.path)) ||
+        payload.bytes_read < 0 ||
+        payload.bytes_read >= MAX_READ_BUFFER ||
+        payload.read_count < 1 ||
+        payload.total_bytes_read < payload.bytes_read ||
+        payload.last_read < 0) {
+        return -1;
+    }
+    if (read_history_index(&read_state, payload.path) < 0 &&
+        read_state.history_count >= MAX_READ_HISTORY) {
+        return -1;
+    }
+    strcpy(read_state.path, payload.path);
+    /* Content was not reported; clear it rather than leave
+     * a stale buffer claiming to belong to this path. */
+    memset(read_state.buffer, 0, sizeof(read_state.buffer));
+    read_state.bytes_read = (int)payload.bytes_read;
+    read_state.read_count = (long)payload.read_count;
+    read_state.total_bytes_read = (size_t)payload.total_bytes_read;
+    read_state.last_read = (time_t)payload.last_read;
+    read_add_to_history(&read_state, payload.path);
+    return 0;
 }
 
 void read_run(void* state) {
@@ -100,11 +135,7 @@ void read_run(void* state) {
 
 void read_cleanup(void* state) {
     ReadState* r = (ReadState*)state;
-    if (r) {
-        printf("[Read] Files read: %ld\n", r->read_count);
-        printf("[Read] Total bytes: %zu\n", r->total_bytes_read);
-        printf("[Read] Files in history: %d\n", r->history_count);
-    }
+    if (r) memset(r, 0, sizeof(*r));
 }
 
 ReadState* read_module_state(void) {

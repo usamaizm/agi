@@ -1,82 +1,83 @@
 #include "write.h"
+
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
-#include <time.h>
-
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <unistd.h>
-#include <sys/stat.h>
-#endif
 
 static WriteState write_state = {0};
 
+/* Nonempty text filling the field, zero-padded past the NUL. */
+static int write_padded_field(const char* field, size_t size) {
+    size_t i = 0;
+    while (i < size && field[i] != '\0') i++;
+    if (i == 0 || i == size) return 0;
+    for (i++; i < size; i++) {
+        if (field[i] != '\0') return 0;
+    }
+    return 1;
+}
+
+static int write_history_index(const WriteState* w, const char* path) {
+    for (int i = 0; i < w->history_count; i++) {
+        if (strcmp(w->history[i], path) == 0) return i;
+    }
+    return -1;
+}
+
+static int write_history_valid(const WriteState* w) {
+    return w->history_count >= 0 &&
+           w->history_count <= MAX_WRITE_HISTORY;
+}
+
 void write_init(void* state) {
     WriteState* w = (WriteState*)state;
-    w->path[0] = '\0';
-    w->buffer[0] = '\0';
-    w->bytes_written = 0;
-    w->write_count = 0;
-    w->total_bytes_written = 0;
-    w->last_write = 0;
-    w->history_count = 0;
-    w->append_mode = 0;
-    printf("[Write] Module initialized\n");
+    /* Nothing written yet: no path, buffer, count, history,
+     * or append mode is invented, and no stale history
+     * survives re-init. */
+    if (w) memset(w, 0, sizeof(*w));
+}
+
+static int write_exact(WriteState* w, const char* path,
+                       const char* content, int append_mode) {
+    if (!w || !path || path[0] == '\0' || !content ||
+        strlen(path) >= MAX_FILE_PATH || !write_history_valid(w) ||
+        w->write_count == LONG_MAX ||
+        strlen(content) > (size_t)INT_MAX) {
+        return -1;
+    }
+    /* A new path must fit the history before anything moves. */
+    if (write_history_index(w, path) < 0 &&
+        w->history_count >= MAX_WRITE_HISTORY) {
+        return -1;
+    }
+    size_t len = strlen(content);
+    if (w->total_bytes_written > (size_t)-1 - len) return -1;
+    FILE* fp = fopen(path, append_mode ? "ab" : "wb");
+    if (!fp) return -1;
+    size_t written = fwrite(content, 1, len, fp);
+    int close_failed = fclose(fp) != 0;
+    if (written != len || close_failed) return -1;
+    w->bytes_written = (int)written;
+    strcpy(w->path, path);
+    w->last_write = time(NULL);
+    w->write_count++;
+    w->total_bytes_written += written;
+    w->append_mode = append_mode;
+    write_add_to_history(w, path);
+    return w->bytes_written;
 }
 
 int write_file(WriteState* w, const char* path, const char* content) {
-    if (!w || !path || !content) return -1;
-
-    FILE* fp = fopen(path, "wb");
-    if (!fp) {
-        return -1;
-    }
-
-    size_t len = strlen(content);
-    size_t written = fwrite(content, 1, len, fp);
-    fclose(fp);
-
-    w->bytes_written = (int)written;
-    strncpy(w->path, path, MAX_FILE_PATH - 1);
-    w->path[MAX_FILE_PATH - 1] = '\0';
-    w->last_write = time(NULL);
-    w->write_count++;
-    w->total_bytes_written += written;
-
-    write_add_to_history(w, path);
-
-    return w->bytes_written;
+    return write_exact(w, path, content, 0);
 }
 
 int write_append(WriteState* w, const char* path, const char* content) {
-    if (!w || !path || !content) return -1;
-
-    FILE* fp = fopen(path, "ab");
-    if (!fp) {
-        return -1;
-    }
-
-    size_t len = strlen(content);
-    size_t written = fwrite(content, 1, len, fp);
-    fclose(fp);
-
-    w->bytes_written = (int)written;
-    strncpy(w->path, path, MAX_FILE_PATH - 1);
-    w->path[MAX_FILE_PATH - 1] = '\0';
-    w->last_write = time(NULL);
-    w->write_count++;
-    w->total_bytes_written += written;
-
-    write_add_to_history(w, path);
-
-    return w->bytes_written;
+    return write_exact(w, path, content, 1);
 }
 
 void write_set_buffer(WriteState* w, const char* data) {
-    if (!w || !data) return;
-    strncpy(w->buffer, data, MAX_WRITE_BUFFER - 1);
-    w->buffer[MAX_WRITE_BUFFER - 1] = '\0';
+    if (!w || !data || strlen(data) >= MAX_WRITE_BUFFER) return;
+    strcpy(w->buffer, data);
 }
 
 const char* write_get_buffer(WriteState* w) {
@@ -88,18 +89,46 @@ int write_get_bytes(WriteState* w) {
 }
 
 void write_add_to_history(WriteState* w, const char* path) {
-    if (!w || !path) return;
-
-    for (int i = 0; i < w->history_count; i++) {
-        if (strcmp(w->history[i], path) == 0) {
-            return;
-        }
+    if (!w || !path || path[0] == '\0' ||
+        strlen(path) >= MAX_FILE_PATH || !write_history_valid(w) ||
+        w->history_count >= MAX_WRITE_HISTORY ||
+        write_history_index(w, path) >= 0) {
+        return;
     }
+    strcpy(w->history[w->history_count++], path);
+}
 
-    if (w->history_count < MAX_WRITE_HISTORY) {
-        strncpy(w->history[w->history_count++], path, MAX_FILE_PATH - 1);
-        w->history[w->history_count - 1][MAX_FILE_PATH - 1] = '\0';
+int write_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(WriteReportMsg) ||
+        !write_history_valid(&write_state)) {
+        return -1;
     }
+    WriteReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!write_padded_field(payload.path, sizeof(payload.path)) ||
+        payload.bytes_written < 0 || payload.write_count < 1 ||
+        payload.total_bytes_written < payload.bytes_written ||
+        payload.last_write < 0 ||
+        (payload.append_mode != 0 && payload.append_mode != 1)) {
+        return -1;
+    }
+    if (write_history_index(&write_state, payload.path) < 0 &&
+        write_state.history_count >= MAX_WRITE_HISTORY) {
+        return -1;
+    }
+    strcpy(write_state.path, payload.path);
+    /* Content was not reported; clear it rather than leave
+     * a stale buffer claiming to belong to this path. */
+    memset(write_state.buffer, 0, sizeof(write_state.buffer));
+    write_state.bytes_written = (int)payload.bytes_written;
+    write_state.write_count = (long)payload.write_count;
+    write_state.total_bytes_written =
+        (size_t)payload.total_bytes_written;
+    write_state.last_write = (time_t)payload.last_write;
+    write_state.append_mode = (int)payload.append_mode;
+    write_add_to_history(&write_state, payload.path);
+    return 0;
 }
 
 void write_run(void* state) {
@@ -108,11 +137,7 @@ void write_run(void* state) {
 
 void write_cleanup(void* state) {
     WriteState* w = (WriteState*)state;
-    if (w) {
-        printf("[Write] Files written: %ld\n", w->write_count);
-        printf("[Write] Total bytes: %zu\n", w->total_bytes_written);
-        printf("[Write] Files in history: %d\n", w->history_count);
-    }
+    if (w) memset(w, 0, sizeof(*w));
 }
 
 WriteState* write_module_state(void) {
