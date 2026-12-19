@@ -143,6 +143,12 @@
 #include "objects.h"
 #include "struct.h"
 #include "structs.h"
+#include "symbol.h"
+#include "symbols.h"
+#include "type.h"
+#include "types.h"
+#include "field.h"
+#include "fields.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -478,6 +484,20 @@ static const struct {
 };
 static int variable_ready[sizeof(variable_handlers) /
                           sizeof(variable_handlers[0])];
+/* Dummy-handler tranche 22: type cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} type_handlers[] = {
+    { "symbol", symbol_handle_message },
+    { "symbols", symbols_handle_message },
+    { "type", type_handle_message },
+    { "types", types_handle_message },
+    { "field", field_handle_message },
+    { "fields", fields_handle_message }
+};
+static int type_ready[sizeof(type_handlers) /
+                      sizeof(type_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -523,6 +543,7 @@ void harness_init(void) {
     memset(translation_ready, 0, sizeof(translation_ready));
     memset(function_ready, 0, sizeof(function_ready));
     memset(variable_ready, 0, sizeof(variable_ready));
+    memset(type_ready, 0, sizeof(type_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -950,6 +971,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Variable handler unavailable: %s.\n",
                     variable_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 22: install type-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(type_handlers) /
+                 sizeof(type_handlers[0]);
+         ++i) {
+        if (type_ready[i]) continue;
+        if (kernel_get_port(type_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(type_handlers[i].name,
+                                      type_handlers[i].handler) == 0) {
+            type_ready[i] = 1;
+            state.type_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Type handler unavailable: %s.\n",
+                    type_handlers[i].name);
         }
     }
 

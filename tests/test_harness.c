@@ -135,6 +135,12 @@
 #include "objects.h"
 #include "struct.h"
 #include "structs.h"
+#include "symbol.h"
+#include "symbols.h"
+#include "type.h"
+#include "types.h"
+#include "field.h"
+#include "fields.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -523,6 +529,24 @@ int main(void) {
     objects_init(objects_module_state());
     struct_init(struct_module_state());
     structs_init(structs_module_state());
+    /* Dummy-handler tranche 22 type-cluster modules. */
+    const char* type_cluster[] = {"symbol", "symbols",
+                                  "type", "types",
+                                  "field", "fields"};
+    for (unsigned int i = 0;
+         i < sizeof(type_cluster) /
+                 sizeof(type_cluster[0]);
+         i++) {
+        KernelModule type_mod = {0};
+        assert(kernel_register_module(type_cluster[i],
+                                      &type_mod) >= 0);
+    }
+    symbol_init(symbol_module_state());
+    symbols_init(symbols_module_state());
+    type_init(type_module_state());
+    types_init(types_module_state());
+    field_init(field_module_state());
+    fields_init(fields_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -559,6 +583,7 @@ int main(void) {
     assert(wiring->translation_handlers_installed == 6);
     assert(wiring->function_handlers_installed == 6);
     assert(wiring->variable_handlers_installed == 6);
+    assert(wiring->type_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
