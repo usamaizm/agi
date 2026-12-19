@@ -486,6 +486,31 @@ cites the file (and line, where verified at this commit) it was read from.
 > payloads are rejected with state untouched. One hundred
 > forty-four modules now have real handlers; the rest
 > still reject via `dummy_handler`.
+>
+> **Implementation update (2026-12-18, dummy-handler tranche 24):**
+> six change-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `patch` records MSG_NOTIFY `PatchReportMsg`
+> descriptors, `patches` appends MSG_NOTIFY
+> `PatchReportMsg` descriptors, `review` records
+> MSG_NOTIFY `ReviewReportMsg` descriptors, `reviews`
+> appends MSG_NOTIFY `ReviewReportMsg` descriptors,
+> `track` appends MSG_NOTIFY `TrackReportMsg` items, and
+> `tracking` appends MSG_NOTIFY `TrackingReportMsg`
+> sessions. Handlers record and report; they fabricate no
+> application, resolution, activity, logging, or count —
+> silent truncation into collisions, invented ids and
+> logging, stale flags carried across redefinition, flags
+> coerced from any nonzero value, duplicate entries
+> silently accepted, and derived counts stale until a
+> tick are removed, and application, resolution, and
+> activity are producer assertions only; nothing is
+> applied, resolved, started, or ended by message.
+> Unknown types and malformed payloads are rejected with
+> state untouched. One hundred fifty modules now have
+> real handlers; the rest still reject via
+> `dummy_handler`.
 
 ## Why this document exists
 
