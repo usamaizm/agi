@@ -207,6 +207,12 @@
 #include "links.h"
 #include "compound.h"
 #include "compounds.h"
+#include "x.h"
+#include "x_y.h"
+#include "x_y_z.h"
+#include "x_y_z_t.h"
+#include "x_macro.h"
+#include "token_paste.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -812,6 +818,24 @@ int main(void) {
     links_init(links_module_state());
     compound_init(compound_module_state());
     compounds_init(compounds_module_state());
+    /* Dummy-handler tranche 34 xmacro-cluster modules. */
+    const char* xmacro_cluster[] = {"x", "x_y", "x_y_z",
+                                    "x_y_z_t", "x_macro",
+                                    "token_paste"};
+    for (unsigned int i = 0;
+         i < sizeof(xmacro_cluster) /
+                 sizeof(xmacro_cluster[0]);
+         i++) {
+        KernelModule xmacro_mod = {0};
+        assert(kernel_register_module(xmacro_cluster[i],
+                                      &xmacro_mod) >= 0);
+    }
+    x_init(x_module_state());
+    x_y_init(x_y_module_state());
+    x_y_z_init(x_y_z_module_state());
+    x_y_z_t_init(x_y_z_t_module_state());
+    x_macro_init(x_macro_module_state());
+    token_paste_init(token_paste_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -860,6 +884,7 @@ int main(void) {
     assert(wiring->action_handlers_installed == 6);
     assert(wiring->channel_handlers_installed == 6);
     assert(wiring->primitive_handlers_installed == 6);
+    assert(wiring->xmacro_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
