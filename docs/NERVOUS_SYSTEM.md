@@ -388,6 +388,29 @@ cites the file (and line, where verified at this commit) it was read from.
 > rejected with state untouched. One hundred twenty modules
 > now have real handlers; the rest still reject via
 > `dummy_handler`.
+>
+> **Implementation update (2026-12-18, dummy-handler tranche 20):**
+> six function-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `function` records MSG_NOTIFY `FunctionReportMsg`
+> descriptors, `functions` appends MSG_NOTIFY
+> `FunctionReportMsg` descriptors, `parameter` records
+> MSG_NOTIFY `ParameterReportMsg` descriptors, `parameters`
+> appends MSG_NOTIFY `ParameterReportMsg` descriptors,
+> `return_value` records MSG_NOTIFY `ReturnValueReportMsg`
+> descriptors, and `return_values` appends MSG_NOTIFY
+> `ReturnValueReportMsg` descriptors. Handlers record and
+> report; they fabricate no callability, requirement,
+> nullability, or count — silent truncation into collisions,
+> stale flags and codes carried across redefinition, flags
+> coerced from any nonzero value, duplicate entries silently
+> replacing earlier ones, and derived counts stale until a
+> tick are removed, and callability is a producer assertion
+> only; nothing is called by message. Unknown types and
+> malformed payloads are rejected with state untouched. One
+> hundred twenty-six modules now have real handlers; the
+> rest still reject via `dummy_handler`.
 
 ## Why this document exists
 

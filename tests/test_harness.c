@@ -123,6 +123,12 @@
 #include "translation_units.h"
 #include "namespace.h"
 #include "namespaces.h"
+#include "function.h"
+#include "functions.h"
+#include "parameter.h"
+#include "parameters.h"
+#include "return_value.h"
+#include "return_values.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -474,6 +480,25 @@ int main(void) {
     translation_units_init(translation_units_module_state());
     namespace_init(namespace_module_state());
     namespaces_init(namespaces_module_state());
+    /* Dummy-handler tranche 20 function-cluster modules. */
+    const char* function_cluster[] = {"function", "functions",
+                                      "parameter", "parameters",
+                                      "return_value",
+                                      "return_values"};
+    for (unsigned int i = 0;
+         i < sizeof(function_cluster) /
+                 sizeof(function_cluster[0]);
+         i++) {
+        KernelModule function_mod = {0};
+        assert(kernel_register_module(function_cluster[i],
+                                      &function_mod) >= 0);
+    }
+    function_init(function_module_state());
+    functions_init(functions_module_state());
+    parameter_init(parameter_module_state());
+    parameters_init(parameters_module_state());
+    return_value_init(return_value_module_state());
+    return_values_init(return_values_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -508,6 +533,7 @@ int main(void) {
     assert(wiring->files_handlers_installed == 6);
     assert(wiring->source_handlers_installed == 6);
     assert(wiring->translation_handlers_installed == 6);
+    assert(wiring->function_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);

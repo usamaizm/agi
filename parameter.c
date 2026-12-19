@@ -3,39 +3,85 @@
 
 static ParameterState state = {0};
 
+/* Text NUL-terminated within the field, zero-padded past
+ * the NUL; empty only where allow_empty. */
+static int parameter_padded_field(const char* field, size_t size,
+                                  int allow_empty) {
+    size_t i = 0;
+    while (i < size && field[i] != '\0') i++;
+    if (i == size || (i == 0 && !allow_empty)) return 0;
+    for (i++; i < size; i++) {
+        if (field[i] != '\0') return 0;
+    }
+    return 1;
+}
+
+static int parameter_fits(const char* text, size_t size) {
+    return text && text[0] != '\0' && strlen(text) < size;
+}
+
 void parameter_init(void* state_ptr) {
     ParameterState* ps = (ParameterState*)state_ptr;
-    if (!ps) return;
-    memset(ps, 0, sizeof(ParameterState));
+    if (ps) memset(ps, 0, sizeof(*ps));
 }
 
 void parameter_run(void* state_ptr) {
+    /* Ticking moves no position or flag. */
     (void)state_ptr;
 }
 
 void parameter_cleanup(void* state_ptr) {
-    (void)state_ptr;
+    ParameterState* ps = (ParameterState*)state_ptr;
+    if (ps) memset(ps, 0, sizeof(*ps));
 }
 
 void parameter_define(ParameterState* ps, const char* name, const char* type_name, int position) {
-    if (!ps || !name || !type_name) return;
-    strncpy(ps->current.name, name, sizeof(ps->current.name) - 1);
-    ps->current.name[sizeof(ps->current.name) - 1] = '\0';
-    strncpy(ps->current.type_name, type_name, sizeof(ps->current.type_name) - 1);
-    ps->current.type_name[sizeof(ps->current.type_name) - 1] = '\0';
+    if (!ps || !parameter_fits(name, sizeof(ps->current.name)) ||
+        !parameter_fits(type_name, sizeof(ps->current.type_name)) ||
+        position < 0) {
+        return;
+    }
+    memset(&ps->current, 0, sizeof(ps->current));
+    strcpy(ps->current.name, name);
+    strcpy(ps->current.type_name, type_name);
     ps->current.position = position;
-    ps->current.required = 1;
     ps->initialized = 1;
 }
 
 void parameter_set_required(ParameterState* ps, int required) {
-    if (!ps) return;
-    ps->current.required = required ? 1 : 0;
+    if (!ps || !ps->initialized ||
+        (required != 0 && required != 1)) {
+        return;
+    }
+    ps->current.required = required;
 }
 
 const ParameterDescriptor* parameter_descriptor(ParameterState* ps) {
     if (!ps || !ps->initialized) return NULL;
     return &ps->current;
+}
+
+int parameter_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(ParameterReportMsg)) {
+        return -1;
+    }
+    ParameterReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!parameter_padded_field(payload.name, sizeof(payload.name), 0) ||
+        !parameter_padded_field(payload.type_name,
+                                sizeof(payload.type_name), 0) ||
+        payload.position < 0 ||
+        (payload.required != 0 && payload.required != 1)) {
+        return -1;
+    }
+    memset(&state.current, 0, sizeof(state.current));
+    strcpy(state.current.name, payload.name);
+    strcpy(state.current.type_name, payload.type_name);
+    state.current.position = payload.position;
+    state.current.required = payload.required;
+    state.initialized = 1;
+    return 0;
 }
 
 ParameterState* parameter_module_state(void) {
