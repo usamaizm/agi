@@ -1024,6 +1024,37 @@ cites the file (and line, where verified at this commit) it was read from.
 > fifty-eight modules now have real handlers; the rest
 > still reject via `dummy_handler`.
 
+> **Implementation update (2026-12-19, dummy-handler tranche 43):**
+> seven kernel-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `scheduler`, `router`, `reactor`, `accumulators`,
+> `modules`, `x_macros`, and `tests` each validate a
+> MSG_NOTIFY totals-only assertion against live state
+> exactly and mutate nothing — arbitration, routing,
+> supervision, homeostasis, and registry tables change
+> only through the explicit module APIs, and validating
+> an accumulator report never applies leak. Handlers
+> record and report; they fabricate no selection, route,
+> restart, alert, registration, module list, or test
+> result — rule/signal/supervision/registration name
+> truncation into collisions, duplicate registrations
+> shadowing, non-finite priorities, accumulator values,
+> gains, and thresholds, a silently truncated module
+> list, and suite registration claimed before it succeeded
+> are removed, and registering, submitting, selecting,
+> allowing, signalling, noting handler results, feeding,
+> generating, and recording results are explicit caller
+> actions only; a report claiming a different selection,
+> route, restart, alert, registration, declared total, or
+> score rejects untouched, and the reactor supervision
+> defaults (threshold 3, max restarts 3), the modules
+> auto-discovery seed, and the x_macros declared count are
+> preserved exactly. Unknown types and malformed payloads
+> are rejected with state untouched. Two hundred
+> sixty-five modules now have real handlers; 4 of 269
+> declared modules still reject via `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a
