@@ -144,6 +144,10 @@ typedef struct {
      * run/construct). Separate readiness for the same reason
      * as periphery above. */
     int action_handlers_installed;
+    /* Dummy-handler tranche 32 (send/receive/stream/i2p/
+     * p2p/api). Separate readiness for the same reason
+     * as periphery above. */
+    int channel_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;
