@@ -32,7 +32,30 @@ void migration_run(void* state_ptr) {
 }
 
 void migration_cleanup(void* state_ptr) {
-    (void)state_ptr;
+    migration_init(state_ptr);
+}
+
+int migration_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(MigrationReportMsg)) {
+        return -1;
+    }
+    MigrationReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (payload.imported < 0 || payload.skipped < 0 ||
+        payload.malformed < 0 || payload.total < 0 ||
+        payload.import_runs < 0 ||
+        (int64_t)payload.imported + payload.skipped +
+                payload.malformed !=
+            (int64_t)payload.total ||
+        payload.imported != state.last_import.imported ||
+        payload.skipped != state.last_import.skipped ||
+        payload.malformed != state.last_import.malformed ||
+        payload.total != state.last_import.total ||
+        payload.import_runs != state.import_runs) {
+        return -1;
+    }
+    return 0;
 }
 
 MigrationState* migration_module_state(void) {

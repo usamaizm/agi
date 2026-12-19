@@ -2,6 +2,8 @@
 #define EXPERIMENT_H
 
 #include "module.h"
+#include "port.h"
+#include <stdint.h>
 #include "learning_persistence.h"
 
 #define EXPERIMENTS_MAX 64
@@ -60,6 +62,30 @@ int experiments_rollback(ExperimentsState* ce, int id,
                          LearningState* learning,
                          curiosity_state* curiosity,
                          MetacognitionState* meta);
+
+/* Binary MSG_NOTIFY payload: appends the producer-reported
+ * draft experiment exactly. status must be
+ * EXPERIMENT_DRAFT and candidate_score must be -1
+ * (unreported): a report claiming completion, rollback,
+ * or a candidate score rejects untouched — completing and
+ * rolling back stay explicit caller actions.
+ * experiment_count/next_id must name the totals after the
+ * append. Nothing runs by message. */
+typedef struct {
+    char name[48];
+    char target_module[32];
+    float baseline_score;
+    float candidate_score;
+    int32_t status;
+    int32_t experiment_count;
+    int32_t next_id;
+} ExperimentsReportMsg;
+
+/* Real handler (dummy-handler tranche 42): MSG_NOTIFY
+ * ExperimentsReportMsg appends the producer-reported
+ * draft. Unknown types and malformed payloads reject
+ * (-1) with state untouched. */
+int experiments_handle_message(const Message* msg);
 
 ExperimentsState* experiments_module_state(void);
 Module* experiments_module(void);

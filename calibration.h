@@ -26,6 +26,7 @@
 
 #include "module.h"
 #include "error.h"
+#include "port.h"
 #include <stdint.h>
 
 #define CALIBRATION_MAX_RECORDS 4096
@@ -58,6 +59,26 @@ long calibration_count(void);
 long calibration_count_for(const char* source_module);
 agi_status calibration_set_persist_path(const char* path);    /* NULL disables */
 agi_status calibration_load(void);
+
+/* Binary MSG_NOTIFY payload: a totals-only assertion
+ * against the live honesty ledger. count, dropped_full,
+ * brier (exact, -1 when no records), and persist_enabled
+ * (exactly 0/1) must match current state exactly; a
+ * report claiming a different score rejects untouched.
+ * No record or outcome is ever accepted by message:
+ * recording stays the explicit calibration_record path. */
+typedef struct {
+    int64_t count;
+    int64_t dropped_full;
+    float brier;
+    int32_t persist_enabled;
+} CalibrationReportMsg;
+
+/* Real handler (dummy-handler tranche 42): MSG_NOTIFY
+ * CalibrationReportMsg validates the producer-reported
+ * totals. Unknown types and malformed payloads reject
+ * (-1) with state untouched. */
+int calibration_handle_message(const Message* msg);
 
 CalibrationState* calibration_module_state(void);
 Module* calibration_module(void);

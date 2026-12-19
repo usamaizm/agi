@@ -36,6 +36,8 @@
 
 #include "module.h"
 #include "error.h"
+#include "port.h"
+#include <stdint.h>
 
 #define CODEGEN_MAX_CODE 256
 #define CODEGEN_MAX_CONSTANTS 64
@@ -108,6 +110,27 @@ void codegen_program_init(CodegenProgram* p, const char* experiment_id);
 agi_status codegen_validate(const CodegenProgram* p);
 agi_status codegen_interpret(const CodegenProgram* p, const CodegenInputs* in,
                              CodegenOutputs* out, long step_budget);
+
+/* Binary MSG_NOTIFY payload: a totals-only assertion
+ * against code-generation counters. Every total must
+ * match current state exactly; a report claiming
+ * different validation/interpretation results rejects
+ * untouched. Nothing validates or interprets by message,
+ * and the experiment-id gate is unchanged. */
+typedef struct {
+    int64_t programs_validated;
+    int64_t programs_rejected;
+    int64_t programs_interpreted;
+    int64_t steps_executed;
+    int64_t budget_exhaustions;
+    int64_t run_count;
+} CodeGenerationReportMsg;
+
+/* Real handler (dummy-handler tranche 42): MSG_NOTIFY
+ * CodeGenerationReportMsg validates the producer-reported
+ * totals. Unknown types and malformed payloads reject
+ * (-1) with state untouched. */
+int code_generation_handle_message(const Message* msg);
 
 CodeGenerationState* code_generation_module_state(void);
 Module* code_generation_module(void);

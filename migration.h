@@ -24,6 +24,8 @@
  */
 
 #include "module.h"
+#include "port.h"
+#include <stdint.h>
 #include "knowledge_graph.h"
 
 typedef struct {
@@ -78,6 +80,27 @@ int migration_audit_memory_v1_file(const char* path, MigrationReport* report);
 void migration_init(void* state);
 void migration_run(void* state);
 void migration_cleanup(void* state);
+
+/* Binary MSG_NOTIFY payload: a totals-only assertion
+ * against the last explicit import. Every count must
+ * match current state exactly (and sum to total); a
+ * report claiming different import results rejects
+ * untouched. Nothing imports, audits, or migrates by
+ * message: those stay explicit user-invoked actions, and
+ * legacy imports still enter PROPOSED only. */
+typedef struct {
+    int32_t imported;
+    int32_t skipped;
+    int32_t malformed;
+    int32_t total;
+    int32_t import_runs;
+} MigrationReportMsg;
+
+/* Real handler (dummy-handler tranche 42): MSG_NOTIFY
+ * MigrationReportMsg validates the producer-reported
+ * totals. Unknown types and malformed payloads reject
+ * (-1) with state untouched. */
+int migration_handle_message(const Message* msg);
 
 MigrationState* migration_module_state(void);
 Module* migration_module(void);
