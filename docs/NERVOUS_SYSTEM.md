@@ -364,6 +364,30 @@ cites the file (and line, where verified at this commit) it was read from.
 > and malformed payloads are rejected with state untouched.
 > One hundred fourteen modules now have real handlers; the
 > rest still reject via `dummy_handler`.
+>
+> **Implementation update (2026-12-18, dummy-handler tranche 19):**
+> six translation-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `macro_definition` records MSG_NOTIFY
+> `MacroDefinitionReportMsg` descriptors, `macro_definitions`
+> appends MSG_NOTIFY `MacroDefinitionReportMsg` descriptors,
+> `translation_unit` records MSG_NOTIFY
+> `TranslationUnitReportMsg` descriptors, `translation_units`
+> appends MSG_NOTIFY `TranslationUnitReportMsg` descriptors,
+> `namespace` records MSG_NOTIFY `NamespaceReportMsg`
+> descriptors, and `namespaces` appends MSG_NOTIFY
+> `NamespaceReportMsg` descriptors. Handlers record and
+> report; they fabricate no macro, compilation, or activity
+> — silent truncation into collisions, stale shape, counts,
+> and flags carried across redefinition, flags coerced from
+> any nonzero value, duplicate entries silently replacing
+> earlier ones, and derived counts stale until a tick are
+> removed, and compilation and activity are producer
+> assertions only. Unknown types and malformed payloads are
+> rejected with state untouched. One hundred twenty modules
+> now have real handlers; the rest still reject via
+> `dummy_handler`.
 
 ## Why this document exists
 
