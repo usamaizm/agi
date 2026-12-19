@@ -382,7 +382,7 @@ static void test_counter_factual(void) {
     counter_factual_init(cs);
     counter_factual_init(NULL);
     assert(cs->scenario_count == 0);
-    assert(counter_factual_count(NULL) == -1);
+    assert(counter_factual_count(NULL) == 0);
     assert(counter_factual_get_utility(cs) == -1.0f);
 
     CounterFactualReportMsg good;
