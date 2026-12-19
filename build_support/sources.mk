@@ -262,6 +262,7 @@ AGI_SOURCES := \
     sense.c \
     sensors.c \
     server.c \
+    sha256.c \
     shared_memory.c \
     shared_memory_os.c \
     shell.c \
