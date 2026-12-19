@@ -104,6 +104,10 @@ typedef struct {
      * objects/struct/structs). Separate readiness for the
      * same reason as periphery above. */
     int variable_handlers_installed;
+    /* Dummy-handler tranche 22 (symbol/symbols/type/types/
+     * field/fields). Separate readiness for the same reason
+     * as periphery above. */
+    int type_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

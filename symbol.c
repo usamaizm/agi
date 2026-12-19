@@ -3,44 +3,95 @@
 
 static SymbolState state = {0};
 
+/* Text NUL-terminated within the field, zero-padded past
+ * the NUL; empty only where allow_empty. */
+static int symbol_padded_field(const char* field, size_t size,
+                               int allow_empty) {
+    size_t i = 0;
+    while (i < size && field[i] != '\0') i++;
+    if (i == size || (i == 0 && !allow_empty)) return 0;
+    for (i++; i < size; i++) {
+        if (field[i] != '\0') return 0;
+    }
+    return 1;
+}
+
+static int symbol_fits(const char* text, size_t size) {
+    return text && text[0] != '\0' && strlen(text) < size;
+}
+
 void symbol_init(void* state_ptr) {
     SymbolState* ss = (SymbolState*)state_ptr;
-    if (!ss) return;
-    memset(ss, 0, sizeof(SymbolState));
+    if (ss) memset(ss, 0, sizeof(*ss));
 }
 
 void symbol_run(void* state_ptr) {
+    /* Ticking exports and resolves nothing. */
     (void)state_ptr;
 }
 
 void symbol_cleanup(void* state_ptr) {
-    (void)state_ptr;
+    SymbolState* ss = (SymbolState*)state_ptr;
+    if (ss) memset(ss, 0, sizeof(*ss));
 }
 
 void symbol_define(SymbolState* ss, const char* name, const char* kind, const char* owner_module) {
-    if (!ss || !name || !kind || !owner_module) return;
-    strncpy(ss->current.name, name, sizeof(ss->current.name) - 1);
-    ss->current.name[sizeof(ss->current.name) - 1] = '\0';
-    strncpy(ss->current.kind, kind, sizeof(ss->current.kind) - 1);
-    ss->current.kind[sizeof(ss->current.kind) - 1] = '\0';
-    strncpy(ss->current.owner_module, owner_module, sizeof(ss->current.owner_module) - 1);
-    ss->current.owner_module[sizeof(ss->current.owner_module) - 1] = '\0';
+    if (!ss || !symbol_fits(name, sizeof(ss->current.name)) ||
+        !symbol_fits(kind, sizeof(ss->current.kind)) ||
+        !symbol_fits(owner_module, sizeof(ss->current.owner_module))) {
+        return;
+    }
+    memset(&ss->current, 0, sizeof(ss->current));
+    strcpy(ss->current.name, name);
+    strcpy(ss->current.kind, kind);
+    strcpy(ss->current.owner_module, owner_module);
     ss->initialized = 1;
 }
 
 void symbol_set_exported(SymbolState* ss, int exported) {
-    if (!ss) return;
-    ss->current.exported = exported ? 1 : 0;
+    if (!ss || !ss->initialized ||
+        (exported != 0 && exported != 1)) {
+        return;
+    }
+    ss->current.exported = exported;
 }
 
 void symbol_set_resolved(SymbolState* ss, int resolved) {
-    if (!ss) return;
-    ss->current.resolved = resolved ? 1 : 0;
+    if (!ss || !ss->initialized ||
+        (resolved != 0 && resolved != 1)) {
+        return;
+    }
+    ss->current.resolved = resolved;
 }
 
 const SymbolDescriptor* symbol_descriptor(SymbolState* ss) {
     if (!ss || !ss->initialized) return NULL;
     return &ss->current;
+}
+
+int symbol_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(SymbolReportMsg)) {
+        return -1;
+    }
+    SymbolReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!symbol_padded_field(payload.name, sizeof(payload.name), 0) ||
+        !symbol_padded_field(payload.kind, sizeof(payload.kind), 0) ||
+        !symbol_padded_field(payload.owner_module,
+                             sizeof(payload.owner_module), 0) ||
+        (payload.exported != 0 && payload.exported != 1) ||
+        (payload.resolved != 0 && payload.resolved != 1)) {
+        return -1;
+    }
+    memset(&state.current, 0, sizeof(state.current));
+    strcpy(state.current.name, payload.name);
+    strcpy(state.current.kind, payload.kind);
+    strcpy(state.current.owner_module, payload.owner_module);
+    state.current.exported = payload.exported;
+    state.current.resolved = payload.resolved;
+    state.initialized = 1;
+    return 0;
 }
 
 SymbolState* symbol_module_state(void) {
