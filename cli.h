@@ -35,7 +35,8 @@ void cli_cleanup(void* state);
 int cli_register_option(CLIState* c, const char* option, const char* desc, int (*callback)(const char*));
 /* Parse "<option> [arg]" exactly. Unknown and reported-only
  * options reject with state untouched; a successful call
- * stamps last_command_time. */
+ * stamps last_command_time. The callback's arg is borrowed
+ * for the duration of the call only; copy it to keep it. */
 int cli_parse(CLIState* c, const char* input);
 /* Record the context exactly; oversize records nothing. */
 void cli_set_context(CLIState* c, const char* context);
