@@ -160,6 +160,11 @@ typedef struct {
      * constructor/spine/jump/restrict). Separate readiness
      * for the same reason as periphery above. */
     int structure_handlers_installed;
+    /* Dummy-handler tranche 36 (aspirations/creativity/
+     * improve/reproduction/self_preservation/
+     * resource_budget). Separate readiness for the same
+     * reason as periphery above. */
+    int growth_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

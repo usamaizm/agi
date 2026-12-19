@@ -227,6 +227,12 @@
 #include "spine.h"
 #include "jump.h"
 #include "restrict.h"
+#include "aspirations.h"
+#include "creativity.h"
+#include "improve.h"
+#include "reproduction.h"
+#include "self_preservation.h"
+#include "resource_budget.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -758,6 +764,20 @@ static const struct {
 };
 static int structure_ready[sizeof(structure_handlers) /
                            sizeof(structure_handlers[0])];
+/* Dummy-handler tranche 36: growth cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} growth_handlers[] = {
+    { "aspirations", aspirations_handle_message },
+    { "creativity", creativity_handle_message },
+    { "improve", improve_handle_message },
+    { "reproduction", reproduction_handle_message },
+    { "self_preservation", self_preservation_handle_message },
+    { "resource_budget", resource_budget_handle_message }
+};
+static int growth_ready[sizeof(growth_handlers) /
+                        sizeof(growth_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -817,6 +837,7 @@ void harness_init(void) {
     memset(primitive_ready, 0, sizeof(primitive_ready));
     memset(xmacro_ready, 0, sizeof(xmacro_ready));
     memset(structure_ready, 0, sizeof(structure_ready));
+    memset(growth_ready, 0, sizeof(growth_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1510,6 +1531,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Structure handler unavailable: %s.\n",
                     structure_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 36: install growth-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(growth_handlers) /
+                 sizeof(growth_handlers[0]);
+         ++i) {
+        if (growth_ready[i]) continue;
+        if (kernel_get_port(growth_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(growth_handlers[i].name,
+                                      growth_handlers[i].handler) == 0) {
+            growth_ready[i] = 1;
+            state.growth_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Growth handler unavailable: %s.\n",
+                    growth_handlers[i].name);
         }
     }
 
