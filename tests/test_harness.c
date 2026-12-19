@@ -249,6 +249,12 @@
 #include "terminal.h"
 #include "tui.h"
 #include "autonomous.h"
+#include "ai.h"
+#include "confusion.h"
+#include "mutation.h"
+#include "mutations.h"
+#include "spawn.h"
+#include "self_improvement_proposal.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -982,6 +988,26 @@ int main(void) {
     terminal_init(terminal_module_state());
     tui_init(tui_module_state());
     autonomous_init(autonomous_module_state());
+    /* Dummy-handler tranche 41 evolution-cluster modules. */
+    const char* evolution_cluster[] = {"ai", "confusion",
+                                       "mutation", "mutations",
+                                       "spawn",
+                                       "self_improvement_proposal"};
+    for (unsigned int i = 0;
+         i < sizeof(evolution_cluster) /
+                 sizeof(evolution_cluster[0]);
+         i++) {
+        KernelModule evolution_mod = {0};
+        assert(kernel_register_module(evolution_cluster[i],
+                                      &evolution_mod) >= 0);
+    }
+    ai_init(ai_module_state());
+    confusion_init(confusion_module_state());
+    mutation_init(mutation_module_state());
+    mutations_init(mutations_module_state());
+    spawn_init(spawn_module_state());
+    self_improvement_proposal_init(
+        self_improvement_proposal_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -1037,6 +1063,7 @@ int main(void) {
     assert(wiring->metacode_handlers_installed == 6);
     assert(wiring->substrate_handlers_installed == 6);
     assert(wiring->interface_handlers_installed == 6);
+    assert(wiring->evolution_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
