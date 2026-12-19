@@ -269,6 +269,24 @@ cites the file (and line, where verified at this commit) it was read from.
 > payloads are rejected with state untouched. Eighty-four
 > modules now have real handlers; the rest still reject via
 > `dummy_handler`.
+> **Implementation update (2026-12-18, dummy-handler tranche 14):**
+> six transport-cluster modules gained real fail-closed handlers,
+> installed by the harness with separate readiness (the
+> Milestone A connected predicate is unchanged): `http` records
+> MSG_NOTIFY `HttpRequestMsg` intended requests, `https` appends
+> MSG_NOTIFY `HttpsCertMsg` producer-reported certificates, `tcp`
+> appends MSG_NOTIFY `TcpConnectionMsg` connections, `socket`
+> appends MSG_NOTIFY `SocketReportMsg` sockets, `sockets` appends
+> MSG_NOTIFY `SocketsManagedMsg` managed descriptors, and
+> `server` appends MSG_NOTIFY `ServerReportMsg` servers. Handlers
+> record and report; they fabricate no request, certificate,
+> connection, descriptor, or server — tick-stamped socket
+> activity, stale certificate state, NULL-state dereferences,
+> and lax port/method/domain validation are removed, and
+> fetch/connect/listen/send remain explicitly unsupported until
+> a real transport exists. Unknown types and malformed payloads
+> are rejected with state untouched. Ninety modules now have
+> real handlers; the rest still reject via `dummy_handler`.
 
 ## Why this document exists
 
