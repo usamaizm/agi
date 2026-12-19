@@ -1,94 +1,112 @@
+/*
+ * health.c — producer-reported health metrics only.
+ *
+ * Nothing here derives or invents a health score: unreported
+ * metrics stay NAN, overall_health moves only when a producer
+ * reports it, and ticking changes nothing. The former weighted
+ * assessment (0.3/0.2/0.3/0.2), the 1.0 initial overall, and the
+ * epoch-time "uptime" are removed.
+ */
 #include "health.h"
-#include "module.h"
-#include "context.h"
+#include <math.h>
 #include <string.h>
-#include <stdio.h>
-#include <time.h>
 
 static HealthState state = {0};
 
 void health_init(void* state_ptr) {
     HealthState* hs = (HealthState*)state_ptr;
     if (!hs) return;
-    memset(hs, 0, sizeof(HealthState));
-    hs->overall_health = 1.0f;
-    hs->system_uptime = (int)time(NULL);
-    printf("[Health] Module initialized\n");
+    hs->overall_health = NAN;
+    hs->cognitive_load = NAN;
+    hs->memory_utilization = NAN;
+    hs->learning_rate = NAN;
+    hs->emotional_stability = NAN;
+    hs->system_uptime = 0;
 }
 
 void health_run(void* state_ptr) {
-    HealthState* hs = (HealthState*)state_ptr;
-    SystemContext* ctx = agi_context();
-    if (!hs || !ctx) return;
-    
-    // Update system uptime
-    hs->system_uptime = (int)time(NULL);
-    
-    /* Reassess on each actual health event; never poll on a tick. */
-    health_assess_overall(hs);
+    /* Metrics change only through producer reports. */
+    (void)state_ptr;
 }
 
 void health_cleanup(void* state_ptr) {
     (void)state_ptr;
 }
 
-void health_update_metric(HealthState* hs, const char* metric_name, float value) {
-    if (!hs || !metric_name) return;
-    
-    if (strcmp(metric_name, "cognitive_load") == 0) {
-        hs->cognitive_load = value;
-    } else if (strcmp(metric_name, "memory_utilization") == 0) {
-        hs->memory_utilization = value;
-    } else if (strcmp(metric_name, "learning_rate") == 0) {
-        hs->learning_rate = value;
-    } else if (strcmp(metric_name, "emotional_stability") == 0) {
-        hs->emotional_stability = value;
+/* Field for a 0..1 metric name, or NULL if not one. */
+static float* health_unit_field(HealthState* hs, const char* metric_name) {
+    if (strcmp(metric_name, "overall_health") == 0) return &hs->overall_health;
+    if (strcmp(metric_name, "cognitive_load") == 0) return &hs->cognitive_load;
+    if (strcmp(metric_name, "memory_utilization") == 0) return &hs->memory_utilization;
+    if (strcmp(metric_name, "learning_rate") == 0) return &hs->learning_rate;
+    if (strcmp(metric_name, "emotional_stability") == 0) return &hs->emotional_stability;
+    return NULL;
+}
+
+static int health_metric_valid(const char* metric_name, float value) {
+    if (!metric_name || !isfinite(value)) return 0;
+    if (strcmp(metric_name, "system_uptime") == 0) {
+        /* Strict bound: (float)INT_MAX rounds up to 2^31. */
+        return value >= 0.0f && value < 2147483648.0f &&
+               value == (float)(int)value;
     }
-    
-    // Reassess overall health when any metric updates
-    health_assess_overall(hs);
+    return (strcmp(metric_name, "overall_health") == 0 ||
+            strcmp(metric_name, "cognitive_load") == 0 ||
+            strcmp(metric_name, "memory_utilization") == 0 ||
+            strcmp(metric_name, "learning_rate") == 0 ||
+            strcmp(metric_name, "emotional_stability") == 0) &&
+           value >= 0.0f && value <= 1.0f;
+}
+
+void health_update_metric(HealthState* hs, const char* metric_name, float value) {
+    if (!hs || !health_metric_valid(metric_name, value)) return;
+    if (strcmp(metric_name, "system_uptime") == 0) {
+        hs->system_uptime = (int)value;
+        return;
+    }
+    *health_unit_field(hs, metric_name) = value;
 }
 
 float health_get_metric(HealthState* hs, const char* metric_name) {
-    if (!hs || !metric_name) return 0.0f;
-    
-    if (strcmp(metric_name, "overall_health") == 0) {
-        return hs->overall_health;
-    } else if (strcmp(metric_name, "cognitive_load") == 0) {
-        return hs->cognitive_load;
-    } else if (strcmp(metric_name, "memory_utilization") == 0) {
-        return hs->memory_utilization;
-    } else if (strcmp(metric_name, "learning_rate") == 0) {
-        return hs->learning_rate;
-    } else if (strcmp(metric_name, "emotional_stability") == 0) {
-        return hs->emotional_stability;
+    if (!hs || !metric_name) return NAN;
+    if (strcmp(metric_name, "system_uptime") == 0) {
+        return (float)hs->system_uptime;
     }
-    
-    return 0.0f;
+    float* field = health_unit_field(hs, metric_name);
+    return field ? *field : NAN;
 }
 
 void health_assess_overall(HealthState* hs) {
-    if (!hs) return;
-    
-    // Simple health assessment based on metrics
-    // In a real system, this would be more sophisticated
-    float cognitive_load_factor = 1.0f - hs->cognitive_load; // Lower is better
-    float memory_factor = 1.0f - hs->memory_utilization;   // Lower is better
-    float learning_factor = hs->learning_rate;               // Higher is better (up to a point)
-    float emotional_factor = hs->emotional_stability;        // Higher is better
-    
-    // Clamp learning rate to reasonable range for health calculation
-    if (learning_factor > 1.0f) learning_factor = 1.0f;
-    
-    // Weighted average of factors
-    hs->overall_health = (cognitive_load_factor * 0.3f) + 
-                         (memory_factor * 0.2f) + 
-                         (learning_factor * 0.3f) + 
-                         (emotional_factor * 0.2f);
-                         
-    // Clamp to valid range
-    if (hs->overall_health < 0.0f) hs->overall_health = 0.0f;
-    if (hs->overall_health > 1.0f) hs->overall_health = 1.0f;
+    /* No invented assessment: overall_health is producer evidence. */
+    (void)hs;
+}
+
+/* Zero-padded fixed field: nonempty, NUL-terminated, all padding
+ * after the terminator is zero. */
+static int health_padded_field(const char* field, size_t size) {
+    size_t len = 0;
+    while (len < size && field[len] != '\0') len++;
+    if (len == 0 || len == size) return 0;
+    for (size_t i = len + 1; i < size; i++) {
+        if (field[i] != '\0') return 0;
+    }
+    return 1;
+}
+
+int health_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(HealthMetricMsg)) {
+        return -1;
+    }
+    HealthMetricMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!health_padded_field(payload.name, sizeof(payload.name)) ||
+        !health_metric_valid(payload.name, payload.value)) {
+        return -1;
+    }
+    health_update_metric(&state, payload.name, payload.value);
+    return health_get_metric(&state, payload.name) == payload.value
+               ? 0 : -1;
 }
 
 HealthState* health_module_state(void) {

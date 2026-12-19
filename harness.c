@@ -61,6 +61,12 @@
 #include "translate.h"
 #include "messaging.h"
 #include "messenger.h"
+#include "telemetry.h"
+#include "health.h"
+#include "health_check.h"
+#include "health_checks.h"
+#include "metric.h"
+#include "metrics.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -200,6 +206,20 @@ static const struct {
 };
 static int language_ready[sizeof(language_handlers) /
                           sizeof(language_handlers[0])];
+/* Dummy-handler tranche 8: observability cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} observability_handlers[] = {
+    { "telemetry", telemetry_handle_message },
+    { "health", health_handle_message },
+    { "health_check", health_check_handle_message },
+    { "health_checks", health_checks_handle_message },
+    { "metric", metric_handle_message },
+    { "metrics", metrics_handle_message }
+};
+static int observability_ready[sizeof(observability_handlers) /
+                               sizeof(observability_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -231,6 +251,7 @@ void harness_init(void) {
     memset(values_ready, 0, sizeof(values_ready));
     memset(body_ready, 0, sizeof(body_ready));
     memset(language_ready, 0, sizeof(language_ready));
+    memset(observability_ready, 0, sizeof(observability_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -411,6 +432,24 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] Language handler unavailable: %s.\n",
                     language_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 8: install observability-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(observability_handlers) /
+                 sizeof(observability_handlers[0]);
+         ++i) {
+        if (observability_ready[i]) continue;
+        if (kernel_get_port(observability_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(observability_handlers[i].name,
+                                      observability_handlers[i].handler) == 0) {
+            observability_ready[i] = 1;
+            state.observability_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] Observability handler unavailable: %s.\n",
+                    observability_handlers[i].name);
         }
     }
 
