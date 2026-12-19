@@ -116,6 +116,10 @@ typedef struct {
      * reviews/track/tracking). Separate readiness for the
      * same reason as periphery above. */
     int change_handlers_installed;
+    /* Dummy-handler tranche 25 (macro/macros/compile/
+     * compiler/compiling/dispatch). Separate readiness for
+     * the same reason as periphery above. */
+    int build_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

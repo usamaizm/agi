@@ -161,6 +161,12 @@
 #include "reviews.h"
 #include "track.h"
 #include "tracking.h"
+#include "macro.h"
+#include "macros.h"
+#include "compile.h"
+#include "compiler.h"
+#include "compiling.h"
+#include "dispatch.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -538,6 +544,20 @@ static const struct {
 };
 static int change_ready[sizeof(change_handlers) /
                         sizeof(change_handlers[0])];
+/* Dummy-handler tranche 25: build cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} build_handlers[] = {
+    { "macro", macro_handle_message },
+    { "macros", macros_handle_message },
+    { "compile", compile_handle_message },
+    { "compiler", compiler_handle_message },
+    { "compiling", compiling_handle_message },
+    { "dispatch", dispatch_handle_message }
+};
+static int build_ready[sizeof(build_handlers) /
+                       sizeof(build_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -586,6 +606,7 @@ void harness_init(void) {
     memset(type_ready, 0, sizeof(type_ready));
     memset(contract_ready, 0, sizeof(contract_ready));
     memset(change_ready, 0, sizeof(change_ready));
+    memset(build_ready, 0, sizeof(build_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1070,6 +1091,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Change handler unavailable: %s.\n",
                     change_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 25: install build-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(build_handlers) /
+                 sizeof(build_handlers[0]);
+         ++i) {
+        if (build_ready[i]) continue;
+        if (kernel_get_port(build_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(build_handlers[i].name,
+                                      build_handlers[i].handler) == 0) {
+            build_ready[i] = 1;
+            state.build_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Build handler unavailable: %s.\n",
+                    build_handlers[i].name);
         }
     }
 
