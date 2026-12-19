@@ -231,6 +231,12 @@
 #include "world_model.h"
 #include "evaluator.h"
 #include "propagation.h"
+#include "metaprogramming.h"
+#include "programming.h"
+#include "evolve.h"
+#include "adapt.h"
+#include "test.h"
+#include "void.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -909,6 +915,24 @@ int main(void) {
     world_model_init(world_model_module_state());
     evaluator_init(evaluator_module_state());
     propagation_init(propagation_module_state());
+    /* Dummy-handler tranche 38 metacode-cluster modules. */
+    const char* metacode_cluster[] = {"metaprogramming",
+                                      "programming", "evolve",
+                                      "adapt", "test", "void"};
+    for (unsigned int i = 0;
+         i < sizeof(metacode_cluster) /
+                 sizeof(metacode_cluster[0]);
+         i++) {
+        KernelModule metacode_mod = {0};
+        assert(kernel_register_module(metacode_cluster[i],
+                                      &metacode_mod) >= 0);
+    }
+    metapgm_init(metapgm_module_state());
+    programming_init(programming_module_state());
+    evolve_init(evolve_module_state());
+    adapt_init(adapt_module_state());
+    test_init(test_module_state());
+    void_init(void_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -961,6 +985,7 @@ int main(void) {
     assert(wiring->structure_handlers_installed == 6);
     assert(wiring->growth_handlers_installed == 6);
     assert(wiring->model_handlers_installed == 6);
+    assert(wiring->metacode_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
