@@ -1,12 +1,28 @@
 #include "time_module.h"
+#include <math.h>
 #include <stdio.h>
+#include <string.h>
 #include <time.h>
 
 static TimeState time_state = {0};
 
+static int valid_speed(float factor) {
+    return isfinite(factor) && factor > 0.0f && factor <= 1000000.0f;
+}
+
+static void refresh(TimeState* t, time_t now) {
+    double elapsed = difftime(now, t->anchor_time);
+    if (elapsed < 0.0) elapsed = 0.0;
+    t->current_time = t->base_time + (time_t)(elapsed * t->speed_factor);
+}
+
 void time_module_init(void* state) {
     TimeState* t = (TimeState*)state;
+    if (!t) return;
+    memset(t, 0, sizeof(*t));
     t->start_time = time(NULL);
+    t->anchor_time = t->start_time;
+    t->base_time = t->start_time;
     t->current_time = t->start_time;
     t->tick_count = 0;
     t->speed_factor = 1.0f;
@@ -16,7 +32,7 @@ void time_module_run(void* state) {
     TimeState* t = (TimeState*)state;
     if (!t) return;
     t->tick_count++;
-    t->current_time = time(NULL);
+    refresh(t, time(NULL));
 }
 
 void time_module_cleanup(void* state) {
@@ -31,7 +47,24 @@ time_t time_module_get_time(TimeState* t) {
 }
 
 void time_module_set_speed(TimeState* t, float factor) {
-    if (t) t->speed_factor = factor;
+    if (!t || !valid_speed(factor)) return;
+    time_t now = time(NULL);
+    refresh(t, now);
+    t->base_time = t->current_time;
+    t->anchor_time = now;
+    t->speed_factor = factor;
+}
+
+int time_module_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(TimeSpeedMsg)) {
+        return -1;
+    }
+    TimeSpeedMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!valid_speed(payload.speed_factor)) return -1;
+    time_module_set_speed(&time_state, payload.speed_factor);
+    return 0;
 }
 
 TimeState* time_module_module_state(void) {

@@ -85,6 +85,10 @@
 #include "pipes.h"
 #include "pipeline.h"
 #include "pipelines.h"
+#include "time_module.h"
+#include "calendar.h"
+#include "date.h"
+#include "history.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -280,6 +284,20 @@ static const struct {
 };
 static int ipc_ready[sizeof(ipc_handlers) /
                      sizeof(ipc_handlers[0])];
+/* Dummy-handler tranche 12: time cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} time_handlers[] = {
+    { "time", time_module_handle_message },
+    { "calendar", calendar_handle_message },
+    { "date", date_handle_message },
+    { "history", history_handle_message },
+    { "clock", clock_handle_message },
+    { "timer", timer_handle_message }
+};
+static int time_ready[sizeof(time_handlers) /
+                      sizeof(time_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -315,6 +333,7 @@ void harness_init(void) {
     memset(identity_ready, 0, sizeof(identity_ready));
     memset(diagnostics_ready, 0, sizeof(diagnostics_ready));
     memset(ipc_ready, 0, sizeof(ipc_ready));
+    memset(time_ready, 0, sizeof(time_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -566,6 +585,23 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] IPC handler unavailable: %s.\n",
                     ipc_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 12: install time-cluster handlers,
+     * same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(time_handlers) / sizeof(time_handlers[0]);
+         ++i) {
+        if (time_ready[i]) continue;
+        if (kernel_get_port(time_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(time_handlers[i].name,
+                                      time_handlers[i].handler) == 0) {
+            time_ready[i] = 1;
+            state.time_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] Time handler unavailable: %s.\n",
+                    time_handlers[i].name);
         }
     }
 

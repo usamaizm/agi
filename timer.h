@@ -61,6 +61,27 @@ int timer_active_count(void);   /* armed timers right now (diagnostics) */
 /* Deliver every currently due timer once; periodic timers skip missed intervals. */
 void timer_fire_due(void);
 
+#define TIMER_ARM_PAYLOAD_MAX 128
+
+/* Binary MSG_NOTIFY payload for timer_handle_message. Exactly
+ * one of delay_ms (one-shot, interval_ms == 0) or interval_ms
+ * (periodic, delay_ms == 0) arms the timer. */
+typedef struct {
+    int64_t delay_ms;     /* >= 0 */
+    int64_t interval_ms;  /* >= 0; > 0 means periodic */
+    int port;             /* >= 0, delivery port */
+    int payload_size;     /* 0..TIMER_ARM_PAYLOAD_MAX */
+    char payload[TIMER_ARM_PAYLOAD_MAX];  /* zero padding past
+                                             payload_size */
+} TimerArmMsg;
+
+/* Real handler (dummy-handler tranche 12): MSG_NOTIFY
+ * TimerArmMsg arms one timer exactly through timer_set /
+ * timer_set_periodic and delivers nothing itself. Unknown
+ * types and malformed payloads reject (-1) with state
+ * untouched. */
+int timer_handle_message(const Message* msg);
+
 TimerState* timer_module_state(void);
 Module* timer_module(void);
 
