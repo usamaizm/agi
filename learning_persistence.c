@@ -1,4 +1,5 @@
 #include "learning_persistence.h"
+#include "sha256.h"
 
 #include <stdint.h>
 #include <stdio.h>
@@ -13,6 +14,7 @@
 #define LEARNING_TAG_STATE 1u
 #define LEARNING_TAG_CURIOSITY 2u
 #define LEARNING_TAG_METACOGNITION 3u
+#define LEARNING_TAG_SHA256_DIGEST 4u
 
 #define LEARNING_HEADER_LEN 19u
 #define LEARNING_SECTION_HEADER_LEN 8u
@@ -270,10 +272,11 @@ int learning_save(const LearningState* l, const curiosity_state* curiosity,
 {
     if (!l || !curiosity || !meta || !path || !*path) return -1;
 
-    size_t payload_len = LEARNING_SECTION_HEADER_LEN * 3 +
+    size_t payload_len = LEARNING_SECTION_HEADER_LEN * 4 +
                          LEARNING_STATE_PAYLOAD_LEN +
                          LEARNING_CURIOSITY_PAYLOAD_LEN +
-                         LEARNING_METACOGNITION_PAYLOAD_LEN;
+                         LEARNING_METACOGNITION_PAYLOAD_LEN +
+                         SHA256_DIGEST_LEN;
     unsigned char* payload = (unsigned char*)malloc(payload_len);
     if (!payload) return -1;
 
@@ -287,6 +290,13 @@ int learning_save(const LearningState* l, const curiosity_state* curiosity,
     put_u32(p, LEARNING_TAG_METACOGNITION); p += 4;
     put_u32(p, LEARNING_METACOGNITION_PAYLOAD_LEN); p += 4;
     p += encode_metacognition(meta, p);
+    /* D4 digest: SHA-256 over every preceding section's complete
+     * bytes, appended as the final section (see the header). */
+    unsigned char digest[SHA256_DIGEST_LEN];
+    sha256(payload, (size_t)(p - payload), digest);
+    put_u32(p, LEARNING_TAG_SHA256_DIGEST); p += 4;
+    put_u32(p, SHA256_DIGEST_LEN); p += 4;
+    memcpy(p, digest, SHA256_DIGEST_LEN); p += SHA256_DIGEST_LEN;
 
     unsigned char header[LEARNING_HEADER_LEN];
     memcpy(header, LEARNING_SNAPSHOT_MAGIC, 7);
@@ -375,6 +385,9 @@ int learning_load(LearningState* l, curiosity_state* curiosity,
     curiosity_state cand_c = *curiosity;
     MetacognitionState cand_m = *meta;
     size_t off = 0;
+    int digest_seen = 0;
+    Sha256Ctx digest_ctx;
+    sha256_init(&digest_ctx);
     while (off + LEARNING_SECTION_HEADER_LEN <= payload_len) {
         uint32_t tag = get_u32(payload + off);
         uint32_t len = get_u32(payload + off + 4);
@@ -383,6 +396,29 @@ int learning_load(LearningState* l, curiosity_state* curiosity,
             free(payload);
             return -1;
         }
+        if (tag == LEARNING_TAG_SHA256_DIGEST) {
+            /* Final section only, exactly once, exact length, and
+             * matching the digest of every preceding section. */
+            unsigned char expected[SHA256_DIGEST_LEN];
+            Sha256Ctx verify = digest_ctx;
+            sha256_final(&verify, expected);
+            if (digest_seen || len != SHA256_DIGEST_LEN ||
+                off + len != payload_len ||
+                memcmp(payload + off, expected, SHA256_DIGEST_LEN) != 0) {
+                free(payload);
+                return -1;
+            }
+            digest_seen = 1;
+            off += len;
+            continue;
+        }
+        if (digest_seen) {
+            /* Nothing may follow the digest section. */
+            free(payload);
+            return -1;
+        }
+        sha256_update(&digest_ctx, payload + off - LEARNING_SECTION_HEADER_LEN,
+                      LEARNING_SECTION_HEADER_LEN + len);
         int rc = 0;
         switch (tag) {
         case LEARNING_TAG_STATE:
