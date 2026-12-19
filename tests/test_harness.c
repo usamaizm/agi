@@ -159,6 +159,12 @@
 #include "compiler.h"
 #include "compiling.h"
 #include "dispatch.h"
+#include "token.h"
+#include "tokens.h"
+#include "scan.h"
+#include "scanning.h"
+#include "enum.h"
+#include "switch.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -619,6 +625,24 @@ int main(void) {
     compiler_init(compiler_module_state());
     compiling_init(compiling_module_state());
     dispatch_init(dispatch_module_state());
+    /* Dummy-handler tranche 26 lexical-cluster modules. */
+    const char* lexical_cluster[] = {"token", "tokens",
+                                     "scan", "scanning",
+                                     "enum", "switch"};
+    for (unsigned int i = 0;
+         i < sizeof(lexical_cluster) /
+                 sizeof(lexical_cluster[0]);
+         i++) {
+        KernelModule lexical_mod = {0};
+        assert(kernel_register_module(lexical_cluster[i],
+                                      &lexical_mod) >= 0);
+    }
+    token_init(token_module_state());
+    tokens_init(tokens_module_state());
+    scan_init(scan_module_state());
+    scanning_init(scanning_module_state());
+    enum_init(enum_module_state());
+    switch_init(switch_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -659,6 +683,7 @@ int main(void) {
     assert(wiring->contract_handlers_installed == 6);
     assert(wiring->change_handlers_installed == 6);
     assert(wiring->build_handlers_installed == 6);
+    assert(wiring->lexical_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
