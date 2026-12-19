@@ -1,46 +1,52 @@
 #include "bitfield.h"
-#include <stdio.h>
+#include <limits.h>
+#include <string.h>
 
-void bitfield_init(void* state) {
-    BitFieldState* bs = (BitFieldState*)state;
-    bs->bf.flag_a = 0;
-    bs->bf.flag_b = 0;
-    bs->bf.flag_c = 0;
-    bs->bf.count = 0;
-    bs->bf.id = 0;
-    bs->bf.pad = 0;
-    bs->size_bytes = sizeof(BitField);
+static BitFieldState state = {0};
+
+static void bitfield_derive(BitFieldState* bs) {
+    bs->size_bytes = (int)sizeof(BitField);
     bs->bits_used = 1 + 1 + 1 + 5 + 8;
 }
 
-void bitfield_run(void* state) {
-    BitFieldState* bs = (BitFieldState*)state;
-
-    bitfield_set_flags(bs, 1, 0, 1);
-    bitfield_set_count(bs, 15);
-    bs->bf.id = 42;
-
-    printf("[bitfield] size=%d bytes (%d bits used, %zu bits total)\n",
-           bs->size_bytes, bs->bits_used, sizeof(BitField) * 8);
-    printf("[bitfield] flags=(%d,%d,%d) count=%u id=%u pad=%d\n",
-           bs->bf.flag_a, bs->bf.flag_b, bs->bf.flag_c,
-           bs->bf.count, bs->bf.id, bs->bf.pad);
+static int bitfield_report_valid(const BitfieldReportMsg* m) {
+    return (m->flag_a == 0 || m->flag_a == 1) &&
+           (m->flag_b == 0 || m->flag_b == 1) &&
+           (m->flag_c == 0 || m->flag_c == 1) &&
+           m->count <= 31 && m->id <= 255;
 }
 
-void bitfield_cleanup(void* state) {
-    (void)state;
+void bitfield_init(void* state_arg) {
+    BitFieldState* bs = (BitFieldState*)state_arg;
+    if (!bs) return;
+    memset(bs, 0, sizeof(*bs));
+    bitfield_derive(bs);
+}
+
+void bitfield_run(void* state_arg) {
+    /* Ticking packs nothing. */
+    (void)state_arg;
+}
+
+void bitfield_cleanup(void* state_arg) {
+    bitfield_init(state_arg);
 }
 
 void bitfield_set_flags(BitFieldState* bs, int a, int b, int c) {
     if (!bs) return;
-    bs->bf.flag_a = a ? 1 : 0;
-    bs->bf.flag_b = b ? 1 : 0;
-    bs->bf.flag_c = c ? 1 : 0;
+    if (!((a == 0 || a == 1) && (b == 0 || b == 1) &&
+          (c == 0 || c == 1))) {
+        return;
+    }
+    bs->bf.flag_a = (unsigned int)a;
+    bs->bf.flag_b = (unsigned int)b;
+    bs->bf.flag_c = (unsigned int)c;
 }
 
 int bitfield_get_flags(BitFieldState* bs) {
-    if (!bs) return 0;
-    return (bs->bf.flag_a << 2) | (bs->bf.flag_b << 1) | bs->bf.flag_c;
+    if (!bs) return -1;
+    return (int)((bs->bf.flag_a << 2) | (bs->bf.flag_b << 1) |
+                 bs->bf.flag_c);
 }
 
 int bitfield_set_count(BitFieldState* bs, unsigned int count) {
@@ -50,10 +56,26 @@ int bitfield_set_count(BitFieldState* bs, unsigned int count) {
 }
 
 unsigned int bitfield_get_count(BitFieldState* bs) {
-    return bs ? bs->bf.count : 0;
+    return bs ? bs->bf.count : UINT_MAX;
 }
 
-static BitFieldState state = {0};
+int bitfield_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(BitfieldReportMsg)) {
+        return -1;
+    }
+    BitfieldReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!bitfield_report_valid(&payload)) return -1;
+    memset(&state, 0, sizeof(state));
+    state.bf.flag_a = (unsigned int)payload.flag_a;
+    state.bf.flag_b = (unsigned int)payload.flag_b;
+    state.bf.flag_c = (unsigned int)payload.flag_c;
+    state.bf.count = payload.count;
+    state.bf.id = payload.id;
+    bitfield_derive(&state);
+    return 0;
+}
 
 BitFieldState* bitfield_module_state(void) {
     return &state;

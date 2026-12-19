@@ -1,48 +1,53 @@
 #include "flex_array.h"
-#include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
-void flex_array_init(void* state) {
-    FlexArrayState* fs = (FlexArrayState*)state;
-    fs->length = 0;
-    fs->total_size = 0;
-    fs->last_element = 0;
-    fs->creation_count = 0;
-}
+static FlexArrayState state = {0};
 
-void flex_array_run(void* state) {
-    FlexArrayState* fs = (FlexArrayState*)state;
-
-    FlexArrayInt* arr = flex_array_create(5);
-    if (arr) {
-        fs->creation_count++;
-        fs->length = arr->count;
-        fs->total_size = flex_array_sizeof(5);
-
-        for (int i = 0; i < arr->count; i++) {
-            arr->data[i] = (i + 1) * 10;
-        }
-
-        fs->last_element = flex_array_get(arr, 4);
-        printf("[flex_array] arr[0..4] = {%d,%d,%d,%d,%d}, size=%zu\n",
-               arr->data[0], arr->data[1], arr->data[2],
-               arr->data[3], arr->data[4], fs->total_size);
-
-        flex_array_free(arr);
+static int flex_report_valid(const FlexArrayReportMsg* m) {
+    if (m->length < 0 || m->creation_count < 0 ||
+        m->total_size < 0) {
+        return 0;
     }
+    if (m->length == 0) {
+        return m->total_size == 0 && m->last_element == 0;
+    }
+    int64_t exact = (int64_t)sizeof(FlexArrayInt) +
+                    (int64_t)m->length * (int64_t)sizeof(int);
+    return m->total_size == exact && m->creation_count > 0;
 }
 
-void flex_array_cleanup(void* state) {
-    (void)state;
+void flex_array_init(void* state_arg) {
+    if (!state_arg) return;
+    memset(state_arg, 0, sizeof(FlexArrayState));
+}
+
+void flex_array_run(void* state_arg) {
+    /* Ticking allocates and fills nothing. */
+    (void)state_arg;
+}
+
+void flex_array_cleanup(void* state_arg) {
+    flex_array_init(state_arg);
+}
+
+size_t flex_array_sizeof(int count) {
+    if (count <= 0) return 0;
+    if ((size_t)count >
+        (SIZE_MAX - sizeof(FlexArrayInt)) / sizeof(int)) {
+        return 0;
+    }
+    return sizeof(FlexArrayInt) + (size_t)count * sizeof(int);
 }
 
 FlexArrayInt* flex_array_create(int count) {
-    if (count <= 0) return NULL;
-    FlexArrayInt* fa = (FlexArrayInt*)malloc(sizeof(FlexArrayInt) + count * sizeof(int));
+    size_t size = flex_array_sizeof(count);
+    if (size == 0) return NULL;
+    FlexArrayInt* fa = (FlexArrayInt*)malloc(size);
     if (!fa) return NULL;
+    memset(fa, 0, size);
     fa->count = count;
-    for (int i = 0; i < count; i++) fa->data[i] = 0;
     return fa;
 }
 
@@ -57,11 +62,21 @@ int flex_array_free(FlexArrayInt* fa) {
     return 0;
 }
 
-size_t flex_array_sizeof(int count) {
-    return sizeof(FlexArrayInt) + count * sizeof(int);
+int flex_array_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(FlexArrayReportMsg)) {
+        return -1;
+    }
+    FlexArrayReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!flex_report_valid(&payload)) return -1;
+    memset(&state, 0, sizeof(state));
+    state.length = payload.length;
+    state.total_size = (size_t)payload.total_size;
+    state.last_element = payload.last_element;
+    state.creation_count = payload.creation_count;
+    return 0;
 }
-
-static FlexArrayState state = {0};
 
 FlexArrayState* flex_array_module_state(void) {
     return &state;

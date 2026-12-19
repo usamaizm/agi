@@ -128,6 +128,10 @@ typedef struct {
      * pack/offset/scope). Separate readiness for the
      * same reason as periphery above. */
     int layout_handlers_installed;
+    /* Dummy-handler tranche 28 (value/values/bitfield/
+     * complex_numbers/flex_array/void_pointer). Separate
+     * readiness for the same reason as periphery above. */
+    int representation_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

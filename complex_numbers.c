@@ -1,71 +1,90 @@
 #include "complex_numbers.h"
-#include <stdio.h>
+#include <limits.h>
 #include <math.h>
+#include <string.h>
 
-static double complex_magnitude(double re, double im) {
-    return sqrt(re * re + im * im);
+static ComplexNumbersState state = {0};
+
+static int complex_close(double reported, double derived) {
+    double scale = fabs(derived) > 1.0 ? fabs(derived) : 1.0;
+    return fabs(reported - derived) <= 1e-9 * scale;
 }
 
-static double complex_phase(double re, double im) {
-    return atan2(im, re);
+static int complex_report_valid(const ComplexReportMsg* m) {
+    if (!isfinite(m->re) || !isfinite(m->im) ||
+        !isfinite(m->last_magnitude) ||
+        !isfinite(m->last_phase) || m->operations < 0) {
+        return 0;
+    }
+    if (m->operations == 0) {
+        return m->re == 0.0 && m->im == 0.0 &&
+               m->last_magnitude == 0.0 && m->last_phase == 0.0;
+    }
+    return complex_close(m->last_magnitude, hypot(m->re, m->im)) &&
+           complex_close(m->last_phase, atan2(m->im, m->re));
 }
 
-void complex_numbers_init(void* state) {
-    ComplexNumbersState* cs = (ComplexNumbersState*)state;
-    cs->re = 0.0;
-    cs->im = 0.0;
-    cs->operations = 0;
-    cs->last_magnitude = 0.0;
-    cs->last_phase = 0.0;
+void complex_numbers_init(void* state_arg) {
+    if (!state_arg) return;
+    memset(state_arg, 0, sizeof(ComplexNumbersState));
 }
 
-void complex_numbers_run(void* state) {
-    ComplexNumbersState* cs = (ComplexNumbersState*)state;
-
-    complex_numbers_set(cs, 3.0, 4.0);
-    double mag = complex_numbers_magnitude(cs);
-    double phase = complex_numbers_phase(cs);
-
-    double sum_re = cs->re + 1.0;
-    double sum_im = cs->im + 1.0;
-    cs->operations += 2;
-    cs->last_magnitude = complex_magnitude(sum_re, sum_im);
-    cs->last_phase = complex_phase(sum_re, sum_im);
-
-    printf("[complex_numbers] z = %.1f%+.1fi\n", cs->re, cs->im);
-    printf("[complex_numbers] magnitude=%.2f phase=%.2f rad\n", mag, phase);
-    printf("[complex_numbers] + (1+i) = %.1f%+.1fi |sum|=%.2f\n",
-           sum_re, sum_im, cs->last_magnitude);
+void complex_numbers_run(void* state_arg) {
+    /* Ticking sets and computes nothing. */
+    (void)state_arg;
 }
 
-void complex_numbers_cleanup(void* state) {
-    (void)state;
+void complex_numbers_cleanup(void* state_arg) {
+    complex_numbers_init(state_arg);
 }
 
 void complex_numbers_set(ComplexNumbersState* cs, double re, double im) {
-    if (!cs) return;
+    if (!cs || !isfinite(re) || !isfinite(im) ||
+        cs->operations < 0 || cs->operations >= INT_MAX) {
+        return;
+    }
     cs->re = re;
     cs->im = im;
     cs->operations++;
+    cs->last_magnitude = hypot(re, im);
+    cs->last_phase = atan2(im, re);
 }
 
 double complex_numbers_magnitude(ComplexNumbersState* cs) {
-    if (!cs) return 0.0;
-    cs->operations++;
-    return complex_magnitude(cs->re, cs->im);
+    if (!cs || !isfinite(cs->re) || !isfinite(cs->im)) {
+        return -1.0;
+    }
+    return hypot(cs->re, cs->im);
 }
 
 double complex_numbers_phase(ComplexNumbersState* cs) {
-    if (!cs) return 0.0;
-    cs->operations++;
-    return complex_phase(cs->re, cs->im);
+    if (!cs || !isfinite(cs->re) || !isfinite(cs->im)) {
+        return NAN;
+    }
+    return atan2(cs->im, cs->re);
 }
 
 int complex_numbers_operations(ComplexNumbersState* cs) {
-    return cs ? cs->operations : 0;
+    if (!cs || cs->operations < 0) return -1;
+    return cs->operations;
 }
 
-static ComplexNumbersState state = {0};
+int complex_numbers_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(ComplexReportMsg)) {
+        return -1;
+    }
+    ComplexReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!complex_report_valid(&payload)) return -1;
+    memset(&state, 0, sizeof(state));
+    state.re = payload.re;
+    state.im = payload.im;
+    state.operations = payload.operations;
+    state.last_magnitude = payload.last_magnitude;
+    state.last_phase = payload.last_phase;
+    return 0;
+}
 
 ComplexNumbersState* complex_numbers_module_state(void) {
     return &state;
@@ -74,8 +93,9 @@ ComplexNumbersState* complex_numbers_module_state(void) {
 Module* complex_numbers_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "complex_num", &state,
-                      complex_numbers_init, complex_numbers_run, complex_numbers_cleanup);
+        module_create(&m, "complex_numbers", &state,
+                      complex_numbers_init, complex_numbers_run,
+                      complex_numbers_cleanup);
     }
     return &m;
 }
