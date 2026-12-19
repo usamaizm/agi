@@ -17,8 +17,15 @@ What this runner does
   on stdout. Assertions from the fixture are compared with exact typed
   equality against that output.
 * A case with no registered adapter is recorded as ``inconclusive``
-  (unsupported), never as a pass. A crash, timeout, budget breach, or
-  malformed adapter output is a failed check.
+  (unsupported), never as a pass. An adapter may abstain by printing
+  ``{"status": "abstained", "reason": "..."}`` (unless the fixture
+  itself expects that status): recorded ``inconclusive``, counted
+  separately as an abstention, never as a pass or a failure. A crash,
+  timeout, budget breach, or malformed adapter output is a failed check.
+* ``--split train|development|held_out`` runs only tasks carrying that
+  structured ``split`` label; tasks without a label are never silently
+  treated as held out. A selection matching zero tasks is a usage
+  error, not a zero score. Excluded tasks are counted in the record.
 * Prints per-family pass rates (numerator/denominator) and the
   macro-average across families.
 
@@ -186,6 +193,18 @@ def run_case(task, adapter_argv, limits, work_root):
                 return ("failed", "adapter output is not valid JSON: %s" % exc, wall_ms, peak_bytes)
             if not isinstance(output, dict):
                 return ("failed", "adapter output is not a JSON object", wall_ms, peak_bytes)
+            expects_abstention = any(
+                a.get("path") == "status" and a.get("equals") == "abstained"
+                for a in task.get("assertions", [])
+            )
+            if output.get("status") == "abstained" and not expects_abstention:
+                reason = output.get("reason", "")
+                if not isinstance(reason, str):
+                    return ("failed", "abstention reason is not a string", wall_ms, peak_bytes)
+                detail = "adapter abstained"
+                if reason.strip():
+                    detail += ": " + reason.strip()[:200]
+                return ("inconclusive", detail, wall_ms, peak_bytes)
             passed, failures = evaluate_assertions(output, task.get("assertions", []))
             if passed:
                 return ("passed", "all %d assertions passed" % len(task.get("assertions", [])), wall_ms, peak_bytes)
@@ -205,6 +224,12 @@ def main(argv=None):
     parser.add_argument("--experiment-id", default=None)
     parser.add_argument("--out", default=os.path.join(ROOT, "benchmarks", "records"))
     parser.add_argument("--hypothesis", default="Candidate meets the deterministic evaluation suite v1 thresholds.")
+    parser.add_argument(
+        "--split",
+        choices=["train", "development", "held_out"],
+        default=None,
+        help="run only tasks with this structured split label (default: all tasks)",
+    )
     args = parser.parse_args(argv)
 
     try:
@@ -219,6 +244,24 @@ def main(argv=None):
 
     fixture = load_json(args.fixture)
     validate_against_schema(fixture, os.path.join(ROOT, "schemas", "benchmark-suite.schema.json"))
+
+    all_tasks = fixture.get("tasks", [])
+    task_ids = [task["id"] for task in all_tasks]
+    if len(set(task_ids)) != len(task_ids):
+        print("error: fixture contains duplicate task ids", file=sys.stderr)
+        return 3
+    if args.split:
+        selected_tasks = [task for task in all_tasks if task.get("split") == args.split]
+        if not selected_tasks:
+            print(
+                "error: no tasks carry split %r; refusing to report a score "
+                "for an empty selection" % args.split,
+                file=sys.stderr,
+            )
+            return 3
+    else:
+        selected_tasks = all_tasks
+    excluded_tasks = len(all_tasks) - len(selected_tasks)
 
     adapters = {}
     if args.adapters:
@@ -275,7 +318,7 @@ def main(argv=None):
     families = {}
     work_root = tempfile.mkdtemp(prefix="bench-run-")
     try:
-        for task in fixture.get("tasks", []):
+        for task in selected_tasks:
             result, details, case_wall_ms, case_peak = run_case(task, adapters.get(task.get("operation", "")), limits, work_root)
             total_wall_ms += case_wall_ms
             peak_memory = max(peak_memory, case_peak)
@@ -321,6 +364,12 @@ def main(argv=None):
         "baseline_metrics": {},
         "candidate_metrics": {
             "cases_passed": sum(1 for c in checks if c["result"] == "passed"),
+            "cases_failed": sum(1 for c in checks if c["result"] == "failed"),
+            "cases_inconclusive": sum(1 for c in checks if c["result"] == "inconclusive"),
+            "cases_abstained": sum(
+                1 for c in checks if c["details"].startswith("adapter abstained")
+            ),
+            "cases_excluded_by_split": excluded_tasks,
             "cases_total": len(checks),
         },
         "checks": checks,
@@ -340,6 +389,17 @@ def main(argv=None):
     total_cases = sum(t for _, t in families.values())
     macro = (sum(p / t for p, t in families.values()) / len(families)) if families else 0.0
     print("macro-average: %.3f (%d/%d cases passed)" % (macro, total_passed, total_cases))
+    print(
+        "outcomes: %d passed, %d failed, %d inconclusive (%d abstained), "
+        "%d excluded by split selection"
+        % (
+            record["candidate_metrics"]["cases_passed"],
+            record["candidate_metrics"]["cases_failed"],
+            record["candidate_metrics"]["cases_inconclusive"],
+            record["candidate_metrics"]["cases_abstained"],
+            excluded_tasks,
+        )
+    )
     print("record: %s (disposition: %s)" % (record_path, disposition))
 
     if any(c["result"] == "failed" for c in checks):

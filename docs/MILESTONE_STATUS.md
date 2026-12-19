@@ -24,7 +24,7 @@
 | Milestone D4 (retention/forgetting/rollback) | Partial | Present: `forget <index>` (memory), skill decay, pattern checkpoint/restore, `unlearn` command/removal APIs and rollback snapshots (PR #184), `experiments_rollback` (PR #189), `SRC_LEARNING` consolidation (learned skill at proficiency >= 0.8 for 3 reason steps + causal/property relation proposes a PROPOSED assertion; never auto-accepted). SHA-256 snapshot digest (tag 4, verified on load; legacy digest-less files still load) is implemented; automatic rollback remains missing. |
 | Milestone D5 (reactor-mode learning) | Entry slice merged; acceptance not claimed | [PR #171](https://github.com/usamaizm/agi/pull/171) merged 2026-12-16 at `aad51d64`: reactor scores the pending prediction against the typed observation before acting (exact source match, occurred-only). No held-out reactor improvement evidence. |
 | Milestone E (goals/planning/agency) | Agency implementation merged around the design; acceptance pending | Cognition-internal bounded agency (#160–#162, #164–#167, #169, #170). `action_gateway` still has zero production callers on main; routing agency through it is open PR #168, held for owner review. Three goal representations remain. |
-| Milestone F (generalization/evaluation) | Infrastructure only; not accepted | Runner + held-out ranking metrics (#130); no production adapter, no independently adjudicated corpus, no generalization evidence. |
+| Milestone F (generalization/evaluation) | Infrastructure only; not accepted | Runner + held-out ranking metrics (#130); structured split labels + `--split` selection (empty selection refused), adapter abstention counted separately as inconclusive, full outcome counts in every record; no production adapter, no independently adjudicated corpus, no generalization evidence. |
 | Local build/test | Scratch-clone builds/tests run under the takeover mandate; CI remains the merge verifier | Exact-head CI green is required before any merge; local results never substitute for it |
 
 **Important:** CI success establishes that the workflow passed on the exact tested commit; it does not substitute for independent review or project-owner acceptance. PR #117 is merged; design review and project-owner acceptance remain pending.
@@ -156,11 +156,11 @@
 See [Controlled learning and bounded planning](CONTROLLED_LEARNING_AND_PLANNING.md) for the tranche contract and explicit non-goals.
 
 ### F — Generalization and evaluation
-**Status:** Evaluation infrastructure only; not accepted. PR #130 merged held-out-only ranked retrieval metrics (Precision@5, Recall@10, MRR, provenance-trace completeness, contradiction visibility) and the suite runner reports no-adapter cases as inconclusive, never as passes. There is still no production adapter for any operation, no independently adjudicated relevance corpus, no unfamiliar-task results, and no evidence of generalization. Fixtures are synthetic and labeled `specification_only`.
+**Status:** Evaluation infrastructure only; not accepted. PR #130 merged held-out-only ranked retrieval metrics (Precision@5, Recall@10, MRR, provenance-trace completeness, contradiction visibility) and the suite runner reports no-adapter cases as inconclusive, never as passes. The runner now also supports structured task `split` labels with `--split` selection (learning suite labelled 6 train / 6 held_out; unlabelled tasks are never held out; an empty selection is refused rather than scored zero), counts adapter abstentions separately as inconclusive, and records passed/failed/inconclusive/abstained/excluded counts in every experiment record. There is still no production adapter for any operation, no independently adjudicated relevance corpus, no unfamiliar-task results, and no evidence of generalization. Fixtures are synthetic and labeled `specification_only`.
 
 **Planning gates:**
 - [x] Define versioned benchmark suites and baselines.
-- [ ] Define held-out and unfamiliar-task protocols.
+- [ ] Define held-out and unfamiliar-task protocols. (Structured split labels and split-selected runs exist; no unfamiliar-task protocol or independent corpus yet.)
 - [ ] Define robustness, calibration, and failure reporting.
 - [ ] Define reproducibility and independent review requirements.
 - [ ] Document limitations and standards for any generality claims.
