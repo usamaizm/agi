@@ -512,6 +512,32 @@ cites the file (and line, where verified at this commit) it was read from.
 > real handlers; the rest still reject via
 > `dummy_handler`.
 
+> **Implementation update (2026-12-18, dummy-handler tranche 25):**
+> six build-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `macro` records MSG_NOTIFY `MacroReportMsg`
+> descriptors, `macros` appends MSG_NOTIFY
+> `MacroReportMsg` descriptors, `compile` records
+> MSG_NOTIFY `CompileReportMsg` descriptors, `compiler`
+> records MSG_NOTIFY `CompilerReportMsg` descriptors,
+> `compiling` records MSG_NOTIFY `CompilingReportMsg`
+> descriptors, and `dispatch` appends MSG_NOTIFY
+> `DispatchReportMsg` entries. Handlers record and
+> report; they fabricate no expansion, compilation, pass,
+> stage, dispatch, or count — silent truncation into
+> collisions, prefix macro matching, auto-executing
+> compiles with invented output, invented compiler
+> defaults and pass warnings, stages advancing on a tick,
+> and dispatch entries claiming delivery without a
+> handler are removed, and expansion, compilation, and
+> dispatch are producer assertions only; nothing is
+> expanded, compiled, run, advanced, or dispatched by
+> message. Unknown types and malformed payloads are
+> rejected with state untouched. One hundred fifty-six
+> modules now have real handlers; the rest still reject
+> via `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a
