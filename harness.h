@@ -132,6 +132,10 @@ typedef struct {
      * complex_numbers/flex_array/void_pointer). Separate
      * readiness for the same reason as periphery above. */
     int representation_handlers_installed;
+    /* Dummy-handler tranche 29 (unused/must_check/format/
+     * weak/path_hint/case_range). Separate readiness for
+     * the same reason as periphery above. */
+    int attribute_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

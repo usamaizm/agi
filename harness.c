@@ -185,6 +185,12 @@
 #include "complex_numbers.h"
 #include "flex_array.h"
 #include "void_pointer.h"
+#include "unused.h"
+#include "must_check.h"
+#include "format.h"
+#include "weak.h"
+#include "path_hint.h"
+#include "case_range.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -618,6 +624,20 @@ static const struct {
 };
 static int representation_ready[sizeof(representation_handlers) /
                                 sizeof(representation_handlers[0])];
+/* Dummy-handler tranche 29: attribute cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} attribute_handlers[] = {
+    { "unused", unused_handle_message },
+    { "must_check", must_check_handle_message },
+    { "format", format_handle_message },
+    { "weak", weak_handle_message },
+    { "path_hint", path_hint_handle_message },
+    { "case_range", case_range_handle_message }
+};
+static int attribute_ready[sizeof(attribute_handlers) /
+                           sizeof(attribute_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -670,6 +690,7 @@ void harness_init(void) {
     memset(lexical_ready, 0, sizeof(lexical_ready));
     memset(layout_ready, 0, sizeof(layout_ready));
     memset(representation_ready, 0, sizeof(representation_ready));
+    memset(attribute_ready, 0, sizeof(attribute_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1230,6 +1251,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Representation handler unavailable: %s.\n",
                     representation_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 29: install attribute-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(attribute_handlers) /
+                 sizeof(attribute_handlers[0]);
+         ++i) {
+        if (attribute_ready[i]) continue;
+        if (kernel_get_port(attribute_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(attribute_handlers[i].name,
+                                      attribute_handlers[i].handler) == 0) {
+            attribute_ready[i] = 1;
+            state.attribute_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Attribute handler unavailable: %s.\n",
+                    attribute_handlers[i].name);
         }
     }
 
