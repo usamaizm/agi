@@ -165,6 +165,12 @@
 #include "scanning.h"
 #include "enum.h"
 #include "switch.h"
+#include "branch.h"
+#include "noreturn.h"
+#include "alignment.h"
+#include "pack.h"
+#include "offset.h"
+#include "scope.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -643,6 +649,24 @@ int main(void) {
     scanning_init(scanning_module_state());
     enum_init(enum_module_state());
     switch_init(switch_module_state());
+    /* Dummy-handler tranche 27 layout-cluster modules. */
+    const char* layout_cluster[] = {"branch", "noreturn",
+                                    "alignment", "pack",
+                                    "offset", "scope"};
+    for (unsigned int i = 0;
+         i < sizeof(layout_cluster) /
+                 sizeof(layout_cluster[0]);
+         i++) {
+        KernelModule layout_mod = {0};
+        assert(kernel_register_module(layout_cluster[i],
+                                      &layout_mod) >= 0);
+    }
+    branch_init(branch_module_state());
+    noreturn_init(noreturn_module_state());
+    alignment_init(alignment_module_state());
+    pack_init(pack_module_state());
+    offset_init(offset_module_state());
+    scope_init(scope_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -684,6 +708,7 @@ int main(void) {
     assert(wiring->change_handlers_installed == 6);
     assert(wiring->build_handlers_installed == 6);
     assert(wiring->lexical_handlers_installed == 6);
+    assert(wiring->layout_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
