@@ -274,3 +274,30 @@ Module* language_module(void) {
     }
     return &m;
 }
+
+/* Shared text-payload contract (episodic_memory pattern): nonempty,
+ * NUL-terminated, no interior NUL, bounded by the destination. */
+static int language_text_payload(const Message* msg, size_t max) {
+    return msg && msg->size >= 2 && msg->size <= max &&
+           msg->data[msg->size - 1] == '\0' &&
+           memchr(msg->data, '\0', msg->size) == msg->data + msg->size - 1;
+}
+
+int language_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        !language_text_payload(msg, MAX_MESSAGE_SIZE)) {
+        return -1;
+    }
+    int has_token = 0;
+    for (size_t i = 0; i + 1 < msg->size; i++) {
+        if (msg->data[i] != ' ' && msg->data[i] != '\t' &&
+            msg->data[i] != '\n') {
+            has_token = 1;
+            break;
+        }
+    }
+    if (!has_token) return -1;
+    /* Tokenize only: no generation, model, or speech path. */
+    language_tokenize(&state, msg->data);
+    return 0;
+}

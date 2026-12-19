@@ -2,6 +2,8 @@
 #define VOCABULARY_H
 
 #include "module.h"
+#include "port.h"
+#include <stdint.h>
 #include <time.h>
 
 #define VOCAB_MAX_WORDS 512
@@ -81,6 +83,19 @@ const char** vocabulary_find_synonyms(VocabularyState* v, const char* word, int*
 const char** vocabulary_find_antonyms(VocabularyState* v, const char* word, int* count);
 void vocabulary_relate(VocabularyState* v, const char* from, const char* to, RelationType type);
 float vocabulary_similarity(VocabularyState* v, const char* w1, const char* w2);
+
+/* Binary MSG_NOTIFY payload for vocabulary_handle_message. */
+typedef struct {
+    char word[VOCAB_WORD_LEN]; /* nonempty, zero-padded */
+    int32_t type;              /* WordType range */
+} VocabWordMsg;
+
+/* Real handler (dummy-handler tranche 7): MSG_NOTIFY VocabWordMsg
+ * records a producer-reported word exactly (lowercased, as
+ * vocabulary_add_word stores it). Duplicates and a full table
+ * reject (-1) with state untouched. No salience is invented:
+ * new words start at 0 and use no longer boosts it. */
+int vocabulary_handle_message(const Message* msg);
 
 VocabularyState* vocabulary_module_state(void);
 Module* vocabulary_module(void);

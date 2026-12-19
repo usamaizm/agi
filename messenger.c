@@ -94,3 +94,32 @@ Module* messenger_module(void) {
     }
     return &m;
 }
+
+/* Zero-padded fixed field: nonempty, NUL-terminated, all padding
+ * after the terminator is zero. */
+static int messenger_padded_field(const char* field, size_t size) {
+    size_t len = 0;
+    while (len < size && field[len] != '\0') len++;
+    if (len == 0 || len == size) return 0;
+    for (size_t i = len + 1; i < size; i++) {
+        if (field[i] != '\0') return 0;
+    }
+    return 1;
+}
+
+int messenger_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(MessengerLogMsg)) {
+        return -1;
+    }
+    MessengerLogMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!messenger_padded_field(payload.src, sizeof(payload.src)) ||
+        !messenger_padded_field(payload.dst, sizeof(payload.dst)) ||
+        payload.type <= MSG_NONE || payload.type > MSG_OBSERVATION ||
+        state.log_count >= MAX_MESSAGE_LOG) {
+        return -1;
+    }
+    return messenger_send(&state, payload.src, payload.dst,
+                          payload.type, NULL, 0);
+}

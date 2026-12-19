@@ -2,6 +2,7 @@
 #define LOCALIZATION_H
 
 #include "module.h"
+#include "port.h"
 #include <time.h>
 
 #define MAX_LOCALES 32
@@ -75,6 +76,13 @@ char* localization_format_currency(LocalizationState* ls, double amount, char* b
 
 int localization_is_rtl(LocalizationState* ls);
 const char* localization_get_currency_symbol(const char* currency_code);
+
+/* Real handler (dummy-handler tranche 7): MSG_NOTIFY text locale
+ * code (nonempty, NUL-terminated, < MAX_LOCALE_CODE) activates
+ * that locale only if it is already registered; unknown codes
+ * reject (-1) with state untouched. No strings are loaded and
+ * no confidence is invented. */
+int localization_handle_message(const Message* msg);
 
 LocalizationState* localization_module_state(void);
 Module* localization_module(void);
