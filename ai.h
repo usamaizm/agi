@@ -2,6 +2,7 @@
 #define AI_H
 
 #include "module.h"
+#include "port.h"
 #include <time.h>
 
 #define MAX_INPUTS 8
@@ -82,6 +83,38 @@ const char* ai_predict(AIState* ai, const char* antecedent);
 void ai_verify_hypothesis(AIState* ai, const char* antecedent, const char* consequent);
 int ai_learn_auto(AIState* ai);
 int ai_learn_auto_recurse(AIState* ai);
+
+/* Binary MSG_NOTIFY payload: appends the producer-reported
+ * concept exactly with training/error/memory/concept/
+ * improvement/curiosity/confidence assertions. An empty
+ * concept is a totals-only report (strength -1, usage and
+ * last-used 0). Memory/improvement counts must match the
+ * current contents, which stay unreported and untouched.
+ * total_error is finite and >= 0 and curiosity/confidence
+ * finite in [0,1], never clamped: emotion/identity read
+ * these established fields, so unreported -1/NaN would
+ * poison them. Nothing trains, observes, predicts, or
+ * self-improves by message. */
+typedef struct {
+    char concept[64];
+    float strength;
+    int32_t usage_count;
+    int64_t last_used;
+    int32_t training_iterations;
+    float total_error;
+    int32_t memory_count;
+    int32_t concept_count;
+    int32_t improvement_count;
+    float curiosity;
+    float confidence;
+    int64_t last_self_check;
+} AIReportMsg;
+
+/* Real handler (dummy-handler tranche 41): MSG_NOTIFY
+ * AIReportMsg appends the producer-reported concept.
+ * Unknown types and malformed payloads reject (-1) with
+ * state untouched. */
+int ai_handle_message(const Message* msg);
 
 AIState* ai_module_state(void);
 Module* ai_module(void);

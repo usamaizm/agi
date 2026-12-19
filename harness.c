@@ -257,6 +257,12 @@
 #include "terminal.h"
 #include "tui.h"
 #include "autonomous.h"
+#include "ai.h"
+#include "confusion.h"
+#include "mutation.h"
+#include "mutations.h"
+#include "spawn.h"
+#include "self_improvement_proposal.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -858,6 +864,21 @@ static const struct {
 };
 static int interface_ready[sizeof(interface_handlers) /
                            sizeof(interface_handlers[0])];
+/* Dummy-handler tranche 41: evolution cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} evolution_handlers[] = {
+    { "ai", ai_handle_message },
+    { "confusion", confusion_handle_message },
+    { "mutation", mutation_handle_message },
+    { "mutations", mutations_handle_message },
+    { "spawn", spawn_handle_message },
+    { "self_improvement_proposal",
+      self_improvement_proposal_handle_message }
+};
+static int evolution_ready[sizeof(evolution_handlers) /
+                           sizeof(evolution_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -922,6 +943,7 @@ void harness_init(void) {
     memset(metacode_ready, 0, sizeof(metacode_ready));
     memset(substrate_ready, 0, sizeof(substrate_ready));
     memset(interface_ready, 0, sizeof(interface_ready));
+    memset(evolution_ready, 0, sizeof(evolution_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1710,6 +1732,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Interface handler unavailable: %s.\n",
                     interface_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 41: install evolution-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(evolution_handlers) /
+                 sizeof(evolution_handlers[0]);
+         ++i) {
+        if (evolution_ready[i]) continue;
+        if (kernel_get_port(evolution_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(evolution_handlers[i].name,
+                                      evolution_handlers[i].handler) == 0) {
+            evolution_ready[i] = 1;
+            state.evolution_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Evolution handler unavailable: %s.\n",
+                    evolution_handlers[i].name);
         }
     }
 

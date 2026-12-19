@@ -1,22 +1,31 @@
 #include "confusion.h"
-#include "knowledge.h"
-#include "reasoning.h"
-#include "ai.h"
-#include "brain.h"
-#include <stdio.h>
-#include <stdlib.h>
+
+#include <math.h>
 #include <string.h>
 #include <time.h>
 
 static ConfusionState confusion_state = {0};
 
+static int confusion_unit_or_unreported(float value) {
+    return value == -1.0f ||
+           (isfinite(value) && value >= 0.0f && value <= 1.0f);
+}
+
+static int confusion_state_valid(const ConfusionState* c) {
+    return c && confusion_unit_or_unreported(c->confusion_level) &&
+           confusion_unit_or_unreported(c->clarity_threshold) &&
+           c->ambiguous_count >= 0 &&
+           c->last_clarification >= 0 &&
+           (c->need_input == 0 || c->need_input == 1) &&
+           (c->need_input == 0 || c->confusion_level >= 0.0f);
+}
+
 void confusion_init(void* state) {
     ConfusionState* c = (ConfusionState*)state;
-    c->confusion_level = 0.0f;
-    c->clarity_threshold = 0.7f;
-    c->ambiguous_count = 0;
-    c->last_clarification = time(NULL);
-    c->need_input = 0;
+    if (!c) return;
+    memset(c, 0, sizeof(*c));
+    c->confusion_level = -1.0f;
+    c->clarity_threshold = -1.0f;
 }
 
 float confusion_get_level(ConfusionState* c) {
@@ -24,7 +33,7 @@ float confusion_get_level(ConfusionState* c) {
 }
 
 void confusion_resolve(ConfusionState* c) {
-    if (!c) return;
+    if (!confusion_state_valid(c) || c->confusion_level < 0.0f) return;
     c->confusion_level *= 0.5f;
     c->ambiguous_count = 0;
     c->need_input = 0;
@@ -32,87 +41,39 @@ void confusion_resolve(ConfusionState* c) {
 }
 
 void confusion_run(void* state) {
-    ConfusionState* c = (ConfusionState*)state;
-    if (!c) return;
-
-    KnowledgeState* k = knowledge_module_state();
-    ReasoningState* r = reasoning_module_state();
-    AIState* ai = ai_module_state();
-    BrainState* b = brain_module_state();
-
-    
-    float conflict_score = 0.0f;
-    
-    
-    if (r && r->conclusion_count > 1) {
-        for (int i = 0; i < r->conclusion_count; i++) {
-            for (int j = i + 1; j < r->conclusion_count; j++) {
-                if (r->conclusions[i].confidence > 0.5f && r->conclusions[j].confidence > 0.5f) {
-                    
-                    if (strcmp(r->conclusions[i].conclusion, r->conclusions[j].conclusion) != 0) {
-                        conflict_score += 0.1f;
-                    }
-                }
-            }
-        }
-    }
-
-    
-    if (k && k->association_count > 3) {
-        
-        
-        conflict_score += (float)k->association_count / MAX_ASSOCIATIONS * 0.2f;
-    }
-
-    
-    if (ai) {
-        conflict_score += ai->total_error / 20.0f;
-    }
-
-    
-    if (b) {
-        
-        float variance = 0.0f;
-        float avg = 0.0f;
-        for (int i = 0; i < b->region_count; i++) {
-            avg += b->regions[i].activity;
-        }
-        avg /= b->region_count;
-        for (int i = 0; i < b->region_count; i++) {
-            variance += (b->regions[i].activity - avg) * (b->regions[i].activity - avg);
-        }
-        variance /= b->region_count;
-        if (variance < 0.05f && avg > 0.3f) {
-            conflict_score += 0.15f; 
-        }
-    }
-
-    
-    c->confusion_level = 0.8f * c->confusion_level + 0.2f * conflict_score;
-    if (c->confusion_level > 1.0f) c->confusion_level = 1.0f;
-
-    
-    if (c->confusion_level > (1.0f - c->clarity_threshold)) {
-        c->need_input = 1;
-        c->ambiguous_count++;
-    }
-
-    
-    time_t now = time(NULL);
-    if (now - c->last_clarification > 30 && c->confusion_level < 0.5f) {
-        c->confusion_level *= 0.9f;
-    }
-
-    
-
+    /* No tick drift: confusion is producer-reported or
+     * explicitly resolved, never derived by formula from
+     * other modules' state. */
+    (void)state;
 }
 
 void confusion_cleanup(void* state) {
-    ConfusionState* c = (ConfusionState*)state;
-    if (c) {
-        printf("[Confusion] Final level: %.2f, Ambiguities: %d\n", 
-               c->confusion_level, c->ambiguous_count);
+    confusion_init(state);
+}
+
+int confusion_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(ConfusionReportMsg)) {
+        return -1;
     }
+    ConfusionReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!confusion_unit_or_unreported(payload.confusion_level) ||
+        !confusion_unit_or_unreported(payload.clarity_threshold) ||
+        payload.ambiguous_count < 0 ||
+        (payload.need_input != 0 && payload.need_input != 1) ||
+        (payload.need_input == 1 && payload.confusion_level < 0.0f) ||
+        payload.last_clarification < 0 ||
+        !confusion_state_valid(&confusion_state)) {
+        return -1;
+    }
+    confusion_state.confusion_level = payload.confusion_level;
+    confusion_state.clarity_threshold = payload.clarity_threshold;
+    confusion_state.ambiguous_count = payload.ambiguous_count;
+    confusion_state.need_input = payload.need_input;
+    confusion_state.last_clarification =
+        (time_t)payload.last_clarification;
+    return 0;
 }
 
 ConfusionState* confusion_module_state(void) {
@@ -122,8 +83,8 @@ ConfusionState* confusion_module_state(void) {
 Module* confusion_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "confusion", &confusion_state, 
-                     confusion_init, confusion_run, confusion_cleanup);
+        module_create(&m, "confusion", &confusion_state,
+                      confusion_init, confusion_run, confusion_cleanup);
     }
     return &m;
 }

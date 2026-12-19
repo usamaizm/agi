@@ -182,6 +182,10 @@ typedef struct {
      * tui/autonomous). Separate readiness for the same
      * reason as periphery above. */
     int interface_handlers_installed;
+    /* Dummy-handler tranche 41 (ai/confusion/mutation/
+     * mutations/spawn/self_improvement_proposal). Separate
+     * readiness for the same reason as periphery above. */
+    int evolution_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

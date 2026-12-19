@@ -2,6 +2,7 @@
 #define SELF_IMPROVEMENT_PROPOSAL_H
 
 #include "module.h"
+#include "port.h"
 
 #define SELF_IMPROVEMENT_MAX_PROPOSALS 64
 #define SELF_IMPROVEMENT_MAX_DEPTH 8
@@ -54,6 +55,37 @@ int self_improvement_proposal_set_status(SelfImprovementProposalState* sp, int i
 const SelfImprovementProposal* self_improvement_proposal_get(const SelfImprovementProposalState* sp, int id);
 const SelfImprovementProposal* self_improvement_proposal_latest(SelfImprovementProposalState* sp);
 int self_improvement_proposal_descendant_count(const SelfImprovementProposalState* sp, int id);
+
+/* Binary MSG_NOTIFY payload: appends the producer-reported
+ * proposal exactly (text zero-padded and message-bounded;
+ * longer rationale via the explicit add APIs) with
+ * proposal_count/next_id assertions. An empty target is a
+ * totals-only assertion matching current counts exactly.
+ * A report must be PENDING with no result recorded and
+ * scores unreported (-1): testing, validation, promotion,
+ * and approval are explicit gated actions only, and a
+ * report claiming any later status rejects untouched.
+ * Nothing is tested, promoted, or approved by message. */
+typedef struct {
+    char target_module[32];
+    char change_type[32];
+    char rationale[64];
+    float expected_gain;
+    float risk;
+    float baseline_score;
+    float candidate_score;
+    int32_t parent_id;
+    int32_t status;
+    int32_t result_recorded;
+    int32_t proposal_count;
+    int32_t next_id;
+} SelfImprovementProposalReportMsg;
+
+/* Real handler (dummy-handler tranche 41): MSG_NOTIFY
+ * SelfImprovementProposalReportMsg appends the
+ * producer-reported pending proposal. Unknown types and
+ * malformed payloads reject (-1) with state untouched. */
+int self_improvement_proposal_handle_message(const Message* msg);
 
 SelfImprovementProposalState* self_improvement_proposal_module_state(void);
 Module* self_improvement_proposal_module(void);
