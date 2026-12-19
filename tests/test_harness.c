@@ -81,6 +81,12 @@
 #include "date.h"
 #include "history.h"
 #include "clock.h"
+#include "network.h"
+#include "networks.h"
+#include "internet.h"
+#include "ip.h"
+#include "ipv4.h"
+#include "ipv6.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -322,6 +328,20 @@ int main(void) {
     date_init(date_module_state());
     history_init(history_module_state());
     clock_init(clock_module_state());
+    /* Dummy-handler tranche 13 network-cluster modules. */
+    const char* network_cluster[] = {"network", "networks", "internet",
+                                     "ip", "ipv4", "ipv6"};
+    for (unsigned int i = 0;
+         i < sizeof(network_cluster) / sizeof(network_cluster[0]); i++) {
+        KernelModule network_mod = {0};
+        assert(kernel_register_module(network_cluster[i], &network_mod) >= 0);
+    }
+    network_init(network_module_state());
+    networks_init(networks_module_state());
+    internet_init(internet_module_state());
+    ip_init(ip_module_state());
+    ipv4_init(ipv4_module_state());
+    ipv6_init(ipv6_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -349,6 +369,7 @@ int main(void) {
     assert(wiring->diagnostics_handlers_installed == 6);
     assert(wiring->ipc_handlers_installed == 6);
     assert(wiring->time_handlers_installed == 6);
+    assert(wiring->network_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
