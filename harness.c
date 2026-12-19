@@ -209,6 +209,12 @@
 #include "i2p.h"
 #include "p2p.h"
 #include "api.h"
+#include "memset.h"
+#include "consts.h"
+#include "link.h"
+#include "links.h"
+#include "compound.h"
+#include "compounds.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -698,6 +704,20 @@ static const struct {
 };
 static int channel_ready[sizeof(channel_handlers) /
                          sizeof(channel_handlers[0])];
+/* Dummy-handler tranche 33: primitive cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} primitive_handlers[] = {
+    { "memset", memset_handle_message },
+    { "consts", consts_handle_message },
+    { "link", link_handle_message },
+    { "links", links_handle_message },
+    { "compound", compound_handle_message },
+    { "compounds", compounds_handle_message }
+};
+static int primitive_ready[sizeof(primitive_handlers) /
+                           sizeof(primitive_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -754,6 +774,7 @@ void harness_init(void) {
     memset(registry_ready, 0, sizeof(registry_ready));
     memset(action_ready, 0, sizeof(action_ready));
     memset(channel_ready, 0, sizeof(channel_ready));
+    memset(primitive_ready, 0, sizeof(primitive_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1390,6 +1411,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Channel handler unavailable: %s.\n",
                     channel_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 33: install primitive-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(primitive_handlers) /
+                 sizeof(primitive_handlers[0]);
+         ++i) {
+        if (primitive_ready[i]) continue;
+        if (kernel_get_port(primitive_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(primitive_handlers[i].name,
+                                      primitive_handlers[i].handler) == 0) {
+            primitive_ready[i] = 1;
+            state.primitive_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Primitive handler unavailable: %s.\n",
+                    primitive_handlers[i].name);
         }
     }
 
