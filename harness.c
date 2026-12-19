@@ -251,6 +251,12 @@
 #include "drive.h"
 #include "theory_of_mind.h"
 #include "counter_factual.h"
+#include "cli.h"
+#include "command.h"
+#include "shell.h"
+#include "terminal.h"
+#include "tui.h"
+#include "autonomous.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -838,6 +844,20 @@ static const struct {
 };
 static int substrate_ready[sizeof(substrate_handlers) /
                            sizeof(substrate_handlers[0])];
+/* Dummy-handler tranche 40: interface cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} interface_handlers[] = {
+    { "cli", cli_handle_message },
+    { "command", command_handle_message },
+    { "shell", shell_handle_message },
+    { "terminal", terminal_handle_message },
+    { "tui", tui_handle_message },
+    { "autonomous", autonomous_handle_message }
+};
+static int interface_ready[sizeof(interface_handlers) /
+                           sizeof(interface_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -901,6 +921,7 @@ void harness_init(void) {
     memset(model_ready, 0, sizeof(model_ready));
     memset(metacode_ready, 0, sizeof(metacode_ready));
     memset(substrate_ready, 0, sizeof(substrate_ready));
+    memset(interface_ready, 0, sizeof(interface_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1670,6 +1691,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Substrate handler unavailable: %s.\n",
                     substrate_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 40: install interface-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(interface_handlers) /
+                 sizeof(interface_handlers[0]);
+         ++i) {
+        if (interface_ready[i]) continue;
+        if (kernel_get_port(interface_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(interface_handlers[i].name,
+                                      interface_handlers[i].handler) == 0) {
+            interface_ready[i] = 1;
+            state.interface_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Interface handler unavailable: %s.\n",
+                    interface_handlers[i].name);
         }
     }
 

@@ -1,68 +1,87 @@
 #include "tui.h"
-#include "knowledge.h"
-#include "ai.h"
-#include "brain.h"
-#include <inttypes.h>
-#include <stdio.h>
+
 #include <string.h>
 #include <time.h>
 
 static TUIState tui_state = {0};
 
-void tui_init(void* state) {
-    TUIState* t = (TUIState*)state;
-    tui_clear(t);
-    t->cursor_x = 0;
-    t->cursor_y = 0;
-    t->bold_mode = 0;
-    t->inverse_mode = 0;
-    t->last_render = time(NULL);
+static int tui_field(const char* field, size_t size,
+                     int allow_empty) {
+    size_t i = 0;
+    while (i < size && field[i] != '\0') i++;
+    if (i == size || (i == 0 && !allow_empty)) return 0;
+    for (i++; i < size; i++) {
+        if (field[i] != '\0') return 0;
+    }
+    return 1;
+}
 
-    tui_write_at(t, 0, 0, "=== AGI TUI v0.1.0 ===");
-    tui_write_at(t, 0, 1, "===================");
+static int tui_counts_valid(const TUIState* t) {
+    return t->cursor_x >= 0 && t->cursor_x < TUI_WIDTH - 1 &&
+           t->cursor_y >= 0 && t->cursor_y < TUI_HEIGHT &&
+           (t->bold_mode == 0 || t->bold_mode == 1) &&
+           (t->inverse_mode == 0 || t->inverse_mode == 1) &&
+           t->last_render >= 0;
 }
 
 int tui_clear(TUIState* t) {
     if (!t) return -1;
     for (int y = 0; y < TUI_HEIGHT; y++) {
-        for (int x = 0; x < TUI_WIDTH; x++) {
-            t->screen[y][x] = ' ';
-        }
+        memset(t->screen[y], ' ', TUI_WIDTH - 1);
         t->screen[y][TUI_WIDTH - 1] = '\0';
     }
     return 0;
 }
 
+void tui_init(void* state) {
+    TUIState* t = (TUIState*)state;
+    if (!t) return;
+    /* Blank screen only: no banner and no render time is
+     * invented. */
+    memset(t, 0, sizeof(*t));
+    tui_clear(t);
+}
+
+void tui_run(void* state) {
+    /* Ticking renders nothing and reads no other module's
+     * state; the old sweep copied knowledge/ai/brain totals
+     * onto the screen every tick. */
+    (void)state;
+}
+
+void tui_cleanup(void* state) {
+    tui_init(state);
+}
+
 int tui_write_at(TUIState* t, int x, int y, const char* text) {
-    if (!t || !text || x < 0 || y < 0 || y >= TUI_HEIGHT) return -1;
-    
-    int i = 0;
-    while (text[i] && x + i < TUI_WIDTH - 1) {
-        t->screen[y][x + i] = text[i];
-        i++;
+    if (!t || !text || x < 0 || y < 0 || y >= TUI_HEIGHT ||
+        x >= TUI_WIDTH - 1 ||
+        strlen(text) > (size_t)(TUI_WIDTH - 1 - x)) {
+        return -1;
     }
-    return i;
+    memcpy(&t->screen[y][x], text, strlen(text));
+    return (int)strlen(text);
 }
 
 int tui_draw_box(TUIState* t, int x, int y, int w, int h) {
-    if (!t || w < 2 || h < 2) return -1;
-    
-    
+    if (!t || x < 0 || y < 0 || w < 2 || h < 2 ||
+        x + w > TUI_WIDTH - 1 || y + h > TUI_HEIGHT) {
+        return -1;
+    }
     t->screen[y][x] = '+';
     for (int i = 1; i < w - 1; i++) t->screen[y][x + i] = '-';
     t->screen[y][x + w - 1] = '+';
-    
-    
+
     for (int i = 1; i < h - 1; i++) {
         t->screen[y + i][x] = '|';
         t->screen[y + i][x + w - 1] = '|';
     }
-    
-    
+
     t->screen[y + h - 1][x] = '+';
-    for (int i = 1; i < w - 1; i++) t->screen[y + h - 1][x + i] = '-';
+    for (int i = 1; i < w - 1; i++) {
+        t->screen[y + h - 1][x + i] = '-';
+    }
     t->screen[y + h - 1][x + w - 1] = '+';
-    
     return 0;
 }
 
@@ -71,41 +90,44 @@ void tui_refresh(TUIState* t) {
     t->last_render = time(NULL);
 }
 
-void tui_run(void* state) {
-    TUIState* t = (TUIState*)state;
-    SystemContext* ctx = agi_context();
-    if (!t || !ctx) return;
-
-    KnowledgeState* k = knowledge_module_state();
-    AIState* ai = ai_module_state();
-    BrainState* b = brain_module_state();
-
-    
-    char line[TUI_WIDTH];
-    
-    if (k) {
-        snprintf(line, TUI_WIDTH, "Knowledge: %d facts", k->fact_count);
-        tui_write_at(t, 0, 3, line);
+int tui_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(TUIReportMsg)) {
+        return -1;
     }
-    
-    if (ai) {
-        snprintf(line, TUI_WIDTH, "AI: %d iter, error: %.3f", ai->training_iterations, ai->total_error);
-        tui_write_at(t, 0, 4, line);
+    TUIReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    int totals_only = payload.text[0] == '\0';
+    if (!tui_field(payload.text, sizeof(payload.text), 1) ||
+        (totals_only && (payload.x != 0 || payload.y != 0)) ||
+        (!totals_only &&
+         (payload.x < 0 || payload.y < 0 ||
+          payload.y >= TUI_HEIGHT ||
+          payload.x >= TUI_WIDTH - 1 ||
+          strlen(payload.text) >
+              (size_t)(TUI_WIDTH - 1 - payload.x))) ||
+        payload.cursor_x < 0 ||
+        payload.cursor_x >= TUI_WIDTH - 1 ||
+        payload.cursor_y < 0 ||
+        payload.cursor_y >= TUI_HEIGHT ||
+        (payload.bold_mode != 0 && payload.bold_mode != 1) ||
+        (payload.inverse_mode != 0 &&
+         payload.inverse_mode != 1) ||
+        payload.last_render < 0 ||
+        !tui_counts_valid(&tui_state)) {
+        return -1;
     }
-    
-    if (b) {
-        snprintf(line, TUI_WIDTH, "Brain: activity %.2f", b->global_activity);
-        tui_write_at(t, 0, 5, line);
+    if (!totals_only &&
+        tui_write_at(&tui_state, payload.x, payload.y,
+                     payload.text) < 0) {
+        return -1;
     }
-
-    tui_refresh(t);
-}
-
-void tui_cleanup(void* state) {
-    TUIState* t = (TUIState*)state;
-    if (t) {
-        printf("[TUI] Last render: %" PRIdMAX "\n", (intmax_t)t->last_render);
-    }
+    tui_state.cursor_x = payload.cursor_x;
+    tui_state.cursor_y = payload.cursor_y;
+    tui_state.bold_mode = payload.bold_mode;
+    tui_state.inverse_mode = payload.inverse_mode;
+    tui_state.last_render = (time_t)payload.last_render;
+    return 0;
 }
 
 TUIState* tui_module_state(void) {
@@ -115,7 +137,8 @@ TUIState* tui_module_state(void) {
 Module* tui_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "tui", &tui_state, tui_init, tui_run, tui_cleanup);
+        module_create(&m, "tui", &tui_state, tui_init, tui_run,
+                      tui_cleanup);
     }
     return &m;
 }
