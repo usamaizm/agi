@@ -2,6 +2,7 @@
 #define HTTP_H
 
 #include "module.h"
+#include "port.h"
 
 #define HTTP_ERR_UNSUPPORTED (-2) /* No HTTP transport is implemented. */
 #define HTTP_MAX_HEADERS 32
@@ -47,6 +48,20 @@ void http_cleanup(void* state);
 int http_request(HTTPState* h, const char* url, HTTPMethod method, const char* body);
 int http_get(HTTPState* h, const char* url);
 int http_post(HTTPState* h, const char* url, const char* body);
+
+/* Binary MSG_NOTIFY payload for http_handle_message. The URL
+ * field is bounded by the message size, below HTTP_MAX_URL. */
+typedef struct {
+    char url[240]; /* zero-padded, non-empty */
+    int method;    /* HTTPMethod, 0..HTTP_METHOD_HEAD */
+} HttpRequestMsg;
+
+/* Real handler (dummy-handler tranche 14): MSG_NOTIFY
+ * HttpRequestMsg records one intended request exactly
+ * (request_count and last_url) and sends nothing;
+ * response_count is untouched. Unknown types and malformed
+ * payloads reject (-1) with state untouched. */
+int http_handle_message(const Message* msg);
 
 HTTPState* http_module_state(void);
 Module* http_module(void);

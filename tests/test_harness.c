@@ -87,6 +87,12 @@
 #include "ip.h"
 #include "ipv4.h"
 #include "ipv6.h"
+#include "http.h"
+#include "https.h"
+#include "tcp.h"
+#include "socket.h"
+#include "sockets.h"
+#include "server.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -342,6 +348,21 @@ int main(void) {
     ip_init(ip_module_state());
     ipv4_init(ipv4_module_state());
     ipv6_init(ipv6_module_state());
+    /* Dummy-handler tranche 14 transport-cluster modules. */
+    const char* transport_cluster[] = {"http", "https", "tcp",
+                                       "socket", "sockets", "server"};
+    for (unsigned int i = 0;
+         i < sizeof(transport_cluster) / sizeof(transport_cluster[0]); i++) {
+        KernelModule transport_mod = {0};
+        assert(kernel_register_module(transport_cluster[i],
+                                      &transport_mod) >= 0);
+    }
+    http_init(http_module_state());
+    https_init(https_module_state());
+    tcp_init(tcp_module_state());
+    socket_init(socket_module_state());
+    sockets_init(sockets_module_state());
+    server_init(server_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -370,6 +391,7 @@ int main(void) {
     assert(wiring->ipc_handlers_installed == 6);
     assert(wiring->time_handlers_installed == 6);
     assert(wiring->network_handlers_installed == 6);
+    assert(wiring->transport_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);

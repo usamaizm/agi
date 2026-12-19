@@ -95,6 +95,12 @@
 #include "ip.h"
 #include "ipv4.h"
 #include "ipv6.h"
+#include "http.h"
+#include "https.h"
+#include "tcp.h"
+#include "socket.h"
+#include "sockets.h"
+#include "server.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -318,6 +324,20 @@ static const struct {
 };
 static int network_ready[sizeof(network_handlers) /
                          sizeof(network_handlers[0])];
+/* Dummy-handler tranche 14: transport cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} transport_handlers[] = {
+    { "http", http_handle_message },
+    { "https", https_handle_message },
+    { "tcp", tcp_handle_message },
+    { "socket", socket_handle_message },
+    { "sockets", sockets_handle_message },
+    { "server", server_handle_message }
+};
+static int transport_ready[sizeof(transport_handlers) /
+                           sizeof(transport_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -355,6 +375,7 @@ void harness_init(void) {
     memset(ipc_ready, 0, sizeof(ipc_ready));
     memset(time_ready, 0, sizeof(time_ready));
     memset(network_ready, 0, sizeof(network_ready));
+    memset(transport_ready, 0, sizeof(transport_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -640,6 +661,23 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] Network handler unavailable: %s.\n",
                     network_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 14: install transport-cluster handlers,
+     * same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(transport_handlers) / sizeof(transport_handlers[0]);
+         ++i) {
+        if (transport_ready[i]) continue;
+        if (kernel_get_port(transport_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(transport_handlers[i].name,
+                                      transport_handlers[i].handler) == 0) {
+            transport_ready[i] = 1;
+            state.transport_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] Transport handler unavailable: %s.\n",
+                    transport_handlers[i].name);
         }
     }
 
