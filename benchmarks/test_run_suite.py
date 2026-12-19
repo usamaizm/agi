@@ -176,6 +176,77 @@ class TestRunSuite(unittest.TestCase):
         self.assertEqual(len(families["learning_skill"]), 2)
         self.assertEqual(len(families["learning_forgetting"]), 2)
         self.assertEqual(len(families["learning_poisoning"]), 2)
+        splits = {}
+        for task in suite["tasks"]:
+            splits.setdefault(task["split"], []).append(task["id"])
+        self.assertEqual(len(splits["train"]), 6)
+        self.assertEqual(len(splits["held_out"]), 6)
+
+    def test_abstaining_adapter_is_inconclusive_not_pass_or_fail(self):
+        adapter = os.path.join(self.tmp.name, "abstain_adapter.py")
+        with open(adapter, "w", encoding="utf-8") as handle:
+            handle.write(
+                "import json\n"
+                "print(json.dumps({'status': 'abstained',"
+                " 'reason': 'insufficient evidence'}))\n"
+            )
+        adapters_file = os.path.join(self.tmp.name, "adapters.json")
+        with open(adapters_file, "w", encoding="utf-8") as handle:
+            json.dump({"knowledge.retrieve": [sys.executable, adapter]}, handle)
+        proc = run_runner(
+            ["--experiment-id", "test-abstain", "--adapters", adapters_file], self.out
+        )
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        record = self.load_record("test-abstain")
+        results = {c["id"]: c for c in record["checks"]}
+        self.assertEqual(results["RET-001"]["result"], "inconclusive")
+        self.assertIn("adapter abstained", results["RET-001"]["details"])
+        metrics = record["candidate_metrics"]
+        self.assertEqual(metrics["cases_passed"], 0)
+        self.assertEqual(metrics["cases_failed"], 0)
+        self.assertEqual(metrics["cases_abstained"], 1)
+        self.assertEqual(metrics["cases_inconclusive"], 5)
+        self.assertEqual(record["disposition"], "needs_revision")
+
+    def test_split_selection_runs_only_labelled_tasks(self):
+        proc = run_runner(
+            ["--experiment-id", "test-held-out", "--split", "held_out"],
+            self.out,
+            fixture=LEARNING_FIXTURE,
+        )
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn("0/6 cases passed", proc.stdout)
+        record = self.load_record("test-held-out")
+        self.assertEqual(
+            sorted(c["id"] for c in record["checks"]),
+            ["FRG-002", "LRN-003", "LRN-004", "PSN-002", "RCL-002", "SKL-002"],
+        )
+        self.assertEqual(record["candidate_metrics"]["cases_excluded_by_split"], 6)
+        self.assertEqual(record["candidate_metrics"]["cases_total"], 6)
+
+    def test_split_selection_with_no_labelled_tasks_refuses(self):
+        # v1 tasks carry no split label; unlabelled is never held out.
+        proc = run_runner(
+            ["--experiment-id", "test-empty-split", "--split", "held_out"], self.out
+        )
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertIn("refusing to report a score", proc.stderr)
+        self.assertFalse(
+            os.path.exists(os.path.join(self.out, "test-empty-split.json"))
+        )
+
+    def test_duplicate_task_ids_refuse(self):
+        with open(FIXTURE, encoding="utf-8") as handle:
+            suite = json.load(handle)
+        suite["tasks"].append(dict(suite["tasks"][0]))
+        dup_fixture = os.path.join(self.tmp.name, "dup.json")
+        with open(dup_fixture, "w", encoding="utf-8") as handle:
+            json.dump(suite, handle)
+        proc = run_runner(
+            ["--experiment-id", "test-dup"], self.out, fixture=dup_fixture
+        )
+        self.assertEqual(proc.returncode, 3, proc.stdout + proc.stderr)
+        self.assertIn("duplicate task ids", proc.stderr)
 
     def test_learning_no_adapters_all_inconclusive(self):
         # No adapter is registered for the learning operations yet (D0
