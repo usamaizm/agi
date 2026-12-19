@@ -238,6 +238,17 @@ void harness_stop_periodic_agency(void);
  * causal-round limit). Returns 0, or -1 when shutdown was requested. */
 int harness_pump_once(void);
 
+/* Stdin sensory adapter: post one interactive input line to the io
+ * port as MSG_NOTIFY text (the declared system -> io route), pump
+ * dispatch once, and verify the io handler stored exactly this line
+ * as pending input for io_read. Returns 0 on verified delivery,
+ * -1 on an empty/oversize line, missing io port, send failure, or
+ * unverified delivery; the caller then falls back to direct input
+ * handling and says so. This routes ingress through the message
+ * path only: REPL command dispatch and cognition calls are
+ * unchanged, and no io -> cognition message is claimed. */
+int harness_post_stdin_line(const char* line);
+
 /* Wait for input readiness without letting the nervous system go
  * quiescent: while waiting, due timers fire and kernel messages are
  * dispatched through the real handler path, so sensors and bounded

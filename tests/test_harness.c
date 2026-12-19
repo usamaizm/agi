@@ -1127,14 +1127,14 @@ int main(void) {
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
-    assert(wiring->fabric_links == 11);
+    assert(wiring->fabric_links == 12);
     assert(wiring->errors == 0);
 
     /* Wiring is idempotent: it must not duplicate subscriptions or routes. */
     assert(harness_connect() == 0);
     assert(harness_state()->sensor_subscriptions == 3);
     assert(harness_state()->event_subscriptions == 1);
-    assert(harness_state()->fabric_links == 11);
+    assert(harness_state()->fabric_links == 12);
     assert(harness_state()->goal_handlers_installed == 1);
 
     /* The newly installed goal handler receives a typed local command. */
@@ -1148,6 +1148,24 @@ int main(void) {
     assert(kernel_poll_once(0) == 0);
     assert(goal_module_state()->goal_count == 1);
     assert(goal_module_state()->goals[0].status == GOAL_PENDING);
+
+    /* Stdin sensory adapter: a line posted through the harness is
+     * delivered to the io handler and consumed via io_read exactly;
+     * empty/oversize lines reject without touching pending input. */
+    assert(harness_post_stdin_line("teach: sky = blue") == 0);
+    assert(io_module_state()->input_ready == 1);
+    const char* routed_line = io_read(io_module_state());
+    assert(routed_line != NULL);
+    assert(strcmp(routed_line, "teach: sky = blue") == 0);
+    assert(io_module_state()->input_ready == 0);
+    assert(harness_post_stdin_line("") == -1);
+    assert(harness_post_stdin_line(NULL) == -1);
+    char oversize[INPUT_BUFFER_SIZE + 1];
+    memset(oversize, 'x', sizeof(oversize) - 1);
+    oversize[sizeof(oversize) - 1] = '\0';
+    assert(harness_post_stdin_line(oversize) == -1);
+    assert(io_module_state()->input_ready == 0);
+    assert(strcmp(io_module_state()->input, "teach: sky = blue") == 0);
 
     /* Exercise the connected path: WM stores a request, publishes an event,
      * and the event-bus subscription delivers it to episodic memory. */

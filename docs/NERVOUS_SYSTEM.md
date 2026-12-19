@@ -47,6 +47,17 @@ cites the file (and line, where verified at this commit) it was read from.
 > not yet a sensory adapter posting messages, and modules without a
 > real handler still reject messages via `dummy_handler`.
 >
+> **Implementation update (stdin sensory adapter):** each non-empty
+> interactive input line now enters through the message path — posted
+> to the `io` port as `MSG_NOTIFY` text on the declared
+> `system -> io` route, dispatched and verified by
+> `harness_post_stdin_line`, and consumed by the REPL via `io_read`.
+> If the message path is unavailable the line is handled directly
+> and the degradation is reported on stderr. This unifies ingress
+> only: REPL command dispatch still calls cognition directly, and no
+> `io -> cognition` message exists yet (that migration must not
+> double-perceive alongside the direct `cognition_perceive` call).
+>
 > **Implementation update (2026-12-17, dummy-handler tranche 1):**
 > six periphery modules gained real fail-closed handlers, installed
 > by the harness with separate readiness (the Milestone A connected

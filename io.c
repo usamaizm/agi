@@ -36,7 +36,13 @@ void io_run(void* state) {
     IOState* io = (IOState*)state;
     if (!io) return;
 
-    if (stdin_ready() && fgets(io->input, INPUT_BUFFER_SIZE, stdin) != NULL) {
+    /* Single pending-input slot: never overwrite a line the message
+     * handler (or a previous read) stored and nobody consumed yet.
+     * Dispatch wakes io_run right after io_handle_message, and with
+     * piped stdin the next line is already readable — reading it
+     * here would eat a command and replace the routed line. */
+    if (!io->input_ready && stdin_ready() &&
+        fgets(io->input, INPUT_BUFFER_SIZE, stdin) != NULL) {
         io->input[strcspn(io->input, "\n")] = '\0';
         io->input_ready = io->input[0] != '\0';
     }
