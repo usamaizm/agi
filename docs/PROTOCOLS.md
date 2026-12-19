@@ -712,5 +712,8 @@ verification callback returns true. Execution failure, failed verification,
 or deadline expiry fails the step; cancellation invalidates the offer. The
 bridge disables automatic retries because callbacks may have side effects.
 It does not grant action permissions, route callbacks through the
-ActionGateway, persist plans, or provide parallel execution. See
-`docs/PLANNING_EXECUTION.md` for the contract and explicit limitations.
+ActionGateway, persist plans, or provide parallel execution. Its
+production caller is the REPL (`plan <word>` / `plan status` /
+`plan cancel`, #241), offer-only: steps are presented, never
+executed or advanced there. See `docs/PLANNING_EXECUTION.md` for
+the contract and explicit limitations.

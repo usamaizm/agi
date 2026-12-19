@@ -58,6 +58,16 @@ cites the file (and line, where verified at this commit) it was read from.
 > `io -> cognition` message exists yet (that migration must not
 > double-perceive alongside the direct `cognition_perceive` call).
 >
+> **Implementation update (2026-12-19, current state):** dummy-handler
+> tranches 1–43 landed; **265 of 269 declared modules have real
+> fail-closed handlers**. The remaining dummy set is
+> knowledge/knowledge_graph/learning/learn, held for the owner's
+> knowledge-dynamics decision. Kernel-cluster handlers
+> (scheduler/router/reactor/accumulators/modules/x_macros/tests) are
+> validate-only: reports are checked against live state and never
+> mutate it. Historical tranche notes below record each step; the
+> 2026-12-06 status line above is superseded by this update.
+>
 > **Implementation update (2026-12-17, dummy-handler tranche 1):**
 > six periphery modules gained real fail-closed handlers, installed
 > by the harness with separate readiness (the Milestone A connected
