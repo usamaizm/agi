@@ -666,6 +666,30 @@ cites the file (and line, where verified at this commit) it was read from.
 > rejected with state untouched. One hundred eighty-six
 > modules now have real handlers; the rest still reject
 > via `dummy_handler`.
+>
+> **Implementation update (2026-12-18, dummy-handler tranche 31):**
+> six action-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `create` records MSG_NOTIFY `CreateReportMsg` creations,
+> `make` records MSG_NOTIFY `MakeReportMsg` targets,
+> `cleanup` records MSG_NOTIFY `CleanupReportMsg` targets,
+> `organize` records MSG_NOTIFY `OrganizeReportMsg` items,
+> `run` records MSG_NOTIFY `RunReportMsg` tasks, and
+> `construct` records MSG_NOTIFY `ConstructReportMsg`
+> totals. Handlers record and report; they fabricate no
+> creation, build, cleanup, grouping, execution, or
+> construction — invented auto-validation, demo run tasks,
+> tick expiry/auto-clean/auto-sort, truncated names, paths,
+> and recipes, cleanup claiming sizes as freed, grouping
+> claimed without grouping, and destruction of unknown ids
+> are removed, and creation, building, cleaning, organizing,
+> running, and construction are producer assertions only;
+> nothing is created, built, cleaned, sorted, grouped,
+> executed, constructed, or destroyed by message. Unknown
+> types and malformed payloads are rejected with state
+> untouched. One hundred ninety-two modules now have real
+> handlers; the rest still reject via `dummy_handler`.
 
 ## Why this document exists
 
