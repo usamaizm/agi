@@ -149,6 +149,12 @@
 #include "types.h"
 #include "field.h"
 #include "fields.h"
+#include "dependency.h"
+#include "dependencies.h"
+#include "invariant.h"
+#include "invariants.h"
+#include "contract.h"
+#include "contracts.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -498,6 +504,20 @@ static const struct {
 };
 static int type_ready[sizeof(type_handlers) /
                       sizeof(type_handlers[0])];
+/* Dummy-handler tranche 23: contract cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} contract_handlers[] = {
+    { "dependency", dependency_handle_message },
+    { "dependencies", dependencies_handle_message },
+    { "invariant", invariant_handle_message },
+    { "invariants", invariants_handle_message },
+    { "contract", contract_handle_message },
+    { "contracts", contracts_handle_message }
+};
+static int contract_ready[sizeof(contract_handlers) /
+                          sizeof(contract_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -544,6 +564,7 @@ void harness_init(void) {
     memset(function_ready, 0, sizeof(function_ready));
     memset(variable_ready, 0, sizeof(variable_ready));
     memset(type_ready, 0, sizeof(type_ready));
+    memset(contract_ready, 0, sizeof(contract_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -990,6 +1011,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Type handler unavailable: %s.\n",
                     type_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 23: install contract-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(contract_handlers) /
+                 sizeof(contract_handlers[0]);
+         ++i) {
+        if (contract_ready[i]) continue;
+        if (kernel_get_port(contract_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(contract_handlers[i].name,
+                                      contract_handlers[i].handler) == 0) {
+            contract_ready[i] = 1;
+            state.contract_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Contract handler unavailable: %s.\n",
+                    contract_handlers[i].name);
         }
     }
 
