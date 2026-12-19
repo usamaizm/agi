@@ -119,6 +119,12 @@
 #include "backup.h"
 #include "encrypt.h"
 #include "decrypt.h"
+#include "source_file.h"
+#include "source_files.h"
+#include "header_file.h"
+#include "header_files.h"
+#include "include.h"
+#include "includes.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -398,6 +404,20 @@ static const struct {
 };
 static int files_ready[sizeof(files_handlers) /
                        sizeof(files_handlers[0])];
+/* Dummy-handler tranche 18: source cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} source_handlers[] = {
+    { "source_file", source_file_handle_message },
+    { "source_files", source_files_handle_message },
+    { "header_file", header_file_handle_message },
+    { "header_files", header_files_handle_message },
+    { "include", include_handle_message },
+    { "includes", includes_handle_message }
+};
+static int source_ready[sizeof(source_handlers) /
+                        sizeof(source_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -792,6 +812,23 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] Files handler unavailable: %s.\n",
                     files_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 18: install source-cluster handlers,
+     * same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(source_handlers) / sizeof(source_handlers[0]);
+         ++i) {
+        if (source_ready[i]) continue;
+        if (kernel_get_port(source_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(source_handlers[i].name,
+                                      source_handlers[i].handler) == 0) {
+            source_ready[i] = 1;
+            state.source_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] Source handler unavailable: %s.\n",
+                    source_handlers[i].name);
         }
     }
 
