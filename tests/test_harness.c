@@ -201,6 +201,12 @@
 #include "i2p.h"
 #include "p2p.h"
 #include "api.h"
+#include "memset.h"
+#include "consts.h"
+#include "link.h"
+#include "links.h"
+#include "compound.h"
+#include "compounds.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -788,6 +794,24 @@ int main(void) {
     i2p_init(i2p_module_state());
     p2p_init(p2p_module_state());
     api_init(api_module_state());
+    /* Dummy-handler tranche 33 primitive-cluster modules. */
+    const char* primitive_cluster[] = {"memset", "consts", "link",
+                                       "links", "compound",
+                                       "compounds"};
+    for (unsigned int i = 0;
+         i < sizeof(primitive_cluster) /
+                 sizeof(primitive_cluster[0]);
+         i++) {
+        KernelModule primitive_mod = {0};
+        assert(kernel_register_module(primitive_cluster[i],
+                                      &primitive_mod) >= 0);
+    }
+    memset_init(memset_module_state());
+    consts_init(consts_module_state());
+    link_init_module(link_module_state());
+    links_init(links_module_state());
+    compound_init(compound_module_state());
+    compounds_init(compounds_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -835,6 +859,7 @@ int main(void) {
     assert(wiring->registry_handlers_installed == 6);
     assert(wiring->action_handlers_installed == 6);
     assert(wiring->channel_handlers_installed == 6);
+    assert(wiring->primitive_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);

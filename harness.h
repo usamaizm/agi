@@ -148,6 +148,10 @@ typedef struct {
      * p2p/api). Separate readiness for the same reason
      * as periphery above. */
     int channel_handlers_installed;
+    /* Dummy-handler tranche 33 (memset/consts/link/links/
+     * compound/compounds). Separate readiness for the same
+     * reason as periphery above. */
+    int primitive_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

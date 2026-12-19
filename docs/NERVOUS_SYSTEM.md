@@ -718,6 +718,31 @@ cites the file (and line, where verified at this commit) it was read from.
 > real handlers; the rest still reject via
 > `dummy_handler`.
 
+> **Implementation update (2026-12-18, dummy-handler tranche 33):**
+> six primitive-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `memset` records MSG_NOTIFY `MemsetReportMsg` totals,
+> `consts` appends MSG_NOTIFY `ConstsReportMsg` constants,
+> `link` records MSG_NOTIFY `LinkReportMsg` totals,
+> `links` appends MSG_NOTIFY `LinksReportMsg` nodes,
+> `compound` records MSG_NOTIFY `CompoundReportMsg`
+> compounds, and `compounds` appends MSG_NOTIFY
+> `CompoundsReportMsg` named compounds. Handlers record
+> and report; they fabricate no zeroing, constant, link,
+> list node, or compound value — truncated constant and
+> compound names and strings, duplicate constants,
+> double-counted link nodes, a last operation always
+> reported as none, list nodes matching every id-0 lookup,
+> stale list and compound state, and union values
+> reinterpreted across types are removed, and zeroing,
+> defining, linking, listing, and compounding are producer
+> assertions only; nothing is zeroed, defined, linked,
+> listed, or compounded by message. Unknown types and
+> malformed payloads are rejected with state untouched.
+> Two hundred four modules now have real handlers; the
+> rest still reject via `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a
