@@ -145,7 +145,14 @@ static void run_interactive(AppRuntimeMode mode) {
                 routed = io_read(io);
             }
             if (routed) {
-                strncpy(io->input, routed, sizeof(io->input) - 1);
+                /* io_read returns io->input itself: the handler
+                 * already stored the line there, so copying it
+                 * onto itself would be an overlapping strncpy
+                 * (undefined behavior, ASan strncpy-param-overlap).
+                 * Only copy if a future io_read returns elsewhere. */
+                if (routed != io->input) {
+                    strncpy(io->input, routed, sizeof(io->input) - 1);
+                }
                 io->input[sizeof(io->input) - 1] = '\0';
             } else {
                 fprintf(stderr, "[Main] Stdin sensory adapter unavailable; "
