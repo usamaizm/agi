@@ -125,11 +125,33 @@ static void run_interactive(AppRuntimeMode mode) {
         }
         if (input_ready == 0) continue;
 
-        if (fgets(io->input, INPUT_BUFFER_SIZE, stdin) != NULL) {
-            io->input[strcspn(io->input, "\n")] = 0;
-            if (strlen(io->input) == 0) {
+        char line[INPUT_BUFFER_SIZE];
+        if (fgets(line, sizeof(line), stdin) != NULL) {
+            line[strcspn(line, "\n")] = 0;
+            if (strlen(line) == 0) {
                 print_prompt();
                 continue;
+            }
+
+            /* Stdin sensory adapter: the line enters through the io
+             * port (system -> io MSG_NOTIFY, dispatched and verified
+             * by the harness) and the REPL consumes the pending
+             * input the io handler stored. Command dispatch below
+             * is unchanged. If the message path is unavailable the
+             * line is used directly and the degradation is said
+             * out loud, never silently claimed as routed. */
+            const char* routed = NULL;
+            if (harness_post_stdin_line(line) == 0) {
+                routed = io_read(io);
+            }
+            if (routed) {
+                strncpy(io->input, routed, sizeof(io->input) - 1);
+                io->input[sizeof(io->input) - 1] = '\0';
+            } else {
+                fprintf(stderr, "[Main] Stdin sensory adapter unavailable; "
+                                "handling input line directly.\n");
+                strncpy(io->input, line, sizeof(io->input) - 1);
+                io->input[sizeof(io->input) - 1] = '\0';
             }
 
             /* Only explicit feedback tokens are interpreted as feedback. */
@@ -782,6 +804,10 @@ static void run_interactive(AppRuntimeMode mode) {
             if (appr) {
                 printf("[AGI] %s\n", appr);
             }
+            /* The response is printed; clear the language output slot
+             * so the next line's adapter dispatch (which wakes io_run)
+             * does not flush it a second time. */
+            io->output[0] = '\0';
         }
 
         if (feof(stdin)) break;

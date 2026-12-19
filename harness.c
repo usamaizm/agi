@@ -307,7 +307,8 @@ static const HarnessRoute routes[] = {
     { "system", "sensors", "MSG_TIMER" },
     { "sensors", "working_memory", "MSG_NOTIFY" },
     { "sensors", "cognition", "MSG_OBSERVATION" },
-    { "event_bus", "episodic_memory", "MSG_NOTIFY" }
+    { "event_bus", "episodic_memory", "MSG_NOTIFY" },
+    { "system", "io", "MSG_NOTIFY" }
 };
 
 static const struct {
@@ -2020,6 +2021,25 @@ int harness_pump_once(void) {
     timer_fire_due();
     kernel_poll_once(0);
     return kernel_shutdown_requested() ? -1 : 0;
+}
+
+int harness_post_stdin_line(const char* line) {
+    if (!line || line[0] == '\0' ||
+        strlen(line) >= INPUT_BUFFER_SIZE ||
+        kernel_get_port("io") < 0) {
+        return -1;
+    }
+    /* The line must be the pending input after dispatch, not a
+     * stale earlier line: clear readiness first so a rejected or
+     * undelivered message cannot masquerade as this line. */
+    io_module_state()->input_ready = 0;
+    if (kernel_send(-1, "io", line, strlen(line) + 1, MSG_NOTIFY) != 0) {
+        return -1;
+    }
+    if (harness_pump_once() != 0) return -1;
+    const IOState* io = io_module_state();
+    if (!io->input_ready || strcmp(io->input, line) != 0) return -1;
+    return 0;
 }
 
 /* 1 = readable, 0 = timed out / interrupted, -1 = invalid or failed. */
