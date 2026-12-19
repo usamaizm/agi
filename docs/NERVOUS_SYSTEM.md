@@ -640,6 +640,32 @@ cites the file (and line, where verified at this commit) it was read from.
 > types and malformed payloads are rejected with state
 > untouched. One hundred eighty modules now have real
 > handlers; the rest still reject via `dummy_handler`.
+>
+> **Implementation update (2026-12-18, dummy-handler tranche 30):**
+> six registry-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `module_manifest` records MSG_NOTIFY
+> `ModuleManifestReportMsg` entries, `feature_flag` records
+> MSG_NOTIFY `FeatureFlagReportMsg` descriptors,
+> `feature_flags` records MSG_NOTIFY
+> `FeatureFlagsReportMsg` entries, `registry` records
+> MSG_NOTIFY `RegistryReportMsg` entries, `capabilities`
+> records MSG_NOTIFY `CapabilitiesReportMsg` entries, and
+> `config` records MSG_NOTIFY `ConfigReportMsg` entries.
+> Handlers record and report; they fabricate no manifest,
+> flag, registration, capability, or setting — invented
+> config defaults, path, and auto-save, truncated names,
+> keys, and values, silently replaced duplicate flags,
+> stale experimental/enabled state, coerced flags, and
+> counts invented on NULL are removed, and manifesting,
+> flagging, registering, granting, and configuring are
+> producer assertions only; nothing is manifested,
+> flagged, registered, granted, loaded, or saved by
+> message. Unknown types and malformed payloads are
+> rejected with state untouched. One hundred eighty-six
+> modules now have real handlers; the rest still reject
+> via `dummy_handler`.
 
 ## Why this document exists
 
