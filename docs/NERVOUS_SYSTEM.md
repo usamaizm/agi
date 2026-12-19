@@ -561,6 +561,32 @@ cites the file (and line, where verified at this commit) it was read from.
 > One hundred sixty-two modules now have real handlers;
 > the rest still reject via `dummy_handler`.
 
+> **Implementation update (2026-12-18, dummy-handler tranche 27):**
+> six layout-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `branch` records MSG_NOTIFY `BranchReportMsg` outcome
+> counts, `noreturn` records MSG_NOTIFY
+> `NoreturnReportMsg` fatal-call records, `alignment`
+> records MSG_NOTIFY `AlignmentReportMsg` descriptors,
+> `pack` records MSG_NOTIFY `PackReportMsg` totals,
+> `offset` records MSG_NOTIFY `OffsetReportMsg` totals,
+> and `scope` records MSG_NOTIFY `ScopeReportMsg`
+> totals. Handlers record and report; they fabricate no
+> prediction, fatal call, alignment, saving, offset, or
+> cleanup — a branch accuracy that flipped meaning with
+> the last outcome, truncated fatal reasons, non-power-
+> of-two alignments, demo packing/offset/scope work
+> counted on every tick, and scope exits inventing
+> cleanups are removed, and prediction, fatal calls,
+> alignment, packing, layout, and scope entry/exit are
+> producer assertions only; nothing is predicted,
+> aborted, aligned, packed, laid out, entered, or exited
+> by message. Unknown types and malformed payloads are
+> rejected with state untouched. One hundred sixty-eight
+> modules now have real handlers; the rest still reject
+> via `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a
