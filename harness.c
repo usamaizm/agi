@@ -125,6 +125,12 @@
 #include "header_files.h"
 #include "include.h"
 #include "includes.h"
+#include "macro_definition.h"
+#include "macro_definitions.h"
+#include "translation_unit.h"
+#include "translation_units.h"
+#include "namespace.h"
+#include "namespaces.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -418,6 +424,20 @@ static const struct {
 };
 static int source_ready[sizeof(source_handlers) /
                         sizeof(source_handlers[0])];
+/* Dummy-handler tranche 19: translation cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} translation_handlers[] = {
+    { "macro_definition", macro_definition_handle_message },
+    { "macro_definitions", macro_definitions_handle_message },
+    { "translation_unit", translation_unit_handle_message },
+    { "translation_units", translation_units_handle_message },
+    { "namespace", namespace_handle_message },
+    { "namespaces", namespaces_handle_message }
+};
+static int translation_ready[sizeof(translation_handlers) /
+                             sizeof(translation_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -829,6 +849,25 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] Source handler unavailable: %s.\n",
                     source_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 19: install translation-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(translation_handlers) /
+                 sizeof(translation_handlers[0]);
+         ++i) {
+        if (translation_ready[i]) continue;
+        if (kernel_get_port(translation_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(translation_handlers[i].name,
+                                      translation_handlers[i].handler) == 0) {
+            translation_ready[i] = 1;
+            state.translation_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Translation handler unavailable: %s.\n",
+                    translation_handlers[i].name);
         }
     }
 
