@@ -19,31 +19,26 @@ void awareness_run(void* state) {
     AwarenessState* a = (AwarenessState*)state;
     if (!a) return;
 
-    
-    a->alertness *= 0.95f;
-
-    
+    /* No fabricated drift: alertness does not decay or grow by
+     * ticking, and focus is not smoothed toward invented values.
+     * Focus is exactly the average of the recorded sense readings
+     * per modality (0 when none recorded); alertness changes only
+     * through recorded experience, which no periodic callback
+     * synthesizes. */
     float sum[4] = {0};
     int counts[4] = {0};
-    for (int i = 0; i < a->sense_count; i++) {
+    int n = a->sense_count;
+    if (n < 0) n = 0;
+    if (n > 32) n = 32;
+    for (int i = 0; i < n; i++) {
         int modality_index = a->senses[i].modality;
         if (modality_index < 0 || modality_index > 3) continue;
         sum[modality_index] += a->senses[i].value;
         counts[modality_index]++;
     }
     for (int i = 0; i < 4; i++) {
-        float avg = (counts[i] > 0) ? (sum[i] / counts[i]) : 0.0f;
-        a->focus[i] = a->focus[i] * 0.9f + avg * 0.1f;
-        if (a->focus[i] > 1.0f) a->focus[i] = 1.0f;
-        if (a->focus[i] < 0.0f) a->focus[i] = 0.0f;
+        a->focus[i] = (counts[i] > 0) ? (sum[i] / counts[i]) : 0.0f;
     }
-
-    
-    float max_focus = 0.0f;
-    for (int i = 0; i < 4; i++) if (a->focus[i] > max_focus) max_focus = a->focus[i];
-    a->alertness = fminf(1.0f, a->alertness + max_focus * 0.2f - 0.05f);
-
-
 }
 
 void awareness_cleanup(void* state) {
@@ -86,4 +81,27 @@ Module* awareness_module(void) {
         initialized = 1;
     }
     return &m;
+}
+
+int awareness_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(AwarenessSenseMsg)) {
+        return -1;
+    }
+    AwarenessSenseMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (payload.modality < 0 || payload.modality > 3 ||
+        !isfinite(payload.value) || payload.value < 0.0f ||
+        payload.value > 1.0f) {
+        return -1;
+    }
+    if (aw_state.sense_count < 0 || aw_state.sense_count >= 32) {
+        return -1;
+    }
+    int idx = aw_state.sense_count;
+    aw_state.senses[idx].modality = payload.modality;
+    aw_state.senses[idx].value = payload.value;
+    aw_state.senses[idx].ts = time(NULL);
+    aw_state.sense_count++;
+    return 0;
 }

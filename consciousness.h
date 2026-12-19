@@ -2,6 +2,7 @@
 #define CONSCIOUSNESS_H
 
 #include "module.h"
+#include "port.h"
 #include <time.h>
 
 #define MAX_AWARENESS 8
@@ -31,6 +32,16 @@ void consciousness_notice(ConsciousnessState* c, const char* stimulus);
 void consciousness_attend_to(ConsciousnessState* c, const char* subject);
 void consciousness_reflect(ConsciousnessState* c, const char* thought);
 const char* consciousness_current_focus(ConsciousnessState* c);
+
+/* Real handler (dummy-handler tranche 5): MSG_NOTIFY with exact
+ * NUL-terminated stimulus text notices that stimulus
+ * (consciousness_notice); a known stimulus refreshes, a new one is
+ * recorded while capacity remains. The handler derives no level,
+ * metacognition, or self-reflection from it: those are never moved
+ * by message or by consciousness_run. Any other type, malformed or
+ * overlong text, or a full focus table with a new stimulus is
+ * rejected (-1) with state untouched. */
+int consciousness_handle_message(const Message* msg);
 
 ConsciousnessState* consciousness_module_state(void);
 Module* consciousness_module(void);

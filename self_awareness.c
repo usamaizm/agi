@@ -15,13 +15,11 @@ void self_awareness_init(void* st) {
 }
 
 void self_awareness_run(void* st) {
-    SelfAwarenessState* s = (SelfAwarenessState*)st;
-    if (time(NULL) - s->last_self_check > 8) {
-        self_awareness_check(s);
-        s->last_self_check = time(NULL);
-    }
-    s->self_awareness_level += 0.005f;
-    if (s->self_awareness_level > 1.0f) s->self_awareness_level = 1.0f;
+    /* No fabricated drift: the self-awareness level does not grow
+     * by ticking and no self-check is synthesized on a timer.
+     * State changes only through recorded reflection, which no
+     * periodic callback invents. */
+    (void)st;
 }
 
 void self_awareness_cleanup(void* st) {
@@ -32,8 +30,8 @@ void self_awareness_check(SelfAwarenessState* s) {
     if (!s) return;
     s->current_mode = META_MONITORING;
     if (s->history_count < MAX_METACOGNITIVE_STATES) {
-        strncpy(s->history[s->history_count].description, "self check", MAX_STATE_DESC_LEN - 1);
-        s->history[s->history_count].description[MAX_STATE_DESC_LEN - 1] = '\0';
+        memcpy(s->history[s->history_count].description, "self check",
+               sizeof("self check"));
         s->history[s->history_count].mode = META_MONITORING;
         s->history[s->history_count].clarity = s->self_awareness_level;
         s->history[s->history_count].timestamp = time(NULL);
@@ -44,11 +42,12 @@ void self_awareness_check(SelfAwarenessState* s) {
 void self_awareness_reflect(SelfAwarenessState* s, const char* state_desc) {
     if (!s || !state_desc) return;
     s->current_mode = META_REFLECTING;
-    s->introspection_depth += 0.05f;
-    if (s->introspection_depth > 1.0f) s->introspection_depth = 1.0f;
+    /* Recording a reflection does not deepen introspection by
+     * fiat: depth is never incremented for the act of recording. */
     if (s->history_count < MAX_METACOGNITIVE_STATES) {
-        strncpy(s->history[s->history_count].description, state_desc, MAX_STATE_DESC_LEN - 1);
-        s->history[s->history_count].description[MAX_STATE_DESC_LEN - 1] = '\0';
+        size_t dlen = strnlen(state_desc, MAX_STATE_DESC_LEN - 1);
+        memcpy(s->history[s->history_count].description, state_desc, dlen);
+        s->history[s->history_count].description[dlen] = '\0';
         s->history[s->history_count].mode = META_REFLECTING;
         s->history[s->history_count].clarity = s->self_awareness_level;
         s->history[s->history_count].timestamp = time(NULL);
@@ -74,4 +73,23 @@ Module* self_awareness_module(void) {
         module_create(&m, "self_awareness", &state, self_awareness_init, self_awareness_run, self_awareness_cleanup);
     }
     return &m;
+}
+
+int self_awareness_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY || msg->size < 2 ||
+        msg->size > MAX_STATE_DESC_LEN) {
+        return -1;
+    }
+    char description[MAX_STATE_DESC_LEN];
+    memcpy(description, msg->data, msg->size);
+    if (description[msg->size - 1] != '\0' ||
+        memchr(description, '\0', msg->size - 1) != NULL) {
+        return -1;
+    }
+    if (state.history_count < 0 ||
+        state.history_count >= MAX_METACOGNITIVE_STATES) {
+        return -1;
+    }
+    self_awareness_reflect(&state, description);
+    return 0;
 }

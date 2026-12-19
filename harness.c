@@ -43,6 +43,12 @@
 #include "timer.h"
 #include "clock.h"
 #include "goal.h"
+#include "awareness.h"
+#include "attention.h"
+#include "reasoning.h"
+#include "consciousness.h"
+#include "self_awareness.h"
+#include "brain.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -155,6 +161,20 @@ static const struct {
 static int values_ready[sizeof(values_handlers) /
                         sizeof(values_handlers[0])];
 static int goal_ready;
+/* Dummy-handler tranche 5: mind cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} mind_handlers[] = {
+    { "awareness", awareness_handle_message },
+    { "attention", attention_handle_message },
+    { "reasoning", reasoning_handle_message },
+    { "consciousness", consciousness_handle_message },
+    { "self_awareness", self_awareness_handle_message },
+    { "brain", brain_handle_message }
+};
+static int mind_ready[sizeof(mind_handlers) /
+                      sizeof(mind_handlers[0])];
 
 void harness_init(void) {
     memset(&state, 0, sizeof(state));
@@ -170,6 +190,7 @@ void harness_init(void) {
     memset(affect_ready, 0, sizeof(affect_ready));
     memset(values_ready, 0, sizeof(values_ready));
     goal_ready = 0;
+    memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
     fabric_init(fabric_state());
     state.initialized = 1;
@@ -297,6 +318,23 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] Values handler unavailable: %s.\n",
                     values_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 5: install mind-cluster handlers,
+     * same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(mind_handlers) / sizeof(mind_handlers[0]);
+         ++i) {
+        if (mind_ready[i]) continue;
+        if (kernel_get_port(mind_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(mind_handlers[i].name,
+                                      mind_handlers[i].handler) == 0) {
+            mind_ready[i] = 1;
+            state.mind_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] Mind handler unavailable: %s.\n",
+                    mind_handlers[i].name);
         }
     }
 

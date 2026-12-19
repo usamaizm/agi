@@ -592,3 +592,35 @@ Module* reasoning_module(void) {
     }
     return &m;
 }
+
+/* Text field contract for binary payloads: NUL-terminated within
+ * the field, zero-padded past the NUL; nonempty unless allowed. */
+static int reasoning_text_field(const char* field, size_t size,
+                         int allow_empty) {
+    const char* nul = memchr(field, '\0', size);
+    if (!nul || (nul == field && !allow_empty)) return 0;
+    for (const char* p = nul + 1; p < field + size; p++) {
+        if (*p != '\0') return 0;
+    }
+    return 1;
+}
+
+int reasoning_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(ReasoningHypothesisMsg)) {
+        return -1;
+    }
+    ReasoningHypothesisMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    ReasoningState* r = reasoning_module_state();
+    if (!r || !reasoning_text_field(payload.claim,
+                                    sizeof(payload.claim), 0) ||
+        !isfinite(payload.confidence) || payload.confidence < 0.0f ||
+        payload.confidence > 1.0f ||
+        r->hypothesis_count < 0 ||
+        r->hypothesis_count >= MAX_HYPOTHESES) {
+        return -1;
+    }
+    return reasoning_add_hypothesis(r, payload.claim,
+                                    payload.confidence) >= 0 ? 0 : -1;
+}

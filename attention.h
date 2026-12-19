@@ -2,6 +2,7 @@
 #define ATTENTION_H
 
 #include "module.h"
+#include "port.h"
 #include <time.h>
 
 #define MAX_ATTENTION_ITEMS 16
@@ -51,6 +52,21 @@ int attention_get_spotlight(AttentionState* a, const char** out_targets, int max
 void attention_top_down(AttentionState* a, const char* goal, float strength);
 void attention_bottom_up(AttentionState* a, const char* stimulus, float novelty, float urgency);
 int attention_select_next(AttentionState* a);
+
+/* Binary MSG_NOTIFY payload for attention_handle_message. Text
+ * field is NUL-terminated and zero-padded. */
+typedef struct {
+    char target[48];
+    float priority; /* finite, 0..1 */
+} AttentionFocusMsg;
+
+/* Real handler (dummy-handler tranche 5): MSG_NOTIFY with an exact
+ * AttentionFocusMsg explicitly focuses a producer-named target at a
+ * producer-reported priority (attention_focus). Any other type/size,
+ * malformed text field, non-finite/out-of-range priority, or a full
+ * item table with a new target is rejected (-1) with state
+ * untouched. */
+int attention_handle_message(const Message* msg);
 
 AttentionState* attention_module_state(void);
 Module* attention_module(void);

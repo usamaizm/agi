@@ -45,14 +45,11 @@ void attention_run(void* state) {
     a->inhibition_factor = fminf(1.0f, fmaxf(0.0f, a->inhibition_factor));
     if (!isfinite(a->current_attention_span))
         a->current_attention_span = 1.0f;
-    a->current_attention_span *= a->attention_decay;
-    if (a->current_attention_span < 0.2f) a->current_attention_span = 0.2f;
+    /* No fabricated drift: the attention span does not decay by
+     * ticking and focus_count is not incremented for time merely
+     * passing. Salience is recomputed from recorded item fields
+     * only; span changes through explicit focus/shift/degrade. */
     for (int i = 0; i < a->item_count; i++) attention_compute_salience(a, i);
-    if (a->current_focus >= 0 && a->current_focus < a->item_count) {
-        if (a->items[a->current_focus].focus_count < INT_MAX)
-            a->items[a->current_focus].focus_count++;
-        a->items[a->current_focus].last_focused = time(NULL);
-    }
     /* Focus changes are evidence-driven and deterministic, never random. */
     (void)attention_select_next(a);
 }
@@ -257,4 +254,32 @@ Module* attention_module(void) {
         module_create(&m, "attention", &attention_state, attention_init, attention_run, attention_cleanup);
     }
     return &m;
+}
+
+/* Text field contract for binary payloads: NUL-terminated within
+ * the field, zero-padded past the NUL; nonempty unless allowed. */
+static int attention_text_field(const char* field, size_t size,
+                         int allow_empty) {
+    const char* nul = memchr(field, '\0', size);
+    if (!nul || (nul == field && !allow_empty)) return 0;
+    for (const char* p = nul + 1; p < field + size; p++) {
+        if (*p != '\0') return 0;
+    }
+    return 1;
+}
+
+int attention_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(AttentionFocusMsg)) {
+        return -1;
+    }
+    AttentionFocusMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!attention_text_field(payload.target, sizeof(payload.target), 0) ||
+        !isfinite(payload.priority) || payload.priority < 0.0f ||
+        payload.priority > 1.0f) {
+        return -1;
+    }
+    return attention_focus(&attention_state, payload.target,
+                           payload.priority) >= 0 ? 0 : -1;
 }
