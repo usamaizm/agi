@@ -189,6 +189,12 @@
 #include "registry.h"
 #include "capabilities.h"
 #include "config.h"
+#include "create.h"
+#include "make.h"
+#include "cleanup.h"
+#include "organize.h"
+#include "run.h"
+#include "construct.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -742,6 +748,23 @@ int main(void) {
     registry_init(registry_module_state());
     capabilities_init(capabilities_module_state());
     config_init(config_module_state());
+    /* Dummy-handler tranche 31 action-cluster modules. */
+    const char* action_cluster[] = {"create", "make", "cleanup",
+                                    "organize", "run", "construct"};
+    for (unsigned int i = 0;
+         i < sizeof(action_cluster) /
+                 sizeof(action_cluster[0]);
+         i++) {
+        KernelModule action_mod = {0};
+        assert(kernel_register_module(action_cluster[i],
+                                      &action_mod) >= 0);
+    }
+    create_init(create_module_state());
+    make_init(make_module_state());
+    cleanup_init(cleanup_module_state());
+    organize_init(organize_module_state());
+    run_init(run_module_state());
+    construct_init(construct_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -787,6 +810,7 @@ int main(void) {
     assert(wiring->representation_handlers_installed == 6);
     assert(wiring->attribute_handlers_installed == 6);
     assert(wiring->registry_handlers_installed == 6);
+    assert(wiring->action_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
