@@ -111,6 +111,12 @@
 #include "backup.h"
 #include "encrypt.h"
 #include "decrypt.h"
+#include "source_file.h"
+#include "source_files.h"
+#include "header_file.h"
+#include "header_files.h"
+#include "include.h"
+#include "includes.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -426,6 +432,22 @@ int main(void) {
     backup_init(backup_module_state());
     encrypt_init(encrypt_module_state());
     decrypt_init(decrypt_module_state());
+    /* Dummy-handler tranche 18 source-cluster modules. */
+    const char* source_cluster[] = {"source_file", "source_files",
+                                    "header_file", "header_files",
+                                    "include", "includes"};
+    for (unsigned int i = 0;
+         i < sizeof(source_cluster) / sizeof(source_cluster[0]); i++) {
+        KernelModule source_mod = {0};
+        assert(kernel_register_module(source_cluster[i],
+                                      &source_mod) >= 0);
+    }
+    source_file_init(source_file_module_state());
+    source_files_init(source_files_module_state());
+    header_file_init(header_file_module_state());
+    header_files_init(header_files_module_state());
+    include_init(include_module_state());
+    includes_init(includes_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -458,6 +480,7 @@ int main(void) {
     assert(wiring->alerting_handlers_installed == 6);
     assert(wiring->numeric_handlers_installed == 6);
     assert(wiring->files_handlers_installed == 6);
+    assert(wiring->source_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
