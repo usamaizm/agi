@@ -243,6 +243,12 @@
 #include "drive.h"
 #include "theory_of_mind.h"
 #include "counter_factual.h"
+#include "cli.h"
+#include "command.h"
+#include "shell.h"
+#include "terminal.h"
+#include "tui.h"
+#include "autonomous.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -958,6 +964,24 @@ int main(void) {
     drive_init(drive_module_state());
     theory_of_mind_init(theory_of_mind_module_state());
     counter_factual_init(counter_factual_module_state());
+    /* Dummy-handler tranche 40 interface-cluster modules. */
+    const char* interface_cluster[] = {"cli", "command",
+                                       "shell", "terminal",
+                                       "tui", "autonomous"};
+    for (unsigned int i = 0;
+         i < sizeof(interface_cluster) /
+                 sizeof(interface_cluster[0]);
+         i++) {
+        KernelModule interface_mod = {0};
+        assert(kernel_register_module(interface_cluster[i],
+                                      &interface_mod) >= 0);
+    }
+    cli_init(cli_module_state());
+    command_init(command_module_state());
+    shell_init(shell_module_state());
+    terminal_init(terminal_module_state());
+    tui_init(tui_module_state());
+    autonomous_init(autonomous_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -1012,6 +1036,7 @@ int main(void) {
     assert(wiring->model_handlers_installed == 6);
     assert(wiring->metacode_handlers_installed == 6);
     assert(wiring->substrate_handlers_installed == 6);
+    assert(wiring->interface_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
