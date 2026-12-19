@@ -120,6 +120,10 @@ typedef struct {
      * compiler/compiling/dispatch). Separate readiness for
      * the same reason as periphery above. */
     int build_handlers_installed;
+    /* Dummy-handler tranche 26 (token/tokens/scan/scanning/
+     * enum/switch). Separate readiness for the same reason
+     * as periphery above. */
+    int lexical_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;
