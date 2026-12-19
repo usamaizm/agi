@@ -43,13 +43,29 @@ static int timer_alloc(int64_t delay_or_interval_ms, int periodic, int port,
     for (int i = 0; i < TIMER_MAX; i++) {
         TimerEntry* t = &state.timers[i];
         if (t->active) continue;
+        /* Allocate an id no armed timer holds. The counter may
+         * wrap, but reuse of a live id would make cancel and
+         * delivery ambiguous, so scan instead of restarting. */
+        int id = state.next_id;
+        for (int probe = 0; probe < TIMER_MAX + 1; probe++) {
+            id = (id >= INT_MAX) ? 1 : id + 1;
+            int taken = 0;
+            for (int j = 0; j < TIMER_MAX; j++) {
+                if (state.timers[j].active && state.timers[j].id == id) {
+                    taken = 1;
+                    break;
+                }
+            }
+            if (!taken) break;
+            if (probe == TIMER_MAX) {
+                AGI_REPORT(AGI_ERR_FULL, "timer_set: no free timer id");
+                return 0;
+            }
+        }
+        state.next_id = id;
         memset(t, 0, sizeof(*t));
         t->active = 1;
-        t->id = ++state.next_id;
-        if (t->id <= 0) {           /* id counter wrapped; restart it */
-            state.next_id = 1;
-            t->id = 1;
-        }
+        t->id = id;
         t->deadline_ms = add_saturating(clock_now_ms(), delay_or_interval_ms);
         t->interval_ms = periodic ? delay_or_interval_ms : 0;
         t->port = port;
@@ -128,6 +144,32 @@ void timer_fire_due(void) {
             t->active = 0;
         }
     }
+}
+
+int timer_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(TimerArmMsg)) {
+        return -1;
+    }
+    TimerArmMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (payload.delay_ms < 0 || payload.interval_ms < 0 ||
+        (payload.delay_ms > 0 && payload.interval_ms > 0) ||
+        payload.port < 0 ||
+        payload.payload_size < 0 ||
+        payload.payload_size > TIMER_ARM_PAYLOAD_MAX) {
+        return -1;
+    }
+    for (int i = payload.payload_size; i < TIMER_ARM_PAYLOAD_MAX; i++) {
+        if (payload.payload[i] != '\0') return -1;
+    }
+    int id = payload.interval_ms > 0
+        ? timer_set_periodic(payload.interval_ms, payload.port,
+                             payload.payload,
+                             (size_t)payload.payload_size)
+        : timer_set(payload.delay_ms, payload.port, payload.payload,
+                    (size_t)payload.payload_size);
+    return id > 0 ? 0 : -1;
 }
 
 TimerState* timer_module_state(void) {

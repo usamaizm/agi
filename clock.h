@@ -23,6 +23,7 @@
  */
 
 #include "module.h"
+#include "port.h"
 #include <stdint.h>
 
 typedef struct {
@@ -41,6 +42,18 @@ int64_t clock_now_us(void);
 int64_t clock_now_ns(void);
 int64_t clock_elapsed_ms(int64_t since_ms);   /* now - since, clamped >= 0 */
 int clock_is_monotonic(void);
+
+/* Binary MSG_NOTIFY payload for clock_handle_message. */
+typedef struct {
+    int reserved;   /* must be 0 */
+} ClockSampleMsg;
+
+/* Real handler (dummy-handler tranche 12): MSG_NOTIFY
+ * ClockSampleMsg samples the monotonic clock into last_now_ms
+ * exactly and sends nothing; the direct-call API above remains
+ * the time source. Unknown types and malformed payloads reject
+ * (-1) with state untouched. */
+int clock_handle_message(const Message* msg);
 
 ClockState* clock_module_state(void);
 Module* clock_module(void);

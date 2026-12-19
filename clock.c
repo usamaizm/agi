@@ -86,6 +86,18 @@ int clock_is_monotonic(void) {
 #endif
 }
 
+int clock_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(ClockSampleMsg)) {
+        return -1;
+    }
+    ClockSampleMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (payload.reserved != 0) return -1;
+    state.last_now_ms = clock_now_ms();
+    return 0;
+}
+
 ClockState* clock_module_state(void) {
     return &state;
 }

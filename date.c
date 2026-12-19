@@ -3,43 +3,15 @@
 #include <string.h>
 #include <time.h>
 
-#ifdef _WIN32
-#include <windows.h>
-#else
-#include <sys/time.h>
-#endif
-
 static DateState date_state = {0};
 
 static const char* day_names[] = {
     "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"
 };
 
-static const char* month_names[] = {
-    "January", "February", "March", "April", "May", "June",
-    "July", "August", "September", "October", "November", "December"
-};
-
 static const int days_per_month[] = {
     31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31
 };
-
-void date_init(void* state) {
-    DateState* d = (DateState*)state;
-    d->timestamp = time(NULL);
-    d->current = date_now();
-    d->epoch.year = 1970;
-    d->epoch.month = 1;
-    d->epoch.day = 1;
-    d->epoch.hour = 0;
-    d->epoch.minute = 0;
-    d->epoch.second = 0;
-    d->last_update = d->current;
-    d->timezone_offset = 0;
-    d->dst_active = 0;
-    strcpy(d->timezone_name, "UTC");
-    printf("[Date] Module initialized: %s\n", month_names[d->current.month - 1]);
-}
 
 int date_is_leap_year(int year) {
     return (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0);
@@ -51,7 +23,32 @@ int date_days_in_month(int month, int year) {
     return days_per_month[month - 1];
 }
 
+static int valid_ymd(int year, int month, int day) {
+    return year >= 1970 && day >= 1 &&
+           day <= date_days_in_month(month, year);
+}
+
+void date_init(void* state) {
+    DateState* d = (DateState*)state;
+    if (!d) return;
+    memset(d, 0, sizeof(*d));
+    d->timestamp = time(NULL);
+    d->current = date_now();
+    d->epoch.year = 1970;
+    d->epoch.month = 1;
+    d->epoch.day = 1;
+    d->epoch.day_of_week = date_day_of_week(1970, 1, 1);
+    d->epoch.day_of_year = 1;
+    d->last_update = d->current;
+    /* Timezone unreported until a producer declares it; claiming
+     * UTC while date_now() reads system local time would lie. */
+    d->timezone_offset = 0;
+    d->dst_active = 0;
+    d->timezone_name[0] = '\0';
+}
+
 int date_day_of_week(int year, int month, int day) {
+    if (!valid_ymd(year, month, day)) return -1;
     int m = month;
     int y = year;
     if (m < 3) {
@@ -61,10 +58,12 @@ int date_day_of_week(int year, int month, int day) {
     int k = y % 100;
     int j = y / 100;
     int h = (day + (13 * (m + 1)) / 5 + k + k / 4 + j / 4 - 2 * j) % 7;
+    if (h < 0) h += 7;
     return ((h + 6) % 7);
 }
 
 int date_day_of_year(int year, int month, int day) {
+    if (!valid_ymd(year, month, day)) return -1;
     int doy = 0;
     for (int m = 1; m < month; m++) {
         doy += date_days_in_month(m, year);
@@ -72,11 +71,10 @@ int date_day_of_year(int year, int month, int day) {
     return doy + day;
 }
 
-DateTime date_now(void) {
+static DateTime from_tm(const struct tm* tm_info) {
     DateTime dt;
-    time_t now = time(NULL);
-    struct tm* tm_info = localtime(&now);
-
+    memset(&dt, 0, sizeof(dt));
+    if (!tm_info) return dt;
     dt.year = tm_info->tm_year + 1900;
     dt.month = tm_info->tm_mon + 1;
     dt.day = tm_info->tm_mday;
@@ -86,12 +84,23 @@ DateTime date_now(void) {
     dt.day_of_week = tm_info->tm_wday;
     dt.day_of_year = tm_info->tm_yday + 1;
     dt.is_leap_year = date_is_leap_year(dt.year);
-
     return dt;
 }
 
+DateTime date_now(void) {
+    time_t now = time(NULL);
+    return from_tm(localtime(&now));
+}
+
 time_t date_to_timestamp(DateTime dt) {
+    if (!valid_ymd(dt.year, dt.month, dt.day) ||
+        dt.hour < 0 || dt.hour > 23 ||
+        dt.minute < 0 || dt.minute > 59 ||
+        dt.second < 0 || dt.second > 60) {
+        return (time_t)-1;
+    }
     struct tm tm_info;
+    memset(&tm_info, 0, sizeof(tm_info));
     tm_info.tm_year = dt.year - 1900;
     tm_info.tm_mon = dt.month - 1;
     tm_info.tm_mday = dt.day;
@@ -99,31 +108,16 @@ time_t date_to_timestamp(DateTime dt) {
     tm_info.tm_min = dt.minute;
     tm_info.tm_sec = dt.second;
     tm_info.tm_isdst = -1;
-
     return mktime(&tm_info);
 }
 
 DateTime date_from_timestamp(time_t ts) {
-    DateTime dt;
-    time_t t = ts;
-    struct tm* tm_info = localtime(&t);
-
-    dt.year = tm_info->tm_year + 1900;
-    dt.month = tm_info->tm_mon + 1;
-    dt.day = tm_info->tm_mday;
-    dt.hour = tm_info->tm_hour;
-    dt.minute = tm_info->tm_min;
-    dt.second = tm_info->tm_sec;
-    dt.day_of_week = tm_info->tm_wday;
-    dt.day_of_year = tm_info->tm_yday + 1;
-    dt.is_leap_year = date_is_leap_year(dt.year);
-
-    return dt;
+    return from_tm(localtime(&ts));
 }
 
 const char* date_format(DateTime dt, char* buffer, int size) {
     if (!buffer || size < 32) return NULL;
-    snprintf(buffer, size, "%04d-%02d-%02d %02d:%02d:%02d",
+    snprintf(buffer, (size_t)size, "%04d-%02d-%02d %02d:%02d:%02d",
              dt.year, dt.month, dt.day, dt.hour, dt.minute, dt.second);
     return buffer;
 }
@@ -140,10 +134,8 @@ int date_compare(DateTime a, DateTime b) {
 void date_run(void* state) {
     DateState* d = (DateState*)state;
     if (!d) return;
-
     d->timestamp = time(NULL);
     d->current = date_now();
-
     d->last_update = d->current;
 }
 
@@ -153,9 +145,37 @@ void date_cleanup(void* state) {
         char buffer[32];
         date_format(d->current, buffer, sizeof(buffer));
         printf("[Date] Session date: %s\n", buffer);
-        printf("[Date] Day of week: %s\n", day_names[d->current.day_of_week]);
+        if (d->current.day_of_week >= 0 && d->current.day_of_week <= 6) {
+            printf("[Date] Day of week: %s\n",
+                   day_names[d->current.day_of_week]);
+        }
         printf("[Date] Day of year: %d\n", d->current.day_of_year);
     }
+}
+
+int date_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(DateTimezoneMsg)) {
+        return -1;
+    }
+    DateTimezoneMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (payload.timezone_offset < -43200 ||
+        payload.timezone_offset > 50400 ||
+        (payload.dst_active != 0 && payload.dst_active != 1)) {
+        return -1;
+    }
+    const char* nul = memchr(payload.timezone_name, '\0',
+                             sizeof(payload.timezone_name));
+    if (!nul || nul == payload.timezone_name) return -1;
+    for (const char* p = nul + 1;
+         p < payload.timezone_name + sizeof(payload.timezone_name); p++) {
+        if (*p != '\0') return -1;
+    }
+    date_state.timezone_offset = (long)payload.timezone_offset;
+    date_state.dst_active = payload.dst_active;
+    strcpy(date_state.timezone_name, payload.timezone_name);
+    return 0;
 }
 
 DateState* date_module_state(void) {

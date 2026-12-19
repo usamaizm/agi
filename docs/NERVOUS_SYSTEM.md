@@ -230,7 +230,26 @@ cites the file (and line, where verified at this commit) it was read from.
 > times are removed, and execution is refused until a real
 > stage executor exists. Unknown types and malformed payloads
 > are rejected with state untouched. Seventy-two modules now
-> have real handlers; the rest still reject via `dummy_handler`.
+"> have real handlers; the rest still reject via `dummy_handler`.
+> **Implementation update (2026-12-18, dummy-handler tranche 12):**
+> six time-cluster modules gained real fail-closed handlers,
+> installed by the harness with separate readiness (the
+> Milestone A connected predicate is unchanged): `time` sets
+> its virtual-time speed from MSG_NOTIFY `TimeSpeedMsg`,
+> `calendar` appends MSG_NOTIFY `CalendarEventMsg` events,
+> `date` records MSG_NOTIFY `DateTimezoneMsg` timezone
+> declarations, `history` appends MSG_NOTIFY `HistoryEventMsg`
+> events, `clock` samples monotonic time on MSG_NOTIFY
+> `ClockSampleMsg`, and `timer` arms timers from MSG_NOTIFY
+> `TimerArmMsg`. Handlers record and report; they fabricate no
+> date, event, timezone, or deadline — the invented 2025
+> calendar epoch, scaled-minute/30-day-month ticking, unapplied
+> speed factors, claimed-UTC timezone, synthesized history
+> events, memory-strength decay, ring-buffer eviction, and
+> timer-id reuse are removed. Unknown types and malformed
+> payloads are rejected with state untouched. Seventy-eight
+> modules now have real handlers; the rest still reject via
+> `dummy_handler`.
 
 ## Why this document exists
 

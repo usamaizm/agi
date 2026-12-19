@@ -76,6 +76,11 @@
 #include "pipes.h"
 #include "pipeline.h"
 #include "pipelines.h"
+#include "time_module.h"
+#include "calendar.h"
+#include "date.h"
+#include "history.h"
+#include "clock.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -304,6 +309,19 @@ int main(void) {
     pipes_connection_init(pipes_connection_state());
     pipeline_init(pipeline_module_state());
     pipelines_init(pipelines_module_state());
+    /* Dummy-handler tranche 12 time-cluster modules. */
+    const char* time_cluster[] = {"time", "calendar", "date",
+                                  "history", "clock", "timer"};
+    for (unsigned int i = 0;
+         i < sizeof(time_cluster) / sizeof(time_cluster[0]); i++) {
+        KernelModule time_mod = {0};
+        assert(kernel_register_module(time_cluster[i], &time_mod) >= 0);
+    }
+    time_module_init(time_module_module_state());
+    calendar_init(calendar_module_state());
+    date_init(date_module_state());
+    history_init(history_module_state());
+    clock_init(clock_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -330,6 +348,7 @@ int main(void) {
     assert(wiring->identity_handlers_installed == 6);
     assert(wiring->diagnostics_handlers_installed == 6);
     assert(wiring->ipc_handlers_installed == 6);
+    assert(wiring->time_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);

@@ -1,7 +1,5 @@
 #include "history.h"
-#include "knowledge.h"
-#include "ai.h"
-#include "brain.h"
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -10,66 +8,73 @@ static HistoryState history_state = {0};
 
 void history_init(void* state) {
     HistoryState* h = (HistoryState*)state;
-    h->event_count = 0;
-    h->current_index = 0;
-    h->total_thoughts = 0;
-    h->total_actions = 0;
-    h->total_learnings = 0;
+    if (!h) return;
+    memset(h, 0, sizeof(*h));
     h->session_start = time(NULL);
-    h->memory_strength = 1.0f;
-    printf("[History] Module initialized\n");
+    h->memory_strength = 0.0f;  /* unmeasured until a producer reports */
 }
 
-void history_record(HistoryState* h, EventType type, const char* description, float value, int module_id) {
-    if (!h || !description) return;
-    if (h->event_count >= MAX_HISTORY_EVENTS) {
-        h->current_index = (h->current_index + 1) % MAX_HISTORY_EVENTS;
-    } else {
-        h->event_count++;
+static int append_event(HistoryState* h, time_t timestamp, EventType type,
+                        const char* description, float value, int module_id) {
+    if (!h || !description || description[0] == '\0' ||
+        strlen(description) >= HISTORY_TEXT_MAX ||
+        type < EVENT_THOUGHT || type > EVENT_IMPROVEMENT ||
+        !isfinite(value) || module_id < 0 || timestamp < 0 ||
+        h->event_count >= MAX_HISTORY_EVENTS) {
+        return -1;
     }
-
-    HistoryEvent* evt = &h->events[h->current_index];
-    evt->timestamp = time(NULL);
+    HistoryEvent* evt = &h->events[h->event_count];
+    memset(evt, 0, sizeof(*evt));
+    evt->timestamp = timestamp;
     evt->type = type;
-    strncpy(evt->description, description, 127);
-    evt->description[127] = '\0';
+    strcpy(evt->description, description);
     evt->value = value;
     evt->source_module = module_id;
-
+    h->event_count++;
+    h->current_index = h->event_count;
     switch (type) {
         case EVENT_THOUGHT: h->total_thoughts++; break;
         case EVENT_ACTION: h->total_actions++; break;
         case EVENT_LEARNED: h->total_learnings++; break;
         default: break;
     }
+    return 0;
+}
+
+void history_record(HistoryState* h, EventType type, const char* description, float value, int module_id) {
+    (void)append_event(h, time(NULL), type, description, value, module_id);
 }
 
 const char* history_get_recent(HistoryState* h, int count) {
-    if (!h || h->event_count == 0) return NULL;
+    if (!h || h->event_count == 0 || count <= 0) return NULL;
     static char result[256];
     result[0] = '\0';
+    size_t used = 0;
 
     int actual_count = (count > h->event_count) ? h->event_count : count;
-    int start_idx = (h->event_count - actual_count + MAX_HISTORY_EVENTS) % MAX_HISTORY_EVENTS;
-
-    for (int i = 0; i < actual_count; i++) {
-        int idx = (start_idx + i) % MAX_HISTORY_EVENTS;
-        if (h->events[idx].description[0]) {
-            if (i > 0) strcat(result, " | ");
-            strcat(result, h->events[idx].description);
+    int start_idx = h->event_count - actual_count;
+    for (int i = start_idx; i < h->event_count; i++) {
+        const char* desc = h->events[i].description;
+        size_t need = strlen(desc) + (used > 0 ? 3 : 0);
+        if (used + need >= sizeof(result)) break;
+        if (used > 0) {
+            memcpy(result + used, " | ", 3);
+            used += 3;
         }
+        memcpy(result + used, desc, strlen(desc) + 1);
+        used += strlen(desc);
     }
     return result;
 }
 
 void history_search(HistoryState* h, const char* keyword) {
     if (!h || !keyword) return;
-
     printf("[History] Search results for '%s':\n", keyword);
     for (int i = 0; i < h->event_count; i++) {
         if (strstr(h->events[i].description, keyword)) {
+            const char* when = ctime(&h->events[i].timestamp);
             printf("  - [%s] %s (value: %.2f)\n",
-                   ctime(&h->events[i].timestamp),
+                   when ? when : "unknown time",
                    h->events[i].description,
                    h->events[i].value);
         }
@@ -80,40 +85,20 @@ float history_get_significance(HistoryState* h) {
     if (!h) return 0.0f;
     float significance = 0.0f;
     int count = 0;
-
     for (int i = 0; i < h->event_count; i++) {
-        if (h->events[i].type == EVENT_LEARNED || h->events[i].type == EVENT_IMPROVEMENT) {
+        if (h->events[i].type == EVENT_LEARNED ||
+            h->events[i].type == EVENT_IMPROVEMENT) {
             significance += h->events[i].value;
             count++;
         }
     }
-
-    return count > 0 ? significance / count : 0.0f;
+    return count > 0 ? significance / (float)count : 0.0f;
 }
 
 void history_run(void* state) {
-    HistoryState* h = (HistoryState*)state;
-    if (!h) return;
-
-    AIState* ai = ai_module_state();
-    KnowledgeState* k = knowledge_module_state();
-
-    if (ai && ai->training_iterations % 100 == 0 && ai->training_iterations > 0) {
-        char desc[128];
-        snprintf(desc, 128, "training_iteration_%d", ai->training_iterations);
-        history_record(h, EVENT_IMPROVEMENT, desc, 1.0f - ai->total_error, 10);
-    }
-
-    if (k && k->fact_count > 0 && k->fact_count % 10 == 0) {
-        char desc[128];
-        snprintf(desc, 128, "knowledge_grew_to_%d", k->fact_count);
-        history_record(h, EVENT_LEARNED, desc, (float)k->fact_count / MAX_FACTS, 3);
-    }
-
-    if (h->memory_strength > 0.1f) {
-        h->memory_strength *= 0.9999f;
-    }
-
+    /* No synthesized events, no memory-strength decay: history
+     * records only what a producer actually reports. */
+    (void)state;
 }
 
 void history_cleanup(void* state) {
@@ -123,6 +108,24 @@ void history_cleanup(void* state) {
                h->event_count, h->total_thoughts, h->total_actions, h->total_learnings);
         printf("[History] Session duration: %ld seconds\n", (long)(time(NULL) - h->session_start));
     }
+}
+
+int history_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(HistoryEventMsg)) {
+        return -1;
+    }
+    HistoryEventMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    const char* nul = memchr(payload.description, '\0', HISTORY_TEXT_MAX);
+    if (!nul || nul == payload.description) return -1;
+    for (const char* p = nul + 1;
+         p < payload.description + HISTORY_TEXT_MAX; p++) {
+        if (*p != '\0') return -1;
+    }
+    return append_event(&history_state, (time_t)payload.timestamp,
+                        (EventType)payload.type, payload.description,
+                        payload.value, payload.source_module);
 }
 
 HistoryState* history_module_state(void) {
