@@ -129,6 +129,24 @@ cites the file (and line, where verified at this commit) it was read from.
 > types and malformed payloads are rejected with state untouched.
 > Thirty-six modules now have real handlers; the rest still reject
 > via `dummy_handler`.
+> **Implementation update (2026-12-18, dummy-handler tranche 6):**
+> six body-cluster modules gained real fail-closed handlers,
+> installed by the harness with separate readiness (the Milestone
+> A connected predicate is unchanged): `sense` records MSG_NOTIFY
+> `SenseReadingMsg` aggregate readings, `walk`/`walking`/`stand`/
+> `running` record MSG_NOTIFY producer-reported locomotion and
+> stance reports exactly, and `vitals` records MSG_NOTIFY
+> `VitalsReportMsg` measurements (the NAN unavailable sentinel
+> stands until a producer report arrives). Handlers record and
+> report; they claim no locomotion and fabricate no telemetry —
+> the periodic drift that moved walk distance/stamina, gait
+> phase/balance/cadence, stand duration/energy/stability, and
+> running endurance/heart-rate by ticking is removed, and
+> explicit step/maintain/start calls no longer invent cadence,
+> balance, stability, speed, or heart-rate values. Unknown types
+> and malformed payloads are rejected with state untouched.
+> Forty-two modules now have real handlers (including tranche
+> 5's mind cluster); the rest still reject via `dummy_handler`.
 
 ## Why this document exists
 
