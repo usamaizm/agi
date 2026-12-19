@@ -1,91 +1,70 @@
 #include "scanning.h"
-#include <stdlib.h>
+#include <limits.h>
 #include <string.h>
-#include <stdio.h>
-#include <time.h>
 
-void scanning_init(void* state) {
-    ScanningState* ss = (ScanningState*)state;
-    ss->pattern_count = 0;
-    ss->continuous_mode = 0;
-    ss->scan_speed = 1;
-    ss->total_hits = 0;
-    ss->continuous_start = 0;
-    for (int i = 0; i < MAX_SCAN_PATTERNS; i++) {
-        ss->patterns[i].pattern[0] = '\0';
-        ss->patterns[i].hit_count = 0;
-        ss->patterns[i].last_result = 0;
+static ScanningState state = {0};
+
+static int scanning_padded_field(const char* field, size_t size) {
+    size_t i = 0;
+    while (i < size && field[i] != '\0') i++;
+    if (i == size || i == 0) return 0;
+    for (i++; i < size; i++) {
+        if (field[i] != '\0') return 0;
     }
+    return 1;
 }
 
-void scanning_run(void* state) {
-    ScanningState* ss = (ScanningState*)state;
-
-    if (ss->continuous_mode) {
-        time_t elapsed = time(NULL) - ss->continuous_start;
-        if (elapsed > 0) {
-            printf("[scanning] continuous scan: %ds elapsed, %d hits (%.1f/s)\n",
-                   (int)elapsed, ss->total_hits,
-                   (float)ss->total_hits / elapsed);
-        }
-    }
-
-    printf("[scanning] %d patterns, %d total hits%s\n",
-           ss->pattern_count, ss->total_hits,
-           ss->continuous_mode ? " [CONTINUOUS]" : "");
+static int scanning_count_valid(const ScanningState* ss) {
+    return ss->pattern_count >= 0 &&
+           ss->pattern_count <= MAX_SCAN_PATTERNS;
 }
 
-void scanning_cleanup(void* state) {
-    ScanningState* ss = (ScanningState*)state;
-    ss->continuous_mode = 0;
+void scanning_init(void* state_ptr) {
+    /* scan_speed records as unreported (0); no speed is
+     * invented. */
+    if (state_ptr) memset(state_ptr, 0, sizeof(ScanningState));
+}
+
+void scanning_run(void* state_ptr) {
+    /* Ticking scans nothing. */
+    (void)state_ptr;
+}
+
+void scanning_cleanup(void* state_ptr) {
+    ScanningState* ss = (ScanningState*)state_ptr;
+    if (ss) ss->continuous_mode = 0;
 }
 
 int scanning_add_pattern(ScanningState* ss, const char* pattern) {
-    if (!ss || !pattern || ss->pattern_count >= MAX_SCAN_PATTERNS) return -1;
-
-    ScanPattern* p = &ss->patterns[ss->pattern_count++];
-    strncpy(p->pattern, pattern, MAX_PATTERN_TEXT - 1);
-    p->pattern[MAX_PATTERN_TEXT - 1] = '\0';
-    p->hit_count = 0;
-    p->last_result = 0;
-    return ss->pattern_count - 1;
+    if (!ss || !pattern || pattern[0] == '\0' ||
+        strlen(pattern) >= MAX_PATTERN_TEXT ||
+        !scanning_count_valid(ss) ||
+        ss->pattern_count >= MAX_SCAN_PATTERNS) {
+        return -1;
+    }
+    for (int i = 0; i < ss->pattern_count; i++) {
+        if (strcmp(ss->patterns[i].pattern, pattern) == 0) return -1;
+    }
+    ScanPattern* p = &ss->patterns[ss->pattern_count];
+    memset(p, 0, sizeof(*p));
+    strcpy(p->pattern, pattern);
+    return ss->pattern_count++;
 }
 
 int scanning_scan_once(ScanningState* ss) {
-    if (!ss) return -1;
-
-    int hits = 0;
-    for (int i = 0; i < ss->pattern_count; i++) {
-        ScanPattern* p = &ss->patterns[i];
-        p->last_result = rand() % 2;
-        if (p->last_result) {
-            p->hit_count++;
-            hits++;
-        }
-    }
-
-    ss->total_hits += hits;
-    return hits;
+    /* No scanner exists: refuse rather than fabricate hits. */
+    (void)ss;
+    return -1;
 }
 
 int scanning_scan_continuous(ScanningState* ss, int duration_secs) {
-    if (!ss) return -1;
-
-    ss->continuous_mode = 1;
-    ss->continuous_start = time(NULL);
-    time_t end_time = ss->continuous_start + duration_secs;
-
-    int total = 0;
-    while (time(NULL) < end_time) {
-        total += scanning_scan_once(ss);
-    }
-
-    ss->continuous_mode = 0;
-    return total;
+    (void)ss;
+    (void)duration_secs;
+    return -1;
 }
 
 int scanning_hit_count(ScanningState* ss, const char* pattern) {
-    if (!ss || !pattern) return -1;
+    if (!ss || !pattern || !scanning_count_valid(ss)) return -1;
     for (int i = 0; i < ss->pattern_count; i++) {
         if (strcmp(ss->patterns[i].pattern, pattern) == 0) {
             return ss->patterns[i].hit_count;
@@ -98,7 +77,38 @@ int scanning_total_hits(ScanningState* ss) {
     return ss ? ss->total_hits : 0;
 }
 
-static ScanningState state = {0};
+int scanning_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(ScanningReportMsg)) {
+        return -1;
+    }
+    ScanningReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!scanning_padded_field(payload.pattern,
+                               sizeof(payload.pattern)) ||
+        payload.hit_count < 0 ||
+        (payload.last_result != 0 && payload.last_result != 1) ||
+        (payload.hit_count == 0 && payload.last_result != 0) ||
+        !scanning_count_valid(&state) ||
+        state.pattern_count >= MAX_SCAN_PATTERNS ||
+        state.total_hits < 0 ||
+        payload.hit_count > INT_MAX - state.total_hits) {
+        return -1;
+    }
+    for (int i = 0; i < state.pattern_count; i++) {
+        if (strcmp(state.patterns[i].pattern, payload.pattern) == 0) {
+            return -1;
+        }
+    }
+    ScanPattern* p = &state.patterns[state.pattern_count];
+    memset(p, 0, sizeof(*p));
+    strcpy(p->pattern, payload.pattern);
+    p->hit_count = payload.hit_count;
+    p->last_result = payload.last_result;
+    state.pattern_count++;
+    state.total_hits += payload.hit_count;
+    return 0;
+}
 
 ScanningState* scanning_module_state(void) {
     return &state;

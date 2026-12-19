@@ -167,6 +167,12 @@
 #include "compiler.h"
 #include "compiling.h"
 #include "dispatch.h"
+#include "token.h"
+#include "tokens.h"
+#include "scan.h"
+#include "scanning.h"
+#include "enum.h"
+#include "switch.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -558,6 +564,20 @@ static const struct {
 };
 static int build_ready[sizeof(build_handlers) /
                        sizeof(build_handlers[0])];
+/* Dummy-handler tranche 26: lexical cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} lexical_handlers[] = {
+    { "token", token_handle_message },
+    { "tokens", tokens_handle_message },
+    { "scan", scan_handle_message },
+    { "scanning", scanning_handle_message },
+    { "enum", enum_handle_message },
+    { "switch", switch_handle_message }
+};
+static int lexical_ready[sizeof(lexical_handlers) /
+                         sizeof(lexical_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -607,6 +627,7 @@ void harness_init(void) {
     memset(contract_ready, 0, sizeof(contract_ready));
     memset(change_ready, 0, sizeof(change_ready));
     memset(build_ready, 0, sizeof(build_ready));
+    memset(lexical_ready, 0, sizeof(lexical_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1110,6 +1131,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Build handler unavailable: %s.\n",
                     build_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 26: install lexical-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(lexical_handlers) /
+                 sizeof(lexical_handlers[0]);
+         ++i) {
+        if (lexical_ready[i]) continue;
+        if (kernel_get_port(lexical_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(lexical_handlers[i].name,
+                                      lexical_handlers[i].handler) == 0) {
+            lexical_ready[i] = 1;
+            state.lexical_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Lexical handler unavailable: %s.\n",
+                    lexical_handlers[i].name);
         }
     }
 
