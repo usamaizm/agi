@@ -412,6 +412,32 @@ cites the file (and line, where verified at this commit) it was read from.
 > hundred twenty-six modules now have real handlers; the
 > rest still reject via `dummy_handler`.
 
+>
+> **Implementation update (2026-12-18, dummy-handler tranche 21):**
+> six variable-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `variable` records MSG_NOTIFY `VariableReportMsg`
+> descriptors, `variables` appends MSG_NOTIFY
+> `VariableReportMsg` descriptors, `object` records
+> MSG_NOTIFY `ObjectReportMsg` descriptors, `objects`
+> appends MSG_NOTIFY `ObjectReportMsg` descriptors,
+> `struct` records MSG_NOTIFY `StructReportMsg`
+> descriptors, and `structs` appends MSG_NOTIFY
+> `StructReportMsg` descriptors. Handlers record and
+> report; they fabricate no initialization, activity,
+> packing, id, or count — silent truncation into
+> collisions, stale values and flags carried across
+> redefinition, flags coerced from any nonzero value,
+> duplicate entries silently replacing earlier ones,
+> invented object ids and activity, and derived counts
+> stale until a tick are removed, and initialization and
+> activity are producer assertions only; nothing is
+> assigned or activated by message. Unknown types and
+> malformed payloads are rejected with state untouched. One
+> hundred thirty-two modules now have real handlers; the
+> rest still reject via `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a

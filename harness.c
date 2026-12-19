@@ -137,6 +137,12 @@
 #include "parameters.h"
 #include "return_value.h"
 #include "return_values.h"
+#include "variable.h"
+#include "variables.h"
+#include "object.h"
+#include "objects.h"
+#include "struct.h"
+#include "structs.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -458,6 +464,20 @@ static const struct {
 };
 static int function_ready[sizeof(function_handlers) /
                           sizeof(function_handlers[0])];
+/* Dummy-handler tranche 21: variable cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} variable_handlers[] = {
+    { "variable", variable_handle_message },
+    { "variables", variables_handle_message },
+    { "object", object_handle_message },
+    { "objects", objects_handle_message },
+    { "struct", struct_handle_message },
+    { "structs", structs_handle_message }
+};
+static int variable_ready[sizeof(variable_handlers) /
+                          sizeof(variable_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -499,7 +519,10 @@ void harness_init(void) {
     memset(alerting_ready, 0, sizeof(alerting_ready));
     memset(numeric_ready, 0, sizeof(numeric_ready));
     memset(files_ready, 0, sizeof(files_ready));
+    memset(source_ready, 0, sizeof(source_ready));
+    memset(translation_ready, 0, sizeof(translation_ready));
     memset(function_ready, 0, sizeof(function_ready));
+    memset(variable_ready, 0, sizeof(variable_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -908,6 +931,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Function handler unavailable: %s.\n",
                     function_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 21: install variable-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(variable_handlers) /
+                 sizeof(variable_handlers[0]);
+         ++i) {
+        if (variable_ready[i]) continue;
+        if (kernel_get_port(variable_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(variable_handlers[i].name,
+                                      variable_handlers[i].handler) == 0) {
+            variable_ready[i] = 1;
+            state.variable_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Variable handler unavailable: %s.\n",
+                    variable_handlers[i].name);
         }
     }
 

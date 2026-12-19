@@ -129,6 +129,12 @@
 #include "parameters.h"
 #include "return_value.h"
 #include "return_values.h"
+#include "variable.h"
+#include "variables.h"
+#include "object.h"
+#include "objects.h"
+#include "struct.h"
+#include "structs.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -499,6 +505,24 @@ int main(void) {
     parameters_init(parameters_module_state());
     return_value_init(return_value_module_state());
     return_values_init(return_values_module_state());
+    /* Dummy-handler tranche 21 variable-cluster modules. */
+    const char* variable_cluster[] = {"variable", "variables",
+                                      "object", "objects",
+                                      "struct", "structs"};
+    for (unsigned int i = 0;
+         i < sizeof(variable_cluster) /
+                 sizeof(variable_cluster[0]);
+         i++) {
+        KernelModule variable_mod = {0};
+        assert(kernel_register_module(variable_cluster[i],
+                                      &variable_mod) >= 0);
+    }
+    variable_init(variable_module_state());
+    variables_init(variables_module_state());
+    object_init(object_module_state());
+    objects_init(objects_module_state());
+    struct_init(struct_module_state());
+    structs_init(structs_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -534,6 +558,7 @@ int main(void) {
     assert(wiring->source_handlers_installed == 6);
     assert(wiring->translation_handlers_installed == 6);
     assert(wiring->function_handlers_installed == 6);
+    assert(wiring->variable_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
