@@ -56,6 +56,19 @@ versioned, tested interface and fail as unsupported if no adapter exists.
 ## Scoring
 
 - Score each case as pass (1) or fail (0); no partial credit in v1.
+- An adapter may abstain (`{"status": "abstained", "reason": "..."}`,
+  unless the fixture itself expects that status): recorded
+  inconclusive and counted separately (`cases_abstained`), never as a
+  pass or a failure. The record always carries passed/failed/
+  inconclusive/abstained/excluded counts beside the total, so no
+  aggregate hides how much of a run was actually decided.
+- Tasks may carry a structured `split` label (`train`,
+  `development`, `held_out`); `--split held_out` runs only labelled
+  held-out tasks and counts the excluded remainder. Unlabelled tasks
+  are never treated as held out, and an empty selection is a usage
+  error, not a zero score. The learning suite's twelve tasks are
+  labelled 6 train / 6 held_out, matching their descriptions; the v1
+  core suite is unlabelled. Duplicate task IDs are refused.
 - Report per-family pass rate and the macro-average across the five families.
   Always include the raw numerator/denominator; never report only a single
   aggregate.
@@ -99,8 +112,10 @@ operation is reported as unsupported/inconclusive, never counted as a pass.
   from the runner, and promotion still requires human review.
 - No production adapter is defined for these operation names yet.
 - Fixtures are synthetic and do not establish broad generalization.
-- The suite has no held-out split, statistical power analysis, or independent
-  reviewer sign-off.
+- The core suite has no held-out split; the learning suite's split
+  labels are synthetic-fixture labels, not an independently
+  adjudicated held-out corpus. No statistical power analysis or
+  independent reviewer sign-off exists.
 - No candidate promotion, automatic code modification, or rollback is
   enabled by this work.
 
