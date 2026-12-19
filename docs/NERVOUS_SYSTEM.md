@@ -929,6 +929,39 @@ cites the file (and line, where verified at this commit) it was read from.
 > now have real handlers; the rest still reject via
 > `dummy_handler`.
 
+> **Implementation update (2026-12-19, dummy-handler tranche 40):**
+> six interface-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `cli` appends MSG_NOTIFY `CLIReportMsg` options,
+> `command` appends MSG_NOTIFY `CommandReportMsg` commands,
+> `shell` appends MSG_NOTIFY `ShellReportMsg` commands,
+> `terminal` appends MSG_NOTIFY `TerminalReportMsg` lines,
+> `tui` writes MSG_NOTIFY `TUIReportMsg` text, and
+> `autonomous` appends MSG_NOTIFY `AutonomousReportMsg`
+> filenames. Handlers record and report; they fabricate no
+> option, command, line, screen text, or file — seeded
+> built-in commands reading knowledge/ai/reasoning/
+> cognition/brain state directly (two writing learned facts
+> past the teach path), invented context/prompt/echo/banner
+> and render/input times, name/help/syntax truncation into
+> collisions with duplicates shadowing, oversize input and
+> extra shell arguments silently dropped, an empty terminal
+> line returned as if read, screen text truncated, boxes
+> written past the screen end, and tick-time screen copies
+> of other modules' totals are removed, and parsing,
+> execution, display, reading, rendering, and file
+> perception are producer assertions only; reported entries
+> carry no callback and are not callable until explicit
+> registration completes them, terminal reading is refused
+> until a real input adapter exists, and a report claiming
+> autonomous running rejects — nothing parses, executes,
+> displays, reads, renders, starts, or perceives by
+> message. Unknown types and malformed payloads are
+> rejected with state untouched. Two hundred forty-six
+> modules now have real handlers; the rest still reject via
+> `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a

@@ -178,6 +178,10 @@ typedef struct {
      * Separate readiness for the same reason as periphery
      * above. */
     int substrate_handlers_installed;
+    /* Dummy-handler tranche 40 (cli/command/shell/terminal/
+     * tui/autonomous). Separate readiness for the same
+     * reason as periphery above. */
+    int interface_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;
