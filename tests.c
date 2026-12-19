@@ -18,12 +18,29 @@ void tests_run(void* state_ptr) {
 }
 
 void tests_cleanup(void* state_ptr) {
-    (void)state_ptr;
+    tests_init(state_ptr);
 }
 
 int tests_capability_register(TestsState* t, const char* module_name, const char* capability) {
-    if (!t || !module_name || !capability || t->capability_test_count >= TESTS_MAX_CAPABILITY_TESTS) return -1;
+    if (!t || !module_name || !capability ||
+        !module_name[0] || !capability[0] ||
+        strlen(module_name) >= sizeof(t->capability_tests[0].module_name) ||
+        strlen(capability) >= sizeof(t->capability_tests[0].capability) ||
+        t->capability_test_count < 0 ||
+        t->capability_test_count >= TESTS_MAX_CAPABILITY_TESTS) return -1;
+    for (int i = 0; i < t->capability_test_count; i++) {
+        if (strcmp(t->capability_tests[i].capability,
+                   capability) == 0) {
+            /* Exact re-registration is idempotent (the
+             * capability suite re-runs in one process); the
+             * same capability under another module would
+             * shadow the first entry, so it rejects. */
+            return strcmp(t->capability_tests[i].module_name,
+                          module_name) == 0 ? i : -1;
+        }
+    }
     CapabilityTestEntry* e = &t->capability_tests[t->capability_test_count++];
+    memset(e, 0, sizeof(*e));
     strncpy(e->module_name, module_name, sizeof(e->module_name) - 1);
     e->module_name[sizeof(e->module_name) - 1] = '\0';
     strncpy(e->capability, capability, sizeof(e->capability) - 1);
@@ -104,15 +121,51 @@ int tests_register_all(void) {
     TestsState* t = tests_module_state();
     if (!t) return -1;
     if (t->suites_registered) return 0;
-    t->suites_registered = 1;
 
     if (cognitive_tests_register_all() != 0) return -1;
 
     TestState* ts = test_module_state();
     if (!ts) return -1;
-    test_register(ts, "capabilities_register_and_lookup", test_capabilities_register_and_lookup);
-    test_register(ts, "capabilities_enable_disable", test_capabilities_enable_disable);
-    test_register(ts, "capabilities_duplicate_and_tracker", test_capabilities_duplicate_and_tracker);
+    if (test_register(ts, "capabilities_register_and_lookup",
+                      test_capabilities_register_and_lookup) < 0 ||
+        test_register(ts, "capabilities_enable_disable",
+                      test_capabilities_enable_disable) < 0 ||
+        test_register(ts, "capabilities_duplicate_and_tracker",
+                      test_capabilities_duplicate_and_tracker) < 0) {
+        return -1;
+    }
+    /* Only claim registration once every suite is in: a
+     * failed attempt must stay retryable, not read as
+     * registered on the next call. */
+    t->suites_registered = 1;
+    return 0;
+}
+
+int tests_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(TestsReportMsg)) {
+        return -1;
+    }
+    TestsReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (state.capability_test_count < 0 ||
+        state.capability_test_count >
+            TESTS_MAX_CAPABILITY_TESTS ||
+        state.passed < 0 || state.failed < 0 ||
+        (payload.suites_registered != 0 &&
+         payload.suites_registered != 1)) {
+        return -1;
+    }
+    if (payload.capability_test_count !=
+            (int64_t)state.capability_test_count ||
+        payload.passed != (int64_t)state.passed ||
+        payload.failed != (int64_t)state.failed ||
+        payload.score !=
+            (int64_t)state.passed - (int64_t)state.failed ||
+        payload.suites_registered !=
+            (state.suites_registered ? 1 : 0)) {
+        return -1;
+    }
     return 0;
 }
 

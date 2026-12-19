@@ -91,16 +91,28 @@
 static ModulesState modules_state;
 static Module modules_mod;
 
+#if defined(__GNUC__) || defined(__clang__)
+/* Link fallback for harness/test binaries that link
+ * modules.c without the full registry (which pulls every
+ * module): registering all is unavailable there and says
+ * so. The production binary links module_registry.c,
+ * whose strong definition replaces this weak one. */
+__attribute__((weak)) int module_registry_register_all(void) {
+    return -1;
+}
+#endif
+
 void modules_init(void* state) {
     ModulesState* m = (ModulesState*)state;
-    m->module_count = 0;
-    m->last_loaded[0] = '\0';
+    if (!m) return;
+    memset(m, 0, sizeof(*m));
     m->auto_discovery = 1;
     printf("[Modules] Initialized\n");
 }
 
 void modules_run(void* state) {
     ModulesState* m = (ModulesState*)state;
+    if (!m) return;
     if (m->auto_discovery) {
         printf("[Modules] Auto-discovery: %d modules\n", m->module_count);
         m->auto_discovery = 0;
@@ -108,13 +120,23 @@ void modules_run(void* state) {
 }
 
 void modules_cleanup(void* state) {
-    (void)state;
-    printf("[Modules] Registered: %d\n", modules_state.module_count);
+    ModulesState* m = (ModulesState*)state;
+    if (!m) m = &modules_state;
+    printf("[Modules] Registered: %d\n", m->module_count);
+    memset(m, 0, sizeof(*m));
 }
 
 int modules_register(ModulesState* m, const char* name, int priority) {
-    if (m->module_count >= MAX_MODULES) return -1;
+    if (!m || !name || !name[0] ||
+        strlen(name) >= sizeof(m->modules[0].name) ||
+        m->module_count < 0 || m->module_count >= MAX_MODULES) {
+        return -1;
+    }
+    for (int i = 0; i < m->module_count; i++) {
+        if (strcmp(m->modules[i].name, name) == 0) return -1;
+    }
     RegisteredModule* mod = &m->modules[m->module_count++];
+    memset(mod, 0, sizeof(*mod));
     strncpy(mod->name, name, 31);
     mod->name[31] = '\0';
     mod->state = MOD_STATE_INIT;
@@ -128,6 +150,7 @@ int modules_register(ModulesState* m, const char* name, int priority) {
 }
 
 int modules_unregister(ModulesState* m, const char* name) {
+    if (!m || !name) return -1;
     for (int i = 0; i < m->module_count; i++) {
         if (strcmp(m->modules[i].name, name) == 0) {
             for (int j = i; j < m->module_count - 1; j++) {
@@ -141,6 +164,7 @@ int modules_unregister(ModulesState* m, const char* name) {
 }
 
 ModuleState modules_get_state(ModulesState* m, const char* name) {
+    if (!m || !name) return MOD_STATE_ERROR;
     for (int i = 0; i < m->module_count; i++) {
         if (strcmp(m->modules[i].name, name) == 0) {
             return m->modules[i].state;
@@ -150,6 +174,7 @@ ModuleState modules_get_state(ModulesState* m, const char* name) {
 }
 
 void modules_list_all(ModulesState* m) {
+    if (!m) return;
     printf("[Modules] List:\n");
     for (int i = 0; i < m->module_count; i++) {
         printf("  - %s (state=%d, runs=%ld)\n", m->modules[i].name, m->modules[i].state, m->modules[i].run_count);
@@ -157,8 +182,44 @@ void modules_list_all(ModulesState* m) {
 }
 
 void modules_register_all(void) {
-    module_registry_register_all();
+    if (module_registry_register_all() != 0) {
+        printf("[Modules] Registering all modules failed or "
+               "is unavailable in this binary.\n");
+        return;
+    }
     printf("[Modules] Registered all modules.\n");
+}
+
+int modules_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(ModulesReportMsg)) {
+        return -1;
+    }
+    ModulesReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (modules_state.module_count < 0 ||
+        modules_state.module_count > MAX_MODULES ||
+        (payload.auto_discovery != 0 &&
+         payload.auto_discovery != 1) ||
+        !memchr(modules_state.last_loaded, '\0',
+                sizeof(modules_state.last_loaded)) ||
+        !memchr(payload.last_loaded, '\0',
+                sizeof(payload.last_loaded))) {
+        return -1;
+    }
+    size_t loaded_len = strlen(payload.last_loaded);
+    for (size_t i = loaded_len; i < sizeof(payload.last_loaded); i++) {
+        if (payload.last_loaded[i] != '\0') return -1;
+    }
+    if (payload.module_count !=
+            (int64_t)modules_state.module_count ||
+        payload.auto_discovery !=
+            (modules_state.auto_discovery ? 1 : 0) ||
+        strcmp(payload.last_loaded,
+               modules_state.last_loaded) != 0) {
+        return -1;
+    }
+    return 0;
 }
 
 ModulesState* modules_module_state(void) {
@@ -166,6 +227,9 @@ ModulesState* modules_module_state(void) {
 }
 
 Module* modules_get_module(void) {
-    module_create(&modules_mod, "modules", &modules_state, modules_init, modules_run, modules_cleanup);
+    if (!modules_mod.name[0]) {
+        module_create(&modules_mod, "modules", &modules_state,
+                      modules_init, modules_run, modules_cleanup);
+    }
     return &modules_mod;
 }

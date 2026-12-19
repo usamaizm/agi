@@ -3,6 +3,8 @@
 
 #include "module.h"
 #include "module_registry.h"
+#include "port.h"
+#include <stdint.h>
 
 #define MAX_MODULES 128
 
@@ -40,6 +42,27 @@ ModuleState modules_get_state(ModulesState* m, const char* name);
 void modules_list_all(ModulesState* m);
 
 void modules_register_all(void);
+
+/* Binary MSG_NOTIFY payload: a totals-only assertion
+ * against the live modules table. Every field, including
+ * last_loaded (zero-padded) and auto_discovery (exactly
+ * 0/1), must match current state exactly; a report
+ * claiming different registry totals rejects untouched.
+ * No registration is ever accepted by message:
+ * registering and unregistering stay the explicit
+ * modules_* paths, and the kernel registry is never
+ * touched here. */
+typedef struct {
+    int64_t module_count;
+    int32_t auto_discovery;
+    char last_loaded[32];
+} ModulesReportMsg;
+
+/* Real handler (dummy-handler tranche 43): MSG_NOTIFY
+ * ModulesReportMsg validates the producer-reported
+ * totals. Unknown types and malformed payloads reject
+ * (-1) with state untouched. */
+int modules_handle_message(const Message* msg);
 
 ModulesState* modules_module_state(void);
 Module* modules_get_module(void);

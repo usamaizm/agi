@@ -20,6 +20,8 @@
 
 #include "module.h"
 #include "error.h"
+#include "port.h"
+#include <stdint.h>
 
 #define REACTOR_MAX_SUPERVISED 64
 #define REACTOR_NAME_MAX 32
@@ -60,6 +62,33 @@ void reactor_set_failure_threshold(const char* module_name, int threshold);
 /* Install the optional logical-restart callback; NULL disables restart attempts. */
 void reactor_set_restart_hook(int (*restart_fn)(const char* module_name));
 const SupervisedModule* reactor_supervision_for(const char* module_name);
+
+/* Binary MSG_NOTIFY payload: a totals-only assertion
+ * against the live supervision table. Every field must
+ * match current state exactly (stop_requested exactly
+ * 0/1); a report claiming different supervision totals
+ * rejects untouched. No handler result, threshold, or
+ * stop is ever accepted by message: noting results,
+ * setting thresholds, and requesting stop stay the
+ * explicit reactor_* paths. */
+typedef struct {
+    int64_t supervised_count;
+    int64_t disabled_count;
+    int64_t default_failure_threshold;
+    int64_t max_restarts;
+    int64_t iterations;
+    int64_t restarts_total;
+    int64_t escalations_total;
+    int64_t handler_calls;
+    int64_t handler_failures;
+    int32_t stop_requested;
+} ReactorReportMsg;
+
+/* Real handler (dummy-handler tranche 43): MSG_NOTIFY
+ * ReactorReportMsg validates the producer-reported
+ * totals. Unknown types and malformed payloads reject
+ * (-1) with state untouched. */
+int reactor_handle_message(const Message* msg);
 
 ReactorState* reactor_module_state(void);
 Module* reactor_module(void);
