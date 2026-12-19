@@ -324,6 +324,26 @@ cites the file (and line, where verified at this commit) it was read from.
 > untouched. One hundred two modules now have real handlers;
 > the rest still reject via `dummy_handler`.
 
+> **Implementation update (2026-12-18, dummy-handler tranche 17):**
+> six files-cluster modules gained real fail-closed handlers,
+> installed by the harness with separate readiness (the
+> Milestone A connected predicate is unchanged): `read`
+> records MSG_NOTIFY `ReadReportMsg` reads, `write` records
+> MSG_NOTIFY `WriteReportMsg` writes, `notes` appends
+> MSG_NOTIFY `NotesAppendMsg` notes, `backup` records
+> MSG_NOTIFY `BackupReportMsg` state, `encrypt` records
+> MSG_NOTIFY `EncryptReportMsg` state, and `decrypt` records
+> MSG_NOTIFY `DecryptReportMsg` state. Handlers record and
+> report; they fabricate no file content, note, backup,
+> entropy, or success rate — silent truncation, ring-buffer
+> eviction, synthesized milestone notes, tick/cleanup
+> backups, a restore that never happened, invented entropy
+> and success-rate values, and plaintext filled in on a
+> failed decrypt are removed, and keys never travel by
+> message. Unknown types and malformed payloads are rejected
+> with state untouched. One hundred eight modules now have
+> real handlers; the rest still reject via `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a
