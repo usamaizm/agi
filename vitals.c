@@ -6,6 +6,7 @@
 #include "vitals.h"
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 static VitalsState vitals_state = {0};
 
@@ -63,4 +64,29 @@ Module* vitals_module(void) {
         module_create(&m, "vitals", &vitals_state, vitals_init, vitals_run, vitals_cleanup);
     }
     return &m;
+}
+
+int vitals_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(VitalsReportMsg)) {
+        return -1;
+    }
+    VitalsReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!isfinite(payload.cpu_load) || payload.cpu_load < 0.0f ||
+        payload.cpu_load > 1.0f ||
+        !isfinite(payload.memory_usage) ||
+        payload.memory_usage < 0.0f || payload.memory_usage > 1.0f ||
+        !isfinite(payload.temperature) ||
+        payload.temperature < 0.0f || payload.temperature > 1.0f ||
+        !isfinite(payload.uptime_hours) ||
+        payload.uptime_hours < 0.0f) {
+        return -1;
+    }
+    vitals_state.cpu_load = payload.cpu_load;
+    vitals_state.memory_usage = payload.memory_usage;
+    vitals_state.temperature = payload.temperature;
+    vitals_state.uptime_hours = payload.uptime_hours;
+    vitals_state.initialized = 1;
+    return 0;
 }

@@ -40,6 +40,12 @@
 #include "consciousness.h"
 #include "self_awareness.h"
 #include "brain.h"
+#include "sense.h"
+#include "walk.h"
+#include "walking.h"
+#include "stand.h"
+#include "running.h"
+#include "vitals.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -166,6 +172,20 @@ int main(void) {
     consciousness_init(consciousness_module_state());
     self_awareness_init(self_awareness_module_state());
     brain_init(brain_module_state());
+    /* Dummy-handler tranche 6 body-cluster modules. */
+    const char* body_cluster[] = {"sense", "walk", "walking",
+                                  "stand", "running", "vitals"};
+    for (unsigned int i = 0;
+         i < sizeof(body_cluster) / sizeof(body_cluster[0]); i++) {
+        KernelModule body_mod = {0};
+        assert(kernel_register_module(body_cluster[i], &body_mod) >= 0);
+    }
+    sense_init(sense_module_state());
+    walk_init(walk_module_state());
+    walking_init(walking_module_state());
+    stand_init(stand_module_state());
+    running_init(running_module_state());
+    vitals_init(vitals_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -186,6 +206,7 @@ int main(void) {
     assert(wiring->affect_handlers_installed == 6);
     assert(wiring->values_handlers_installed == 6);
     assert(wiring->mind_handlers_installed == 6);
+    assert(wiring->body_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);

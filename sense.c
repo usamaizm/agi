@@ -1,6 +1,8 @@
 #include "sense.h"
 #include "module.h"
+#include <math.h>
 #include <stdio.h>
+#include <string.h>
 #include <time.h>
 
 static SenseState sense_state = {0};
@@ -39,4 +41,16 @@ Module* sense_module(void) {
         initialized = 1;
     }
     return &m;
+}
+
+int sense_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(SenseReadingMsg)) {
+        return -1;
+    }
+    SenseReadingMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!isfinite(payload.value)) return -1;
+    sense_update_value(payload.value);
+    return 0;
 }

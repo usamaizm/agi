@@ -39,6 +39,10 @@ typedef struct {
      * consciousness/self_awareness/brain). Separate readiness for
      * the same reason as periphery above. */
     int mind_handlers_installed;
+    /* Dummy-handler tranche 6 (sense/walk/walking/stand/running/
+     * vitals). Separate readiness for the same reason as periphery
+     * above. */
+    int body_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;
