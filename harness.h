@@ -156,6 +156,10 @@ typedef struct {
      * x_macro/token_paste). Separate readiness for the
      * same reason as periphery above. */
     int xmacro_handlers_installed;
+    /* Dummy-handler tranche 35 (container/containers/
+     * constructor/spine/jump/restrict). Separate readiness
+     * for the same reason as periphery above. */
+    int structure_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;
