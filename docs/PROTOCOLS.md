@@ -124,8 +124,10 @@ implemented integration paths. After module registration and initialization,
 handler as a separate fifth handler whose readiness does not affect the
 Milestone A connected predicate; subscribes working memory to the three
 built-in queue/RSS/drop sensors; subscribes episodic memory to event-bus
-notifications; and declares the nine current fabric routes (four intended
-nervous-system channels plus the five implemented message paths). Its status snapshot reports successful wiring and
+notifications; and declares the twelve current fabric routes (four
+intended nervous-system channels plus the eight implemented message
+paths, including `system -> io` `MSG_NOTIFY` for stdin sensory
+ingress in interactive modes). Its status snapshot reports successful wiring and
 failures. Calls are idempotent within one process startup.
 
 The harness composes existing services; it is not another message queue or
