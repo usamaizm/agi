@@ -73,6 +73,12 @@
 #include "identifications.h"
 #include "name.h"
 #include "names.h"
+#include "log.h"
+#include "logging.h"
+#include "logs.h"
+#include "audit.h"
+#include "warnings.h"
+#include "complaints.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -240,6 +246,20 @@ static const struct {
 };
 static int identity_ready[sizeof(identity_handlers) /
                           sizeof(identity_handlers[0])];
+/* Dummy-handler tranche 10: diagnostics cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} diagnostics_handlers[] = {
+    { "log", log_handle_message },
+    { "logging", logging_handle_message },
+    { "logs", logs_handle_message },
+    { "audit", audit_handle_message },
+    { "warnings", warnings_handle_message },
+    { "complaints", complaints_handle_message }
+};
+static int diagnostics_ready[sizeof(diagnostics_handlers) /
+                             sizeof(diagnostics_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -273,6 +293,7 @@ void harness_init(void) {
     memset(language_ready, 0, sizeof(language_ready));
     memset(observability_ready, 0, sizeof(observability_ready));
     memset(identity_ready, 0, sizeof(identity_ready));
+    memset(diagnostics_ready, 0, sizeof(diagnostics_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -489,6 +510,24 @@ int harness_connect(void) {
         } else {
             fprintf(stderr, "[Harness] Identity handler unavailable: %s.\n",
                     identity_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 10: install diagnostics-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(diagnostics_handlers) /
+                 sizeof(diagnostics_handlers[0]);
+         ++i) {
+        if (diagnostics_ready[i]) continue;
+        if (kernel_get_port(diagnostics_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(diagnostics_handlers[i].name,
+                                      diagnostics_handlers[i].handler) == 0) {
+            diagnostics_ready[i] = 1;
+            state.diagnostics_handlers_installed++;
+        } else {
+            fprintf(stderr, "[Harness] Diagnostics handler unavailable: %s.\n",
+                    diagnostics_handlers[i].name);
         }
     }
 

@@ -197,6 +197,22 @@ cites the file (and line, where verified at this commit) it was read from.
 > truncation collisions are removed. Unknown types and malformed
 > payloads are rejected with state untouched. Sixty modules now
 > have real handlers; the rest still reject via `dummy_handler`.
+> **Implementation update (2026-12-18, dummy-handler tranche 10):**
+> six diagnostics-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness (the
+> Milestone A connected predicate is unchanged): `log` records
+> MSG_NOTIFY `LogMsg` entries, `logging` sets its minimum level
+> from MSG_NOTIFY `LoggingLevelMsg` (writing nothing), `logs`
+> appends MSG_NOTIFY `LogsMsg` entries, `audit` appends MSG_NOTIFY
+> `AuditMsg` records, `warnings` appends MSG_NOTIFY `WarningMsg`
+> warnings unacknowledged, and `complaints` appends MSG_NOTIFY
+> `ComplaintMsg` complaints unresolved. Handlers record and
+> report; they fabricate no diagnostic line, level, severity,
+> count, or timestamp — silent truncation, ring-buffer eviction,
+> severity/level clamping, stale highest-level, and invented
+> event times are removed. Unknown types and malformed payloads
+> are rejected with state untouched. Sixty-six modules now have
+> real handlers; the rest still reject via `dummy_handler`.
 
 ## Why this document exists
 

@@ -55,6 +55,10 @@ typedef struct {
      * identifications/name/names). Separate readiness for the
      * same reason as periphery above. */
     int identity_handlers_installed;
+    /* Dummy-handler tranche 10 (log/logging/logs/audit/warnings/
+     * complaints). Separate readiness for the same reason as
+     * periphery above. */
+    int diagnostics_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

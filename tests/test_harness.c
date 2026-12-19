@@ -64,6 +64,12 @@
 #include "identifications.h"
 #include "name.h"
 #include "names.h"
+#include "log.h"
+#include "logging.h"
+#include "logs.h"
+#include "audit.h"
+#include "warnings.h"
+#include "complaints.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -260,6 +266,24 @@ int main(void) {
     identifications_init(identifications_module_state());
     name_init(name_module_state());
     names_init(names_module_state());
+    /* Dummy-handler tranche 10 diagnostics-cluster modules. */
+    const char* diagnostics_cluster[] = {"log", "logging", "logs",
+                                         "audit", "warnings",
+                                         "complaints"};
+    for (unsigned int i = 0;
+         i < sizeof(diagnostics_cluster) /
+                 sizeof(diagnostics_cluster[0]);
+         i++) {
+        KernelModule diagnostics_mod = {0};
+        assert(kernel_register_module(diagnostics_cluster[i],
+                                      &diagnostics_mod) >= 0);
+    }
+    log_init(log_module_state());
+    logging_init(logging_module_state());
+    logs_init(logs_module_state());
+    audit_init(audit_module_state());
+    warnings_init(warnings_module_state());
+    complaints_init(complaints_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -284,6 +308,7 @@ int main(void) {
     assert(wiring->language_handlers_installed == 6);
     assert(wiring->observability_handlers_installed == 6);
     assert(wiring->identity_handlers_installed == 6);
+    assert(wiring->diagnostics_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);

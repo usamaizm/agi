@@ -5,6 +5,10 @@
 
 static LoggingState g_logging_state = {0};
 
+static int logging_level_valid(int level) {
+    return level >= LOG_DEBUG && level <= LOG_FATAL;
+}
+
 void logging_init_module(void* state) {
     (void)state;
     logging_init(&g_logging_state);
@@ -28,7 +32,7 @@ void logging_init(LoggingState* ls) {
 }
 
 void logging_set_level(LoggingState* ls, int level) {
-    if (!ls) return;
+    if (!ls || !logging_level_valid(level)) return;
     ls->min_level = level;
 }
 
@@ -44,13 +48,16 @@ static const char* level_string(int level) {
 }
 
 void logging_log(int level, const char* file, int line, const char* func, const char* fmt, ...) {
+    if (!logging_level_valid(level) || !file || !func || !fmt) return;
     if (level < g_logging_state.min_level) return;
     if (!g_logging_state.output_target) g_logging_state.output_target = stderr;
 
     time_t now = time(NULL);
     struct tm* tm_info = localtime(&now);
-    char timebuf[32];
-    strftime(timebuf, sizeof(timebuf), "%Y-%m-%d %H:%M:%S", tm_info);
+    char timebuf[32] = {0};
+    if (tm_info) {
+        strftime(timebuf, sizeof(timebuf), "%Y-%m-%d %H:%M:%S", tm_info);
+    }
 
     char prefix[512];
     snprintf(prefix, sizeof(prefix), "[%s] [%s] %s:%d (%s): ",
@@ -66,6 +73,18 @@ void logging_log(int level, const char* file, int line, const char* func, const 
     fprintf(g_logging_state.output_target, "\n");
     fflush(g_logging_state.output_target);
     g_logging_state.written_count++;
+}
+
+int logging_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(LoggingLevelMsg)) {
+        return -1;
+    }
+    LoggingLevelMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!logging_level_valid(payload.min_level)) return -1;
+    g_logging_state.min_level = payload.min_level;
+    return 0;
 }
 
 LoggingState* logging_module_state(void) {
