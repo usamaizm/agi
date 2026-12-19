@@ -461,6 +461,31 @@ cites the file (and line, where verified at this commit) it was read from.
 > malformed payloads are rejected with state untouched. One
 > hundred thirty-eight modules now have real handlers; the
 > rest still reject via `dummy_handler`.
+>
+> **Implementation update (2026-12-18, dummy-handler tranche 23):**
+> six contract-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `dependency` records MSG_NOTIFY `DependencyReportMsg`
+> descriptors, `dependencies` appends MSG_NOTIFY
+> `DependencyReportMsg` descriptors, `invariant` records
+> MSG_NOTIFY `InvariantReportMsg` descriptors, `invariants`
+> appends MSG_NOTIFY `InvariantReportMsg` descriptors,
+> `contract` records MSG_NOTIFY `ContractReportMsg`
+> descriptors, and `contracts` appends MSG_NOTIFY
+> `ContractReportMsg` descriptors. Handlers record and
+> report; they fabricate no requirement, satisfaction,
+> enforcement, or count — silent truncation into
+> collisions, invented required/satisfied flags, stale
+> flags carried across redefinition, flags coerced from
+> any nonzero value, duplicate entries silently replacing
+> earlier ones, and derived counts stale until a tick are
+> removed, and requirement, satisfaction, and enforcement
+> are producer assertions only; nothing is satisfied or
+> enforced by message. Unknown types and malformed
+> payloads are rejected with state untouched. One hundred
+> forty-four modules now have real handlers; the rest
+> still reject via `dummy_handler`.
 
 ## Why this document exists
 
