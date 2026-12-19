@@ -105,6 +105,12 @@
 #include "integer.h"
 #include "number.h"
 #include "numbers.h"
+#include "read.h"
+#include "write.h"
+#include "notes.h"
+#include "backup.h"
+#include "encrypt.h"
+#include "decrypt.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -405,6 +411,21 @@ int main(void) {
     integer_init(integer_module_state());
     number_init(number_module_state());
     numbers_init(numbers_module_state());
+    /* Dummy-handler tranche 17 files-cluster modules. */
+    const char* files_cluster[] = {"read", "write", "notes",
+                                   "backup", "encrypt", "decrypt"};
+    for (unsigned int i = 0;
+         i < sizeof(files_cluster) / sizeof(files_cluster[0]); i++) {
+        KernelModule files_mod = {0};
+        assert(kernel_register_module(files_cluster[i],
+                                      &files_mod) >= 0);
+    }
+    read_init(read_module_state());
+    write_init(write_module_state());
+    notes_init(notes_module_state());
+    backup_init(backup_module_state());
+    encrypt_init(encrypt_module_state());
+    decrypt_init(decrypt_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -436,6 +457,7 @@ int main(void) {
     assert(wiring->transport_handlers_installed == 6);
     assert(wiring->alerting_handlers_installed == 6);
     assert(wiring->numeric_handlers_installed == 6);
+    assert(wiring->files_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
