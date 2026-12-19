@@ -91,6 +91,11 @@ typedef struct {
      * header_file/header_files/include/includes). Separate
      * readiness for the same reason as periphery above. */
     int source_handlers_installed;
+    /* Dummy-handler tranche 19 (macro_definition/
+     * macro_definitions/translation_unit/translation_units/
+     * namespace/namespaces). Separate readiness for the
+     * same reason as periphery above. */
+    int translation_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;
