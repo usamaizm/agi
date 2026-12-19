@@ -994,6 +994,36 @@ cites the file (and line, where verified at this commit) it was read from.
 > fifty-two modules now have real handlers; the rest
 > still reject via `dummy_handler`.
 
+> **Implementation update (2026-12-19, dummy-handler tranche 42):**
+> six integrity-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `code_generation`, `migration`, `metacognition`, and
+> `calibration` validate MSG_NOTIFY totals-only assertions
+> against live state exactly and mutate nothing,
+> `experiments` appends MSG_NOTIFY `ExperimentsReportMsg`
+> draft experiments only, and `identity` appends MSG_NOTIFY
+> `IdentityReportMsg` self-model entries only. Handlers
+> record and report; they fabricate no program result,
+> import, experiment outcome, awareness, abstention, or
+> score — experiment-id truncation into a collision,
+> non-finite constants/inputs/results, candidate scores
+> defaulting to the baseline, identity awareness/model
+> derivation from other modules, calibration source
+> truncation and NaN confidence, metacognition duplicate
+> predictions, invalid outcomes closing predictions, and
+> impasse/conflict truncation are removed, and validation,
+> interpretation, importing, completing, rolling back,
+> reflecting, observing, abstaining, and recording are
+> explicit caller actions only; a report claiming a
+> different score, awareness, abstention total, import
+> result, or experiment completion rejects untouched, and
+> the identity self_awareness 0.5 seed emotion and heart
+> read is preserved exactly. Unknown types and malformed
+> payloads are rejected with state untouched. Two hundred
+> fifty-eight modules now have real handlers; the rest
+> still reject via `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a
