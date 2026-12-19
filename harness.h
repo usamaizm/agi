@@ -169,6 +169,10 @@ typedef struct {
      * world_model/evaluator/propagation). Separate
      * readiness for the same reason as periphery above. */
     int model_handlers_installed;
+    /* Dummy-handler tranche 38 (metaprogramming/programming/
+     * evolve/adapt/test/void). Separate readiness for the
+     * same reason as periphery above. */
+    int metacode_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

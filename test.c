@@ -1,104 +1,186 @@
 #include "test.h"
+
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
 
-void test_init(void* state) {
-    TestState* ts = (TestState*)state;
-    ts->test_count = 0;
-    ts->passed = 0;
-    ts->failed = 0;
-    ts->skipped = 0;
-    ts->current_suite[0] = '\0';
+static TestState state = {0};
+
+static int test_field(const char* field, size_t size,
+                      int allow_empty) {
+    size_t i = 0;
+    while (i < size && field[i] != '\0') i++;
+    if (i == size || (i == 0 && !allow_empty)) return 0;
+    for (i++; i < size; i++) {
+        if (field[i] != '\0') return 0;
+    }
+    return 1;
 }
 
-void test_run(void* state) {
-    TestState* ts = (TestState*)state;
-    test_run_all(ts);
+static int test_counts_valid(const TestState* ts) {
+    return ts->test_count >= 0 && ts->test_count <= MAX_TESTS &&
+           ts->passed >= 0 && ts->failed >= 0 && ts->skipped >= 0;
 }
 
-void test_cleanup(void* state) {
-    (void)state;
+void test_init(void* state_) {
+    TestState* ts = (TestState*)state_;
+    if (!ts) return;
+    memset(ts, 0, sizeof(*ts));
+}
+
+void test_run(void* state_) {
+    /* Ticking runs no test. */
+    (void)state_;
+}
+
+void test_cleanup(void* state_) {
+    test_init(state_);
 }
 
 int test_register(TestState* ts, const char* name, TestFn fn) {
-    if (!ts || !name || !fn || ts->test_count >= MAX_TESTS) return -1;
-
-    TestEntry* e = &ts->tests[ts->test_count++];
-    strncpy(e->name, name, MAX_TEST_NAME - 1);
-    e->name[MAX_TEST_NAME - 1] = '\0';
+    if (!ts || !name || name[0] == '\0' || !fn ||
+        strlen(name) >= MAX_TEST_NAME || !test_counts_valid(ts)) {
+        return -1;
+    }
+    for (int i = 0; i < ts->test_count; i++) {
+        if (strcmp(ts->tests[i].name, name) == 0) {
+            if (ts->tests[i].fn) return -1;
+            /* Complete a reported-only entry exactly. */
+            ts->tests[i].fn = fn;
+            return 0;
+        }
+    }
+    if (ts->test_count >= MAX_TESTS) return -1;
+    TestEntry* e = &ts->tests[ts->test_count];
+    memset(e, 0, sizeof(*e));
+    strcpy(e->name, name);
     e->fn = fn;
-    e->passed = false;
-    e->duration_ms = 0;
+    ts->test_count++;
     return 0;
 }
 
-int test_run_all(TestState* ts) {
-    if (!ts) return -1;
-
-    ts->passed = 0;
-    ts->failed = 0;
-    printf("[Test] Running %d tests...\n", ts->test_count);
-
+/* Explicit runs print each actual result exactly as it
+ * happens — the REPL run_tests command is built on this
+ * output. Printing fabricates nothing: reported-only
+ * entries print [SKIP], never a claimed pass or fail. */
+static int test_run_entries(TestState* ts, const char* suite_name) {
+    int passed = 0;
+    int failed = 0;
+    int skipped = 0;
     for (int i = 0; i < ts->test_count; i++) {
-        TestEntry* e = &ts->tests[i];
+        if (suite_name &&
+            strstr(ts->tests[i].name, suite_name) == NULL) {
+            continue;
+        }
+        if (!ts->tests[i].fn) {
+            printf("  %-40s [SKIP]\n", ts->tests[i].name);
+            skipped++;
+            continue;
+        }
         clock_t start = clock();
-        int result = e->fn();
+        int result = ts->tests[i].fn();
         clock_t end = clock();
-        e->duration_ms = (long)((end - start) * 1000 / CLOCKS_PER_SEC);
-        e->passed = (result == 0);
-
-        printf("  %-40s %s (%ldms)", e->name, e->passed ? "[PASS]" : "[FAIL]", e->duration_ms);
-        if (!e->passed) printf(" rc=%d", result);
+        ts->tests[i].duration_ms =
+            (long)((end - start) * 1000 / CLOCKS_PER_SEC);
+        ts->tests[i].passed = (result == 0);
+        printf("  %-40s %s (%ldms)", ts->tests[i].name,
+               ts->tests[i].passed ? "[PASS]" : "[FAIL]",
+               ts->tests[i].duration_ms);
+        if (!ts->tests[i].passed) printf(" rc=%d", result);
         printf("\n");
-        if (e->passed) ts->passed++; else ts->failed++;
+        if (ts->tests[i].passed) passed++; else failed++;
     }
+    ts->passed = passed;
+    ts->failed = failed;
+    ts->skipped = skipped;
+    return failed;
+}
 
+int test_run_all(TestState* ts) {
+    if (!ts || !test_counts_valid(ts)) return -1;
+    printf("[Test] Running %d tests...\n", ts->test_count);
+    int failed = test_run_entries(ts, NULL);
     test_report(ts);
-    return ts->failed;
+    return failed;
 }
 
 int test_run_suite(TestState* ts, const char* suite_name) {
-    if (!ts || !suite_name) return -1;
-    int ran = 0;
-    int suite_passed = 0;
-    int suite_failed = 0;
-
-    for (int i = 0; i < ts->test_count; i++) {
-        if (strstr(ts->tests[i].name, suite_name) != NULL) {
-            TestEntry* e = &ts->tests[i];
-            clock_t start = clock();
-            int result = e->fn();
-            clock_t end = clock();
-            e->duration_ms = (long)((end - start) * 1000 / CLOCKS_PER_SEC);
-            e->passed = (result == 0);
-            printf("  %-40s %s (%ldms)\n", e->name, e->passed ? "[PASS]" : "[FAIL]", e->duration_ms);
-            if (e->passed) suite_passed++; else suite_failed++;
-            ran++;
-        }
+    if (!ts || !suite_name || suite_name[0] == '\0' ||
+        !test_counts_valid(ts)) {
+        return -1;
     }
-
-    printf("[Suite %s] %d tests: %d passed, %d failed\n", suite_name, ran, suite_passed, suite_failed);
-    return suite_failed;
+    int failed = test_run_entries(ts, suite_name);
+    printf("[Suite %s] %d tests: %d passed, %d failed, "
+           "%d skipped\n",
+           suite_name, ts->passed + ts->failed + ts->skipped,
+           ts->passed, ts->failed, ts->skipped);
+    return failed;
 }
 
 void test_report(TestState* ts) {
     if (!ts) return;
-    printf("\n[Test Report] %d total, %d passed, %d failed, %d skipped\n",
+    printf("\n[Test Report] %d total, %d passed, %d failed, "
+           "%d skipped\n",
            ts->test_count, ts->passed, ts->failed, ts->skipped);
 }
 
 int test_assert(TestState* ts, bool condition, const char* msg) {
-    if (!ts) return -1;
+    if (!ts || !test_counts_valid(ts)) return -1;
     if (!condition) {
-        printf("[ASSERT] FAIL: %s\n", msg ? msg : "assertion failed");
+        printf("[ASSERT] FAIL: %s\n",
+               msg ? msg : "assertion failed");
         ts->failed++;
         return -1;
     }
     return 0;
 }
 
-static TestState state = {0};
+int test_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(TestReportMsg)) {
+        return -1;
+    }
+    TestReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    TestState* ts = &state;
+    if (!test_field(payload.name, sizeof(payload.name), 1) ||
+        !test_field(payload.current_suite,
+                    sizeof(payload.current_suite), 1) ||
+        payload.passed_total < 0 || payload.failed_total < 0 ||
+        payload.skipped_total < 0 || !test_counts_valid(ts)) {
+        return -1;
+    }
+    int append = payload.name[0] != '\0';
+    if (append) {
+        if ((payload.passed != 0 && payload.passed != 1) ||
+            payload.duration_ms < 0 ||
+            ts->test_count >= MAX_TESTS) {
+            return -1;
+        }
+        for (int i = 0; i < ts->test_count; i++) {
+            if (strcmp(ts->tests[i].name, payload.name) == 0) {
+                return -1;
+            }
+        }
+    } else if (payload.passed != 0 || payload.duration_ms != 0) {
+        return -1;
+    }
+    if (append) {
+        TestEntry* e = &ts->tests[ts->test_count];
+        memset(e, 0, sizeof(*e));
+        memcpy(e->name, payload.name, sizeof(e->name));
+        e->fn = NULL; /* reported only, not callable */
+        e->passed = payload.passed == 1;
+        e->duration_ms = (long)payload.duration_ms;
+        ts->test_count++;
+    }
+    ts->passed = payload.passed_total;
+    ts->failed = payload.failed_total;
+    ts->skipped = payload.skipped_total;
+    memcpy(ts->current_suite, payload.current_suite,
+           sizeof(ts->current_suite));
+    return 0;
+}
 
 TestState* test_module_state(void) {
     return &state;
@@ -107,7 +189,8 @@ TestState* test_module_state(void) {
 Module* test_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "test", &state, test_init, test_run, test_cleanup);
+        module_create(&m, "test", &state, test_init, test_run,
+                      test_cleanup);
     }
     return &m;
 }

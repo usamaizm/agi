@@ -239,6 +239,12 @@
 #include "world_model.h"
 #include "evaluator.h"
 #include "propagation.h"
+#include "metaprogramming.h"
+#include "programming.h"
+#include "evolve.h"
+#include "adapt.h"
+#include "test.h"
+#include "void.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -798,6 +804,20 @@ static const struct {
 };
 static int model_ready[sizeof(model_handlers) /
                        sizeof(model_handlers[0])];
+/* Dummy-handler tranche 38: metacode cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} metacode_handlers[] = {
+    { "metaprogramming", metaprogramming_handle_message },
+    { "programming", programming_handle_message },
+    { "evolve", evolve_handle_message },
+    { "adapt", adapt_handle_message },
+    { "test", test_handle_message },
+    { "void", void_handle_message }
+};
+static int metacode_ready[sizeof(metacode_handlers) /
+                          sizeof(metacode_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -859,6 +879,7 @@ void harness_init(void) {
     memset(structure_ready, 0, sizeof(structure_ready));
     memset(growth_ready, 0, sizeof(growth_ready));
     memset(model_ready, 0, sizeof(model_ready));
+    memset(metacode_ready, 0, sizeof(metacode_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1590,6 +1611,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Model handler unavailable: %s.\n",
                     model_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 38: install metacode-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(metacode_handlers) /
+                 sizeof(metacode_handlers[0]);
+         ++i) {
+        if (metacode_ready[i]) continue;
+        if (kernel_get_port(metacode_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(metacode_handlers[i].name,
+                                      metacode_handlers[i].handler) == 0) {
+            metacode_ready[i] = 1;
+            state.metacode_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Metacode handler unavailable: %s.\n",
+                    metacode_handlers[i].name);
         }
     }
 
