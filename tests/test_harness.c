@@ -93,6 +93,12 @@
 #include "socket.h"
 #include "sockets.h"
 #include "server.h"
+#include "alert.h"
+#include "alertness.h"
+#include "warning.h"
+#include "error.h"
+#include "errors.h"
+#include "restriction.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -363,6 +369,21 @@ int main(void) {
     socket_init(socket_module_state());
     sockets_init(sockets_module_state());
     server_init(server_module_state());
+    /* Dummy-handler tranche 15 alerting-cluster modules. */
+    const char* alerting_cluster[] = {"alert", "alertness", "warning",
+                                      "error", "errors", "restriction"};
+    for (unsigned int i = 0;
+         i < sizeof(alerting_cluster) / sizeof(alerting_cluster[0]); i++) {
+        KernelModule alerting_mod = {0};
+        assert(kernel_register_module(alerting_cluster[i],
+                                      &alerting_mod) >= 0);
+    }
+    alert_init(alert_module_state());
+    alertness_init(alertness_module_state());
+    warning_init(warning_module_state());
+    error_init(error_module_state());
+    errors_init(errors_module_state());
+    restriction_init(restriction_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -392,6 +413,7 @@ int main(void) {
     assert(wiring->time_handlers_installed == 6);
     assert(wiring->network_handlers_installed == 6);
     assert(wiring->transport_handlers_installed == 6);
+    assert(wiring->alerting_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
