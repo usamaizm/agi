@@ -12,6 +12,21 @@ This is an integration primitive, not an autonomous tool adapter. It does not
 create plans from natural language, grant permissions, invoke a shell or
 network, or persist execution state.
 
+## Production caller (offer-only)
+
+The interactive REPL is the production caller: `plan <word>` creates a
+learning plan and offers its next step through the executor queue
+(`planning_executor_offer_next`, no deadline), presenting the step to the
+user; `plan status` reports plan/offer state; `plan cancel` cancels the
+offered step and its plan (`planning_executor_cancel`). The REPL never
+runs a step: plan steps are questions ("Ask what X means.") and no
+independent verifier exists there to check an answer, so executing one
+would either fabricate verification or fail the plan for not yet knowing.
+No action is taken, so no ActionGateway action is claimed; bounded
+agency ticks and their gateway-gated internal actions are unchanged, and
+the three goal representations (cognition-internal goals/plans, `goal.c`,
+the planning singleton) are not unified by this slice.
+
 ## Lifecycle
 
 1. `planning_executor_offer_next` asks `planning_next_action` for the next
