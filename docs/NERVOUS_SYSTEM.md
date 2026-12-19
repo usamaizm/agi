@@ -767,6 +767,36 @@ cites the file (and line, where verified at this commit) it was read from.
 > state untouched. Two hundred ten modules now have real
 > handlers; the rest still reject via `dummy_handler`.
 
+> **Implementation update (2026-12-18, dummy-handler tranche 35):**
+> six structure-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `container` records MSG_NOTIFY `ContainerReportMsg`
+> descriptors, `containers` appends MSG_NOTIFY
+> `ContainersReportMsg` descriptors, `constructor` records
+> MSG_NOTIFY `ConstructorReportMsg` totals, `spine` appends
+> MSG_NOTIFY `SpineReportMsg` entries, `jump` records
+> MSG_NOTIFY `JumpReportMsg` totals, and `restrict` appends
+> MSG_NOTIFY `RestrictReportMsg` entries. Handlers record
+> and report; they fabricate no container, registration,
+> tier, recovery, or restriction — truncated names and
+> rules colliding, duplicate containers and rules
+> shadowing, byte sizes wrapping, a stale active index
+> after removal, stale constructor order, spine counts
+> stale until a tick with entries enabled by fiat and
+> setters inventing undefined modules, a simulated error
+> 42 thrown and recovered on every tick, and invented
+> enforcement level and enforcement stamps are removed,
+> and creation, registration, classification, enabling,
+> throwing, and enforcement are producer assertions only;
+> nothing is created, registered, classified, enabled,
+> thrown, recovered, or enforced by message, and reported
+> container contents and recovery points are never
+> fabricated or used. Unknown types and malformed payloads
+> are rejected with state untouched. Two hundred sixteen
+> modules now have real handlers; the rest still reject
+> via `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a

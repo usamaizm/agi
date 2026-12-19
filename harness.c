@@ -221,6 +221,12 @@
 #include "x_y_z_t.h"
 #include "x_macro.h"
 #include "token_paste.h"
+#include "container.h"
+#include "containers.h"
+#include "constructor.h"
+#include "spine.h"
+#include "jump.h"
+#include "restrict.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -738,6 +744,20 @@ static const struct {
 };
 static int xmacro_ready[sizeof(xmacro_handlers) /
                         sizeof(xmacro_handlers[0])];
+/* Dummy-handler tranche 35: structure cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} structure_handlers[] = {
+    { "container", container_handle_message },
+    { "containers", containers_handle_message },
+    { "constructor", constructor_handle_message },
+    { "spine", spine_handle_message },
+    { "jump", jump_handle_message },
+    { "restrict", restrict_handle_message }
+};
+static int structure_ready[sizeof(structure_handlers) /
+                           sizeof(structure_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -796,6 +816,7 @@ void harness_init(void) {
     memset(channel_ready, 0, sizeof(channel_ready));
     memset(primitive_ready, 0, sizeof(primitive_ready));
     memset(xmacro_ready, 0, sizeof(xmacro_ready));
+    memset(structure_ready, 0, sizeof(structure_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1470,6 +1491,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Xmacro handler unavailable: %s.\n",
                     xmacro_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 35: install structure-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(structure_handlers) /
+                 sizeof(structure_handlers[0]);
+         ++i) {
+        if (structure_ready[i]) continue;
+        if (kernel_get_port(structure_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(structure_handlers[i].name,
+                                      structure_handlers[i].handler) == 0) {
+            structure_ready[i] = 1;
+            state.structure_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Structure handler unavailable: %s.\n",
+                    structure_handlers[i].name);
         }
     }
 

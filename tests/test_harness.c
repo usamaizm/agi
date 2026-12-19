@@ -213,6 +213,12 @@
 #include "x_y_z_t.h"
 #include "x_macro.h"
 #include "token_paste.h"
+#include "container.h"
+#include "containers.h"
+#include "constructor.h"
+#include "spine.h"
+#include "jump.h"
+#include "restrict.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -836,6 +842,24 @@ int main(void) {
     x_y_z_t_init(x_y_z_t_module_state());
     x_macro_init(x_macro_module_state());
     token_paste_init(token_paste_module_state());
+    /* Dummy-handler tranche 35 structure-cluster modules. */
+    const char* structure_cluster[] = {"container", "containers",
+                                       "constructor", "spine",
+                                       "jump", "restrict"};
+    for (unsigned int i = 0;
+         i < sizeof(structure_cluster) /
+                 sizeof(structure_cluster[0]);
+         i++) {
+        KernelModule structure_mod = {0};
+        assert(kernel_register_module(structure_cluster[i],
+                                      &structure_mod) >= 0);
+    }
+    container_init(container_module_state());
+    containers_init(containers_module_state());
+    constructor_init(constructor_module_state());
+    spine_init(spine_module_state());
+    jump_init(jump_module_state());
+    restrict_init(restrict_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -885,6 +909,7 @@ int main(void) {
     assert(wiring->channel_handlers_installed == 6);
     assert(wiring->primitive_handlers_installed == 6);
     assert(wiring->xmacro_handlers_installed == 6);
+    assert(wiring->structure_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
