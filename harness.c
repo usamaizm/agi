@@ -179,6 +179,12 @@
 #include "pack.h"
 #include "offset.h"
 #include "scope.h"
+#include "value.h"
+#include "values.h"
+#include "bitfield.h"
+#include "complex_numbers.h"
+#include "flex_array.h"
+#include "void_pointer.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -598,6 +604,20 @@ static const struct {
 };
 static int layout_ready[sizeof(layout_handlers) /
                         sizeof(layout_handlers[0])];
+/* Dummy-handler tranche 28: representation cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} representation_handlers[] = {
+    { "value", value_handle_message },
+    { "values", values_handle_message },
+    { "bitfield", bitfield_handle_message },
+    { "complex_numbers", complex_numbers_handle_message },
+    { "flex_array", flex_array_handle_message },
+    { "void_pointer", void_pointer_handle_message }
+};
+static int representation_ready[sizeof(representation_handlers) /
+                                sizeof(representation_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -649,6 +669,7 @@ void harness_init(void) {
     memset(build_ready, 0, sizeof(build_ready));
     memset(lexical_ready, 0, sizeof(lexical_ready));
     memset(layout_ready, 0, sizeof(layout_ready));
+    memset(representation_ready, 0, sizeof(representation_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1190,6 +1211,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Layout handler unavailable: %s.\n",
                     layout_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 28: install representation-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(representation_handlers) /
+                 sizeof(representation_handlers[0]);
+         ++i) {
+        if (representation_ready[i]) continue;
+        if (kernel_get_port(representation_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(representation_handlers[i].name,
+                                      representation_handlers[i].handler) == 0) {
+            representation_ready[i] = 1;
+            state.representation_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Representation handler unavailable: %s.\n",
+                    representation_handlers[i].name);
         }
     }
 

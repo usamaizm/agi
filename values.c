@@ -1,29 +1,29 @@
 #include "values.h"
-#include <stdio.h>
+#include <string.h>
 
-void values_init(void* state) {
-    ValuesState* as = (ValuesState*)state;
-    if (!as) return;
-    as->value.ab.a = 0;
-    as->value.ab.b = 0;
-    as->last_access = 0;
+static ValuesState state = {0};
+
+static int values_report_valid(const ValuesReportMsg* m) {
+    if (m->last_access < -1 || m->last_access > 1) return 0;
+    if (m->last_access == -1) return m->a == 0 && m->b == 0;
+    return 1;
 }
 
-void values_run(void* state) {
-    ValuesState* as = (ValuesState*)state;
+void values_init(void* state_arg) {
+    ValuesState* as = (ValuesState*)state_arg;
     if (!as) return;
-    values_set_ab(as, 10, 20);
-    printf("[values] a,b: a=%d b=%d (raw[0]=%d raw[1]=%d)\n",
-           as->value.ab.a, as->value.ab.b,
-           as->value.raw[0], as->value.raw[1]);
-    values_set_xy(as, 99, 88);
-    printf("[values] x,y: x=%d y=%d (same memory as a,b)\n",
-           as->value.xy.x, as->value.xy.y);
-    printf("[values] after xy set — a=%d b=%d (overlaid)\n",
-           as->value.ab.a, as->value.ab.b);
+    memset(as, 0, sizeof(*as));
+    as->last_access = -1;
 }
 
-void values_cleanup(void* state) { (void)state; }
+void values_run(void* state_arg) {
+    /* Ticking sets nothing. */
+    (void)state_arg;
+}
+
+void values_cleanup(void* state_arg) {
+    values_init(state_arg);
+}
 
 int values_set_ab(ValuesState* as, int a, int b) {
     if (!as) return -1;
@@ -46,7 +46,21 @@ int values_get_raw(ValuesState* as, int index) {
     return as->value.raw[index];
 }
 
-static ValuesState state = {0};
+int values_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(ValuesReportMsg)) {
+        return -1;
+    }
+    ValuesReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (!values_report_valid(&payload)) return -1;
+    memset(&state, 0, sizeof(state));
+    state.value.raw[0] = payload.a;
+    state.value.raw[1] = payload.b;
+    state.last_access = payload.last_access;
+    return 0;
+}
+
 ValuesState* values_module_state(void) { return &state; }
 
 Module* values_module(void) {
