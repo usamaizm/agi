@@ -52,6 +52,12 @@
 #include "translate.h"
 #include "messaging.h"
 #include "messenger.h"
+#include "telemetry.h"
+#include "health.h"
+#include "health_check.h"
+#include "health_checks.h"
+#include "metric.h"
+#include "metrics.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -210,6 +216,25 @@ int main(void) {
     translate_init(translate_module_state());
     messaging_init(messaging_module_state());
     messenger_init(messenger_module_state());
+    /* Dummy-handler tranche 8 observability-cluster modules. */
+    const char* observability_cluster[] = {"telemetry", "health",
+                                           "health_check",
+                                           "health_checks",
+                                           "metric", "metrics"};
+    for (unsigned int i = 0;
+         i < sizeof(observability_cluster) /
+                 sizeof(observability_cluster[0]);
+         i++) {
+        KernelModule observability_mod = {0};
+        assert(kernel_register_module(observability_cluster[i],
+                                      &observability_mod) >= 0);
+    }
+    telemetry_init(telemetry_module_state());
+    health_init(health_module_state());
+    health_check_init(health_check_module_state());
+    health_checks_init(health_checks_module_state());
+    metric_init(metric_module_state());
+    metrics_init(metrics_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -232,6 +257,7 @@ int main(void) {
     assert(wiring->mind_handlers_installed == 6);
     assert(wiring->body_handlers_installed == 6);
     assert(wiring->language_handlers_installed == 6);
+    assert(wiring->observability_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
