@@ -147,6 +147,12 @@
 #include "invariants.h"
 #include "contract.h"
 #include "contracts.h"
+#include "patch.h"
+#include "patches.h"
+#include "review.h"
+#include "reviews.h"
+#include "track.h"
+#include "tracking.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -571,6 +577,24 @@ int main(void) {
     invariants_init(invariants_module_state());
     contract_init(contract_module_state());
     contracts_init(contracts_module_state());
+    /* Dummy-handler tranche 24 change-cluster modules. */
+    const char* change_cluster[] = {"patch", "patches",
+                                    "review", "reviews",
+                                    "track", "tracking"};
+    for (unsigned int i = 0;
+         i < sizeof(change_cluster) /
+                 sizeof(change_cluster[0]);
+         i++) {
+        KernelModule change_mod = {0};
+        assert(kernel_register_module(change_cluster[i],
+                                      &change_mod) >= 0);
+    }
+    patch_init(patch_module_state());
+    patches_init(patches_module_state());
+    review_init(review_module_state());
+    reviews_init(reviews_module_state());
+    track_init(track_module_state());
+    tracking_init(tracking_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -609,6 +633,7 @@ int main(void) {
     assert(wiring->variable_handlers_installed == 6);
     assert(wiring->type_handlers_installed == 6);
     assert(wiring->contract_handlers_installed == 6);
+    assert(wiring->change_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);

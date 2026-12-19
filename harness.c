@@ -155,6 +155,12 @@
 #include "invariants.h"
 #include "contract.h"
 #include "contracts.h"
+#include "patch.h"
+#include "patches.h"
+#include "review.h"
+#include "reviews.h"
+#include "track.h"
+#include "tracking.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -518,6 +524,20 @@ static const struct {
 };
 static int contract_ready[sizeof(contract_handlers) /
                           sizeof(contract_handlers[0])];
+/* Dummy-handler tranche 24: change cluster, separate readiness. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} change_handlers[] = {
+    { "patch", patch_handle_message },
+    { "patches", patches_handle_message },
+    { "review", review_handle_message },
+    { "reviews", reviews_handle_message },
+    { "track", track_handle_message },
+    { "tracking", tracking_handle_message }
+};
+static int change_ready[sizeof(change_handlers) /
+                        sizeof(change_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -565,6 +585,7 @@ void harness_init(void) {
     memset(variable_ready, 0, sizeof(variable_ready));
     memset(type_ready, 0, sizeof(type_ready));
     memset(contract_ready, 0, sizeof(contract_ready));
+    memset(change_ready, 0, sizeof(change_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1030,6 +1051,25 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Contract handler unavailable: %s.\n",
                     contract_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 24: install change-cluster
+     * handlers, same separate-readiness contract as tranche 1. */
+    for (unsigned int i = 0;
+         i < sizeof(change_handlers) /
+                 sizeof(change_handlers[0]);
+         ++i) {
+        if (change_ready[i]) continue;
+        if (kernel_get_port(change_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(change_handlers[i].name,
+                                      change_handlers[i].handler) == 0) {
+            change_ready[i] = 1;
+            state.change_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Change handler unavailable: %s.\n",
+                    change_handlers[i].name);
         }
     }
 
