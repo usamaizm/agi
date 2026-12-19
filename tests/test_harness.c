@@ -34,6 +34,12 @@
 #include "safety.h"
 #include "restrictions.h"
 #include "danger.h"
+#include "awareness.h"
+#include "attention.h"
+#include "reasoning.h"
+#include "consciousness.h"
+#include "self_awareness.h"
+#include "brain.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -144,6 +150,23 @@ int main(void) {
     restrictions_init(restrictions_module_state());
     danger_init(danger_module_state());
 
+    /* Dummy-handler tranche 5 mind-cluster modules. */
+    const char* mind_cluster[] = {"awareness", "attention",
+                                  "reasoning", "consciousness",
+                                  "self_awareness", "brain"};
+    for (unsigned int i = 0;
+         i < sizeof(mind_cluster) / sizeof(mind_cluster[0]); i++) {
+        KernelModule mind_mod = {0};
+        assert(kernel_register_module(mind_cluster[i],
+                                      &mind_mod) >= 0);
+    }
+    awareness_init(awareness_module_state());
+    attention_init(attention_module_state());
+    reasoning_init(reasoning_module_state());
+    consciousness_init(consciousness_module_state());
+    self_awareness_init(self_awareness_module_state());
+    brain_init(brain_module_state());
+
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
     sensors_init(sensors_module_state());
@@ -162,6 +185,7 @@ int main(void) {
     assert(wiring->memory_handlers_installed == 6);
     assert(wiring->affect_handlers_installed == 6);
     assert(wiring->values_handlers_installed == 6);
+    assert(wiring->mind_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
