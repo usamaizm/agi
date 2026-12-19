@@ -1,0 +1,56 @@
+# Verified planning execution bridge
+
+## Scope
+
+`planning_executor` connects the existing singleton planning state to the
+bounded `TaskExecutor` queue. It is a deliberately narrow, serial vertical
+slice: one offered plan step may be queued at a time, executed by a caller
+supplied callback, and advanced only after a separate verification callback
+returns true.
+
+This is an integration primitive, not an autonomous tool adapter. It does not
+create plans from natural language, grant permissions, invoke a shell or
+network, or persist execution state.
+
+## Lifecycle
+
+1. `planning_executor_offer_next` asks `planning_next_action` for the next
+   active plan step and captures its per-offer token.
+2. The step is submitted to the bounded task queue with a deadline and one
+   attempt. Re-offering while a task is outstanding is rejected.
+3. `planning_executor_run_one` invokes the supplied execution callback.
+   A nonzero execution result fails the task without invoking verification.
+4. If execution returns zero, the separate verification callback must return
+   true. Only then is the task marked successful and the captured planning
+   token reported as a successful step outcome.
+5. Execution failure, failed verification, or deadline expiry reports a
+   failed outcome to planning. Cancellation cancels both the queued task and
+   its plan.
+
+A plan step is never advanced merely because it was offered, queued, or
+executed. The existing per-offer token check rejects stale, duplicate, and
+post-cancellation outcomes.
+
+## Safety and limitations
+
+- Automatic retries are disabled in this bridge. Arbitrary callbacks may have
+  side effects, and retrying them without an idempotency contract could repeat
+  those effects.
+- The verifier is supplied by the embedding application. The bridge cannot
+  establish that a verifier is honest or sufficiently independent.
+- The task executor has a fixed capacity of 64 task records per instance and
+  does not yet reclaim terminal records. Capacity exhaustion is reported; it
+  does not silently discard task history.
+- Planning state is a process-local singleton. This bridge does not add
+  crash recovery, durable traces, parallel scheduling, or cross-process
+  execution.
+- The callbacks are not automatically routed through the ActionGateway.
+  Embedders must enforce their own permission and isolation boundary; no
+  external action capability is granted by this module.
+
+## Verification
+
+`tests/test_planning_executor.c` covers verified success, unverified
+execution, execution failure without retry, deadline expiry, cancellation,
+and queue exhaustion. These are deterministic contract tests, not evidence
+of general task-solving ability.
