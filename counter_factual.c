@@ -136,7 +136,10 @@ void counter_factual_mark_useful(CounterFactualState* cs, int index) {
 }
 
 int counter_factual_count(CounterFactualState* cs) {
-    return cs && cf_counts_valid(cs) ? cs->scenario_count : -1;
+    /* NULL-safe count (established contract: no state, no
+     * scenarios); -1 only for incoherent recorded counts. */
+    if (!cs) return 0;
+    return cf_counts_valid(cs) ? cs->scenario_count : -1;
 }
 
 float counter_factual_get_utility(CounterFactualState* cs) {

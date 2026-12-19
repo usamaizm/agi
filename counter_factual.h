@@ -44,7 +44,7 @@ const CounterFactual* counter_factual_get_best(CounterFactualState* cs);
 /* Counts the marking exactly; utility stays unreported
  * instead of gaining an invented increment. */
 void counter_factual_mark_useful(CounterFactualState* cs, int index);
-/* Exact count; -1 on NULL. */
+/* Exact count; 0 on NULL, -1 on incoherent counts. */
 int counter_factual_count(CounterFactualState* cs);
 /* Exact useful/generated ratio; -1 while nothing was
  * generated instead of inventing 0. */
