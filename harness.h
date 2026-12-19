@@ -173,6 +173,11 @@ typedef struct {
      * evolve/adapt/test/void). Separate readiness for the
      * same reason as periphery above. */
     int metacode_handlers_installed;
+    /* Dummy-handler tranche 39 (neuron/synapse/
+     * nervous_system/drive/theory_of_mind/counter_factual).
+     * Separate readiness for the same reason as periphery
+     * above. */
+    int substrate_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

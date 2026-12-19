@@ -893,6 +893,42 @@ cites the file (and line, where verified at this commit) it was read from.
 > have real handlers; the rest still reject via
 > `dummy_handler`.
 
+> **Implementation update (2026-12-19, dummy-handler tranche 39):**
+> six substrate-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `neuron` records MSG_NOTIFY `NeuronReportMsg` totals,
+> `synapse` records MSG_NOTIFY `SynapseReportMsg` totals,
+> `nervous_system` appends MSG_NOTIFY
+> `NervousSystemReportMsg` channels, `drive` records
+> MSG_NOTIFY `DriveReportMsg` slots, `theory_of_mind`
+> appends MSG_NOTIFY `TheoryOfMindReportMsg` agents and
+> beliefs, and `counter_factual` appends MSG_NOTIFY
+> `CounterFactualReportMsg` scenarios. Handlers record and
+> report; they fabricate no default, transmission, channel,
+> drive, belief, or scenario — non-finite inputs integrated
+> or transmitted and counted, STDP timestamp overflow,
+> channel names truncated into collisions with duplicate
+> pairs shadowing and intensity clamped, counts and signal
+> load stale until a tick, eight drives seeded active at
+> invented values with tick decay and homeostatic drift, a
+> strongest drive invented when none was active, rapport
+> and social awareness invented at init and registration,
+> belief confidence averaged by formula, second-order
+> beliefs fabricated at invented confidence, `rand()`
+> scenario confidence and template choice, duplicate
+> scenarios gaining invented confidence, utility gaining
+> invented increments, and imagination depth drifting per
+> tick are removed, and integration, transmission, routing,
+> satisfaction, inference, and imagination are producer
+> assertions only; nothing integrates, fires, transmits,
+> signals, decays, infers, or imagines by message, and
+> second-order inference is refused until it can record a
+> measured basis. Unknown types and malformed payloads are
+> rejected with state untouched. Two hundred forty modules
+> now have real handlers; the rest still reject via
+> `dummy_handler`.
+
 ## Why this document exists
 
 The maintainer's direction (2026-12-05): the AGI system should mimic a

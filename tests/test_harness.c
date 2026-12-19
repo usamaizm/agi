@@ -237,6 +237,12 @@
 #include "adapt.h"
 #include "test.h"
 #include "void.h"
+#include "neuron.h"
+#include "synapse.h"
+#include "nervous_system.h"
+#include "drive.h"
+#include "theory_of_mind.h"
+#include "counter_factual.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -933,6 +939,25 @@ int main(void) {
     adapt_init(adapt_module_state());
     test_init(test_module_state());
     void_init(void_module_state());
+    /* Dummy-handler tranche 39 substrate-cluster modules. */
+    const char* substrate_cluster[] = {"neuron", "synapse",
+                                       "nervous_system", "drive",
+                                       "theory_of_mind",
+                                       "counter_factual"};
+    for (unsigned int i = 0;
+         i < sizeof(substrate_cluster) /
+                 sizeof(substrate_cluster[0]);
+         i++) {
+        KernelModule substrate_mod = {0};
+        assert(kernel_register_module(substrate_cluster[i],
+                                      &substrate_mod) >= 0);
+    }
+    neuron_init(neuron_module_state());
+    synapse_init(synapse_module_state());
+    nervous_system_init(nervous_system_module_state());
+    drive_init(drive_module_state());
+    theory_of_mind_init(theory_of_mind_module_state());
+    counter_factual_init(counter_factual_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -986,6 +1011,7 @@ int main(void) {
     assert(wiring->growth_handlers_installed == 6);
     assert(wiring->model_handlers_installed == 6);
     assert(wiring->metacode_handlers_installed == 6);
+    assert(wiring->substrate_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
