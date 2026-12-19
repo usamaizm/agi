@@ -437,6 +437,30 @@ cites the file (and line, where verified at this commit) it was read from.
 > malformed payloads are rejected with state untouched. One
 > hundred thirty-two modules now have real handlers; the
 > rest still reject via `dummy_handler`.
+>
+> **Implementation update (2026-12-18, dummy-handler tranche 22):**
+> six type-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `symbol` records MSG_NOTIFY `SymbolReportMsg`
+> descriptors, `symbols` appends MSG_NOTIFY
+> `SymbolReportMsg` descriptors, `type` records
+> MSG_NOTIFY `TypeReportMsg` descriptors, `types`
+> appends MSG_NOTIFY `TypeReportMsg` descriptors,
+> `field` records MSG_NOTIFY `FieldReportMsg`
+> descriptors, and `fields` appends MSG_NOTIFY
+> `FieldReportMsg` descriptors. Handlers record and
+> report; they fabricate no export, resolution, size,
+> layout, or count — silent truncation into collisions,
+> stale flags and depth carried across redefinition,
+> flags coerced from any nonzero value, duplicate entries
+> silently replacing earlier ones, and derived counts
+> stale until a tick are removed, and export, resolution,
+> and layout are producer assertions only; nothing is
+> resolved or laid out by message. Unknown types and
+> malformed payloads are rejected with state untouched. One
+> hundred thirty-eight modules now have real handlers; the
+> rest still reject via `dummy_handler`.
 
 ## Why this document exists
 
