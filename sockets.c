@@ -1,26 +1,23 @@
 #include "sockets.h"
-#include <stdio.h>
 #include <string.h>
-#include <time.h>
 
 static SocketsState sockets_state = {0};
 
 void sockets_init(void* state) {
     SocketsState* s = (SocketsState*)state;
-    socket_init(&s->base);
-    s->managed_count = 0;
-    s->last_activity = time(NULL);
+    if (!s) return;
+    memset(s, 0, sizeof(*s)); /* last_activity 0 = unreported */
 }
 
 void sockets_run(void* state) {
-    SocketsState* s = (SocketsState*)state;
-    socket_run(&s->base);
-    s->last_activity = time(NULL);
+    /* No OS socket adapter is implemented; ticking stamps no
+     * activity that did not happen. */
+    (void)state;
 }
 
 void sockets_cleanup(void* state) {
     SocketsState* s = (SocketsState*)state;
-    socket_cleanup(&s->base);
+    if (s) memset(s, 0, sizeof(*s));
 }
 
 int sockets_create(SocketsState* s, SocketDomain domain, SocketType type) {
@@ -58,8 +55,28 @@ int sockets_close(SocketsState* s, int fd) {
 }
 
 int sockets_shutdown(SocketsState* s, int fd, int how) {
-    (void)s; (void)fd; (void)how;
-    return -1;
+    if (!s || fd < 0 || how < 0 || how > 2) return -1;
+    return SOCKET_ERR_UNSUPPORTED;
+}
+
+int sockets_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(SocketsManagedMsg)) {
+        return -1;
+    }
+    SocketsManagedMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    if (payload.fd < 0 ||
+        sockets_state.managed_count < 0 ||
+        sockets_state.managed_count >= SOCKETS_MAX_MANAGED) {
+        return -1;
+    }
+    for (int i = 0; i < sockets_state.managed_count; i++) {
+        if (sockets_state.managed_fds[i] == payload.fd) return -1;
+    }
+    sockets_state.managed_fds[sockets_state.managed_count++] =
+        payload.fd;
+    return 0;
 }
 
 SocketsState* sockets_module_state(void) {
