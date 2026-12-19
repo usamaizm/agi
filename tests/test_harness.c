@@ -225,6 +225,12 @@
 #include "reproduction.h"
 #include "self_preservation.h"
 #include "resource_budget.h"
+#include "self.h"
+#include "logic.h"
+#include "neural.h"
+#include "world_model.h"
+#include "evaluator.h"
+#include "propagation.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -885,6 +891,24 @@ int main(void) {
     reproduction_init(reproduction_module_state());
     self_preservation_init(self_preservation_module_state());
     resource_budget_init(resource_budget_module_state());
+    /* Dummy-handler tranche 37 model-cluster modules. */
+    const char* model_cluster[] = {"self", "logic", "neural",
+                                   "world_model", "evaluator",
+                                   "propagation"};
+    for (unsigned int i = 0;
+         i < sizeof(model_cluster) /
+                 sizeof(model_cluster[0]);
+         i++) {
+        KernelModule model_mod = {0};
+        assert(kernel_register_module(model_cluster[i],
+                                      &model_mod) >= 0);
+    }
+    self_init(self_module_state());
+    logic_init(logic_module_state());
+    neural_init(neural_module_state());
+    world_model_init(world_model_module_state());
+    evaluator_init(evaluator_module_state());
+    propagation_init(propagation_module_state());
 
     timer_init(timer_module_state());
     cognition_init(cognition_module_state());
@@ -936,6 +960,7 @@ int main(void) {
     assert(wiring->xmacro_handlers_installed == 6);
     assert(wiring->structure_handlers_installed == 6);
     assert(wiring->growth_handlers_installed == 6);
+    assert(wiring->model_handlers_installed == 6);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);

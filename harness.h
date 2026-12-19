@@ -165,6 +165,10 @@ typedef struct {
      * resource_budget). Separate readiness for the same
      * reason as periphery above. */
     int growth_handlers_installed;
+    /* Dummy-handler tranche 37 (self/logic/neural/
+     * world_model/evaluator/propagation). Separate
+     * readiness for the same reason as periphery above. */
+    int model_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;

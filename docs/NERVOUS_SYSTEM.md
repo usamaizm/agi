@@ -829,6 +829,37 @@ cites the file (and line, where verified at this commit) it was read from.
 > payloads are rejected with state untouched. Two hundred
 > twenty-two modules now have real handlers; the rest still
 > reject via `dummy_handler`.
+>
+> **Implementation update (2026-12-19, dummy-handler tranche 37):**
+> six model-cluster modules gained real fail-closed
+> handlers, installed by the harness with separate readiness
+> (the Milestone A connected predicate is unchanged):
+> `self` appends MSG_NOTIFY `SelfReportMsg` beliefs,
+> `logic` appends MSG_NOTIFY `LogicReportMsg` premises,
+> `neural` appends MSG_NOTIFY `NeuralReportMsg` nodes,
+> `world_model` appends MSG_NOTIFY `WorldModelReportMsg`
+> entities, `evaluator` appends MSG_NOTIFY
+> `EvaluatorReportMsg` metrics, and `propagation` records
+> MSG_NOTIFY `PropagationReportMsg` totals. Handlers record
+> and report; they fabricate no belief, premise, node,
+> entity, metric, or signal — invented esteem, coherence,
+> and consistency, coherence and consistency derived on
+> every tick, duplicate beliefs and premises averaged into
+> the recorded entry, validity invented from confidence
+> thresholds, an inference fabricating its premise and
+> truth value, tick propagation re-adding bias, activations
+> clamped, entities and metrics silently replaced,
+> evaluations counted on every tick, a score invented at 0,
+> and signal, decay, and enablement invented at init with
+> layer drift read from other modules are removed, and
+> believing, premising, activating, observing, evaluating,
+> and propagating are producer assertions only; nothing is
+> believed, premised, activated, observed, evaluated, or
+> propagated by message, and inference is refused until a
+> real engine exists. Unknown types and malformed payloads
+> are rejected with state untouched. Two hundred
+> twenty-eight modules now have real handlers; the rest
+> still reject via `dummy_handler`.
 
 ## Why this document exists
 
