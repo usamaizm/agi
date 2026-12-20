@@ -114,6 +114,7 @@ These layers have distinct responsibilities:
 - `kernel` / `router`: module dispatch and connection policy
 - `port`: bounded in-process transport
 - `event_bus`: typed event log and event subscriptions
+- `node_bus`: CAN-bus-style plug-and-play node registration, discovery, and message-ID arbitration (below)
 
 ### Runtime composition harness
 
@@ -137,6 +138,81 @@ fabric declarations do not mean every producer has migrated to `fabric_send`.
 The router's current migration behavior still records undeclared/denied sends
 without globally blocking delivery. See the module-maturity and protocol
 limits above.
+
+### Plug-and-play nodes, legacy adapters, and transport bridges
+
+`node_bus.c` / `node_bus.h` implement the CAN-bus direction
+(2026-12-20): a module that is not in the stock registry joins at
+runtime by presenting a self-describing descriptor — name, protocol
+version, the message IDs it sends and receives, transport,
+capabilities, and its own receiver handler. Registration allocates
+it a real kernel port and makes it discoverable
+(`node_bus_discover` / `node_bus_find` / `node_bus_producer_of`);
+no harness handler table, fabric route, or registry entry is built
+for it first, and the handler is the node's own receiver logic, not
+a gate the system pre-builds. Frames are addressed by message ID
+(29-bit space, ID 0 reserved), not by destination: every node that
+declared the ID receives the frame, except the sender. Pending
+frames arbitrate like CAN — lowest ID wins deterministically, equal
+IDs in publish order — then deliver onto the receivers' kernel
+mailboxes, where handlers run and are supervised exactly like stock
+modules. The stock registry count (269 at this writing) is not a
+constant of the design: joined nodes raise the live module count
+and unplugging lowers it, and stock placeholders may retire or
+migrate to nodes over time without changing this contract.
+
+Fail-closed rules, all recorded in `NodeBusStats` with the most
+recent rejection named: a duplicate name (including collision with
+a stock module port), a transmit ID already claimed by another node
+(two producers for one ID is a bus conflict, as on CAN), an
+incompatible protocol major version, unknown capability bits, and
+malformed descriptors reject registration; a newer minor version
+negotiates down and discovery reports the negotiated value. An
+unknown message — an ID the sender never declared, an ID no current
+node receives, or an untagged direct send that bypasses arbitration
+— is rejected and never delivered. A frame blocked by a full
+receiver mailbox stays pending for retry instead of delivering
+partially.
+
+Legacy compatibility is retained: a legacy module found in the wild
+joins ad hoc through an adapter (`node_bus_register_legacy`) that
+translates its old descriptor format — fixed-size zero-padded name,
+one 11-bit transmit ID and/or one 11-bit receive ID, 8-byte payload
+limit, protocol version 0 — into a native descriptor, with
+translated frames delivered in both directions. Any other legacy
+protocol version rejects fail-closed; the adapter never guesses at
+a format it does not understand, and oversize frames are rejected
+rather than truncated into a legacy module.
+
+Legacy transports — ISA, SCSI, serial, PS/2, parallel ATA/PATA,
+SATA — are handled by one bridge module, never by legacy code
+inside the modules themselves: per-transport backends live inside
+that bridge, which joins the bus as a node whose descriptor
+declares the transport and capabilities it fronts, owns each wire
+protocol and its identification, and translates between wire
+frames and common bus frames. Flux at the edges, stable invariants
+at the core: transports and legacy formats churn behind the
+bridge/adapter while descriptor, arbitration, and fail-closed
+admission stay fixed. Probing is explicit and safe: a caller reports an
+identity read through a known-safe path, and nothing probes
+hardware blindly or guesses electrical/protocol semantics. This
+slice ships no hardware driver and claims none: registering or
+probing a hardware transport fails closed as unavailable until its
+bridge driver exists. The only bridge that can register today is
+the clearly labelled software loopback bridge
+(`NODE_BUS_TRANSPORT_LOOPBACK`, exercised in `tests/test_node_bus.c`
+as a mock), which requires the expected probe identity and the
+loopback capability bit.
+
+Honest limits: a node's code must already be linked into the
+process (the descriptor carries a handler function pointer) — this
+is plug-and-play at the bus/registration layer, not dynamic loading
+of unknown binaries. Stock startup registers no node-bus nodes yet.
+Node frames are counted as undeclared by the router send hook under
+the existing migration semantics (recorded, still delivered);
+teaching router/fabric to learn declared routes from descriptors is
+a follow-up. Descriptors are declarations inside one trusted
+process, not authentication.
 
 ## 4. Message taxonomy
 
