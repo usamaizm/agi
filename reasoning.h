@@ -155,6 +155,37 @@ typedef struct {
 int reasoning_consult_query(ReasoningState* r, const char* subject,
                             const char* predicate, const char* object,
                             ReasoningAnswer* out);
+
+/* Multi-hop consult: shortest chain subject -> ... -> object over
+ * ACCEPTED assertions only, for the transitive predicates is_a and
+ * causes (the same pair inference_transitive_closure closes; every
+ * other predicate abstains rather than assuming transitivity).
+ * PROPOSED/DISPUTED/RETRACTED assertions are never hops, and a hop
+ * with a disputed exact twin or an accepted/disputed negated twin
+ * is unusable. Nothing is promoted or written to the store.
+ * Strength is the product of hop confidences x 0.9^(hops-1) (the
+ * transitive-closure factor), recorded as ONE chain evidence item,
+ * never summed as independent corroboration. Verified only when
+ * strength meets the deduction threshold. When no complete chain
+ * exists within max_hops (1..8), the consult abstains: found=0,
+ * abstained=1, reasoning state untouched. Provenance is the ordered
+ * premise_ids and node names of the chain actually used.
+ * Returns 0 when the consult was performed (found or abstained),
+ * -1 on bad input. No production caller yet. */
+#define REASONING_CHAIN_MAX_HOPS 8
+typedef struct {
+    int found;                 /* 1 if a complete chain was used */
+    int abstained;             /* 1 if no complete chain / non-transitive */
+    int verified;              /* 1 if strength met the threshold */
+    int conclusion_index;      /* index into adv_conclusions, or -1 */
+    int hop_count;
+    uint64_t premise_ids[REASONING_CHAIN_MAX_HOPS];
+    char nodes[REASONING_CHAIN_MAX_HOPS + 1][64];
+    float strength;
+} ReasoningChainAnswer;
+int reasoning_consult_chain(ReasoningState* r, const char* subject,
+                            const char* predicate, const char* object,
+                            int max_hops, ReasoningChainAnswer* out);
 int reasoning_deduct(ReasoningState* r, int hypothesis_index);
 int reasoning_induce(ReasoningState* r);
 int reasoning_abduce(ReasoningState* r);

@@ -371,6 +371,105 @@ static void test_negatives(void) {
     kg_cleanup();
 }
 
+static void test_chain_multihop_provenance(void) {
+    assert(kg_init() == 0);
+    ReasoningState r;
+    reasoning_init(&r);
+    int64_t a = add(mk("dog", "is_a", "mammal", 0.95f));
+    int64_t b = add(mk("mammal", "is_a", "animal", 0.95f));
+    ReasoningChainAnswer ans;
+    assert(reasoning_consult_chain(&r, "dog", "is_a", "animal", 8, &ans) == 0);
+    assert(ans.found == 1 && ans.abstained == 0 && ans.hop_count == 2);
+    assert(ans.premise_ids[0] == (uint64_t)a);
+    assert(ans.premise_ids[1] == (uint64_t)b);
+    assert(strcmp(ans.nodes[0], "dog") == 0);
+    assert(strcmp(ans.nodes[1], "mammal") == 0);
+    assert(strcmp(ans.nodes[2], "animal") == 0);
+    /* 0.95*0.95*0.9 = 0.81225 >= 0.8 threshold: verified, conclusion. */
+    assert(fabsf(ans.strength - 0.81225f) < 0.0001f);
+    assert(ans.verified == 1 && ans.conclusion_index >= 0);
+    assert(strcmp(r.adv_conclusions[ans.conclusion_index].statement,
+                  "dog is_a animal") == 0);
+    /* Chain is one evidence item, not summed corroboration. */
+    assert(r.evidence_count == 1);
+    /* Store untouched: no derived assertion written, statuses same. */
+    Assertion prem;
+    assert(kg_assert_get((uint64_t)a, &prem) == 0);
+    assert(prem.status == ASSERT_ACCEPTED);
+    printf("[reasoning-chain] 2-hop provenance + strength verified\n");
+    kg_cleanup();
+}
+
+static void test_chain_abstains(void) {
+    assert(kg_init() == 0);
+    ReasoningState r;
+    reasoning_init(&r);
+    add(mk("dog", "is_a", "mammal", 0.95f));
+    Assertion proposed = mk("mammal", "is_a", "animal", 1.0f);
+    proposed.status = ASSERT_PROPOSED;
+    int64_t pid = add(proposed);
+    ReasoningChainAnswer ans;
+    int hyps = r.hypothesis_count, ev = r.evidence_count;
+    /* PROPOSED middle hop breaks the chain: abstain, state untouched,
+     * proposed assertion not promoted. */
+    assert(reasoning_consult_chain(&r, "dog", "is_a", "animal", 8, &ans) == 0);
+    assert(ans.found == 0 && ans.abstained == 1 && ans.hop_count == 0);
+    assert(ans.verified == 0 && ans.conclusion_index == -1);
+    assert(r.hypothesis_count == hyps && r.evidence_count == ev);
+    Assertion prem;
+    assert(kg_assert_get((uint64_t)pid, &prem) == 0);
+    assert(prem.status == ASSERT_PROPOSED);
+    /* Non-transitive predicate and self-chain abstain. */
+    add(mk("dog", "likes", "mammal", 0.95f));
+    add(mk("mammal", "likes", "animal", 0.95f));
+    assert(reasoning_consult_chain(&r, "dog", "likes", "animal", 8, &ans) == 0);
+    assert(ans.abstained == 1 && ans.found == 0);
+    assert(reasoning_consult_chain(&r, "dog", "is_a", "dog", 8, &ans) == 0);
+    assert(ans.abstained == 1);
+    /* max_hops bound: 2-hop chain refused at max_hops=1. */
+    add(mk("cat", "is_a", "feline", 0.95f));
+    add(mk("feline", "is_a", "vertebrate", 0.95f));
+    assert(reasoning_consult_chain(&r, "cat", "is_a", "vertebrate", 1, &ans) == 0);
+    assert(ans.abstained == 1);
+    assert(reasoning_consult_chain(&r, "cat", "is_a", "vertebrate", 2, &ans) == 0);
+    assert(ans.found == 1 && ans.hop_count == 2);
+    /* Bad input. */
+    assert(reasoning_consult_chain(&r, "cat", "is_a", "vertebrate", 0, &ans) == -1);
+    assert(reasoning_consult_chain(&r, "cat", "is_a", "vertebrate", 9, &ans) == -1);
+    assert(reasoning_consult_chain(NULL, "cat", "is_a", "vertebrate", 2, &ans) == -1);
+    printf("[reasoning-chain] proposed/non-transitive/bound abstentions\n");
+    kg_cleanup();
+}
+
+static void test_chain_weak_and_contested(void) {
+    assert(kg_init() == 0);
+    ReasoningState r;
+    reasoning_init(&r);
+    /* Weak 3-hop chain: found with provenance, not verified. */
+    add(mk("a1", "causes", "b1", 0.9f));
+    add(mk("b1", "causes", "c1", 0.9f));
+    add(mk("c1", "causes", "d1", 0.9f));
+    ReasoningChainAnswer ans;
+    assert(reasoning_consult_chain(&r, "a1", "causes", "d1", 8, &ans) == 0);
+    assert(ans.found == 1 && ans.hop_count == 3);
+    assert(fabsf(ans.strength - 0.59049f) < 0.0001f); /* .9^3*.9^2 */
+    assert(ans.verified == 0 && ans.conclusion_index == -1);
+    /* Contested hop: negated twin disputes the pair at add time,
+     * so no ACCEPTED hop remains and the chain abstains. */
+    add(mk("x1", "is_a", "y1", 0.95f));
+    add(mk("y1", "is_a", "z1", 0.95f));
+    add(mk("y1", "NOT is_a", "z1", 0.9f));
+    assert(reasoning_consult_chain(&r, "x1", "is_a", "z1", 8, &ans) == 0);
+    assert(ans.abstained == 1 && ans.found == 0);
+    /* Cycle does not loop or fabricate: p->q->p, target absent. */
+    add(mk("p1", "is_a", "q1", 0.95f));
+    add(mk("q1", "is_a", "p1", 0.95f));
+    assert(reasoning_consult_chain(&r, "p1", "is_a", "absent", 8, &ans) == 0);
+    assert(ans.abstained == 1);
+    printf("[reasoning-chain] weak found-unverified; contested/cycle abstain\n");
+    kg_cleanup();
+}
+
 int main(void) {
     test_verified_consult();
     test_functional_contradiction();
@@ -380,6 +479,9 @@ int main(void) {
     test_consult_survives_repeated_queries();
     test_overlong_claim_is_rejected();
     test_negatives();
+    test_chain_multihop_provenance();
+    test_chain_abstains();
+    test_chain_weak_and_contested();
     printf("test_reasoning_query: PASS\n");
     return 0;
 }
