@@ -67,6 +67,16 @@ cites the file (and line, where verified at this commit) it was read from.
 > way a line is perceived exactly once, never both paths. REPL
 > command dispatch is unchanged.
 >
+> **Implementation update (REPL removal):** the interactive REPL
+> (the original compile/run experiment) is deleted. Commands are
+> one-shot verbs (`agi teach/query/plan/perceive/...`, plain `agi`
+> = read-only status; `chat`, `--mode terminal`, `-i`, `-a`
+> rejected). `agi perceive <text>` preserves the io -> cognition
+> exactly-once route above inside the one-shot dispatch, with the
+> same loud direct fallback. Driver runs only via
+> `agi run --mode reactor|autonomous`. Dated REPL notes below are
+> history.
+>
 > **Implementation update (2026-12-19, current state):** dummy-handler
 > tranches 1–44 landed; **269 of 269 declared modules have real
 > fail-closed handlers** — no module still rejects via

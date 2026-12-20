@@ -6,18 +6,19 @@ AGI should have one application host and one canonical runtime, with user
 interfaces treated as replaceable adapters. A user should not need to know
 which internal loop or subsystem implements a conversation.
 
-The first entry-point change makes the interactive terminal interface the
-default launch and gives runtime modes explicit names. It is
-an incremental foundation, not a claim that every planned interface exists.
+The legacy interactive REPL (an early experiment to check the system
+compiled and could be talked to) was removed by owner ruling
+2026-12-20. Plain launch prints status; real functions are one-shot
+subcommands; the driver runs only via explicit `run --mode`.
 
 ## Current launch contract
 
 | Command | Current behavior |
 |---|---|
-| `agi` / `agi chat` | Start the interactive terminal interface |
-| `agi run --mode terminal` | Explicitly start the terminal interface |
-| `agi run --mode reactor` | Run the event-driven reactor without a prompt |
-| `agi run --mode autonomous` | Run the autonomous demonstration interaction |
+| `agi` | Print read-only status (no fake chat) |
+| `agi teach/query/plan/perceive/know/stats/save/load ...` | One-shot command, then exit |
+| `agi run --mode reactor` | Run the event-driven reactor driver |
+| `agi run --mode autonomous` | Run the autonomous driver (world/object init, no REPL) |
 | `agi help [command [subcommand]]` | Print root or command-specific help |
 | `agi version` | Print the application version |
 | `agi status` / `agi doctor` | Read-only status and capability diagnostics |
@@ -30,10 +31,8 @@ an incremental foundation, not a claim that every planned interface exists.
 | `agi integrations list` | Report integration support status |
 | `agi --mode <mode>` | Compatibility alias for the first-generation launch syntax |
 
-The Windows executable follows the same contract (for example,
-`agi.exe --mode terminal`). The default mode is terminal so a fresh launch
-is immediately useful. Automation and service-style callers should select a
-mode explicitly rather than depend on an interactive default.
+The Windows executable follows the same contract. `agi chat`,
+`--mode terminal`, `-i`, and `-a` are removed and rejected.
 
 ## Target architecture
 
@@ -87,8 +86,8 @@ The planned adapter contract should provide:
 
 The process-level CLI now has a static command registry, strict argument
 validation, command-specific help, and read-only inspection commands. The
-existing terminal REPL remains the interactive adapter and has not yet been
-extracted behind a formal versioned adapter contract. The current reactor mode is
+one-shot CLI is the current adapter; it has not yet been extracted
+behind a formal versioned adapter contract. The current reactor mode is
 a runtime execution profile, not a graphical or browser interface. The existing
 autonomous demonstration remains a separate interaction path for compatibility
 and research; it should progressively become a runtime capability rather than
@@ -107,15 +106,14 @@ These are explicit follow-on milestones, not hidden assumptions.
 
 ## Migration sequence
 
-1. **Single host and predictable launch:** default to terminal interaction,
-   parse named modes and registered commands, and route runtime modes through
-   one startup/persistence/shutdown lifecycle. Retire the experimental `-i`
-   and `-a` switches outright; do not reassign them.
+1. **Single host and predictable launch:** plain launch prints status,
+   one-shot commands and named driver modes route through one
+   startup/persistence/shutdown lifecycle. The REPL, `-i`, and `-a`
+   are removed outright; do not reassign them.
 2. **Adapter contract:** define typed requests, responses, events, lifecycle,
    cancellation, capabilities, and error semantics independent of terminal IO.
-3. **Terminal adapter migration:** move REPL presentation and command parsing
-   behind the adapter contract without changing cognition or persistence
-   ownership.
+3. **Adapter migration:** move one-shot command parsing behind the
+   adapter contract without changing cognition or persistence ownership.
 4. **Desktop adapter:** add a native shell that connects to the same host and
    runtime rather than embedding another AGI instance.
 5. **Browser adapter:** implement a real local service with explicit loopback
@@ -139,7 +137,7 @@ These are explicit follow-on milestones, not hidden assumptions.
 
 ## Verification expectations
 
-The launch command parser has focused tests for default/chat launch, explicit
+The launch command parser has focused tests for plain-status launch, one-shot commands, explicit
 runtime modes, compatibility syntax, nested command dispatch, invalid and
 conflicting options, retired switches, and explicit rejection of unsupported
 background/module-management commands. The application smoke tests continue
