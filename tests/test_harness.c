@@ -1155,14 +1155,14 @@ int main(void) {
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
-    assert(wiring->fabric_links == 12);
+    assert(wiring->fabric_links == 13);
     assert(wiring->errors == 0);
 
     /* Wiring is idempotent: it must not duplicate subscriptions or routes. */
     assert(harness_connect() == 0);
     assert(harness_state()->sensor_subscriptions == 3);
     assert(harness_state()->event_subscriptions == 1);
-    assert(harness_state()->fabric_links == 12);
+    assert(harness_state()->fabric_links == 13);
     assert(harness_state()->goal_handlers_installed == 1);
 
     /* The newly installed goal handler receives a typed local command. */
@@ -1194,6 +1194,67 @@ int main(void) {
     assert(harness_post_stdin_line(oversize) == -1);
     assert(io_module_state()->input_ready == 0);
     assert(strcmp(io_module_state()->input, "teach: sky = blue") == 0);
+
+    /* io -> cognition route: a typed text observation is perceived
+     * exactly once through the message path (perceptions +1, one
+     * drain cycle), and empty/oversize lines reject without
+     * perceiving. The relation proves the exact line arrived. */
+    assert(fabric_is_connected(fabric_state(), "io", "cognition",
+                               MSG_OBSERVATION) == 1);
+    assert(router_lookup(router_module_state(), "io", "cognition",
+                         "MSG_OBSERVATION") == 1);
+    {
+        Cognition* text_cog = cognition_module_state();
+        int perceptions_before = text_cog->perceptions;
+        int cycles_before = text_cog->cycles;
+        long accepted_before = cognition_text_observations_accepted();
+        assert(harness_post_text_observation("ember causes heat") == 0);
+        assert(text_cog->perceptions == perceptions_before + 1);
+        assert(text_cog->cycles == cycles_before + 1);
+        assert(cognition_text_observations_accepted() ==
+               accepted_before + 1);
+        assert(strcmp(text_cog->last_observation,
+                      "ember causes heat") == 0);
+        assert(harness_post_text_observation("") == -1);
+        assert(harness_post_text_observation(NULL) == -1);
+        char long_line[TEXT_OBSERVATION_TEXT_MAX + 1];
+        memset(long_line, 'y', sizeof(long_line) - 1);
+        long_line[sizeof(long_line) - 1] = '\0';
+        assert(harness_post_text_observation(long_line) == -1);
+        assert(text_cog->perceptions == perceptions_before + 1);
+        assert(cognition_text_observations_accepted() ==
+               accepted_before + 1);
+
+        /* Handler boundary: forged producer, replayed seq, and
+         * malformed text_len all reject with no perception. */
+        TextObservation forged;
+        memset(&forged, 0, sizeof(forged));
+        forged.magic = OBSERVATION_MAGIC;
+        forged.seq = 999;
+        forged.measured_ms = clock_now_ms() + 1000;
+        memcpy(forged.source, "io", sizeof("io"));
+        forged.modality = OBS_TEXT;
+        forged.text_len = 5;
+        memcpy(forged.text, "hello", sizeof("hello"));
+        Message forged_msg;
+        memset(&forged_msg, 0, sizeof(forged_msg));
+        forged_msg.type = MSG_OBSERVATION;
+        forged_msg.size = sizeof(forged);
+        memcpy(forged_msg.data, &forged, sizeof(forged));
+        forged_msg.from_port = -1;
+        assert(cognition_handle_message(&forged_msg) == -1);
+        forged_msg.from_port = kernel_get_port("io");
+        forged.seq = 1; /* replay of the harness-posted utterance */
+        memcpy(forged_msg.data, &forged, sizeof(forged));
+        assert(cognition_handle_message(&forged_msg) == -1);
+        forged.seq = 1000;
+        forged.text_len = 4; /* text[4] is not NUL */
+        memcpy(forged_msg.data, &forged, sizeof(forged));
+        assert(cognition_handle_message(&forged_msg) == -1);
+        assert(text_cog->perceptions == perceptions_before + 1);
+        assert(cognition_text_observations_accepted() ==
+               accepted_before + 1);
+    }
 
     /* Exercise the connected path: WM stores a request, publishes an event,
      * and the event-bus subscription delivers it to episodic memory. */
