@@ -4,8 +4,7 @@
 #include <stdio.h>
 
 typedef enum {
-    APP_RUNTIME_TERMINAL = 0,
-    APP_RUNTIME_REACTOR,
+    APP_RUNTIME_REACTOR = 0,
     APP_RUNTIME_AUTONOMOUS
 } AppRuntimeMode;
 
@@ -20,13 +19,16 @@ typedef enum {
     APP_CLI_CONFIG_SHOW,
     APP_CLI_INTEGRATIONS_LIST,
     APP_CLI_MODULES_COUNT,
-    APP_CLI_COMPLETION
+    APP_CLI_COMPLETION,
+    APP_CLI_ONESHOT
 } AppCliAction;
 
 typedef struct {
     AppCliAction action;
     AppRuntimeMode mode;
     char help_topic[64];
+    /* Joined one-shot command line for APP_CLI_ONESHOT. */
+    char command[256];
 } AppCliRequest;
 
 /* Parse process arguments without starting or mutating the AGI runtime.

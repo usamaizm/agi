@@ -1,8 +1,10 @@
 /*
- * main.c — entry point, modes, REPL, lifecycle.
+ * main.c — entry point, one-shot commands, driver modes, lifecycle.
  *
- * The default launch is the terminal interface. Explicit runtime modes are
- * selected with --mode. Legacy experimental -i and -a switches are retired.
+ * Plain `agi` prints read-only status. Real functions are one-shot
+ * subcommands; the reactor/autonomous driver runs only via explicit
+ * `agi run --mode ...`. The legacy interactive REPL (the old -i
+ * experiment) and -a switch are removed, not reinterpreted.
  * state_manager.c coordinates startup load, explicit reload/save,
  * and shutdown persistence across the bound application stores.
  */
@@ -68,151 +70,39 @@ void sigint_handler(int sig) {
     kernel_request_shutdown();
 }
 
-static void print_prompt(void) {
-    printf("> ");
-    fflush(stdout);
-}
-
-static int stdin_fd(void) {
-#ifdef _WIN32
-    return _fileno(stdin);
-#else
-    return fileno(stdin);
-#endif
-}
-
-static void run_interactive(AppRuntimeMode mode) {
-    if (mode == APP_RUNTIME_AUTONOMOUS) {
-        printf("[Autonomous Mode] Type 'quit' to exit, 'help' for commands.\n\n");
-    } else {
-        printf("[Interactive Mode] Type 'quit' to exit, 'help' for commands.\n\n");
-    }
-    printf("Hello! I am your AGI assistant. What would you like to talk about?\n");
-
+/* One-shot command executor: the former REPL dispatch, minus the
+ * interactive loop, prompt, greeting, and free-text chat response.
+ * Each invocation runs exactly one command and exits. Input still
+ * enters through the io port (system -> io MSG_NOTIFY, dispatched
+ * and verified by the harness); if that path is unavailable the
+ * degradation is said out loud, never claimed as routed. */
+static int execute_one_shot(const char* input_line) {
     IOState* io = io_module_state();
     LanguageState* lang = language_module_state();
     Cognition* cog = cognition_module_state();
-    if (!io || !lang || !cog) {
-        printf("[Error] IO or Language module not available.\n");
-        return;
+    if (!io || !lang || !cog || !input_line || !input_line[0] ||
+        strlen(input_line) >= sizeof(io->input)) {
+        fprintf(stderr, "[AGI] Command unavailable or too long.\n");
+        return 1;
     }
-
-    /* Production driver: interactive modes share the reactor's
-     * periodic sensor/agency wakeups instead of going quiescent
-     * between keystrokes. Arming failure degrades loudly to the
-     * old keystroke-only behavior; it never silently claims the
-     * nervous system is live. Agency wakeups remain bounded by
-     * the persisted pause/budget state cognition_agency_tick
-     * already enforces. */
-    int sensors_armed = harness_start_periodic_sensors() == 0;
-    if (!sensors_armed) {
-        fprintf(stderr, "[Main] Periodic sensors unavailable; "
-                        "sensor runtime quiescent in interactive mode.\n");
+    const char* routed = NULL;
+    if (harness_post_stdin_line(input_line) == 0) routed = io_read(io);
+    if (routed) {
+        if (routed != io->input)
+            strncpy(io->input, routed, sizeof(io->input) - 1);
+        io->input[sizeof(io->input) - 1] = '\0';
+    } else {
+        fprintf(stderr, "[Main] Stdin sensory adapter unavailable; "
+                        "handling command directly.\n");
+        strncpy(io->input, input_line, sizeof(io->input) - 1);
+        io->input[sizeof(io->input) - 1] = '\0';
     }
-    int agency_armed = harness_start_periodic_agency() == 0;
-    if (!agency_armed) {
-        fprintf(stderr, "[Main] Autonomous agency wakeup unavailable; "
-                        "agency ticks only on input lines.\n");
+    if (strncmp(io->input, "feedback:", 9) == 0) {
+        cognition_handle_user_feedback(cog, io->input);
+        printf("[AGI] %s\n", cognition_appreciation_message(cog));
+        return 0;
     }
-
-    while (running) {
-        print_prompt();
-
-        int input_ready = harness_wait_for_input(stdin_fd(), -1);
-        if (!running) break;
-        if (input_ready < 0) {
-            fprintf(stderr, "[Main] Input wait failed; ending interactive mode.\n");
-            break;
-        }
-        if (input_ready == 0) continue;
-
-        char line[INPUT_BUFFER_SIZE];
-        if (fgets(line, sizeof(line), stdin) != NULL) {
-            line[strcspn(line, "\n")] = 0;
-            if (strlen(line) == 0) {
-                print_prompt();
-                continue;
-            }
-
-            /* Stdin sensory adapter: the line enters through the io
-             * port (system -> io MSG_NOTIFY, dispatched and verified
-             * by the harness) and the REPL consumes the pending
-             * input the io handler stored. Command dispatch below
-             * is unchanged. If the message path is unavailable the
-             * line is used directly and the degradation is said
-             * out loud, never silently claimed as routed. */
-            const char* routed = NULL;
-            if (harness_post_stdin_line(line) == 0) {
-                routed = io_read(io);
-            }
-            if (routed) {
-                /* io_read returns io->input itself: the handler
-                 * already stored the line there, so copying it
-                 * onto itself would be an overlapping strncpy
-                 * (undefined behavior, ASan strncpy-param-overlap).
-                 * Only copy if a future io_read returns elsewhere. */
-                if (routed != io->input) {
-                    strncpy(io->input, routed, sizeof(io->input) - 1);
-                }
-                io->input[sizeof(io->input) - 1] = '\0';
-            } else {
-                fprintf(stderr, "[Main] Stdin sensory adapter unavailable; "
-                                "handling input line directly.\n");
-                strncpy(io->input, line, sizeof(io->input) - 1);
-                io->input[sizeof(io->input) - 1] = '\0';
-            }
-
-            /* Only explicit feedback tokens are interpreted as feedback. */
-            cognition_handle_user_feedback(cog, io->input);
-
-            if (strcmp(io->input, "quit") == 0 || strcmp(io->input, "exit") == 0) {
-                printf("[AGI] Goodbye! It was nice talking with you.\n");
-                break;
-            }
-
-            if (strcmp(io->input, "help") == 0) {
-                printf("[AGI] Available commands:\n");
-                printf("       help           - Show this help\n");
-                printf("       quit           - Exit the chat\n");
-                printf("       stats          - Show cognitive statistics\n");
-                printf("       agency status  - Show autonomous-agency state\n");
-                printf("       agency decisions - Show recent action and abstention records\n");
-                printf("       agency pause   - Persistently pause autonomous agency\n");
-                printf("       agency resume [1-64] - Resume with a bounded action budget\n");
-                printf("       agency reject N - Reject a pending goal\n");
-                printf("       agency prioritize N P - Set pending goal priority (0-1)\n");
-                printf("       plan <word>    - Create a learning plan and offer its next step (not executed)\n");
-                printf("       plan status    - Show learning-plan / offered-step state\n");
-                printf("       plan cancel    - Cancel the offered step and its plan\n");
-                printf("       safety         - Show safety policy configuration (not enforcement)\n");
-                printf("       beliefs        - Show current hypotheses and observed relations\n");
-                printf("       drives         - Show available motivational indicators\n");
-                printf("       microstats     - Show kernel statistics\n");
-                printf("       model          - Show active language model provider\n");
-                printf("       know           - Show what I learned\n");
-                printf("       teach: <x> = <y> - Learn new response\n");
-                printf("       ask: <subject> <predicate> <object> - Ask a knowledge question (answered at the next reason step)\n");
-                printf("       memory         - Show persistent memory contents\n");
-                printf("       wm             - Show working memory\n");
-                printf("       episodic       - Show episodic memory count\n");
-                printf("       counterfactuals - Show counterfactuals\n");
-                printf("       attention      - Show attention focus\n");
-                printf("       curiosity      - Show curiosity state\n");
-                printf("       recall <query> - Recall memories matching query\n");
-                printf("       forget <index> - Forget one verbatim memory item (by slot)\n");
-                printf("       unlearn skill <name> | unlearn pattern <index> - Explicitly forget a learned skill or pattern\n");
-                printf("       migrate        - Import teach: rules from knowledge.dat into the canonical store\n");
-                printf("       run_tests      - Run cognitive module tests\n");
-                printf("       save           - Save knowledge and memory state to disk\n");
-                printf("       load           - Load saved knowledge and memory state\n");
-                printf("       tom            - Show theory of mind state\n");
-                printf("       profile        - Show cognition cycle profiling\n");
-                printf("       learn <file>   - Autonomous learning from file\n");
-                printf("       skill: <name>  - Acquire a skill (improves only via scored outcomes)\n");
-                printf("       feedback: good|bad - Record explicit feedback\n");
-                continue;
-            }
-
+    {
             if (strcmp(io->input, "agency status") == 0) {
                 printf("[Agency] %s; %s; budget=%d; actions=%d; goals=%d; plans=%d\n",
                        cog->agency_enabled ? "enabled" : "idle",
@@ -230,7 +120,7 @@ static void run_interactive(AppRuntimeMode mode) {
                            i, cog->goals[i].status, cog->goals[i].active,
                            cog->goals[i].priority, cog->goals[i].goal_text);
                 }
-                continue;
+                return 0;
             }
 
             int agency_goal_index = -1;
@@ -242,7 +132,7 @@ static void run_interactive(AppRuntimeMode mode) {
                 else
                     printf("[Agency] Goal %d is not a rejectable pending proposal.\n",
                            agency_goal_index);
-                continue;
+                return 0;
             }
             float agency_priority = 0.0f;
             if (sscanf(io->input, "agency prioritize %d %f %c",
@@ -254,7 +144,7 @@ static void run_interactive(AppRuntimeMode mode) {
                 else
                     printf("[Agency] Could not reprioritize goal %d; use a pending goal and priority 0-1.\n",
                            agency_goal_index);
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "agency decisions") == 0) {
@@ -280,13 +170,13 @@ static void run_interactive(AppRuntimeMode mode) {
                                d->action, d->rationale);
                     }
                 }
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "agency pause") == 0) {
                 cognition_agency_disable(cog);
                 printf("[Agency] Paused. No new actions will run until explicit resume.\n");
-                continue;
+                return 0;
             }
 
             if (strncmp(io->input, "agency resume", 13) == 0) {
@@ -305,7 +195,7 @@ static void run_interactive(AppRuntimeMode mode) {
                 } else {
                     printf("[Agency] Budget must be an integer from 1 to 64.\n");
                 }
-                continue;
+                return 0;
             }
 
             /* Planning-executor production caller (offer-only):
@@ -314,7 +204,7 @@ static void run_interactive(AppRuntimeMode mode) {
              * executor queue, presenting the step to the user. The
              * step is never executed or advanced here: plan steps are
              * questions ("Ask what X means."), and no independent
-             * verifier exists in the REPL to check an answer, so
+             * verifier exists in a one-shot command to check an answer, so
              * running one would either fabricate verification or
              * fail the plan for not yet knowing. No action is taken,
              * so no gateway action is claimed; agency ticks and
@@ -376,7 +266,7 @@ static void run_interactive(AppRuntimeMode mode) {
                     printf("[Plan] Usage: plan <word> | plan status | "
                            "plan cancel\n");
                 }
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "safety") == 0) {
@@ -398,7 +288,7 @@ static void run_interactive(AppRuntimeMode mode) {
                     printf("  File-write configured:  %s\n", safety->allow_file_write ? "ON" : "OFF");
                     printf("=========================================\n");
                 }
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "know") == 0) {
@@ -411,7 +301,7 @@ static void run_interactive(AppRuntimeMode mode) {
                 if (k && k->fact_count > 5) {
                     printf("       ... and %d more\n", k->fact_count - 5);
                 }
-                continue;
+                return 0;
             }
 
             /* Teach/query validation slice: teach: persists through
@@ -445,7 +335,7 @@ static void run_interactive(AppRuntimeMode mode) {
                         printf("[AGI] Usage: teach: <condition> = <result>\n");
                     }
                 }
-                continue;
+                return 0;
             }
 
             /* Milestone C (design §7.3): queue a knowledge question
@@ -460,9 +350,11 @@ static void run_interactive(AppRuntimeMode mode) {
                            subject, predicate, object) == 3) {
                     if (cognition_queue_knowledge_query_for_ask(
                             subject, predicate, object) == 0) {
-                        printf("[AGI] Question queued for the next reason "
-                               "step: %s %s %s\n",
-                               subject, predicate, object);
+                        /* One-shot: run cycles now so the queued
+                         * question is answered in this invocation
+                         * (drain happens on even cycles). */
+                        cognition_cycle(cog);
+                        cognition_cycle(cog);
                     } else {
                         printf("[AGI] Question queue is full; try again "
                                "after the next reason step.\n");
@@ -470,7 +362,7 @@ static void run_interactive(AppRuntimeMode mode) {
                 } else {
                     printf("[AGI] Usage: ask: <subject> <predicate> <object>\n");
                 }
-                continue;
+                return 0;
             }
             if (strcmp(io->input, "stats") == 0) {
                 printf("[AGI] Stats:\n");
@@ -490,12 +382,12 @@ static void run_interactive(AppRuntimeMode mode) {
                 printf("       CounterFactuals: %d\n", cognition_counterfactual_count(cog));
                 printf("       Curiosity: %.0f%%\n", cognition_curiosity_drive(cog) * 100);
                 printf("       Attention: %.0f%%\n", cognition_attention_span(cog) * 100);
-                continue;
+                return 0;
             }
             
             if (strcmp(io->input, "model") == 0) {
                 printf("[AGI] Language model provider: %s\n", agi_model_provider_id());
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "goals") == 0) {
@@ -503,7 +395,7 @@ static void run_interactive(AppRuntimeMode mode) {
                 for (int i = 0; i < cog->goal_count; i++) {
                     printf("       %s (%.0f%%)\n", cog->goals[i].goal_text, cog->goals[i].priority * 100);
                 }
-                continue;
+                return 0;
             }
             
             if (strcmp(io->input, "relations") == 0) {
@@ -515,7 +407,7 @@ static void run_interactive(AppRuntimeMode mode) {
                         cog->relations[i].to,
                         cog->relations[i].strength * 100);
                 }
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "beliefs") == 0) {
@@ -538,7 +430,7 @@ static void run_interactive(AppRuntimeMode mode) {
                 if (shown == 0) {
                     printf("       No hypotheses or observed relations recorded yet.\n");
                 }
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "drives") == 0) {
@@ -546,7 +438,7 @@ static void run_interactive(AppRuntimeMode mode) {
                 printf("       Curiosity: %.0f%%\n", cog->curiosity_level * 100);
                 printf("       Feedback response: %.0f%%\n",
                        cognition_get_appreciation(cog) * 100);
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "memory") == 0) {
@@ -562,7 +454,7 @@ static void run_interactive(AppRuntimeMode mode) {
                            mem->items[i].content);
                     ++shown;
                 }
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "wm") == 0) {
@@ -572,7 +464,7 @@ static void run_interactive(AppRuntimeMode mode) {
                 for (int i = 0; i < (wm ? wm->chunk_count : 0); i++) {
                     printf("       [%.0f%%] %s\n", wm->chunks[i].activation * 100, wm->chunks[i].name);
                 }
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "episodic") == 0) {
@@ -581,7 +473,7 @@ static void run_interactive(AppRuntimeMode mode) {
                        episodic_memory_count(em),
                        em ? em->total_recalls : 0,
                        em ? em->consolidated_count : 0);
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "counterfactuals") == 0) {
@@ -593,7 +485,7 @@ static void run_interactive(AppRuntimeMode mode) {
                 for (int i = 0; i < (cs ? cs->scenario_count : 0) && i < 5; i++) {
                     printf("       [%.0f%%] %s\n", cs->scenarios[i].confidence * 100, cs->scenarios[i].antecedent);
                 }
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "attention") == 0) {
@@ -609,7 +501,7 @@ static void run_interactive(AppRuntimeMode mode) {
                            attn->items[i].relevance * 100,
                            attn->items[i].target);
                 }
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "microstats") == 0) {
@@ -625,14 +517,14 @@ static void run_interactive(AppRuntimeMode mode) {
                 } else {
                     printf("[AGI] Stats not available\n");
                 }
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "run_tests") == 0) {
                 tests_register_all();
                 TestState* ts = test_module_state();
                 test_run_all(ts);
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "save") == 0) {
@@ -644,7 +536,7 @@ static void run_interactive(AppRuntimeMode mode) {
                     fprintf(stderr, "[AGI] Save incomplete (failed stores=0x%02x).\n",
                             (unsigned int)report.failed_mask);
                 }
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "load") == 0) {
@@ -658,12 +550,12 @@ static void run_interactive(AppRuntimeMode mode) {
                     fprintf(stderr, "[AGI] Load incomplete (failed stores=0x%02x).\n",
                             (unsigned int)report.failed_mask);
                 }
-                continue;
+                return 0;
             }
 
             /* Milestone C, Stage D (design §5): forget one verbatim
              * memory item by slot. This is the only deletion Stage D
-             * authorizes from the REPL, and only for verbatim memory
+             * authorizes from a one-shot command, and only for verbatim memory
              * items — never for canonical assertions. Retraction of
              * an assertion stays human/maintainer-only (OQ2/CU-6). */
             if (strncmp(io->input, "forget ", 7) == 0) {
@@ -681,7 +573,7 @@ static void run_interactive(AppRuntimeMode mode) {
                         printf("[AGI] Forgot memory item %d.\n", index);
                     }
                 }
-                continue;
+                return 0;
             }
 
             /* Milestone C, Stage D: explicit, user-invoked import of
@@ -697,7 +589,7 @@ static void run_interactive(AppRuntimeMode mode) {
                 } else {
                     printf("[AGI] Migration failed: knowledge.dat could not be read.\n");
                 }
-                continue;
+                return 0;
             }
             if (strcmp(io->input, "profile") == 0) {
                 printf("[AGI] Cognition cycle profiling (last cycle):\n");
@@ -711,7 +603,7 @@ static void run_interactive(AppRuntimeMode mode) {
                 printf("       Plan:           %ld us\n", cog->profile_plan_us);
                 printf("       Act:            %ld us\n", cog->profile_act_us);
                 printf("       Total:          %ld us\n", cog->profile_total_us);
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "tom") == 0) {
@@ -728,7 +620,7 @@ static void run_interactive(AppRuntimeMode mode) {
                                ts->agents[i].beliefs[j].proposition);
                     }
                 }
-                continue;
+                return 0;
             }
 
             if (strncmp(io->input, "learn ", 6) == 0) {
@@ -745,7 +637,7 @@ static void run_interactive(AppRuntimeMode mode) {
                 } while (result > 0);
                 printf("[AGI] Autonomous learning complete: %d cycles, %d lines processed.\n",
                        as->total_cycles_run, as->total_lines_read);
-                continue;
+                return 0;
             }
 
             if (strcmp(io->input, "curiosity") == 0) {
@@ -756,7 +648,7 @@ static void run_interactive(AppRuntimeMode mode) {
                        cs ? cs->questions_asked : 0,
                        cs ? cs->knowledge_gained : 0,
                        cs ? cs->known_count : 0);
-                continue;
+                return 0;
             }
 
             if (strncmp(io->input, "recall ", 7) == 0) {
@@ -770,7 +662,7 @@ static void run_interactive(AppRuntimeMode mode) {
                     if (remembered) printf("[AGI] Persistent memory: %s\n", remembered->content);
                     else printf("[AGI] %s\n", result);
                 }
-                continue;
+                return 0;
             }
 
             /* Milestone D (D2): acquire a named skill. A skill starts
@@ -801,7 +693,7 @@ static void run_interactive(AppRuntimeMode mode) {
                 } else {
                     printf("[AGI] Could not acquire skill '%s' (the skill table is full).\n", name);
                 }
-                continue;
+                return 0;
             }
 
             /* Milestone D (D4): explicit forgetting, human-invoked
@@ -841,84 +733,51 @@ static void run_interactive(AppRuntimeMode mode) {
                 } else {
                     printf("[AGI] Usage: unlearn skill <name> | unlearn pattern <index>\n");
                 }
-                continue;
+                return 0;
             }
 
+            if (strncmp(io->input, "perceive ", 9) != 0) {
+                fprintf(stderr, "[AGI] Unknown command: %s\n"
+                                "Run 'agi help' for one-shot commands.\n",
+                        io->input);
+                return 2;
+            }
+            /* Explicit perception, bus-routed above via io. No
+             * free-text chat response is fabricated: print the
+             * language module's actual output, or say plainly
+             * that the line was perceived. */
+            memmove(io->input, io->input + 9, strlen(io->input + 9) + 1);
             io->input_ready = 1;
             language_run(lang);
-
             meta_record_interaction(io->output);
             meta_tick();
-
-            /* Milestone D (D1): score any pending prediction against
-             * this input before perceiving it — the sensor path's
-             * order (cognition_perceive_observation scores first),
-             * so the outcome judges the prediction the previous
-             * cycle made, not one this line just fed. The router is
-             * deterministic and never fatal; a failure in a later
-             * step is counted, not raised. */
+            /* Score pending prediction before perceiving (sensor
+             * path order), then perceive exactly once via the
+             * io -> cognition typed TextObservation route (#246);
+             * loud direct fallback, never both, never neither. */
             cognition_process_outcome(cog, io->input);
-
-            /* io -> cognition: the line is perceived through the
-             * message path as a typed TextObservation, exactly
-             * once; the mailbox drain cycles and ticks agency, as
-             * with sensor observations. If the route is unavailable
-             * or the handler rejects it, perceive/cycle/tick
-             * directly and say so — never both, never neither. */
-            int cycles_before = cog->cycles;
-            if (harness_post_text_observation(io->input) == 0) {
-                if (cog->cycles == cycles_before) {
-                    /* Accepted but no drain cycle ran (no autonomous
-                     * run wired): cycle here, still exactly once. */
+            {
+                int cycles_before = cog->cycles;
+                if (harness_post_text_observation(io->input) == 0) {
+                    if (cog->cycles == cycles_before) {
+                        cognition_cycle(cog);
+                        (void)cognition_agency_tick(cog);
+                    }
+                } else {
+                    fprintf(stderr, "[Main] io -> cognition route unavailable; "
+                                    "perceiving input line directly.\n");
+                    cognition_perceive(cog, io->input);
                     cognition_cycle(cog);
                     (void)cognition_agency_tick(cog);
                 }
-            } else {
-                fprintf(stderr, "[Main] io -> cognition route unavailable; "
-                                "perceiving input line directly.\n");
-                cognition_perceive(cog, io->input);
-                cognition_cycle(cog);
-                (void)cognition_agency_tick(cog);
             }
-
-            static char response[128];
-            response[0] = '\0';
-            
-            if (io->output[0] != '\0' && strcmp(io->output, "Teach me something new.") != 0) {
-                strncpy(response, io->output, sizeof(response) - 1);
-                response[sizeof(response) - 1] = '\0';
-            } else if (cog->hypo_count > 0 && rand() % 3 == 0) {
-                snprintf(response, 127, "I infer: %s", cognition_get_prediction(cog));
-            } else if (cog->goal_count > 0) {
-                snprintf(response, 127, "I'm working on: %s", cognition_get_goal(cog));
-            } else if (cog->relation_count > 2) {
-                int idx = rand() % cog->relation_count;
-                snprintf(response, 127, "I know %s leads to %s", 
-                    cog->relations[idx].from, cog->relations[idx].to);
-            } else if (cog->concept_count > 5) {
-                snprintf(response, 127, "I have %d concepts in my mind", cog->concept_count);
-            } else if (io->output[0] != '\0') {
-                safe_strcpy(response, io->output, sizeof(response));
-            } else {
-                snprintf(response, 127, "I'm thinking... (cycles: %d)", cog->cycles);
-            }
-
-            printf("[AGI] %s\n", response);
-            const char* appr = cognition_appreciation_message(cog);
-            if (appr) {
-                printf("[AGI] %s\n", appr);
-            }
-            /* The response is printed; clear the language output slot
-             * so the next line's adapter dispatch (which wakes io_run)
-             * does not flush it a second time. */
+            if (io->output[0] != '\0')
+                printf("[AGI] %s\n", io->output);
+            else
+                printf("[AGI] Perceived: %s\n", io->input);
             io->output[0] = '\0';
-        }
-
-        if (feof(stdin)) break;
+            return 0;
     }
-
-    if (agency_armed) harness_stop_periodic_agency();
-    if (sensors_armed) harness_stop_periodic_sensors();
 }
 
 static int execute_cli_command(const AppCliRequest* request,
@@ -938,7 +797,7 @@ static int execute_cli_command(const AppCliRequest* request,
             printf("Application: AGI Kernel v%s\n", AGI_VERSION);
             printf("Runtime: not started (read-only status command)\n");
             printf("Compiled module IDs: %d\n", MOD_COUNT);
-            printf("Default interface: terminal\n");
+            printf("Interface: one-shot commands (no interactive REPL)\n");
             printf("Active model provider: %s\n", agi_model_provider_id());
             return 0;
 
@@ -963,7 +822,7 @@ static int execute_cli_command(const AppCliRequest* request,
             }
             printf("[Doctor] OK: %d module IDs are compiled into this build.\n",
                    MOD_COUNT);
-            printf("[Doctor] OK: terminal interface is available.\n");
+            printf("[Doctor] OK: one-shot command interface is available.\n");
             printf("[Doctor] INFO: active model provider: %s.\n",
                    agi_model_provider_id());
             printf("[Doctor] NOT AVAILABLE: desktop and browser adapters are not implemented.\n");
@@ -1037,7 +896,8 @@ int main(int argc, char* argv[]) {
         app_cli_print_help(stderr, argv[0], NULL);
         return 2;
     }
-    if (request.action != APP_CLI_RUN) {
+    if (request.action != APP_CLI_RUN &&
+        request.action != APP_CLI_ONESHOT) {
         return execute_cli_command(&request, argv[0]);
     }
     AppRuntimeMode mode = request.mode;
@@ -1070,17 +930,16 @@ int main(int argc, char* argv[]) {
 
     printf("[Cognition] perceiving, learning, reasoning, planning\n");
 
-    srand((unsigned)time(NULL));
     install_signal_handlers();
 
     int result = 0;
-    if (mode == APP_RUNTIME_AUTONOMOUS || mode == APP_RUNTIME_TERMINAL) {
+    if (request.action == APP_CLI_ONESHOT) {
+        result = execute_one_shot(request.command);
+    } else {
         if (mode == APP_RUNTIME_AUTONOMOUS) {
             world_init();
             object_library_init();
         }
-        run_interactive(mode);
-    } else {
         printf("\n[Kernel] Running (event-driven reactor loop)...\n");
         printf("[Kernel] Ctrl+C to stop.\n\n");
         /* The reactor blocks until a real mailbox event or the next

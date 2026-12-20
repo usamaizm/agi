@@ -57,9 +57,9 @@ This repository is **not currently an AGI system**. It contains a C-based protot
 | Area | Current position |
 |---|---|
 | Knowledge representation | A bounded, tested knowledge-graph core, wired as a module; persisted on every shutdown save (`kg_save`, `state_manager.c:224`) and loaded at startup (`knowledge_graph.c:386`) |
-| Runtime | A modular C kernel with an event-driven reactor loop and a first real message path (sensors → working memory): in reactor mode a periodic timer (1000 ms default, `AGI_SENSOR_INTERVAL_MS` override) delivers sensor samples to working memory (Milestone A, PR #113, main `67565f8`); since Milestone B (PR #117, main `83f7907`) typed observations from the same timer also drive cognition in reactor mode; 265 of 269 declared modules have real fail-closed message handlers (remaining dummy: knowledge/knowledge_graph/learning/learn, held decision); interactive stdin enters via the `system -> io` message route (#240) |
+| Runtime | A modular C kernel with an event-driven reactor loop and a first real message path (sensors → working memory): in reactor mode a periodic timer (1000 ms default, `AGI_SENSOR_INTERVAL_MS` override) delivers sensor samples to working memory (Milestone A, PR #113, main `67565f8`); since Milestone B (PR #117, main `83f7907`) typed observations from the same timer also drive cognition in reactor mode; 265 of 269 declared modules have real fail-closed message handlers (remaining dummy: knowledge/knowledge_graph/learning/learn, held decision); one-shot command input enters via the `system -> io` message route; the legacy interactive REPL was removed (owner ruling 2026-12-20) |
 | Memory | A bounded persistent memory component; not a complete semantic or autobiographical memory |
-| Interactive learning | Exact-match taught rules entering as PROPOSED only; not open-ended machine learning; REPL `plan <word>` offers planning steps without executing them (#241) |
+| Interactive learning | Exact-match taught rules entering as PROPOSED only; not open-ended machine learning; one-shot `agi plan <word>` offers planning steps without executing them (#241) |
 | Language integration | Provider-neutral interface; no model provider is configured by default |
 | Cognitive modules | Research experiments with varying maturity |
 | Self-improvement | Design and roadmap; controlled autonomous promotion is not implemented |
@@ -121,7 +121,7 @@ multi-interface product.
 
 | Interface | Status |
 |---|---|
-| Command line / interactive terminal | Implemented; the terminal is the current default interface |
+| Command line | Implemented; one-shot subcommands, plain `agi` prints status, no interactive REPL |
 | Native desktop application | Planned; no desktop shell is shipped yet |
 | Browser interface | Planned; no working local web server or browser UI is shipped yet |
 
@@ -146,19 +146,20 @@ current command contract, target architecture, and migration sequence.
     make
     make test
 
-Launch AGI in its default interactive terminal interface:
+Plain launch prints read-only status (no fake chat):
 
     ./agi
 
-Select a runtime mode explicitly when needed:
+Real functions are one-shot subcommands:
 
-    ./agi --mode terminal
-    ./agi --mode reactor
-    ./agi --mode autonomous
+    ./agi teach sky = blue
+    ./agi query sky taught blue
+    ./agi plan sky
+    ./agi perceive water causes fire
+    ./agi stats
 
-The equivalent command-oriented form is:
+Run the driver explicitly when needed:
 
-    ./agi chat
     ./agi run --mode reactor
     ./agi run --mode autonomous
 
@@ -178,7 +179,7 @@ Show available launch options:
 
     ./agi --help
 
-The experimental `-i` and `-a` switches have been retired; use the named `--mode` option instead. The terminal interface is currently implemented; the formal adapter abstraction, desktop UI, and browser UI are future work.
+The legacy interactive REPL (the old `-i` experiment), `-a`, `agi chat`, and `--mode terminal` are removed and rejected. The formal adapter abstraction, desktop UI, and browser UI are future work.
 
 Clean generated build artifacts without deleting saved application state:
 
@@ -200,9 +201,7 @@ Then run:
 
 ### Try the bounded teaching interaction
 
-Inside the interactive prompt, try:
-
-    teach: sky = blue
+    ./agi teach sky = blue
 
 This stores an exact-match condition/result rule. It is a small deterministic demonstration—not general language learning. The CI workflow also exercises knowledge, memory, reasoning, statistics, and persistence paths.
 
