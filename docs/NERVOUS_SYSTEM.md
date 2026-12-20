@@ -53,10 +53,19 @@ cites the file (and line, where verified at this commit) it was read from.
 > `system -> io` route, dispatched and verified by
 > `harness_post_stdin_line`, and consumed by the REPL via `io_read`.
 > If the message path is unavailable the line is handled directly
-> and the degradation is reported on stderr. This unifies ingress
-> only: REPL command dispatch still calls cognition directly, and no
-> `io -> cognition` message exists yet (that migration must not
-> double-perceive alongside the direct `cognition_perceive` call).
+> and the degradation is reported on stderr.
+>
+> **Implementation update (io -> cognition route):** a non-command
+> REPL line is now perceived through the message path as a typed
+> `TextObservation` (`MSG_OBSERVATION` on the declared
+> `io -> cognition` route, sent from the `io` port, seq-deduped,
+> verified exactly-once by `harness_post_text_observation`); the
+> drain cycles once and the REPL neither perceives nor cycles
+> again. Pending-prediction outcomes are scored before posting
+> (the sensor path's order). Route failure or handler rejection
+> falls back to direct perception with a stderr report — either
+> way a line is perceived exactly once, never both paths. REPL
+> command dispatch is unchanged.
 >
 > **Implementation update (2026-12-19, current state):** dummy-handler
 > tranches 1–44 landed; **269 of 269 declared modules have real

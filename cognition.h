@@ -246,6 +246,11 @@ void cognition_perceive(Cognition* c, const char* input);
 int cognition_handle_message(const Message* msg);
 void cognition_perceive_observation(Cognition* c, const Observation* obs);
 int cognition_observation_dropped(const char* source);
+/* Typed text utterances (io -> cognition): count of TextObservation
+ * payloads the handler accepted and perceived, process-lifetime.
+ * The harness compares it before/after a send to verify exactly-once
+ * delivery; it never decreases and is not persisted. */
+long cognition_text_observations_accepted(void);
 void cognition_learn(Cognition* c);
 void cognition_reason(Cognition* c);
 void cognition_goal(Cognition* c);

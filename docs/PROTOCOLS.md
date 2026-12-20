@@ -124,10 +124,11 @@ implemented integration paths. After module registration and initialization,
 handler as a separate fifth handler whose readiness does not affect the
 Milestone A connected predicate; subscribes working memory to the three
 built-in queue/RSS/drop sensors; subscribes episodic memory to event-bus
-notifications; and declares the twelve current fabric routes (four
-intended nervous-system channels plus the eight implemented message
+notifications; and declares the thirteen current fabric routes (four
+intended nervous-system channels plus the nine implemented message
 paths, including `system -> io` `MSG_NOTIFY` for stdin sensory
-ingress in interactive modes). Its status snapshot reports successful wiring and
+ingress and `io -> cognition` `MSG_OBSERVATION` for typed text
+utterances in interactive modes). Its status snapshot reports successful wiring and
 failures. Calls are idempotent within one process startup.
 
 The harness composes existing services; it is not another message queue or
@@ -152,7 +153,7 @@ wins.
 | `MSG_TIMER` | `uint32_t SENSORS_TIMER_MAGIC` for periodic sensor activation; other timers define their own payload | `timer.c` | `sensors` (validated activation) |
 | `MSG_ERROR` | string describing the failure | callers | `event_bus` (records as `ERROR_RAISED`) |
 | `MSG_SHUTDOWN` | none | — | reserved, unused |
-| `MSG_OBSERVATION` | `Observation` struct (`observation.h`) | `sensors.c` | `cognition` |
+| `MSG_OBSERVATION` | `Observation` (sensor) or `TextObservation` (text) struct (`observation.h`), selected by exact payload size | `sensors.c`, `harness.c` (from the `io` port) | `cognition` |
 | `MSG_NONE` | — | — | unused |
 
 Thirty modules currently install real handlers beyond the supervision
@@ -385,6 +386,20 @@ accepted observation, the audit trail). A return of `0` authorizes
 with at least one accepted observation; a drain of only rejected
 observations produces no cycle. No new wake mechanism, timer,
 thread, or scheduler change is involved.
+
+Text utterances share the type with a distinct payload:
+`TextObservation` (exact size selects the contract, `OBS_TEXT`,
+source exactly `io`, zero-padded, `text_len` exact, no embedded
+NUL, lines over 199 bytes refused by the producer rather than
+truncated). The handler authenticates the `io` producer port,
+dedups by monotonic `seq` (replay/stale rejects, no state change),
+and on acceptance calls `cognition_perceive()` over the exact line
+once; the drain's `cognition_run()` cycles once, as with sensors.
+The REPL scores any pending prediction outcome before posting,
+then neither perceives nor cycles again for that line; if the
+route is unavailable or the handler rejects, it perceives/cycles
+directly and reports the degradation on stderr. Either way a line
+is perceived exactly once, never both paths.
 
 The cycle consumes the observation through its existing steps:
 concept activation, attention, the cycle's episodic record (one

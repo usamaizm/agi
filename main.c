@@ -850,14 +850,36 @@ static void run_interactive(AppRuntimeMode mode) {
             meta_record_interaction(io->output);
             meta_tick();
 
-            cognition_perceive(cog, io->input);
             /* Milestone D (D1): score any pending prediction against
-             * this input before the cycle runs. The router is
+             * this input before perceiving it — the sensor path's
+             * order (cognition_perceive_observation scores first),
+             * so the outcome judges the prediction the previous
+             * cycle made, not one this line just fed. The router is
              * deterministic and never fatal; a failure in a later
              * step is counted, not raised. */
             cognition_process_outcome(cog, io->input);
-            cognition_cycle(cog);
-            (void)cognition_agency_tick(cog);
+
+            /* io -> cognition: the line is perceived through the
+             * message path as a typed TextObservation, exactly
+             * once; the mailbox drain cycles and ticks agency, as
+             * with sensor observations. If the route is unavailable
+             * or the handler rejects it, perceive/cycle/tick
+             * directly and say so — never both, never neither. */
+            int cycles_before = cog->cycles;
+            if (harness_post_text_observation(io->input) == 0) {
+                if (cog->cycles == cycles_before) {
+                    /* Accepted but no drain cycle ran (no autonomous
+                     * run wired): cycle here, still exactly once. */
+                    cognition_cycle(cog);
+                    (void)cognition_agency_tick(cog);
+                }
+            } else {
+                fprintf(stderr, "[Main] io -> cognition route unavailable; "
+                                "perceiving input line directly.\n");
+                cognition_perceive(cog, io->input);
+                cognition_cycle(cog);
+                (void)cognition_agency_tick(cog);
+            }
 
             static char response[128];
             response[0] = '\0';

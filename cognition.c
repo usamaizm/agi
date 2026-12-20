@@ -474,6 +474,65 @@ void cognition_perceive_observation(Cognition* c, const Observation* obs) {
         (long)((clock() - started) * 1000000 / CLOCKS_PER_SEC);
 }
 
+/* Typed text utterances (io -> cognition). File-static dedup and
+ * accepted count, like the sensor dedup table: process-lifetime,
+ * not persisted, reset only on process restart. A replayed or
+ * stale seq is rejected, so one utterance is perceived exactly
+ * once even if a producer retries. */
+static uint32_t text_obs_last_seq = 0;
+static int64_t text_obs_last_ms = 0;
+static long text_obs_accepted = 0;
+
+long cognition_text_observations_accepted(void) {
+    return text_obs_accepted;
+}
+
+static int cognition_handle_text_observation(const Message* msg) {
+    /* Authenticate the producer port, not the payload's source
+     * string (the sensor-observation rule): only io may utter. */
+    PortManager* pm = get_port_manager();
+    int io_port = pm ? port_find(pm, "io") : -1;
+    if (io_port < 0 || msg->from_port != io_port) return -1;
+
+    TextObservation obs_copy;
+    memcpy(&obs_copy, msg->data, sizeof(obs_copy));
+    const TextObservation* obs = &obs_copy;
+    if (obs->magic != OBSERVATION_MAGIC || obs->modality != OBS_TEXT ||
+        obs->reserved != 0 || obs->seq == 0 || obs->measured_ms <= 0) {
+        return -1;
+    }
+    /* Source is exactly "io", zero-padded; text is exactly
+     * text_len bytes, NUL-terminated, zero-padded, no embedded NUL.
+     * Anything else is malformed, never partially applied. */
+    if (strcmp(obs->source, "io") != 0) return -1;
+    for (size_t i = 3; i < sizeof(obs->source); ++i)
+        if (obs->source[i] != '\0') return -1;
+    if (obs->text_len == 0 || obs->text_len >= TEXT_OBSERVATION_TEXT_MAX)
+        return -1;
+    if (obs->text[obs->text_len] != '\0' ||
+        memchr(obs->text, '\0', obs->text_len) != NULL) return -1;
+    for (size_t i = (size_t)obs->text_len + 1; i < sizeof(obs->text); ++i)
+        if (obs->text[i] != '\0') return -1;
+    if (obs->seq <= text_obs_last_seq ||
+        obs->measured_ms < text_obs_last_ms) {
+        return -1; /* replay, conflicting seq, or stale */
+    }
+    Cognition* c = cognition_module_state();
+    if (!c || c->concept_count < 0 || c->concept_count > MAX_CONCEPTS ||
+        c->relation_count < 0 || c->relation_count > MAX_RELATIONS) {
+        return -1;
+    }
+    text_obs_last_seq = obs->seq;
+    text_obs_last_ms = obs->measured_ms;
+    /* The same perception the REPL's direct call performed: one
+     * cognition_perceive over the exact line, nothing added. The
+     * mailbox drain's cognition_run then cycles once (the sensor
+     * precedent); the REPL must not perceive or cycle again. */
+    cognition_perceive(c, obs->text);
+    if (text_obs_accepted < LONG_MAX) ++text_obs_accepted;
+    return 0;
+}
+
 int cognition_handle_message(const Message* msg) {
     /* Periodic local initiative wakeups share the cognition mailbox but
      * are accepted only from the timer module (or the system fallback in
@@ -486,6 +545,13 @@ int cognition_handle_message(const Message* msg) {
         uint32_t magic = 0;
         memcpy(&magic, msg->data, sizeof(magic));
         return magic == COGNITION_AGENCY_TIMER_MAGIC ? 0 : -1;
+    }
+    /* Typed text utterance: exact TextObservation size selects the
+     * io -> cognition contract; every other size falls through to
+     * the sensor validation matrix below, unchanged. */
+    if (msg && msg->type == MSG_OBSERVATION &&
+        msg->size == sizeof(TextObservation)) {
+        return cognition_handle_text_observation(msg);
     }
     /* Validation matrix (design §3.3). Any failure returns -1: a
      * supervised failure under the §7 rule, with no cycle and no
