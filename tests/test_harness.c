@@ -14,6 +14,10 @@
 #include "modules.h"
 #include "x_macros_module.h"
 #include "tests.h"
+#include "knowledge.h"
+#include "knowledge_graph.h"
+#include "learning.h"
+#include "learn.h"
 #include "sensors.h"
 #include "working_memory.h"
 #include "vision.h"
@@ -1047,6 +1051,29 @@ int main(void) {
         if (kernel_first_port < 0) kernel_first_port = kernel_port;
         assert(kernel_port == kernel_first_port + (int)i);
     }
+    /* Dummy-handler tranche 44 knowledge-cluster modules
+     * (ports 265-268 in registration order; the final dummy
+     * set, 269/269 handlers). */
+    const char* knowledge_cluster[] = {"knowledge",
+                                       "knowledge_graph",
+                                       "learning", "learn"};
+    int knowledge_first_port = -1;
+    for (unsigned int i = 0;
+         i < sizeof(knowledge_cluster) /
+                 sizeof(knowledge_cluster[0]);
+         i++) {
+        KernelModule knowledge_mod = {0};
+        int knowledge_port = kernel_register_module(
+            knowledge_cluster[i], &knowledge_mod);
+        assert(knowledge_port >= 0);
+        if (knowledge_first_port < 0)
+            knowledge_first_port = knowledge_port;
+        assert(knowledge_port == knowledge_first_port + (int)i);
+    }
+    assert(knowledge_first_port == kernel_first_port + 7);
+    knowledge_init(knowledge_module_state());
+    learning_init(learning_module_state());
+    learn_init(learn_module_state());
     scheduler_init(scheduler_module_state());
     reactor_init(reactor_module_state());
     accumulators_init(accumulators_module_state());
@@ -1124,6 +1151,7 @@ int main(void) {
     assert(wiring->evolution_handlers_installed == 6);
     assert(wiring->integrity_handlers_installed == 6);
     assert(wiring->kernel_handlers_installed == 7);
+    assert(wiring->knowledge_handlers_installed == 4);
     assert(wiring->goal_handlers_installed == 1);
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
