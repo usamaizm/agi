@@ -69,3 +69,18 @@ post-cancellation outcomes.
 execution, execution failure without retry, deadline expiry, cancellation,
 and queue exhaustion. These are deterministic contract tests, not evidence
 of general task-solving ability.
+
+## Unified goal view (read-only groundwork)
+
+`goal_view.c`/`goal_view.h` report all three goal representations —
+cognition `CognGoal` entries, planning `learning_plan` entries, and
+goal-module `Goal` entries — in one read-only view. Each entry is
+tagged with its source, source index, and raw status; the unified
+status is a vocabulary mapping only (cognition's rejected stays
+rejected, unknown raw values stay unknown). Progress is reported
+only where a source stores it (goal module) and is -1 elsewhere,
+never derived from plan steps. A NULL source is absent, distinct
+from an empty present store. Nothing is migrated, merged,
+deduplicated, or mutated, and no production caller uses the view
+yet; it is groundwork for unification, not unification itself.
+`tests/test_goal_view.c` pins exact reporting and non-mutation.
