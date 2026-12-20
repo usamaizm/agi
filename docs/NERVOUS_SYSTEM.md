@@ -59,14 +59,19 @@ cites the file (and line, where verified at this commit) it was read from.
 > double-perceive alongside the direct `cognition_perceive` call).
 >
 > **Implementation update (2026-12-19, current state):** dummy-handler
-> tranches 1–43 landed; **265 of 269 declared modules have real
-> fail-closed handlers**. The remaining dummy set is
-> knowledge/knowledge_graph/learning/learn, held for the owner's
-> knowledge-dynamics decision. Kernel-cluster handlers
-> (scheduler/router/reactor/accumulators/modules/x_macros/tests) are
-> validate-only: reports are checked against live state and never
-> mutate it. Historical tranche notes below record each step; the
-> 2026-12-06 status line above is superseded by this update.
+> tranches 1–44 landed; **269 of 269 declared modules have real
+> fail-closed handlers** — no module still rejects via
+> `dummy_handler`. The final tranche (knowledge/knowledge_graph/
+> learning/learn) landed after the owner ruled the random
+> knowledge dynamics removed: a knowledge tick invents no
+> observation, decays no association, runs no inference, and does
+> not increment curiosity. Knowledge-cluster handlers are
+> validate-only: reports are checked against live state (for
+> knowledge_graph, the canonical assertion store's status counts)
+> and never mutate it, so no message can teach a fact or promote
+> an assertion from PROPOSED to ACCEPTED. Historical tranche
+> notes below record each step; the 2026-12-06 status line above
+> is superseded by this update.
 >
 > **Implementation update (2026-12-17, dummy-handler tranche 1):**
 > six periphery modules gained real fail-closed handlers, installed
@@ -1075,6 +1080,37 @@ cites the file (and line, where verified at this commit) it was read from.
 > are rejected with state untouched. Two hundred
 > sixty-five modules now have real handlers; 4 of 269
 > declared modules still reject via `dummy_handler`.
+>
+> **Implementation update (2026-12-19, dummy-handler tranche 44):**
+> the final four modules gained real fail-closed handlers,
+> installed by the harness with separate readiness (the
+> Milestone A connected predicate is unchanged): `knowledge`,
+> `knowledge_graph`, `learning`, and `learn` each validate a
+> MSG_NOTIFY totals-only assertion against live state exactly
+> and mutate nothing — facts, assertions, experiences,
+> patterns, skills, and learned concepts change only through
+> the explicit module APIs, validating a learning/learn
+> report applies no decay, and a report claiming a taught
+> fact, a learned skill, or more ACCEPTED assertions than the
+> canonical store holds (a promotion no explicit lifecycle
+> transition performed) rejects untouched; `teach:` mirrors
+> stay PROPOSED. Under the owner's 2026-12-19 ruling the
+> random knowledge dynamics are removed: `knowledge_run` no
+> longer randomly observes, decays associations, or infers,
+> and no longer increments curiosity; `knowledge_observe`
+> (which invented a randomly chosen canned fact) is a
+> documented no-op, and category recall is deterministic
+> (first categorized fact) instead of a random pick. Fact,
+> association, category, concept, and teacher name truncation
+> into collisions, duplicate concept/teacher shadowing, and
+> non-finite strengths/trusts are removed; teach/query,
+> persistence, the PROPOSED-only mirror, learning skill
+> decay, and the seeded states (11 seed facts, curiosity
+> 0.5, learn rates 0.5/0.95) are preserved exactly. Unknown
+> types and malformed payloads are rejected with state
+> untouched. Two hundred sixty-nine modules now have real
+> handlers; 0 of 269 declared modules still reject via
+> `dummy_handler`.
 
 ## Why this document exists
 

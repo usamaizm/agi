@@ -11,6 +11,7 @@ static LearningState learning_state = {0};
 void learning_init(void* state) {
     LearningState* l = (LearningState*)state;
     if (!l) return;
+    memset(l, 0, sizeof(*l));
     l->exp_count = 0;
     l->exp_index = 0;
     l->pattern_count = 0;
@@ -45,14 +46,15 @@ void learning_run(void* state) {
      * touches patterns or counters.
      */
     LearningState* l = (LearningState*)state;
-    if (!l) return;
+    if (!l || l->skill_count < 0 || l->skill_count > MAX_SKILLS ||
+        l->run_ticks < 0) return;
     for (int i = 0; i < l->skill_count; i++) {
         if (l->skills[i].last_practice_tick < l->run_ticks) {
             l->skills[i].proficiency = fmaxf(0.1f, l->skills[i].proficiency - 0.01f);
             if (l->skills[i].proficiency < 0.8f) l->skills[i].learned = false;
         }
     }
-    l->run_ticks++;
+    if (l->run_ticks < INT_MAX) l->run_ticks++;
 }
 
 void learning_cleanup(void* state) {
@@ -117,7 +119,9 @@ int learning_add_experience(LearningState* l, float* input, float* output, float
 }
 
 int learning_recall(LearningState* l, float* input, float* output) {
-    if (!l || !input || !output) return -1;
+    if (!l || !input || !output || l->exp_count < 0 ||
+        l->exp_count > MAX_EXPERIENCES) return -1;
+    for (int j = 0; j < 8; j++) if (!isfinite(input[j])) return -1;
     if (l->exp_count == 0) return -1;
 
     int best_idx = -1;
@@ -140,7 +144,8 @@ int learning_recall(LearningState* l, float* input, float* output) {
         for (int i = 0; i < 4; i++) {
             output[i] = l->experiences[best_idx].output[i];
         }
-        l->experiences[best_idx].usage_count++;
+        if (l->experiences[best_idx].usage_count < INT_MAX)
+            l->experiences[best_idx].usage_count++;
         return 0;
     }
 
@@ -148,7 +153,8 @@ int learning_recall(LearningState* l, float* input, float* output) {
 }
 
 int learning_recall_best(LearningState* l, float* input, float* output) {
-    if (!l || !input || !output) return -1;
+    if (!l || !input || !output || l->exp_count < 0 ||
+        l->exp_count > MAX_EXPERIENCES) return -1;
     if (l->exp_count == 0) return -1;
 
     int best_idx = -1;
@@ -171,7 +177,8 @@ int learning_recall_best(LearningState* l, float* input, float* output) {
         for (int i = 0; i < 4; i++) {
             output[i] = l->experiences[best_idx].output[i];
         }
-        l->experiences[best_idx].usage_count++;
+        if (l->experiences[best_idx].usage_count < INT_MAX)
+            l->experiences[best_idx].usage_count++;
         return 0;
     }
 
@@ -196,7 +203,9 @@ int learning_add_pattern(LearningState* l, float* weights, float bias) {
 }
 
 int learning_recognize_pattern(LearningState* l, float* input) {
-    if (!l || !input || l->pattern_count == 0) return -1;
+    if (!l || !input || l->pattern_count <= 0 ||
+        l->pattern_count > MAX_PATTERNS) return -1;
+    for (int j = 0; j < 8; j++) if (!isfinite(input[j])) return -1;
 
     int best_pattern = -1;
     /* Milestone D (D2, Deviation 30): a pattern is recognized only
@@ -365,11 +374,15 @@ int learning_encode_scored_outcome(const Cognition* c, const char* from, const c
         strength_after < 0.0f || strength_after > 1.0f) {
         return -1;
     }
+    if (c->concept_count < 0 || c->concept_count > MAX_CONCEPTS ||
+        c->predictions_scored < 0 || c->cycles < 0 ||
+        !isfinite(c->appreciation)) return -1;
     float act_from = 0.0f, act_to = 0.0f;
     for (int i = 0; i < c->concept_count; i++) {
         if (strcmp(c->concepts[i].name, from) == 0) act_from = c->concepts[i].activation;
         if (strcmp(c->concepts[i].name, to) == 0) act_to = c->concepts[i].activation;
     }
+    if (!isfinite(act_from) || !isfinite(act_to)) return -1;
     int scored = c->predictions_scored;
     float scored_fraction = scored > 0 ? (float)scored / (float)(scored + 10) : 0.0f;
     float accuracy = c->prediction_accuracy >= 0.0f ? c->prediction_accuracy : 0.5f;
@@ -452,7 +465,13 @@ int learning_record_scored_practice(LearningState* l, const char* name) {
 
     for (int i = 0; i < l->skill_count; i++) {
         if (strcmp(l->skills[i].name, name) == 0) {
-            if (l->skills[i].usage_count == INT_MAX) return -1;
+            if (l->skills[i].usage_count == INT_MAX ||
+                !isfinite(l->skills[i].proficiency) ||
+                l->skills[i].proficiency < 0.0f ||
+                l->skills[i].proficiency > 1.0f ||
+                !isfinite(l->learning_rate) ||
+                l->learning_rate < 0.0f || l->learning_rate > 1.0f)
+                return -1;
             l->skills[i].proficiency += l->learning_rate * (1.0f - l->skills[i].proficiency);
             l->skills[i].usage_count++;
             l->skills[i].last_practiced = time(NULL);
@@ -500,6 +519,47 @@ int learning_forget_pattern(LearningState* l, int pattern_index) {
         pattern_index < 0 || pattern_index >= l->pattern_count) return -1;
     if (!l->patterns[pattern_index].active) return -1;
     l->patterns[pattern_index].active = false;
+    return 0;
+}
+
+int learning_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(LearningReportMsg)) {
+        return -1;
+    }
+    LearningReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    const LearningState* l = learning_module_state();
+    if (l->exp_count < 0 || l->exp_count > MAX_EXPERIENCES ||
+        l->exp_index < 0 || l->exp_index >= MAX_EXPERIENCES ||
+        l->pattern_count < 0 || l->pattern_count > MAX_PATTERNS ||
+        l->skill_count < 0 || l->skill_count > MAX_SKILLS ||
+        l->total_learnings < 0 || l->successful_learnings < 0 ||
+        l->successful_learnings > l->total_learnings ||
+        l->run_ticks < 0) {
+        return -1;
+    }
+    int64_t active_patterns = 0, learned_skills = 0;
+    for (int i = 0; i < l->pattern_count; i++)
+        if (l->patterns[i].active) active_patterns++;
+    for (int i = 0; i < l->skill_count; i++)
+        if (l->skills[i].learned) learned_skills++;
+    if (payload.exp_count != (int64_t)l->exp_count ||
+        payload.exp_index != (int64_t)l->exp_index ||
+        payload.pattern_count != (int64_t)l->pattern_count ||
+        payload.active_pattern_count != active_patterns ||
+        payload.skill_count != (int64_t)l->skill_count ||
+        payload.learned_skill_count != learned_skills ||
+        payload.total_learnings != (int64_t)l->total_learnings ||
+        payload.successful_learnings !=
+            (int64_t)l->successful_learnings ||
+        payload.run_ticks != (int64_t)l->run_ticks ||
+        payload.learning_rate != l->learning_rate ||
+        payload.decay_rate != l->decay_rate ||
+        payload.reinforcement_strength != l->reinforcement_strength ||
+        payload.overall_accuracy != l->overall_accuracy) {
+        return -1;
+    }
     return 0;
 }
 
