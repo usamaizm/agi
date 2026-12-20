@@ -97,6 +97,7 @@ AGI_SOURCES := \
     function.c \
     functions.c \
     goal.c \
+    goal_view.c \
     gut.c \
     harness.c \
     header_file.c \
