@@ -4,6 +4,7 @@
 #include <stddef.h>
 #include <stdint.h>
 #include <time.h>
+#include "port.h"
 
 /*
  * knowledge_graph — the canonical assertion store (Milestone C, Stage A).
@@ -161,6 +162,32 @@ int kg_dispute_get(int index, Dispute* out); /* 0 / -1 */
  * kg_assert_set_status to RETRACTED). No-op under KG_CORE_ONLY; the
  * hook survives kg_cleanup (it is process-level, not store state). */
 void kg_set_retraction_hook(void (*hook)(int64_t assertion_id));
+
+/* Binary MSG_NOTIFY payload: a totals-only assertion against
+ * the canonical assertion store. Every field must match the
+ * live store exactly; in particular a report claiming more
+ * ACCEPTED assertions than the store holds (a promotion no
+ * explicit lifecycle transition performed) rejects untouched.
+ * No assertion is ever accepted by message: adds, status
+ * transitions, retractions, and supersessions stay the
+ * explicit kg_* paths, and teach: mirrors stay PROPOSED.
+ * Declared outside the KG_CORE_ONLY guard so harness/test
+ * builds that link only the core still install the handler. */
+typedef struct {
+    int64_t assertion_count;
+    int64_t proposed_count;
+    int64_t accepted_count;
+    int64_t disputed_count;
+    int64_t retracted_count;
+    int64_t dispute_count;
+    uint64_t next_id;
+} KnowledgeGraphReportMsg;
+
+/* Real handler (dummy-handler tranche 44): MSG_NOTIFY
+ * KnowledgeGraphReportMsg validates the producer-reported
+ * totals. Unknown types and malformed payloads reject (-1)
+ * with the store untouched. */
+int knowledge_graph_handle_message(const Message* msg);
 
 #ifndef KG_CORE_ONLY
 

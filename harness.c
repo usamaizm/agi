@@ -276,6 +276,10 @@
 #include "modules.h"
 #include "x_macros_module.h"
 #include "tests.h"
+#include "knowledge.h"
+#include "knowledge_graph.h"
+#include "learning.h"
+#include "learn.h"
 
 #include <errno.h>
 #include <stdio.h>
@@ -922,6 +926,20 @@ static const struct {
 };
 static int kernel_ready[sizeof(kernel_handlers) /
                         sizeof(kernel_handlers[0])];
+/* Dummy-handler tranche 44: knowledge cluster, separate
+ * readiness. The final dummy set: with these installed,
+ * every declared module has a real handler (269/269). */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+} knowledge_handlers[] = {
+    { "knowledge", knowledge_handle_message },
+    { "knowledge_graph", knowledge_graph_handle_message },
+    { "learning", learning_handle_message },
+    { "learn", learn_handle_message }
+};
+static int knowledge_ready[sizeof(knowledge_handlers) /
+                           sizeof(knowledge_handlers[0])];
 static int goal_ready;
 /* Dummy-handler tranche 5: mind cluster, separate readiness. */
 static const struct {
@@ -989,6 +1007,7 @@ void harness_init(void) {
     memset(evolution_ready, 0, sizeof(evolution_ready));
     memset(integrity_ready, 0, sizeof(integrity_ready));
     memset(kernel_ready, 0, sizeof(kernel_ready));
+    memset(knowledge_ready, 0, sizeof(knowledge_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
@@ -1837,6 +1856,30 @@ int harness_connect(void) {
             fprintf(stderr,
                     "[Harness] Kernel handler unavailable: %s.\n",
                     kernel_handlers[i].name);
+        }
+    }
+
+    /* Dummy-handler tranche 44: install knowledge-cluster
+     * handlers, same separate-readiness contract as tranche 1.
+     * These handlers only validate reported totals against
+     * live state; facts, assertions (including their PROPOSED/
+     * ACCEPTED status), experiences, patterns, skills, and
+     * learned concepts change only through the explicit
+     * module APIs, and no message can teach or promote. */
+    for (unsigned int i = 0;
+         i < sizeof(knowledge_handlers) /
+                 sizeof(knowledge_handlers[0]);
+         ++i) {
+        if (knowledge_ready[i]) continue;
+        if (kernel_get_port(knowledge_handlers[i].name) >= 0 &&
+            kernel_set_module_handler(knowledge_handlers[i].name,
+                                      knowledge_handlers[i].handler) == 0) {
+            knowledge_ready[i] = 1;
+            state.knowledge_handlers_installed++;
+        } else {
+            fprintf(stderr,
+                    "[Harness] Knowledge handler unavailable: %s.\n",
+                    knowledge_handlers[i].name);
         }
     }
 

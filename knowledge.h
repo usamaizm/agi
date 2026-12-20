@@ -11,7 +11,9 @@
  */
 
 #include "module.h"
+#include "port.h"
 #include <stddef.h>
+#include <stdint.h>
 #include <time.h>
 
 #define MAX_FACTS 256
@@ -141,6 +143,11 @@ int knowledge_save(KnowledgeState* k);
 bool knowledge_query(KnowledgeState* k, const char* fact);
 int knowledge_count(KnowledgeState* k);
 float knowledge_get_progress(KnowledgeState* k);
+/* Owner ruling 2026-12-19: random knowledge dynamics are removed.
+ * A module id alone carries no observed content, so this former
+ * random-fact generator is now a documented no-op: real
+ * observations enter through knowledge_add with their actual
+ * content and source, and nothing is invented here. */
 void knowledge_observe(KnowledgeState* k, int module_id);
 
 void knowledge_learn_pattern(KnowledgeState* k, const char* text);
@@ -151,6 +158,34 @@ void knowledge_strengthen_associations(KnowledgeState* k);
 void knowledge_categorize(KnowledgeState* k, const char* fact, const char* category);
 const char* knowledge_recall_category(KnowledgeState* k, const char* category);
 int knowledge_infer(KnowledgeState* k);
+
+/* Binary MSG_NOTIFY payload: a totals-only assertion against
+ * the live knowledge module state. Every field must match
+ * current state exactly, including curiosity (which no longer
+ * drifts on a tick); a report claiming different totals
+ * rejects untouched. No fact is ever accepted by message:
+ * teaching stays the explicit knowledge_teach path (PROPOSED
+ * only) and a message can neither add a fact nor promote one. */
+typedef struct {
+    int64_t fact_count;
+    int64_t last_learned_count;
+    int64_t observation_count;
+    int64_t pattern_count;
+    int64_t association_count;
+    int64_t category_count;
+    int64_t inference_count;
+    int64_t successful_inferences;
+    int64_t save_dirty; /* exactly 0 or 1 */
+    float curiosity;
+    float learning_rate;
+    float meta_learning_rate;
+} KnowledgeReportMsg;
+
+/* Real handler (dummy-handler tranche 44): MSG_NOTIFY
+ * KnowledgeReportMsg validates the producer-reported totals.
+ * Unknown types and malformed payloads reject (-1) with
+ * state untouched. */
+int knowledge_handle_message(const Message* msg);
 
 KnowledgeState* knowledge_module_state(void);
 Module* knowledge_module(void);

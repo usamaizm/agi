@@ -9,6 +9,7 @@
 #include <math.h>
 #include <ctype.h>
 #include <errno.h>
+#include <limits.h>
 #include <stdint.h>
 
 #ifdef _WIN32
@@ -200,6 +201,9 @@ int knowledge_split_rule(const char* fact, char* condition, size_t condition_siz
     if (!separator) return 0;
     size_t condition_length = (size_t)(separator - fact);
     if (condition_length >= condition_size) return 0;
+    /* A result that does not fit must fail, not truncate into a
+     * different rule that still reports success. */
+    if (strlen(separator + 1) >= result_size) return 0;
     memcpy(condition, fact, condition_length);
     condition[condition_length] = '\0';
     safe_strcpy(result, separator + 1, result_size);
@@ -223,27 +227,32 @@ int knowledge_split_rule(const char* fact, char* condition, size_t condition_siz
 }
 
 void knowledge_learn_pattern(KnowledgeState* k, const char* text) {
-    if (!k || !text || k->pattern_count >= MAX_PATTERNS) return;
-    
+    if (!k || !text || k->pattern_count < 0 ||
+        k->pattern_count > MAX_PATTERNS) return;
+
     char word[32] = {0};
     int wlen = 0;
-    for (int i = 0; text[i] && wlen < 31; i++) {
-        if (text[i] >= 'a' && text[i] <= 'z') {
-            word[wlen++] = text[i];
-        } else if (text[i] >= 'A' && text[i] <= 'Z') {
-            word[wlen++] = text[i] + 32;
+    for (int i = 0; text[i]; i++) {
+        if ((text[i] >= 'a' && text[i] <= 'z') ||
+            (text[i] >= 'A' && text[i] <= 'Z')) {
+            /* An over-long word must not truncate into a
+             * collision with a different word's pattern. */
+            if (wlen >= 31) return;
+            word[wlen++] = (char)(text[i] >= 'A' && text[i] <= 'Z'
+                                      ? text[i] + 32 : text[i]);
         }
     }
     if (wlen < 2) return;
-    
+
     for (int i = 0; i < k->pattern_count; i++) {
         if (strcmp(k->patterns[i].pattern, word) == 0) {
-            k->patterns[i].count++;
+            if (k->patterns[i].count < INT_MAX) k->patterns[i].count++;
             k->patterns[i].last_match = time(NULL);
             return;
         }
     }
-    
+    if (k->pattern_count >= MAX_PATTERNS) return;
+
     safe_strcpy(k->patterns[k->pattern_count].pattern, word, sizeof(k->patterns[k->pattern_count].pattern));
     k->patterns[k->pattern_count].count = 1;
     k->patterns[k->pattern_count].last_match = time(NULL);
@@ -251,17 +260,22 @@ void knowledge_learn_pattern(KnowledgeState* k, const char* text) {
 }
 
 void knowledge_associate(KnowledgeState* k, const char* from, const char* to) {
-    if (!k || !from || !to) return;
-    
+    if (!k || !from || !to || !from[0] || !to[0] ||
+        strlen(from) >= sizeof(k->associations[0].from) ||
+        strlen(to) >= sizeof(k->associations[0].to) ||
+        k->association_count < 0 ||
+        k->association_count > MAX_ASSOCIATIONS) return;
+
     for (int i = 0; i < k->association_count; i++) {
         if (strcmp(k->associations[i].from, from) == 0 &&
             strcmp(k->associations[i].to, to) == 0) {
             k->associations[i].strength = 1.0f;
-            k->associations[i].usage_count++;
+            if (k->associations[i].usage_count < INT_MAX)
+                k->associations[i].usage_count++;
             return;
         }
     }
-    
+
     if (k->association_count >= MAX_ASSOCIATIONS) return;
     
     safe_strcpy(k->associations[k->association_count].from, from, sizeof(k->associations[k->association_count].from));
@@ -272,7 +286,8 @@ void knowledge_associate(KnowledgeState* k, const char* from, const char* to) {
 }
 
 const char* knowledge_recall_associated(KnowledgeState* k, const char* key) {
-    if (!k || !key) return NULL;
+    if (!k || !key || !key[0] || k->association_count < 0 ||
+        k->association_count > MAX_ASSOCIATIONS) return NULL;
     
     static char result[64] = {0};
     float best_strength = 0.0f;
@@ -291,8 +306,9 @@ const char* knowledge_recall_associated(KnowledgeState* k, const char* key) {
 }
 
 void knowledge_strengthen_associations(KnowledgeState* k) {
-    if (!k) return;
-    
+    if (!k || k->association_count < 0 ||
+        k->association_count > MAX_ASSOCIATIONS) return;
+
     for (int i = 0; i < k->association_count; i++) {
         if (k->associations[i].strength > 0.1f) {
             k->associations[i].strength *= 0.99f;
@@ -306,6 +322,7 @@ void knowledge_strengthen_associations(KnowledgeState* k) {
 void knowledge_init(void* state) {
     if (!state) return;
     KnowledgeState* k = (KnowledgeState*)state;
+    memset(k, 0, sizeof(*k));
     k->fact_count = 0;
     k->last_learned_count = 0;
     k->learning_rate = 1.0f;
@@ -349,22 +366,14 @@ void knowledge_run(void* state) {
         k->last_learned_time = time(NULL);
     }
 
-    if (k->fact_count < MAX_FACTS && (rand() % 100) < 15) {
-        knowledge_observe(k, -1);
-    }
-
-    if (k->curiosity < 1.0f) {
-        k->curiosity += 0.001f;
-    }
-
-    if (rand() % 100 < 5) {
-        knowledge_strengthen_associations(k);
-    }
-    
-    if (rand() % 100 < 10) {
-        /* Inference stands on its derivations; no reward is minted for it. */
-        knowledge_infer(k);
-    }
+    /* Owner ruling 2026-12-19: the periodic random dynamics are
+     * removed. A tick invents no observation, decays no
+     * association, runs no inference, and does not increment
+     * curiosity; those change only through explicit calls with
+     * real content (knowledge_add / knowledge_associate /
+     * knowledge_infer). What remains is bookkeeping above and
+     * learning patterns from the language module's actual
+     * current tokens below. */
 
     LanguageState* lang = language_module_state();
     if (lang && lang->token_count > 0) {
@@ -425,7 +434,12 @@ static int knowledge_mirror_teach_fact(const char* fact) {
 }
 
 int knowledge_add(KnowledgeState* k, const char* fact, int source_module) {
-    if (!k || !fact) return -1;
+    if (!k || !fact || !fact[0] || strlen(fact) >= MAX_FACT_LEN ||
+        strchr(fact, '\n') || strchr(fact, '\r')) return -1;
+    /* An empty, over-long, or newline-bearing fact cannot be
+     * stored or persisted faithfully (knowledge.dat is one fact
+     * per line); reject instead of truncating it into a
+     * different fact. */
     if (!knowledge_fact_count_valid(k) || k->fact_count >= MAX_FACTS) return -1;
 
     if (knowledge_query(k, fact)) return 0;
@@ -438,7 +452,8 @@ int knowledge_add(KnowledgeState* k, const char* fact, int source_module) {
         mirror_result = knowledge_mirror_teach_fact(fact);
     }
 
-    if (source_module >= 0 && k->observation_count < MAX_KNOWLEDGE_OBSERVATIONS) {
+    if (source_module >= 0 && k->observation_count >= 0 &&
+        k->observation_count < MAX_KNOWLEDGE_OBSERVATIONS) {
         k->observations[k->observation_count++] = source_module;
     }
 
@@ -462,7 +477,8 @@ int knowledge_add(KnowledgeState* k, const char* fact, int source_module) {
  * MIRROR_FAILED. No promotion happens here: the mirrored fact stays
  * PROPOSED. */
 int knowledge_teach(KnowledgeState* k, const char* fact) {
-    if (!k || !fact || !knowledge_fact_count_valid(k)) return KNOWLEDGE_TEACH_INVALID;
+    if (!k || !fact || strlen(fact) >= MAX_FACT_LEN ||
+        !knowledge_fact_count_valid(k)) return KNOWLEDGE_TEACH_INVALID;
     char condition[128] = {0};
     char result[128] = {0};
     if (!knowledge_split_rule(fact, condition, sizeof(condition),
@@ -514,37 +530,20 @@ float knowledge_get_progress(KnowledgeState* k) {
 }
 
 void knowledge_observe(KnowledgeState* k, int module_id) {
-    if (!k) return;
-
-    const char* observations[] = {
-        "world_exists",
-        "time_passes",
-        "things_change",
-        "patterns_exist",
-        "因果律",
-        "cause_and_effect",
-        "information_exists",
-        "learning_is_good",
-        "curiosity_drives",
-        "knowledge_grows"
-    };
-
-    int idx = rand() % 10;
-    knowledge_add(k, observations[idx], module_id);
-
-    if (k->curiosity > 0.3f && (rand() % 100) < 30) {
-        const char* secondary[] = {
-            "observations_lead_to_knowledge",
-            "perception_enables_learning",
-            "patterns_emerge_from_data"
-        };
-        int sidx = rand() % 3;
-        knowledge_add(k, secondary[sidx], module_id);
-    }
+    /* Owner ruling 2026-12-19: random knowledge dynamics are
+     * removed. This used to invent a randomly chosen canned
+     * "observation" fact; a module id alone carries no observed
+     * content, so nothing is recorded here. Real observations
+     * enter through knowledge_add with their actual content. */
+    (void)k;
+    (void)module_id;
 }
 
 void knowledge_categorize(KnowledgeState* k, const char* fact, const char* category) {
-    if (!knowledge_fact_count_valid(k) || !fact || !category) return;
+    if (!knowledge_fact_count_valid(k) || !fact || !category ||
+        !fact[0] || !category[0] ||
+        strlen(category) >= sizeof(k->categories[0].category) ||
+        k->category_count < 0 || k->category_count > MAX_CATEGORIES) return;
     
     int cat_idx = -1;
     for (int i = 0; i < k->category_count; i++) {
@@ -562,6 +561,8 @@ void knowledge_categorize(KnowledgeState* k, const char* fact, const char* categ
     }
     
     if (cat_idx >= 0) {
+        if (k->categories[cat_idx].count < 0 ||
+            k->categories[cat_idx].count > 32) return;
         int fact_idx = -1;
         for (int i = 0; i < k->fact_count; i++) {
             if (strcmp(k->facts[i], fact) == 0) {
@@ -580,27 +581,36 @@ void knowledge_categorize(KnowledgeState* k, const char* fact, const char* categ
 }
 
 const char* knowledge_recall_category(KnowledgeState* k, const char* category) {
-    if (!k || !category) return NULL;
-    
+    if (!k || !category || !category[0] ||
+        !knowledge_fact_count_valid(k) || k->category_count < 0 ||
+        k->category_count > MAX_CATEGORIES) return NULL;
+
     static char result[MAX_FACT_LEN];
     result[0] = '\0';
-    
     for (int i = 0; i < k->category_count; i++) {
-        if (strcmp(k->categories[i].category, category) == 0 && k->categories[i].count > 0) {
-            int idx = rand() % k->categories[i].count;
-            int fact_idx = k->categories[i].fact_indices[idx];
-             if (fact_idx >= 0 && fact_idx < k->fact_count) {
-                 safe_strcpy(result, k->facts[fact_idx], sizeof(result));
-                 return result;
-             }
+        if (strcmp(k->categories[i].category, category) != 0) continue;
+        int count = k->categories[i].count;
+        if (count < 0 || count > 32) return NULL;
+        /* Deterministic: the first categorized fact, in the
+         * order it was categorized. The former random pick was
+         * part of the removed random dynamics (2026-12-19). */
+        for (int j = 0; j < count; j++) {
+            int fact_idx = k->categories[i].fact_indices[j];
+            if (fact_idx >= 0 && fact_idx < k->fact_count) {
+                safe_strcpy(result, k->facts[fact_idx], sizeof(result));
+                return result;
+            }
         }
+        return NULL;
     }
-    
     return NULL;
 }
 
 int knowledge_infer(KnowledgeState* k) {
-    if (!k || k->association_count < 2) return 0;
+    if (!k || k->association_count < 2 ||
+        k->association_count > MAX_ASSOCIATIONS ||
+        k->inference_count < 0 ||
+        k->inference_count > MAX_INFERENCES) return 0;
     
     int new_inferences = 0;
     
@@ -637,11 +647,53 @@ int knowledge_infer(KnowledgeState* k) {
     }
     
     if (new_inferences > 0) {
-        k->successful_inferences += new_inferences;
-        k->meta_learning_rate += 0.01f * new_inferences;
+        if (k->successful_inferences <= INT_MAX - new_inferences)
+            k->successful_inferences += new_inferences;
+        if (isfinite(k->meta_learning_rate))
+            k->meta_learning_rate += 0.01f * new_inferences;
     }
     
     return new_inferences;
+}
+
+int knowledge_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(KnowledgeReportMsg)) {
+        return -1;
+    }
+    KnowledgeReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    const KnowledgeState* k = knowledge_module_state();
+    if (!knowledge_fact_count_valid(k) ||
+        k->last_learned_count < 0 ||
+        k->last_learned_count > MAX_FACTS ||
+        k->observation_count < 0 ||
+        k->observation_count > MAX_KNOWLEDGE_OBSERVATIONS ||
+        k->pattern_count < 0 || k->pattern_count > MAX_PATTERNS ||
+        k->association_count < 0 ||
+        k->association_count > MAX_ASSOCIATIONS ||
+        k->category_count < 0 || k->category_count > MAX_CATEGORIES ||
+        k->inference_count < 0 || k->inference_count > MAX_INFERENCES ||
+        k->successful_inferences < 0 ||
+        (k->save_dirty != 0 && k->save_dirty != 1)) {
+        return -1;
+    }
+    if (payload.fact_count != (int64_t)k->fact_count ||
+        payload.last_learned_count != (int64_t)k->last_learned_count ||
+        payload.observation_count != (int64_t)k->observation_count ||
+        payload.pattern_count != (int64_t)k->pattern_count ||
+        payload.association_count != (int64_t)k->association_count ||
+        payload.category_count != (int64_t)k->category_count ||
+        payload.inference_count != (int64_t)k->inference_count ||
+        payload.successful_inferences !=
+            (int64_t)k->successful_inferences ||
+        payload.save_dirty != (int64_t)k->save_dirty ||
+        payload.curiosity != k->curiosity ||
+        payload.learning_rate != k->learning_rate ||
+        payload.meta_learning_rate != k->meta_learning_rate) {
+        return -1;
+    }
+    return 0;
 }
 
 static KnowledgeState state = {0};

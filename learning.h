@@ -4,7 +4,9 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include "module.h"
+#include "port.h"
 #include "cognition.h"
+#include <stdint.h>
 #include <time.h>
 
 #define MAX_EXPERIENCES 64
@@ -144,6 +146,36 @@ float learning_get_skill_proficiency(LearningState* l, const char* name);
  * skill/pattern with no state change. */
 int learning_forget_skill(LearningState* l, const char* name);
 int learning_forget_pattern(LearningState* l, int pattern_index);
+
+/* Binary MSG_NOTIFY payload: a totals-only assertion against
+ * the live learning module state. Every field must match
+ * current state exactly; a report claiming different totals
+ * (for example a learned skill or a successful learning that
+ * no scored outcome produced) rejects untouched, and
+ * validating a report never applies skill decay. Experiences,
+ * patterns, and skills change only through the explicit
+ * learning_* paths. */
+typedef struct {
+    int64_t exp_count;
+    int64_t exp_index;
+    int64_t pattern_count;
+    int64_t active_pattern_count;
+    int64_t skill_count;
+    int64_t learned_skill_count;
+    int64_t total_learnings;
+    int64_t successful_learnings;
+    int64_t run_ticks;
+    float learning_rate;
+    float decay_rate;
+    float reinforcement_strength;
+    float overall_accuracy;
+} LearningReportMsg;
+
+/* Real handler (dummy-handler tranche 44): MSG_NOTIFY
+ * LearningReportMsg validates the producer-reported totals.
+ * Unknown types and malformed payloads reject (-1) with
+ * state untouched. */
+int learning_handle_message(const Message* msg);
 
 LearningState* learning_module_state(void);
 Module* learning_module(void);

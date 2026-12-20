@@ -423,6 +423,35 @@ int kg_dispute_get(int index, Dispute *out) {
     return 0;
 }
 
+int knowledge_graph_handle_message(const Message *msg) {
+    if (!msg || msg->type != MSG_NOTIFY ||
+        msg->size != sizeof(KnowledgeGraphReportMsg)) {
+        return -1;
+    }
+    KnowledgeGraphReportMsg payload;
+    memcpy(&payload, msg->data, sizeof(payload));
+    int64_t proposed = 0, accepted = 0, disputed = 0, retracted = 0;
+    for (size_t i = 0; i < assertion_count; ++i) {
+        switch (assertions[i].status) {
+            case ASSERT_PROPOSED: proposed++; break;
+            case ASSERT_ACCEPTED: accepted++; break;
+            case ASSERT_DISPUTED: disputed++; break;
+            case ASSERT_RETRACTED: retracted++; break;
+            default: return -1; /* corrupt store: fail closed */
+        }
+    }
+    if (payload.assertion_count != (int64_t)assertion_count ||
+        payload.proposed_count != proposed ||
+        payload.accepted_count != accepted ||
+        payload.disputed_count != disputed ||
+        payload.retracted_count != retracted ||
+        payload.dispute_count != (int64_t)dispute_count ||
+        payload.next_id != kg_next_id) {
+        return -1;
+    }
+    return 0;
+}
+
 /* --- legacy triple adapter ---------------------------------------------- */
 
 int kg_add(const char *subject, const char *predicate, const char *object) {
@@ -967,7 +996,8 @@ static bool kg_store_loaded = false;
 static int kg_store_load_status = 0;
 
 void knowledge_graph_add_node(KnowledgeGraphState* kg, const char* id, const char* label) {
-    if (!kg || !id || !label) return;
+    if (!kg || !id || !label || kg->node_count < 0 ||
+        kg->node_count > KG_MAX_ASSERTIONS) return;
 
     char* existing = kg_query(id, "label", NULL);
     if (existing) {
@@ -981,7 +1011,8 @@ void knowledge_graph_add_node(KnowledgeGraphState* kg, const char* id, const cha
 }
 
 void knowledge_graph_add_edge(KnowledgeGraphState* kg, const char* from, const char* to, const char* relation) {
-    if (!kg || !from || !to || !relation) return;
+    if (!kg || !from || !to || !relation || kg->edge_count < 0 ||
+        kg->edge_count > KG_MAX_ASSERTIONS) return;
 
     char* existing = kg_query(from, relation, to);
     if (existing) {
@@ -1004,7 +1035,8 @@ const char** knowledge_graph_query(KnowledgeGraphState* kg, const char* node_id,
     for (size_t i = 0; i < assertion_count && *result_count < 10; i++) {
         if (strcmp(assertions[i].subject, node_id) == 0 &&
             strcmp(assertions[i].predicate, "label") != 0) {
-            size_t len = strlen(assertions[i].object);
+            size_t len = strnlen(assertions[i].object,
+                                 sizeof(assertions[i].object));
             if (len > 63) len = 63;
             memcpy(results[*result_count], assertions[i].object, len);
             results[*result_count][len] = '\0';

@@ -195,6 +195,11 @@ typedef struct {
      * accumulators/modules/x_macros/tests). Separate
      * readiness for the same reason as periphery above. */
     int kernel_handlers_installed;
+    /* Dummy-handler tranche 44 (knowledge/knowledge_graph/
+     * learning/learn). Separate readiness for the same reason
+     * as periphery above. With this tranche every declared
+     * module has a real handler (269/269). */
+    int knowledge_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
     int errors;
