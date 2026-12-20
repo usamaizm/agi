@@ -250,9 +250,21 @@ int harness_pump_once(void);
  * -1 on an empty/oversize line, missing io port, send failure, or
  * unverified delivery; the caller then falls back to direct input
  * handling and says so. This routes ingress through the message
- * path only: REPL command dispatch and cognition calls are
- * unchanged, and no io -> cognition message is claimed. */
+ * path; perception itself is harness_post_text_observation below. */
 int harness_post_stdin_line(const char* line);
+
+/* io -> cognition route: post one non-command input line to the
+ * cognition port as a typed TextObservation (MSG_OBSERVATION, the
+ * declared io -> cognition route, sent from the io port), pump
+ * dispatch once, and verify the cognition handler accepted and
+ * perceived it exactly once. The mailbox drain's cognition_run
+ * cycles once, as with sensor observations, so the caller must
+ * not perceive, cycle, or tick agency again for this line.
+ * Returns 0 on verified exactly-once perception; -1 on an
+ * empty/oversize line (never truncated), missing ports/route,
+ * send failure, or handler rejection — the caller then perceives
+ * directly and says so. Either way the line is perceived once. */
+int harness_post_text_observation(const char* line);
 
 /* Wait for input readiness without letting the nervous system go
  * quiescent: while waiting, due timers fire and kernel messages are

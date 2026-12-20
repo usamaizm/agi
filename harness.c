@@ -312,7 +312,8 @@ static const HarnessRoute routes[] = {
     { "sensors", "working_memory", "MSG_NOTIFY" },
     { "sensors", "cognition", "MSG_OBSERVATION" },
     { "event_bus", "episodic_memory", "MSG_NOTIFY" },
-    { "system", "io", "MSG_NOTIFY" }
+    { "system", "io", "MSG_NOTIFY" },
+    { "io", "cognition", "MSG_OBSERVATION" }
 };
 
 static const struct {
@@ -2083,6 +2084,45 @@ int harness_post_stdin_line(const char* line) {
     const IOState* io = io_module_state();
     if (!io->input_ready || strcmp(io->input, line) != 0) return -1;
     return 0;
+}
+
+/* Monotonic per-process utterance sequence (the sensors pattern):
+ * incremented on every send attempt, so a failed send still
+ * advances it and a retry can never replay an accepted seq. */
+static uint32_t text_observation_seq = 0;
+
+int harness_post_text_observation(const char* line) {
+    if (!line || line[0] == '\0' ||
+        strlen(line) >= TEXT_OBSERVATION_TEXT_MAX ||
+        !cognition_observations_ready ||
+        kernel_get_port("io") < 0 || kernel_get_port("cognition") < 0 ||
+        !fabric_is_connected(fabric_state(), "io", "cognition",
+                             MSG_OBSERVATION)) {
+        return -1;
+    }
+    TextObservation obs;
+    memset(&obs, 0, sizeof(obs));
+    obs.magic = OBSERVATION_MAGIC;
+    obs.seq = ++text_observation_seq;
+    if (obs.seq == 0) obs.seq = ++text_observation_seq; /* wrap: skip 0 */
+    obs.measured_ms = clock_now_ms();
+    if (obs.measured_ms <= 0) return -1;
+    memcpy(obs.source, "io", sizeof("io"));
+    obs.modality = OBS_TEXT;
+    obs.text_len = (uint16_t)strlen(line);
+    memcpy(obs.text, line, obs.text_len + 1);
+    long accepted_before = cognition_text_observations_accepted();
+    if (kernel_send(kernel_get_port("io"), "cognition", &obs,
+                    sizeof(obs), MSG_OBSERVATION) != 0) {
+        return -1;
+    }
+    if (harness_pump_once() != 0) return -1;
+    /* Exactly-once, verified at the receiver: the accepted counter
+     * moved by one. Zero means the handler rejected it (the caller
+     * falls back to direct perception, loudly); more than one
+     * cannot happen for a single send and is also a failure. */
+    return cognition_text_observations_accepted() == accepted_before + 1
+               ? 0 : -1;
 }
 
 /* 1 = readable, 0 = timed out / interrupted, -1 = invalid or failed. */

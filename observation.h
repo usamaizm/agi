@@ -23,10 +23,9 @@
 #define OBSERVATION_SOURCE_MAX 32
 
 typedef enum {
-    OBS_SENSOR = 1
-    /* 2.. reserved for future modalities (text utterance, vision,
-       audio). A second modality adds a union member; it does not
-       change this struct's existing fields. */
+    OBS_SENSOR = 1,
+    OBS_TEXT = 2 /* text utterance; payload is TextObservation below */
+    /* 3.. reserved for future modalities (vision, audio). */
 } ObservationModality;
 
 typedef struct {
@@ -42,5 +41,31 @@ typedef struct {
 
 _Static_assert(sizeof(Observation) <= MAX_MESSAGE_SIZE,
                "Observation must fit in one Message payload");
+
+/* Typed text utterance (io -> cognition route): one interactive
+ * input line as a first-class observation, so the REPL perceives
+ * through the message path instead of calling cognition directly.
+ * Distinguished from the sensor Observation by exact payload size
+ * and modality; the sensor struct above is unchanged. The handler
+ * authenticates the producer port ("io"), never the source string
+ * alone, and dedups by seq so a line is perceived exactly once.
+ * Lines longer than TEXT_OBSERVATION_TEXT_MAX - 1 are not truncated
+ * into a different utterance: the producer refuses them and the
+ * caller falls back to direct handling, loudly. */
+#define TEXT_OBSERVATION_TEXT_MAX 200
+
+typedef struct {
+    uint32_t magic;               /* OBSERVATION_MAGIC */
+    uint32_t seq;                 /* per-producer monotonic, starting at 1 */
+    int64_t measured_ms;          /* clock_now_ms() at read time; must be > 0 */
+    char source[OBSERVATION_SOURCE_MAX]; /* exactly "io", zero-padded */
+    ObservationModality modality; /* OBS_TEXT */
+    uint16_t text_len;            /* strlen(text); 1..TEXT_OBSERVATION_TEXT_MAX-1 */
+    uint16_t reserved;            /* must be 0 */
+    char text[TEXT_OBSERVATION_TEXT_MAX]; /* NUL-terminated, zero-padded */
+} TextObservation;
+
+_Static_assert(sizeof(TextObservation) <= MAX_MESSAGE_SIZE,
+               "TextObservation must fit in one Message payload");
 
 #endif
