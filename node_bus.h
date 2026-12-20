@@ -1,0 +1,282 @@
+#ifndef NODE_BUS_H
+#define NODE_BUS_H
+
+/*
+ * node_bus.h — CAN-bus-style plug-and-play module nodes.
+ *
+ * Direction (Usama, 2026-12-20): modules join like CAN bus nodes in
+ * a car. A new or unknown module — one that is not among the 269
+ * stock modules in x_macros.h — joins by presenting a self-describing
+ * runtime descriptor (name, version, the message IDs it sends and
+ * receives, transport, capabilities, and its own receiver handler).
+ * No pre-wired handler table, fabric route, or registry entry has to
+ * be built for it first: registration allocates it a real kernel
+ * port, discovery lists it, and frames are addressed by message ID,
+ * not by destination module. Every node that declared the ID in its
+ * receive list gets the frame (the sender never receives its own).
+ * Pending frames arbitrate like CAN: the lowest message ID wins,
+ * deterministically; equal IDs keep publish order.
+ *
+ * Legacy compatibility (same direction): a legacy module joins ad
+ * hoc through an adapter that translates its old descriptor format
+ * (fixed-size name, one 11-bit transmit ID, one 11-bit receive ID,
+ * 8-byte payloads, protocol version 0) into a native descriptor.
+ * Legacy transports (ISA, SCSI, serial, PS/2, parallel ATA/PATA,
+ * SATA) are handled by one bridge module: per-transport backends
+ * live inside that bridge, never inside the modules it serves.
+ * The bridge owns each wire protocol and its probing and
+ * translates to common bus frames. Flux at the edges, stable
+ * invariants at the core: transports and legacy formats churn
+ * behind the bridge/adapter, while descriptor, arbitration, and
+ * fail-closed admission stay fixed. This slice ships no hardware
+ * driver and claims none: registering a node that declares a
+ * hardware transport fails closed as unavailable, and probing never
+ * touches hardware blindly — the only bridge that can register
+ * today is the clearly labelled software loopback bridge, and only
+ * after an explicit probe with the expected identity.
+ *
+ * Honest limits of this slice:
+ * - The node's code must already be linked into the process; the
+ *   descriptor carries a handler function pointer. This is
+ *   plug-and-play at the bus/registration layer, not dynamic
+ *   loading of unknown binaries.
+ * - Stock startup registers no node-bus nodes yet, and the 269
+ *   stock modules keep their existing harness wiring unchanged.
+ *   Node frames are counted as undeclared by the router send hook
+ *   (existing migration semantics: recorded, still delivered);
+ *   teaching router/fabric to learn routes from descriptors is a
+ *   follow-up, not claimed here.
+ * - Descriptors are declarations inside one trusted process, not
+ *   authentication. The frame tag rejects accidental bypass sends;
+ *   it is not a security boundary against in-process code.
+ * - Registration, unregistration, publish, and dispatch run on the
+ *   reactor thread (or while it is quiescent), like the kernel
+ *   registry they build on. This layer adds no threads or locks.
+ *
+ * Fail-closed rules: an unknown message (an ID the sender did not
+ * declare, an ID no current node receives, or an untagged direct
+ * send to a node) is rejected and recorded in NodeBusStats, never
+ * delivered. Duplicate names, a transmit ID already claimed by
+ * another node, incompatible versions, unknown capability bits,
+ * and unavailable transports likewise reject registration with the
+ * reason recorded. See docs/PROTOCOLS.md.
+ */
+
+#include "port.h"
+
+#include <stddef.h>
+#include <stdint.h>
+
+#define NODE_BUS_MAX_NODES 32
+#define NODE_BUS_MAX_IDS 16
+#define NODE_BUS_MAX_PENDING 64
+#define NODE_BUS_NAME_MAX 32
+#define NODE_BUS_MAX_PAYLOAD MAX_MESSAGE_SIZE
+/* Classic-CAN-sized legacy payload limit, enforced by the adapter. */
+#define NODE_BUS_LEGACY_MAX_PAYLOAD 8
+/* 29-bit extended-ID space; ID 0 is reserved as "no message". */
+#define NODE_BUS_ID_MAX 0x1FFFFFFFu
+/* Legacy descriptors carry 11-bit standard IDs only. */
+#define NODE_BUS_LEGACY_ID_MAX 0x7FFu
+#define NODE_BUS_PROTOCOL_MAJOR 1
+#define NODE_BUS_PROTOCOL_MINOR 1
+/* Identity a software loopback bridge must report when probed. */
+#define NODE_BUS_LOOPBACK_IDENTITY 0x4C4F4F50u /* "LOOP" */
+
+/* Capability bits a descriptor may declare. PRODUCE/CONSUME are
+ * derived from the ID lists and normalized by registration; the
+ * caller declares LEGACY_ADAPTER / LOOPBACK. Unknown bits reject:
+ * the bus does not guess at semantics it does not implement. */
+#define NODE_BUS_CAP_PRODUCE (1u << 0)
+#define NODE_BUS_CAP_CONSUME (1u << 1)
+#define NODE_BUS_CAP_LEGACY_ADAPTER (1u << 2)
+#define NODE_BUS_CAP_LOOPBACK (1u << 3)
+#define NODE_BUS_CAP_KNOWN_MASK 0xFu
+
+typedef enum {
+    NODE_BUS_OK = 0,
+    NODE_BUS_ERR_INVALID = -1,    /* malformed descriptor/frame */
+    NODE_BUS_ERR_DUPLICATE = -2,  /* name already taken (incl. stock) */
+    NODE_BUS_ERR_CONFLICT = -3,   /* transmit ID claimed by another node */
+    NODE_BUS_ERR_VERSION = -4,    /* incompatible protocol version */
+    NODE_BUS_ERR_UNKNOWN_MESSAGE = -5, /* undeclared/untagged message ID */
+    NODE_BUS_ERR_NO_RECEIVER = -6,     /* no current node receives the ID */
+    NODE_BUS_ERR_FULL = -7,       /* node table / pending queue / ports full */
+    NODE_BUS_ERR_TRANSPORT_UNAVAILABLE = -8, /* no driver for that transport */
+    NODE_BUS_ERR_NOT_FOUND = -9,  /* no such node */
+    NODE_BUS_ERR_BLOCKED = -10    /* a receiver mailbox is full; frame kept */
+} NodeBusResult;
+
+/* Transport a node fronts, through the one legacy bridge module
+ * for hardware transports. Only IN_PROCESS and the software
+ * LOOPBACK bridge can register in this slice; the hardware
+ * transports name the bridge backends the design calls for and
+ * fail closed until a real driver exists inside the bridge. */
+typedef enum {
+    NODE_BUS_TRANSPORT_IN_PROCESS = 0,
+    NODE_BUS_TRANSPORT_LOOPBACK,
+    NODE_BUS_TRANSPORT_ISA,
+    NODE_BUS_TRANSPORT_SCSI,
+    NODE_BUS_TRANSPORT_SERIAL,
+    NODE_BUS_TRANSPORT_PS2,
+    NODE_BUS_TRANSPORT_PATA,
+    NODE_BUS_TRANSPORT_SATA
+} NodeBusTransport;
+
+/* One delivered frame. data is valid only during the handler call. */
+typedef struct {
+    uint32_t id;
+    char sender[NODE_BUS_NAME_MAX];
+    const unsigned char* data;
+    size_t size;
+} NodeBusFrame;
+
+/* The node's own receiver logic. Return 0 to accept the frame;
+ * any other value is recorded as a handler rejection and reported
+ * to kernel supervision like any other module handler result. */
+typedef int (*NodeBusHandler)(const NodeBusFrame* frame, void* state);
+
+/* Self-describing runtime descriptor: everything the bus needs to
+ * admit, discover, and route to the node, supplied by the node
+ * itself at join time. version_minor newer than the bus negotiates
+ * down to the bus minor (minor revisions are additive-optional);
+ * a different major rejects. run/state are the optional autonomous
+ * callback, activated by the kernel exactly like a stock module's. */
+typedef struct {
+    const char* name; /* [a-z0-9_], 1..31 chars, not "system" */
+    uint16_t version_major;
+    uint16_t version_minor;
+    const uint32_t* tx_ids; /* message IDs this node sends */
+    size_t tx_count;
+    const uint32_t* rx_ids; /* message IDs this node receives */
+    size_t rx_count;
+    uint32_t capabilities;
+    NodeBusTransport transport;
+    NodeBusHandler handler; /* required when rx_count > 0 */
+    void* state;
+    void (*run)(void* state);
+} NodeBusDescriptor;
+
+/* Legacy (protocol version 0) descriptor, as an old module found
+ * in the wild would present it: fixed-size zero-padded name, a
+ * single transmit and/or receive ID (0 = none), and a handler with
+ * the old signature. The adapter translates it; nothing about the
+ * legacy module has to change, and the 269 stock modules are
+ * untouched by its joining. */
+typedef int (*NodeBusLegacyHandler)(uint16_t id,
+                                    const unsigned char* data,
+                                    size_t size, void* context);
+typedef struct {
+    char name[NODE_BUS_NAME_MAX]; /* nonempty, zero-padded */
+    uint16_t protocol_version;    /* 0 = legacy format */
+    uint16_t tx_id;               /* 11-bit, 0 = sends nothing */
+    uint16_t rx_id;               /* 11-bit, 0 = receives nothing */
+    NodeBusTransport transport;
+    NodeBusLegacyHandler handler; /* required when rx_id != 0 */
+    void* context;
+} NodeBusLegacyDescriptor;
+
+/* Discovery snapshot: a copy of what a registered node declared,
+ * plus its kernel port and delivery counters. */
+typedef struct {
+    char name[NODE_BUS_NAME_MAX];
+    uint16_t version_major;
+    uint16_t negotiated_minor;
+    int legacy; /* 1 when joined through the legacy adapter */
+    NodeBusTransport transport;
+    uint32_t capabilities;
+    int port;
+    uint32_t tx_ids[NODE_BUS_MAX_IDS];
+    size_t tx_count;
+    uint32_t rx_ids[NODE_BUS_MAX_IDS];
+    size_t rx_count;
+    unsigned long received;
+    unsigned long handler_rejections;
+} NodeBusNodeInfo;
+
+typedef struct {
+    unsigned long registered;
+    unsigned long unregistered;
+    unsigned long published;
+    unsigned long dispatched;   /* frames that won arbitration */
+    unsigned long deliveries;   /* per-receiver mailbox deliveries */
+    unsigned long rejected_registrations;
+    unsigned long rejected_publishes;
+    unsigned long unknown_messages; /* fail-closed, never delivered */
+    unsigned long handler_rejections;
+    unsigned long arbitration_blocked;
+    unsigned long probes_rejected;
+    /* Most recent rejection, for diagnosis. */
+    char last_rejected_name[NODE_BUS_NAME_MAX];
+    uint32_t last_rejected_id;
+    int last_reject_reason; /* NodeBusResult */
+} NodeBusStats;
+
+/* Clear the node table, pending frames, and stats. Call after
+ * kernel_init() and before registering nodes; call again only
+ * while quiescent, after the kernel ports have been reset. */
+void node_bus_init(void);
+
+/* Register a self-describing node. On success the node owns a
+ * kernel port and is discoverable; no table elsewhere is edited.
+ * Returns NODE_BUS_OK or a negative NodeBusResult (recorded). */
+int node_bus_register(const NodeBusDescriptor* descriptor);
+
+/* Register a legacy module through the adapter. Version 0 is
+ * translated; any other version rejects fail-closed (recorded):
+ * version 1 modules use node_bus_register, and a future version
+ * the adapter does not understand is never guessed at. */
+int node_bus_register_legacy(const NodeBusLegacyDescriptor* descriptor);
+
+/* Unregister a node (quiescent only, like kernel_unregister_module):
+ * its port is released and its transmit IDs are freed for a future
+ * node. Pending frames it published are dropped at dispatch. */
+int node_bus_unregister(const char* name);
+
+/* Publish a frame by message ID. The sender must be registered and
+ * must have declared the ID; at least one other current node must
+ * receive it. The frame queues for arbitration; it is not
+ * delivered until node_bus_dispatch_* runs. */
+int node_bus_publish(const char* sender, uint32_t id,
+                     const void* data, size_t size);
+
+/* Publish through the legacy format: the sender must be a legacy
+ * node, the ID 11-bit, the payload at most 8 bytes. The translated
+ * frame then arbitrates and delivers exactly like a native one. */
+int node_bus_publish_legacy(const char* sender, uint16_t id,
+                            const void* data, size_t size);
+
+/* Arbitrate and deliver one pending frame: lowest ID wins, equal
+ * IDs in publish order. Delivery enqueues the frame on each
+ * receiver's kernel mailbox; handlers run when the kernel polls,
+ * like every other module. Returns 1 when a frame dispatched, 0
+ * when none is pending, or a negative NodeBusResult. A frame whose
+ * sender/receivers vanished is dropped fail-closed (recorded); a
+ * frame blocked by a full receiver mailbox is kept for retry. */
+int node_bus_dispatch_one(void);
+
+/* Dispatch up to max_frames pending frames in arbitration order.
+ * Returns how many dispatched; stops early only when blocked. */
+int node_bus_dispatch_all(int max_frames);
+
+int node_bus_pending_count(void);
+int node_bus_count(void);
+
+/* Discovery: enumerate registered nodes, look one up by name, find
+ * the (unique) producer of a message ID, or count its receivers. */
+int node_bus_discover(int index, NodeBusNodeInfo* info);
+int node_bus_find(const char* name, NodeBusNodeInfo* info);
+int node_bus_producer_of(uint32_t id, NodeBusNodeInfo* info);
+int node_bus_receiver_count(uint32_t id);
+
+/* Explicit, safe probing: the caller reports an identity it read
+ * through a known-safe path; this never probes hardware itself.
+ * Only the software loopback bridge can pass today, and only with
+ * NODE_BUS_LOOPBACK_IDENTITY. Hardware transports report
+ * unavailable until their bridge driver exists. */
+int node_bus_transport_probe(NodeBusTransport transport,
+                             uint32_t reported_identity);
+
+const NodeBusStats* node_bus_stats(void);
+
+#endif
