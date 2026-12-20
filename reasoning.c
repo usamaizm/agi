@@ -503,6 +503,138 @@ int reasoning_consult_query(ReasoningState* r, const char* subject,
     return 0;
 }
 
+/* A hop is unusable when its exact triple is DISPUTED or a negated
+ * twin exists ACCEPTED or DISPUTED: conflict breaks the chain
+ * instead of being averaged into it. */
+static int chain_hop_contested(const char* subject, const char* predicate,
+                               const char* object) {
+    Assertion twins[1];
+    if (kg_assert_query_all(subject, predicate, object, ASSERT_DISPUTED,
+                            twins, 1) > 0) return 1;
+    char not_predicate[40];
+    snprintf(not_predicate, sizeof(not_predicate), "NOT %s", predicate);
+    if (kg_assert_query_all(subject, not_predicate, object,
+                            ASSERT_ACCEPTED, twins, 1) > 0) return 1;
+    if (kg_assert_query_all(subject, not_predicate, object,
+                            ASSERT_DISPUTED, twins, 1) > 0) return 1;
+    return 0;
+}
+
+#define CHAIN_MAX_NODES 64
+#define CHAIN_MAX_EDGES 16
+
+int reasoning_consult_chain(ReasoningState* r, const char* subject,
+                            const char* predicate, const char* object,
+                            int max_hops, ReasoningChainAnswer* out) {
+    if (!r || !subject || !predicate || !object || !out ||
+        subject[0] == '\0' || predicate[0] == '\0' || object[0] == '\0' ||
+        strlen(subject) >= 64 || strlen(predicate) >= 32 ||
+        strlen(object) >= 64 ||
+        max_hops < 1 || max_hops > REASONING_CHAIN_MAX_HOPS) return -1;
+    char claim[64];
+    int claim_len = snprintf(claim, sizeof(claim), "%s %s %s",
+                             subject, predicate, object);
+    if (claim_len < 0 || (size_t)claim_len >= sizeof(claim)) return -1;
+
+    memset(out, 0, sizeof(*out));
+    out->conclusion_index = -1;
+    out->abstained = 1;
+
+    /* Only is_a/causes are transitive (inference.c precedent); a
+     * self-chain proves nothing. Both abstain, state untouched. */
+    if ((strcmp(predicate, "is_a") != 0 &&
+         strcmp(predicate, "causes") != 0) ||
+        strcmp(subject, object) == 0) return 0;
+
+    /* Breadth-first shortest path over ACCEPTED edges. Bounded:
+     * 64 visited nodes, 16 outgoing edges per node in insertion
+     * order; beyond that the consult abstains rather than guessing. */
+    char names[CHAIN_MAX_NODES][64];
+    int parent[CHAIN_MAX_NODES];
+    int depth[CHAIN_MAX_NODES];
+    uint64_t via_id[CHAIN_MAX_NODES];
+    float via_conf[CHAIN_MAX_NODES];
+    int node_count = 1;
+    strcpy(names[0], subject);
+    parent[0] = -1;
+    depth[0] = 0;
+    int found_at = -1;
+    for (int head = 0; head < node_count && found_at < 0; ++head) {
+        if (depth[head] >= max_hops) continue;
+        Assertion edges[CHAIN_MAX_EDGES];
+        int n = kg_assert_query_all(names[head], predicate, NULL,
+                                    ASSERT_ACCEPTED, edges,
+                                    CHAIN_MAX_EDGES);
+        if (n < 0) return -1;
+        for (int i = 0; i < n; ++i) {
+            /* Duplicate edge to same object: keep strongest record,
+             * earliest on ties (insertion order). */
+            int dominated = 0;
+            for (int j = 0; j < n; ++j) {
+                if (j == i || strcmp(edges[j].object, edges[i].object) != 0)
+                    continue;
+                if (edges[j].confidence > edges[i].confidence ||
+                    (edges[j].confidence == edges[i].confidence && j < i)) {
+                    dominated = 1;
+                    break;
+                }
+            }
+            if (dominated) continue;
+            if (chain_hop_contested(edges[i].subject, predicate,
+                                    edges[i].object)) continue;
+            int seen = 0;
+            for (int k = 0; k < node_count; ++k)
+                if (strcmp(names[k], edges[i].object) == 0) seen = 1;
+            if (seen) continue;
+            if (node_count >= CHAIN_MAX_NODES) continue;
+            int idx = node_count++;
+            strcpy(names[idx], edges[i].object);
+            parent[idx] = head;
+            depth[idx] = depth[head] + 1;
+            via_id[idx] = edges[i].id;
+            via_conf[idx] = clamp_probability(edges[i].confidence);
+            if (strcmp(edges[i].object, object) == 0) {
+                found_at = idx;
+                break;
+            }
+        }
+    }
+    if (found_at < 0) return 0; /* chain breaks: abstain untouched */
+
+    int hops = depth[found_at];
+    float strength = 1.0f;
+    int path[REASONING_CHAIN_MAX_HOPS + 1];
+    for (int idx = found_at, pos = hops; idx >= 0; idx = parent[idx])
+        path[pos--] = idx;
+    for (int h = 1; h <= hops; ++h) {
+        strength *= via_conf[path[h]];
+        out->premise_ids[h - 1] = via_id[path[h]];
+    }
+    for (int h = 1; h < hops; ++h) strength *= 0.9f;
+    strength = clamp_probability(strength);
+
+    int hyp = reasoning_add_hypothesis(r, claim, 0.5f);
+    if (hyp < 0) return -1;
+    char description[64];
+    snprintf(description, sizeof(description),
+             "chain:%d-hop %s provenance-in-answer", hops, predicate);
+    if (reasoning_add_evidence_for_hypothesis(r, hyp, description,
+                                              strength, true) < 0)
+        return -1;
+
+    out->found = 1;
+    out->abstained = 0;
+    out->hop_count = hops;
+    out->strength = strength;
+    for (int h = 0; h <= hops; ++h) strcpy(out->nodes[h], names[path[h]]);
+    out->verified = (reasoning_verify_hypothesis(r, hyp) == 0) ? 1 : 0;
+    if (out->verified) {
+        if (reasoning_deduct(r, hyp) == 0)
+            out->conclusion_index = r->adv_conclusion_count - 1;
+    }
+    return 0;
+}
+
 int reasoning_deduct(ReasoningState* r, int hypothesis_index) {
     if (!valid_counts(r) || hypothesis_index < 0 ||
         hypothesis_index >= r->hypothesis_count) return -1;
