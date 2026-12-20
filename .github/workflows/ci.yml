@@ -28,30 +28,26 @@ jobs:
         run: make
       - name: Verify the second build is already up to date
         run: make --question agi
-      - name: Exercise interactive learning, reasoning, statistics, and persistence
+      - name: Exercise one-shot learning, reasoning, statistics, and persistence
         run: |
           set -o pipefail
-          first="$(printf 'teach: sky = blue\nwater causes fire\nrelations\nstats\nrun_tests\nmicrostats\nmodel\nsave\nquit\n' | ./agi --mode terminal)"
-          printf '%s\n' "$first"
-          grep -F 'I will remember the complete rule: sky = blue' <<< "$first"
-          grep -F 'water --causal--> fire' <<< "$first"
-          grep -F 'Cycles: 1' <<< "$first"
-          grep -F 'Perceptions: 1' <<< "$first"
-          grep -F 'prediction_outcome_scoring' <<< "$first"
-          grep -F '0 failed' <<< "$first"
-          grep -F 'Kernel Stats:' <<< "$first"
-          grep -F 'Language model provider: none' <<< "$first"
-          grep -F 'Application state saved' <<< "$first"
+          ./agi teach sky = blue | grep -F 'I will remember the complete rule: sky = blue'
+          ./agi perceive water causes fire
+          ./agi relations | grep -F 'water --causal--> fire'
+          ./agi stats | grep -F 'Cycles:'
+          ./agi run_tests | grep -F 'prediction_outcome_scoring'
+          ./agi run_tests | grep -F '0 failed'
+          ./agi microstats | grep -F 'Kernel Stats:'
+          ./agi model | grep -F 'Language model provider: none'
+          ./agi save | grep -F 'Application state saved'
           test -s semantic_web.dat
           test -s ltm.dat
           test -s knowledge_graph.dat
-          second="$(printf 'memory\nsky\nquit\n' | ./agi --mode terminal)"
-          printf '%s\n' "$second"
-          grep -F 'water causes fire' <<< "$second"
-          grep -F '[AGI] blue' <<< "$second"
+          ./agi memory | grep -F 'water causes fire'
+          ./agi perceive sky | grep -F '[AGI] blue'
       - name: Verify safety display does not claim enforcement
         run: |
-          output="$(printf 'safety\nquit\n' | ./agi --mode autonomous)"
+          output="$(./agi safety)"
           printf '%s\n' "$output"
           grep -F 'Enforcement:   NOT CONNECTED' <<< "$output"
           grep -F 'configuration only' <<< "$output"

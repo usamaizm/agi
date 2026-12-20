@@ -114,9 +114,9 @@ def main():
 
     main_source = (ROOT / "main.c").read_text(encoding="utf-8")
     if "agi_entry_point" in main_source or (ROOT / "agi.c").exists():
-        failures.append("main.c must remain the sole interactive entry point; legacy agi.c is retired")
-    if "mode == APP_RUNTIME_AUTONOMOUS || mode == APP_RUNTIME_TERMINAL" not in main_source or "run_interactive(mode)" not in main_source:
-        failures.append("terminal and autonomous modes must share run_interactive()")
+        failures.append("main.c must remain the sole entry point; legacy agi.c is retired")
+    if "run_interactive" in main_source or "execute_one_shot(request.command)" not in main_source:
+        failures.append("legacy REPL must stay removed; one-shot commands dispatch via execute_one_shot()")
 
     # Registered module initializers must tolerate unavailable state. The
     # registry can encounter a partially constructed module during startup;

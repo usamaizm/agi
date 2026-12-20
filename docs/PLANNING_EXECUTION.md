@@ -14,11 +14,11 @@ network, or persist execution state.
 
 ## Production caller (offer-only)
 
-The interactive REPL is the production caller: `plan <word>` creates a
+The one-shot CLI is the production caller: `agi plan <word>` creates a
 learning plan and offers its next step through the executor queue
 (`planning_executor_offer_next`, no deadline), presenting the step to the
 user; `plan status` reports plan/offer state; `plan cancel` cancels the
-offered step and its plan (`planning_executor_cancel`). The REPL never
+offered step and its plan (`planning_executor_cancel`). It never
 runs a step: plan steps are questions ("Ask what X means.") and no
 independent verifier exists there to check an answer, so executing one
 would either fabricate verification or fail the plan for not yet knowing.

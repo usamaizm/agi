@@ -27,14 +27,11 @@ int main(void) {
     {
         char *argv[] = {"agi"};
         AppCliRequest r = parse(1, argv, 0);
-        assert(r.action == APP_CLI_RUN);
-        assert(r.mode == APP_RUNTIME_TERMINAL);
+        assert(r.action == APP_CLI_STATUS);
     }
     {
         char *argv[] = {"agi", "chat"};
-        AppCliRequest r = parse(2, argv, 0);
-        assert(r.action == APP_CLI_RUN);
-        assert(r.mode == APP_RUNTIME_TERMINAL);
+        (void)parse(2, argv, -1);
     }
     {
         char *argv[] = {"agi", "run", "--mode", "reactor"};
@@ -50,9 +47,7 @@ int main(void) {
     }
     {
         char *argv[] = {"agi", "--mode", "terminal"};
-        AppCliRequest r = parse(3, argv, 0);
-        assert(r.action == APP_CLI_RUN);
-        assert(r.mode == APP_RUNTIME_TERMINAL);
+        (void)parse(3, argv, -1);
     }
     {
         char *argv[] = {"agi", "modules", "list"};
@@ -98,10 +93,10 @@ int main(void) {
         assert(r.help_topic[0] == '\0');
     }
     {
-        char *argv[] = {"agi", "help", "chat"};
+        char *argv[] = {"agi", "help", "teach"};
         AppCliRequest r = parse(3, argv, 0);
         assert(r.action == APP_CLI_HELP);
-        assert(strcmp(r.help_topic, "chat") == 0);
+        assert(strcmp(r.help_topic, "teach") == 0);
     }
     {
         char *argv[] = {"agi", "help", "status"};
@@ -116,10 +111,10 @@ int main(void) {
         assert(strcmp(r.help_topic, "doctor") == 0);
     }
     {
-        char *argv[] = {"agi", "chat", "--help"};
+        char *argv[] = {"agi", "teach", "--help"};
         AppCliRequest r = parse(3, argv, 0);
         assert(r.action == APP_CLI_HELP);
-        assert(strcmp(r.help_topic, "chat") == 0);
+        assert(strcmp(r.help_topic, "teach") == 0);
     }
     {
         char *argv[] = {"agi", "status", "--help"};
@@ -134,8 +129,10 @@ int main(void) {
         assert(strcmp(r.help_topic, "doctor") == 0);
     }
     {
-        char *argv[] = {"agi", "chat", "extra"};
-        (void)parse(3, argv, -1);
+        char *argv[] = {"agi", "teach", "sky", "=", "blue"};
+        AppCliRequest r = parse(5, argv, 0);
+        assert(r.action == APP_CLI_ONESHOT);
+        assert(strcmp(r.command, "teach: sky = blue") == 0);
     }
     {
         char *argv[] = {"agi", "status", "extra"};
@@ -202,13 +199,25 @@ int main(void) {
     }
 
     assert_help_contains("modules", "agi modules list");
-    assert_help_contains(NULL, "chat");
+    assert_help_contains(NULL, "teach");
     assert_help_contains(NULL, "status");
     assert_help_contains(NULL, "doctor");
-    assert_help_contains("chat", "Usage: agi chat");
+    assert_help_contains("teach", "Usage: agi teach");
     assert_help_contains("status", "Usage: agi status");
     assert_help_contains("doctor", "Usage: agi doctor");
 
+    {
+        char *argv[] = {"agi", "query", "sky", "taught", "blue"};
+        AppCliRequest r = parse(5, argv, 0);
+        assert(r.action == APP_CLI_ONESHOT);
+        assert(strcmp(r.command, "ask: sky taught blue") == 0);
+    }
+    {
+        char *argv[] = {"agi", "plan", "sky"};
+        AppCliRequest r = parse(3, argv, 0);
+        assert(r.action == APP_CLI_ONESHOT);
+        assert(strcmp(r.command, "plan sky") == 0);
+    }
     puts("app CLI parser tests passed");
     return 0;
 }

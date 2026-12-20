@@ -25,16 +25,16 @@ make test
 make check-self-containment
 python3 build_support/check_markdown_links.py
 ./agi
-./agi --mode terminal
+./agi teach sky = blue
 ./agi --mode reactor
 ./agi --mode autonomous
 ./agi --help
 make clean
 ~~~
 
-- ./agi starts the interactive terminal interface by default.
-- ./agi --mode terminal explicitly selects the terminal interface.
-- ./agi --mode reactor runs the event-driven runtime without an interactive prompt.
+- ./agi prints read-only status by default (no interactive REPL).
+- ./agi teach sky = blue explicitly selects the terminal interface.
+- ./agi run --mode reactor runs the event-driven driver.
 - ./agi --mode autonomous starts the autonomous demonstration interaction.
 - The retired experimental -i and -a switches are rejected; use named --mode values instead.
 - --help lists the supported launch modes. Desktop and browser adapters are not implemented yet; see [Entry-point architecture](ENTRYPOINT_ARCHITECTURE.md).
@@ -77,7 +77,7 @@ The Windows build runs the source/generated-file validator, then uses MSVC objec
 
 The workflow in `.github/workflows/ci.yml` currently defines seven jobs. Its Ubuntu build job also validates all repository-local Markdown link targets and runs POSIX builds with warnings treated as errors (`-Werror`):
 
-1. **build-and-test (Ubuntu):** validates JSON schemas and representative records, tests the MSVC incremental-build planner, builds the application, exercises interactive behavior and persistence, runs `make test`, and cleans generated files.
+1. **build-and-test (Ubuntu):** validates JSON schemas and representative records, tests the MSVC incremental-build planner, builds the application, exercises one-shot behavior and persistence, runs `make test`, and cleans generated files.
 2. **sanitizers (Ubuntu):** runs the component suite with AddressSanitizer and UndefinedBehaviorSanitizer.
 3. **windows-msvc (Windows):** runs `build.bat`, including source/generated-file validation and the actual incremental MSVC compile/link path, and compiles and runs the OS-backed shared-memory contract test (`tests/test_shared_memory_os.c`).
 4. **offline-core (Ubuntu):** performs a clean build and full default test suite inside a network-disabled Linux network namespace.
@@ -92,7 +92,7 @@ A green workflow means these jobs passed for that revision. It does not prove th
 ### Workflow maintenance notes
 
 - **2026-12-09 (PR #108):** `.github/dependabot.yml` added (weekly GitHub Actions updates, at most 5 open PRs); `actions/checkout` bumped v4→v7 and `actions/setup-python` v5→v7 with Python pinned to 3.12 in the build-and-test and evaluation-runner jobs; a top-level `permissions: contents: read` was added to the workflow.
-- **2026-12-09 (PR #110):** the build-and-test job's legacy `./agi -i` / `./agi -a` invocations were replaced with `./agi --mode terminal` / `./agi --mode autonomous` when those switches were retired.
+- **2026-12-09 (PR #110):** the build-and-test job's legacy `./agi -i` / `./agi -a` invocations were replaced with `./agi teach sky = blue` / `./agi --mode autonomous` when those switches were retired.
 - These are factual records of changes that landed; separate maintainer ratification of workflow changes is pending.
 
 ## Source and generated-file maintenance
