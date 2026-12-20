@@ -60,11 +60,50 @@ static bool scoped_idempotency_key(
     return true;
 }
 
-static bool deny(ActionGateway *gateway) {
+static bool deny(ActionGateway *gateway, ActionGatewayDenialReason reason) {
     if (gateway) {
         gateway->denied++;
+        if (reason > ACTION_GATEWAY_DENIAL_NONE &&
+            reason < ACTION_GATEWAY_DENIAL_REASON_COUNT) {
+            gateway->denial_reasons[reason]++;
+            gateway->last_denial_reason = reason;
+        }
     }
     return false;
+}
+
+uint64_t action_gateway_denial_count(const ActionGateway *gateway,
+                                     ActionGatewayDenialReason reason) {
+    if (!gateway || reason <= ACTION_GATEWAY_DENIAL_NONE ||
+        reason >= ACTION_GATEWAY_DENIAL_REASON_COUNT) {
+        return 0;
+    }
+    return gateway->denial_reasons[reason];
+}
+
+ActionGatewayDenialReason action_gateway_last_denial_reason(
+    const ActionGateway *gateway) {
+    return gateway ? gateway->last_denial_reason : ACTION_GATEWAY_DENIAL_NONE;
+}
+
+const char *action_gateway_denial_reason_name(ActionGatewayDenialReason reason) {
+    switch (reason) {
+    case ACTION_GATEWAY_DENIAL_NONE: return "none";
+    case ACTION_GATEWAY_DENIAL_INVALID_REQUEST: return "invalid_request";
+    case ACTION_GATEWAY_DENIAL_PERMISSION: return "permission";
+    case ACTION_GATEWAY_DENIAL_SANDBOX: return "sandbox";
+    case ACTION_GATEWAY_DENIAL_APPROVAL: return "approval";
+    case ACTION_GATEWAY_DENIAL_CIRCUIT_OPEN: return "circuit_open";
+    case ACTION_GATEWAY_DENIAL_RATE_LIMIT: return "rate_limit";
+    case ACTION_GATEWAY_DENIAL_IDEMPOTENCY_INVALID: return "idempotency_invalid";
+    case ACTION_GATEWAY_DENIAL_IDEMPOTENCY_REJECTED: return "idempotency_rejected";
+    case ACTION_GATEWAY_DENIAL_REPLAY_UNAVAILABLE: return "replay_unavailable";
+    case ACTION_GATEWAY_DENIAL_IDEMPOTENCY_RECORD_FAILED:
+        return "idempotency_record_failed";
+    case ACTION_GATEWAY_DENIAL_EXECUTION_FAILED: return "execution_failed";
+    case ACTION_GATEWAY_DENIAL_REASON_COUNT: return "unknown";
+    }
+    return "unknown";
 }
 
 bool action_gateway_execute(
@@ -77,7 +116,7 @@ bool action_gateway_execute(
     if (!gateway || !request || !execute || !result || result_size == 0 ||
         !request->requester || !request->action || !request->resource ||
         !gateway->now_ms) {
-        return deny(gateway);
+        return deny(gateway, ACTION_GATEWAY_DENIAL_INVALID_REQUEST);
     }
 
     result[0] = '\0';
@@ -86,12 +125,12 @@ bool action_gateway_execute(
     if (!gateway->permissions ||
         !permission_manager_check(gateway->permissions, request->permission,
                                   request->resource)) {
-        return deny(gateway);
+        return deny(gateway, ACTION_GATEWAY_DENIAL_PERMISSION);
     }
     if (!gateway->sandbox ||
         !sandbox_policy_authorize(gateway->sandbox, request->permission,
                                   request->resource)) {
-        return deny(gateway);
+        return deny(gateway, ACTION_GATEWAY_DENIAL_SANDBOX);
     }
 
     const bool approval_required =
@@ -106,17 +145,17 @@ bool action_gateway_execute(
             strcmp(approval->requester, request->requester) != 0 ||
             strcmp(approval->action, request->action) != 0 ||
             strcmp(approval->resource, request->resource) != 0) {
-            return deny(gateway);
+            return deny(gateway, ACTION_GATEWAY_DENIAL_APPROVAL);
         }
     }
 
     if (gateway->circuit && !circuit_breaker_allow(gateway->circuit, now)) {
-        return deny(gateway);
+        return deny(gateway, ACTION_GATEWAY_DENIAL_CIRCUIT_OPEN);
     }
     if (gateway->limiter &&
         (request->rate_cost <= 0.0 ||
          !rate_limiter_consume(gateway->limiter, request->rate_cost, now))) {
-        return deny(gateway);
+        return deny(gateway, ACTION_GATEWAY_DENIAL_RATE_LIMIT);
     }
 
     char scoped_key[IDEMPOTENCY_KEY];
@@ -124,7 +163,7 @@ bool action_gateway_execute(
         IdempotencyEntry entry;
         if (!request->fingerprint ||
             !scoped_idempotency_key(request, scoped_key, sizeof(scoped_key))) {
-            return deny(gateway);
+            return deny(gateway, ACTION_GATEWAY_DENIAL_IDEMPOTENCY_INVALID);
         }
 
         const IdempotencyDecision decision =
@@ -137,14 +176,14 @@ bool action_gateway_execute(
             if (!idempotency_get_copy(gateway->idempotency, scoped_key, &entry) ||
                 entry.status != IDEMPOTENCY_SUCCEEDED ||
                 strlen(entry.result) >= result_size) {
-                return deny(gateway);
+                return deny(gateway, ACTION_GATEWAY_DENIAL_REPLAY_UNAVAILABLE);
             }
             memcpy(result, entry.result, strlen(entry.result) + 1);
             gateway->replayed++;
             return true;
         }
         if (decision != IDEMPOTENCY_NEW) {
-            return deny(gateway);
+            return deny(gateway, ACTION_GATEWAY_DENIAL_IDEMPOTENCY_REJECTED);
         }
     }
 
@@ -169,11 +208,11 @@ bool action_gateway_execute(
                              status == 0, status == 0 ? result : "")) {
         /* The action may already have run, but its terminal idempotency state
          * was not durably recorded. Fail closed and leave the claim pending. */
-        return deny(gateway);
+        return deny(gateway, ACTION_GATEWAY_DENIAL_IDEMPOTENCY_RECORD_FAILED);
     }
 
     if (status != 0) {
-        return deny(gateway);
+        return deny(gateway, ACTION_GATEWAY_DENIAL_EXECUTION_FAILED);
     }
 
     gateway->executed++;
