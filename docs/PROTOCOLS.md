@@ -536,6 +536,17 @@ user-facing query path is the `ask: <subject> <predicate> <object>`
 REPL command, which queues a query for the next reason step; `recall`
 stays for episodes + verbatim memory.
 
+`reasoning_consult_chain` extends the consult to multi-hop chains
+over ACCEPTED assertions only, for the transitive predicates `is_a`
+and `causes`; other predicates abstain rather than assuming
+transitivity. PROPOSED assertions are never hops and are never
+promoted by a chain, contested hops break the chain, and an
+incomplete chain abstains with reasoning state untouched. Strength
+is the product of hop confidences × 0.9^(hops−1), recorded as one
+chain evidence item (never summed as independent corroboration);
+the answer carries the ordered premise ids and node names actually
+used. No production caller uses the chain consult yet.
+
 Sensor promotion (Milestone B handoff): a sensor-derived concept
 with activation >= 0.8 for 3 consecutive reason steps AND a causal
 or property relation about that sensor is proposed as a canonical
