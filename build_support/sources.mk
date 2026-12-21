@@ -193,6 +193,7 @@ AGI_SOURCES := \
     networks.c \
     neural.c \
     neuron.c \
+    node_bus.c \
     noreturn.c \
     notes.c \
     number.c \
