@@ -50,6 +50,7 @@
 #include "module_registry.h"
 #include "autonomous.h"
 #include "planning_executor.h"
+#include "plan_persistence.h"
 #include "safety.h"
 #include "world_map.h"
 #include "object_library.h"
@@ -213,9 +214,22 @@ static int execute_one_shot(const char* input_line) {
                 strcmp(io->input, "plan") == 0) {
                 static PlanningExecutor plan_executor;
                 static int plan_executor_ready = 0;
+                static int plan_state_corrupt = 0;
                 if (!plan_executor_ready) {
                     planning_executor_init(&plan_executor);
+                    /* One-shot processes share plan state through
+                     * the state file; a corrupt file fails closed
+                     * and is never overwritten by this process. */
+                    if (plan_persistence_load(
+                            &plan_executor,
+                            PLAN_PERSISTENCE_DEFAULT_PATH) < 0)
+                        plan_state_corrupt = 1;
                     plan_executor_ready = 1;
+                }
+                if (plan_state_corrupt) {
+                    printf("[Plan] Saved plan state is corrupt; "
+                           "refusing to use or overwrite it.\n");
+                    return 0;
                 }
                 const char* arg = io->input + 4;
                 while (*arg == ' ') arg++;
@@ -233,8 +247,14 @@ static int execute_one_shot(const char* input_line) {
                                    task->payload);
                     }
                 } else if (strcmp(arg, "cancel") == 0) {
-                    if (planning_executor_cancel(&plan_executor))
+                    if (planning_executor_cancel(&plan_executor)) {
+                        if (plan_persistence_save(
+                                &plan_executor,
+                                PLAN_PERSISTENCE_DEFAULT_PATH) != 0)
+                            printf("[Plan] Warning: cancellation could "
+                                   "not be saved.\n");
                         printf("[Plan] Offered step and its plan cancelled.\n");
+                    }
                     else
                         printf("[Plan] No offered step to cancel.\n");
                 } else if (arg[0] && !strchr(arg, ' ')) {
@@ -253,6 +273,12 @@ static int execute_one_shot(const char* input_line) {
                             ? planning_executor_get(&plan_executor,
                                                     (uint32_t)task_id)
                             : NULL;
+                        if (task &&
+                            plan_persistence_save(
+                                &plan_executor,
+                                PLAN_PERSISTENCE_DEFAULT_PATH) != 0)
+                            printf("[Plan] Warning: offered step could "
+                                   "not be saved.\n");
                         if (task)
                             printf("[Plan] %s\n"
                                    "[Plan] Step offered, not executed or "
