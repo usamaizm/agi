@@ -59,5 +59,11 @@ unsigned long long planning_offer_token(int plan_idx);
  * change. A rejected outcome never completes or fails a plan. */
 int planning_mark_step_result(int plan_idx, unsigned long long offer_token, bool succeeded);
 int planning_cancel(int plan_idx);
+/* Persistence support: the next offer token to be issued, so a
+ * restored process never reissues a token an earlier process used.
+ * planning_restore_next_offer_token rejects 0 and any value that
+ * would reuse a currently outstanding offer token. */
+unsigned long long planning_next_offer_token(void);
+int planning_restore_next_offer_token(unsigned long long next_token);
 
 #endif

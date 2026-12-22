@@ -147,6 +147,21 @@ int planning_cancel(int plan_idx) {
     return 0;
 }
 
+unsigned long long planning_next_offer_token(void) {
+    return next_offer_token;
+}
+
+int planning_restore_next_offer_token(unsigned long long next_token) {
+    if (next_token == 0) return -1;
+    for (int p = 0; p < state.plan_count; p++) {
+        if (state.plans[p].step_offered &&
+            state.plans[p].offer_token >= next_token)
+            return -1;
+    }
+    next_offer_token = next_token;
+    return 0;
+}
+
 void planning_tick(void) {
     for (int p = 0; p < state.plan_count; p++) {
         if (!state.plans[p].active) continue;
