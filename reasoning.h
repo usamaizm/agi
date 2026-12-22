@@ -171,7 +171,8 @@ int reasoning_consult_query(ReasoningState* r, const char* subject,
  * abstained=1, reasoning state untouched. Provenance is the ordered
  * premise_ids and node names of the chain actually used.
  * Returns 0 when the consult was performed (found or abstained),
- * -1 on bad input. No production caller yet. */
+ * -1 on bad input. Production caller: cognition's knowledge-query
+ * drain, when the direct consult does not verify. */
 #define REASONING_CHAIN_MAX_HOPS 8
 typedef struct {
     int found;                 /* 1 if a complete chain was used */
