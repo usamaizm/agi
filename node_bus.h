@@ -40,8 +40,17 @@
  *   descriptor carries a handler function pointer. This is
  *   plug-and-play at the bus/registration layer, not dynamic
  *   loading of unknown binaries.
- * - Stock startup registers no node-bus nodes yet, and the 269
- *   stock modules keep their existing harness wiring unchanged.
+ * - Stock modules join the same contract by adoption
+ *   (node_bus_adopt): the descriptor attaches to the module's
+ *   existing kernel port, its harness-installed handler stays
+ *   behind a shim, and detach restores that handler without
+ *   releasing the port. Startup adopts the kernel-adjacent
+ *   keystone tier (router, scheduler, reactor, timer, modules,
+ *   x_macros, tests) receive-only; the remaining stock modules
+ *   keep their existing harness wiring until their tier migrates.
+ *   The node count is measured live (node_bus_count /
+ *   node_bus_adopted_count), never a constant: adoption, joining,
+ *   detach, and unplugging all move it.
  *   Node frames are counted as undeclared by the router send hook
  *   (existing migration semantics: recorded, still delivered);
  *   teaching router/fabric to learn routes from descriptors is a
@@ -67,7 +76,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-#define NODE_BUS_MAX_NODES 32
+#define NODE_BUS_MAX_NODES MAX_PORTS
 #define NODE_BUS_MAX_IDS 16
 #define NODE_BUS_MAX_PENDING 64
 #define NODE_BUS_NAME_MAX 32
@@ -183,6 +192,7 @@ typedef struct {
     uint16_t version_major;
     uint16_t negotiated_minor;
     int legacy; /* 1 when joined through the legacy adapter */
+    int adopted; /* 1 when a stock port adopted via node_bus_adopt */
     NodeBusTransport transport;
     uint32_t capabilities;
     int port;
@@ -197,6 +207,8 @@ typedef struct {
 typedef struct {
     unsigned long registered;
     unsigned long unregistered;
+    unsigned long adopted;
+    unsigned long detached;
     unsigned long published;
     unsigned long dispatched;   /* frames that won arbitration */
     unsigned long deliveries;   /* per-receiver mailbox deliveries */
@@ -233,6 +245,32 @@ int node_bus_register_legacy(const NodeBusLegacyDescriptor* descriptor);
  * node. Pending frames it published are dropped at dispatch. */
 int node_bus_unregister(const char* name);
 
+/* Stock handler signature, as installed by the harness. */
+typedef int (*NodeBusStockHandler)(const Message* msg);
+
+/* Adopt an existing stock module onto the bus: descriptor->name
+ * must already own a kernel port, and stock_handler must be the
+ * handler currently installed for it. No new port is allocated.
+ * A shim replaces the kernel handler: tagged bus frames are
+ * validated (declared receive ID, sender declared the transmit
+ * ID) and forwarded to stock_handler as the original Message;
+ * untagged stock traffic forwards unchanged, so existing direct
+ * sends keep working during migration. descriptor->handler/run/
+ * state are ignored for adopted nodes (the stock module keeps
+ * its own); receive-only descriptors are honest for report
+ * handlers that publish no typed frames yet. Returns NODE_BUS_OK
+ * or a negative NodeBusResult (recorded): NOT_FOUND when no such
+ * stock port exists, DUPLICATE when already a node, CONFLICT on
+ * a claimed transmit ID. */
+int node_bus_adopt(const NodeBusDescriptor* descriptor,
+                   NodeBusStockHandler stock_handler);
+
+/* Detach an adopted node: restore its stock handler and drop the
+ * descriptor; the kernel port and module stay registered.
+ * node_bus_unregister on an adopted node means exactly this.
+ * Detaching a joined (non-adopted) node rejects INVALID. */
+int node_bus_detach(const char* name);
+
 /* Publish a frame by message ID. The sender must be registered and
  * must have declared the ID; at least one other current node must
  * receive it. The frame queues for arbitration; it is not
@@ -260,7 +298,10 @@ int node_bus_dispatch_one(void);
 int node_bus_dispatch_all(int max_frames);
 
 int node_bus_pending_count(void);
+/* Live, measured counts: all nodes, and the adopted-stock subset.
+ * Both move as modules join, adopt, detach, and unplug. */
 int node_bus_count(void);
+int node_bus_adopted_count(void);
 
 /* Discovery: enumerate registered nodes, look one up by name, find
  * the (unique) producer of a message ID, or count its receivers. */

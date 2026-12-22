@@ -27,6 +27,8 @@ typedef struct {
     uint16_t version_major;
     uint16_t negotiated_minor;
     int legacy;
+    int adopted;
+    NodeBusStockHandler stock_handler;
     NodeBusTransport transport;
     uint32_t capabilities;
     int port;
@@ -160,6 +162,48 @@ static int node_trampoline(const Message* msg) {
         frame.size = msg->size;
         result = node->handler(&frame, node->state);
     }
+    if (result == 0) {
+        node->received++;
+    } else {
+        node->handler_rejections++;
+        stats.handler_rejections++;
+    }
+    return result;
+}
+
+/* Kernel mailbox handler installed for an adopted stock module.
+ * Tagged bus frames must validate exactly as in node_trampoline,
+ * then forward to the stock handler as the original Message (its
+ * payload contract is unchanged). Untagged traffic is existing
+ * stock sends and forwards unchanged: adoption must not break
+ * the migration-era direct paths it has not replaced yet. */
+static int adopted_shim(const Message* msg) {
+    if (!msg) return -1;
+    NodeEntry* node = NULL;
+    for (int i = 0; i < node_count; i++) {
+        if (nodes[i].port == msg->to_port) node = &nodes[i];
+    }
+    if (!node || !node->stock_handler) return -1;
+    uintptr_t tag = msg->user_data & ~NODE_BUS_FRAME_ID_MASK;
+    if (tag != NODE_BUS_FRAME_TAG) {
+        return node->stock_handler(msg);
+    }
+    uint32_t id = (uint32_t)(msg->user_data & NODE_BUS_FRAME_ID_MASK);
+    PortManager* pm = get_port_manager();
+    const char* sender = NULL;
+    if (pm && msg->from_port >= 0 && msg->from_port < MAX_PORTS &&
+        pm->ports[msg->from_port].name[0] != '\0') {
+        sender = pm->ports[msg->from_port].name;
+    }
+    NodeEntry* sender_node = sender ? find_node(sender) : NULL;
+    if (msg->type != MSG_NOTIFY || id == 0 ||
+        !id_in(node->rx_ids, node->rx_count, id) || !sender_node ||
+        !id_in(sender_node->tx_ids, sender_node->tx_count, id)) {
+        stats.unknown_messages++;
+        record_reject(NODE_BUS_ERR_UNKNOWN_MESSAGE, node->name, id);
+        return -1;
+    }
+    int result = node->stock_handler(msg);
     if (result == 0) {
         node->received++;
     } else {
@@ -350,9 +394,97 @@ int node_bus_register_legacy(const NodeBusLegacyDescriptor* descriptor) {
                            NULL);
 }
 
+int node_bus_adopt(const NodeBusDescriptor* descriptor,
+                   NodeBusStockHandler stock_handler) {
+    if (!descriptor || !stock_handler) {
+        return reject_registration(NODE_BUS_ERR_INVALID,
+                                   descriptor ? descriptor->name : NULL, 0);
+    }
+    if (descriptor->version_major != NODE_BUS_PROTOCOL_MAJOR) {
+        return reject_registration(NODE_BUS_ERR_VERSION, descriptor->name, 0);
+    }
+    if (!valid_name(descriptor->name) ||
+        !valid_id_list(descriptor->tx_ids, descriptor->tx_count) ||
+        !valid_id_list(descriptor->rx_ids, descriptor->rx_count) ||
+        (descriptor->tx_count == 0 && descriptor->rx_count == 0) ||
+        (descriptor->capabilities & ~NODE_BUS_CAP_KNOWN_MASK) != 0 ||
+        descriptor->transport != NODE_BUS_TRANSPORT_IN_PROCESS) {
+        return reject_registration(NODE_BUS_ERR_INVALID, descriptor->name, 0);
+    }
+    if (find_node(descriptor->name)) {
+        return reject_registration(NODE_BUS_ERR_DUPLICATE, descriptor->name, 0);
+    }
+    int port = kernel_get_port(descriptor->name);
+    if (port < 0) {
+        return reject_registration(NODE_BUS_ERR_NOT_FOUND, descriptor->name, 0);
+    }
+    for (size_t i = 0; i < descriptor->tx_count; i++) {
+        for (int n = 0; n < node_count; n++) {
+            if (id_in(nodes[n].tx_ids, nodes[n].tx_count,
+                      descriptor->tx_ids[i])) {
+                return reject_registration(NODE_BUS_ERR_CONFLICT,
+                                           descriptor->name,
+                                           descriptor->tx_ids[i]);
+            }
+        }
+    }
+    if (node_count >= NODE_BUS_MAX_NODES) {
+        return reject_registration(NODE_BUS_ERR_FULL, descriptor->name, 0);
+    }
+    uint16_t negotiated = descriptor->version_minor > NODE_BUS_PROTOCOL_MINOR
+                              ? NODE_BUS_PROTOCOL_MINOR
+                              : descriptor->version_minor;
+    NodeEntry* node = &nodes[node_count];
+    memset(node, 0, sizeof(*node));
+    strcpy(node->name, descriptor->name);
+    node->version_major = descriptor->version_major;
+    node->negotiated_minor = negotiated;
+    node->adopted = 1;
+    node->stock_handler = stock_handler;
+    node->transport = descriptor->transport;
+    node->capabilities = descriptor->capabilities |
+                         (descriptor->tx_count > 0 ? NODE_BUS_CAP_PRODUCE : 0u) |
+                         (descriptor->rx_count > 0 ? NODE_BUS_CAP_CONSUME : 0u);
+    node->port = port;
+    if (descriptor->tx_count > 0) {
+        memcpy(node->tx_ids, descriptor->tx_ids,
+               descriptor->tx_count * sizeof(uint32_t));
+    }
+    node->tx_count = descriptor->tx_count;
+    if (descriptor->rx_count > 0) {
+        memcpy(node->rx_ids, descriptor->rx_ids,
+               descriptor->rx_count * sizeof(uint32_t));
+    }
+    node->rx_count = descriptor->rx_count;
+    node_count++;
+    if (kernel_set_module_handler(descriptor->name, adopted_shim) != 0) {
+        node_count--;
+        memset(node, 0, sizeof(*node));
+        return reject_registration(NODE_BUS_ERR_INVALID, descriptor->name, 0);
+    }
+    stats.adopted++;
+    return NODE_BUS_OK;
+}
+
+int node_bus_detach(const char* name) {
+    NodeEntry* node = find_node(name);
+    if (!node) return record_reject(NODE_BUS_ERR_NOT_FOUND, name, 0);
+    if (!node->adopted) return record_reject(NODE_BUS_ERR_INVALID, name, 0);
+    if (kernel_set_module_handler(name, node->stock_handler) != 0) {
+        return record_reject(NODE_BUS_ERR_INVALID, name, 0);
+    }
+    int index = (int)(node - nodes);
+    for (int i = index; i + 1 < node_count; i++) nodes[i] = nodes[i + 1];
+    node_count--;
+    memset(&nodes[node_count], 0, sizeof(nodes[node_count]));
+    stats.detached++;
+    return NODE_BUS_OK;
+}
+
 int node_bus_unregister(const char* name) {
     NodeEntry* node = find_node(name);
     if (!node) return record_reject(NODE_BUS_ERR_NOT_FOUND, name, 0);
+    if (node->adopted) return node_bus_detach(name);
     if (kernel_unregister_module(name) != 0) {
         return record_reject(NODE_BUS_ERR_INVALID, name, 0);
     }
@@ -484,12 +616,21 @@ int node_bus_count(void) {
     return node_count;
 }
 
+int node_bus_adopted_count(void) {
+    int count = 0;
+    for (int i = 0; i < node_count; i++) {
+        if (nodes[i].adopted) count++;
+    }
+    return count;
+}
+
 static void fill_info(const NodeEntry* node, NodeBusNodeInfo* info) {
     memset(info, 0, sizeof(*info));
     strcpy(info->name, node->name);
     info->version_major = node->version_major;
     info->negotiated_minor = node->negotiated_minor;
     info->legacy = node->legacy;
+    info->adopted = node->adopted;
     info->transport = node->transport;
     info->capabilities = node->capabilities;
     info->port = node->port;

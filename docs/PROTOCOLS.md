@@ -204,10 +204,29 @@ the clearly labelled software loopback bridge
 as a mock), which requires the expected probe identity and the
 loopback capability bit.
 
+Stock modules join the same contract by adoption
+(`node_bus_adopt` / `node_bus_detach`, stock-registration slice 1):
+the descriptor attaches to the module's existing kernel port — no
+second port — and its harness-installed handler stays behind a
+shim that validates tagged bus frames and forwards untagged stock
+traffic unchanged, so direct sends keep working during migration.
+Detach restores the stock handler and keeps the port; unregister
+on an adopted node means detach. The node table cap is the kernel
+port cap (`MAX_PORTS`), not a fixed node quota, and the counts are
+measured live (`node_bus_count` / `node_bus_adopted_count`):
+adoption, joining, detach, and unplugging all move them. Startup
+adopts the kernel-adjacent keystone tier — router, scheduler,
+reactor, timer, modules, x_macros, tests — receive-only with
+stock-partition report IDs (`0x10000`–`0x10006`); they publish no
+typed frames yet, so no transmit ID is claimed for them. The
+remaining stock modules adopt tier by tier as their traffic
+migrates; generated descriptors and router route learning are
+later slices, not claimed here.
+
 Honest limits: a node's code must already be linked into the
 process (the descriptor carries a handler function pointer) — this
 is plug-and-play at the bus/registration layer, not dynamic loading
-of unknown binaries. Stock startup registers no node-bus nodes yet.
+of unknown binaries.
 Node frames are counted as undeclared by the router send hook under
 the existing migration semantics (recorded, still delivered);
 teaching router/fabric to learn declared routes from descriptors is

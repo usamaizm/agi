@@ -67,6 +67,18 @@ static int loopback_bridge_handler(const NodeBusFrame* frame, void* state) {
                             frame->size);
 }
 
+static int stock_seen;
+static char stock_payload[16];
+static int stock_capture_handler(const Message* msg) {
+    stock_seen++;
+    size_t copy = msg->size < sizeof(stock_payload) - 1
+                      ? msg->size
+                      : sizeof(stock_payload) - 1;
+    memcpy(stock_payload, msg->data, copy);
+    stock_payload[copy] = '\0';
+    return 0;
+}
+
 static NodeBusDescriptor descriptor(const char* name,
                                     const uint32_t* tx, size_t tx_count,
                                     const uint32_t* rx, size_t rx_count,
@@ -427,9 +439,81 @@ int main(void) {
     assert(kernel_poll_once(0) == 0);
     assert(temp_rec.count == 1);
 
+    /* Stock adoption (slice 1): the simulated stock module
+     * "cognition" adopts onto its existing port, receive-only.
+     * Count moves live; no second port appears. */
+    int count_before_adopt = node_bus_count();
+    int ports_before_adopt = kernel_module_count();
+    static const uint32_t stock_rx[] = {0x10000};
+    NodeBusDescriptor stock_desc = descriptor("cognition", NULL, 0,
+                                              stock_rx, 1, NULL, NULL);
+    assert(node_bus_adopt(&stock_desc, stock_capture_handler) == NODE_BUS_OK);
+    assert(node_bus_count() == count_before_adopt + 1);
+    assert(node_bus_adopted_count() == 1);
+    assert(kernel_module_count() == ports_before_adopt);
+    assert(node_bus_find("cognition", &info) == NODE_BUS_OK);
+    assert(info.adopted == 1 && info.rx_count == 1 && info.tx_count == 0);
+    assert(node_bus_receiver_count(0x10000) == 1);
+    /* Re-adopt and register both collide with the adopted node. */
+    assert(node_bus_adopt(&stock_desc, stock_capture_handler) ==
+           NODE_BUS_ERR_DUPLICATE);
+    assert(node_bus_register(&squatter) == NODE_BUS_ERR_DUPLICATE);
+    /* Adopting a module with no stock port fails closed. */
+    NodeBusDescriptor ghost = descriptor("ghost_stock", NULL, 0,
+                                         stock_rx, 1, NULL, NULL);
+    assert(node_bus_adopt(&ghost, stock_capture_handler) ==
+           NODE_BUS_ERR_NOT_FOUND);
+    /* A joined producer publishes the stock report ID; the shim
+     * validates and forwards to the stock handler. */
+    static const uint32_t reporter_tx[] = {0x10000};
+    NodeBusDescriptor reporter = descriptor("reporter", reporter_tx, 1,
+                                            NULL, 0, NULL, NULL);
+    assert(node_bus_register(&reporter) == NODE_BUS_OK);
+    assert(node_bus_producer_of(0x10000, &info) == NODE_BUS_OK);
+    assert(strcmp(info.name, "reporter") == 0);
+    assert(node_bus_publish("reporter", 0x10000, "report", 7) == NODE_BUS_OK);
+    assert(node_bus_dispatch_all(10) == 1);
+    assert(kernel_poll_once(0) == 0);
+    assert(stock_seen == 1 && strcmp(stock_payload, "report") == 0);
+    /* Untagged stock traffic forwards through the shim unchanged. */
+    assert(kernel_send(-1, "cognition", "direct", 7, MSG_NOTIFY) == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(stock_seen == 2 && strcmp(stock_payload, "direct") == 0);
+    /* Detach restores the stock handler, drops the descriptor,
+     * and keeps the port; count moves back down. */
+    assert(node_bus_detach("reporter") == NODE_BUS_ERR_INVALID);
+    assert(node_bus_detach("cognition") == NODE_BUS_OK);
+    assert(node_bus_adopted_count() == 0);
+    assert(node_bus_find("cognition", &info) == NODE_BUS_ERR_NOT_FOUND);
+    assert(kernel_get_port("cognition") >= 0);
+    assert(kernel_send(-1, "cognition", "after", 6, MSG_NOTIFY) == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(stock_seen == 3 && strcmp(stock_payload, "after") == 0);
+    assert(node_bus_stats()->adopted == 1);
+    assert(node_bus_stats()->detached == 1);
+    /* Re-adopt, then unregister means detach for adopted nodes. */
+    assert(node_bus_adopt(&stock_desc, stock_capture_handler) == NODE_BUS_OK);
+    assert(node_bus_unregister("cognition") == NODE_BUS_OK);
+    assert(node_bus_adopted_count() == 0);
+    assert(kernel_get_port("cognition") >= 0);
+
+    /* Cap is registry-wide now: more than the old 32 nodes join,
+     * so adopting the full stock set cannot blow the table. */
+    for (int i = 0; i < 40; i++) {
+        char name[32];
+        snprintf(name, sizeof(name), "bulk_node_%d", i);
+        static uint32_t bulk_tx[40];
+        bulk_tx[i] = 0x20000u + (uint32_t)i;
+        NodeBusDescriptor bulk = descriptor(name, &bulk_tx[i], 1,
+                                            NULL, 0, NULL, NULL);
+        assert(node_bus_register(&bulk) == NODE_BUS_OK);
+    }
+    assert(node_bus_count() > 32);
+
     /* Stock coexistence: the simulated stock module plus every
      * joined node, nothing displaced. */
-    assert(kernel_module_count() == 1 + node_bus_count());
+    assert(kernel_module_count() ==
+           1 + node_bus_count() - node_bus_adopted_count());
     assert(node_bus_stats()->registered >= 10);
     assert(node_bus_stats()->deliveries >= 70);
     assert(node_bus_stats()->rejected_registrations >= 10);
