@@ -326,6 +326,12 @@ int cognition_counterfactual_count(Cognition* c);
  * query so the reason step prints its answer. */
 int cognition_queue_knowledge_query(const char* subject, const char* predicate, const char* object);
 int cognition_queue_knowledge_query_for_ask(const char* subject, const char* predicate, const char* object);
+/* Multi-hop caller accounting: chain consults attempted when the
+ * direct consult did not verify, and how many found a chain vs
+ * abstained. Process-lifetime counters. */
+long cognition_chain_consult_attempts(void);
+long cognition_chain_consult_found(void);
+long cognition_chain_consult_abstained(void);
 /* Milestone C: import a verified reasoning conclusion as a cognition
  * hypothesis, keeping the conclusion's certainty and the reasoning
  * hypothesis's supporting/contradicting counts. Unlike the private

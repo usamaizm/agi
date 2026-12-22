@@ -640,7 +640,12 @@ incomplete chain abstains with reasoning state untouched. Strength
 is the product of hop confidences × 0.9^(hops−1), recorded as one
 chain evidence item (never summed as independent corroboration);
 the answer carries the ordered premise ids and node names actually
-used. No production caller uses the chain consult yet.
+used. Production caller: cognition's knowledge-query drain runs the
+chain consult when the direct consult does not verify; a verified
+chain conclusion is imported like a direct one and the ask answer
+prints the chain and its premise ids, while an abstention leaves
+the answer not verified. Attempts/found/abstained are counted
+(`cognition_chain_consult_*`).
 
 Sensor promotion (Milestone B handoff): a sensor-derived concept
 with activation >= 0.8 for 3 consecutive reason steps AND a causal

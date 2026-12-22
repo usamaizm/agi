@@ -951,10 +951,22 @@ void cognition_import_reasoning_conclusion(const char* claim, float certainty,
     c->hypo_count++;
 }
 
+static long chain_consult_attempts = 0;
+static long chain_consult_found = 0;
+static long chain_consult_abstained = 0;
+long cognition_chain_consult_attempts(void) { return chain_consult_attempts; }
+long cognition_chain_consult_found(void) { return chain_consult_found; }
+long cognition_chain_consult_abstained(void) { return chain_consult_abstained; }
+
 /* Drain the pending-query queue through reasoning_consult_query. A
  * verified conclusion is imported into cognition with the conclusion's
  * certainty and the reasoning hypothesis's support/contradiction
- * counts; an ask: query also has its answer printed. */
+ * counts; an ask: query also has its answer printed. When the direct
+ * consult does not verify, the multi-hop chain consult runs as
+ * additional evidence (ACCEPTED-only, transitive predicates only;
+ * it abstains otherwise). A verified chain conclusion is imported
+ * the same way and its provenance printed; an abstention changes
+ * nothing and the answer stays not verified. Nothing is promoted. */
 static void cognition_drain_knowledge_queries(Cognition* c) {
     (void)c;
     if (pending_query_count <= 0) return;
@@ -973,6 +985,31 @@ static void cognition_drain_knowledge_queries(Cognition* c) {
                        "(consult failed)\n",
                        q->subject, q->predicate, q->object);
             continue;
+        }
+        ReasoningChainAnswer chain;
+        int chain_ran = 0;
+        memset(&chain, 0, sizeof(chain));
+        chain.conclusion_index = -1;
+        if (!answer.verified) {
+            chain_consult_attempts++;
+            if (reasoning_consult_chain(r, q->subject, q->predicate,
+                                        q->object,
+                                        REASONING_CHAIN_MAX_HOPS,
+                                        &chain) == 0) {
+                chain_ran = 1;
+                if (chain.found) chain_consult_found++;
+                else chain_consult_abstained++;
+            }
+        }
+        if (chain_ran && chain.verified && chain.conclusion_index >= 0 &&
+            chain.conclusion_index < r->adv_conclusion_count) {
+            char claim[64];
+            safe_snprintf(claim, sizeof(claim), "%s %s %s",
+                          q->subject, q->predicate, q->object);
+            cognition_import_reasoning_conclusion(
+                claim,
+                r->adv_conclusions[chain.conclusion_index].certainty,
+                chain.hop_count, 0);
         }
         if (answer.verified && answer.conclusion_index >= 0 &&
             answer.conclusion_index < r->adv_conclusion_count) {
@@ -999,11 +1036,33 @@ static void cognition_drain_knowledge_queries(Cognition* c) {
                    q->subject, q->predicate, q->object,
                    r->adv_conclusions[answer.conclusion_index].statement,
                    r->adv_conclusions[answer.conclusion_index].certainty * 100.0f);
+        } else if (chain_ran && chain.verified &&
+                   chain.conclusion_index >= 0 &&
+                   chain.conclusion_index < r->adv_conclusion_count) {
+            printf("[AGI] ask: %s %s %s -> verified via %d-hop chain: %s "
+                   "(certainty %.0f%%)\n",
+                   q->subject, q->predicate, q->object, chain.hop_count,
+                   r->adv_conclusions[chain.conclusion_index].statement,
+                   r->adv_conclusions[chain.conclusion_index].certainty *
+                       100.0f);
+            printf("[AGI]   chain:");
+            for (int ni = 0; ni <= chain.hop_count; ++ni)
+                printf(" %s%s", chain.nodes[ni],
+                       ni < chain.hop_count ? " ->" : "");
+            printf("\n");
         } else {
-            printf("[AGI] ask: %s %s %s -> not verified\n",
-                   q->subject, q->predicate, q->object);
+            printf("[AGI] ask: %s %s %s -> not verified%s\n",
+                   q->subject, q->predicate, q->object,
+                   chain_ran && chain.abstained
+                       ? " (chain consult abstained)" : "");
         }
-        if (answer.premise_count > 0) {
+        if (answer.premise_count == 0 && chain_ran && chain.found) {
+            printf("[AGI]   chain premises:");
+            for (int pi = 0; pi < chain.hop_count; ++pi)
+                printf(" #%llu",
+                       (unsigned long long)chain.premise_ids[pi]);
+            printf("\n");
+        } else if (answer.premise_count > 0) {
             printf("[AGI]   premises:");
             for (int pi = 0; pi < answer.premise_count; ++pi) {
                 Assertion premise;
