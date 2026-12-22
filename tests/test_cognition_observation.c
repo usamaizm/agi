@@ -4,6 +4,7 @@
 #include "sensors.h"
 #include "harness.h"
 #include "cognition.h"
+#include "knowledge_graph.h"
 #include "observation.h"
 #include "attention.h"
 #include "working_memory.h"
@@ -700,6 +701,52 @@ int main(void) {
     assert(kernel_poll_once(0) == 0);
     assert(c->agency_actions == 2 && c->plans[0].status == 2);
     harness_stop_periodic_agency();
+
+    /* Multi-hop caller: direct consult cannot verify dog is_a animal
+     * (no direct assertion); the chain consult over ACCEPTED hops
+     * must find it, import the conclusion, and count exactly once.
+     * A query with no chain abstains and imports nothing. */
+    {
+        assert(kg_init() == 0);
+        const char* hops[2][2] = {{"dog", "mammal"}, {"mammal", "animal"}};
+        for (int i = 0; i < 2; i++) {
+            Assertion a;
+            memset(&a, 0, sizeof(a));
+            strcpy(a.subject, hops[i][0]);
+            strcpy(a.predicate, "is_a");
+            strcpy(a.object, hops[i][1]);
+            a.category = ASSERT_INTERPRETIVE;
+            a.source_type = SRC_TEXT_PARSE;
+            strcpy(a.source_id, "multihop-fixture");
+            strcpy(a.method, "fixture");
+            a.episode_id = -1;
+            a.confidence = 0.95f;
+            a.status = ASSERT_ACCEPTED;
+            a.supersedes_id = -1;
+            a.retracts_id = -1;
+            assert(kg_assert_add(&a) > 0);
+        }
+        cognition_init(c);
+        long attempts0 = cognition_chain_consult_attempts();
+        long found0 = cognition_chain_consult_found();
+        long abstained0 = cognition_chain_consult_abstained();
+        assert(cognition_queue_knowledge_query_for_ask(
+                   "dog", "is_a", "animal") == 0);
+        assert(cognition_queue_knowledge_query_for_ask(
+                   "dog", "is_a", "plant") == 0);
+        for (int i = 0; i < 4; i++) cognition_cycle(c);
+        assert(cognition_chain_consult_attempts() == attempts0 + 2);
+        assert(cognition_chain_consult_found() == found0 + 1);
+        assert(cognition_chain_consult_abstained() == abstained0 + 1);
+        int imported = 0;
+        for (int i = 0; i < c->hypo_count; i++)
+            if (strcmp(c->hypotheses[i].hypothesis,
+                       "dog is_a animal") == 0) imported = 1;
+        assert(imported);
+        for (int i = 0; i < c->hypo_count; i++)
+            assert(strcmp(c->hypotheses[i].hypothesis,
+                          "dog is_a plant") != 0);
+    }
 
     kernel_shutdown();
     printf("test_cognition_observation: OK\n");
