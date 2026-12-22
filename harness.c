@@ -41,6 +41,7 @@
 #include "restrictions.h"
 #include "danger.h"
 #include "timer.h"
+#include "node_bus.h"
 #include "clock.h"
 #include "goal.h"
 #include "awareness.h"
@@ -927,6 +928,28 @@ static const struct {
 };
 static int kernel_ready[sizeof(kernel_handlers) /
                         sizeof(kernel_handlers[0])];
+/* Stock-registration slice 1: kernel-adjacent keystone tier
+ * adopted onto the node bus once their stock handlers are
+ * installed. Receive-only descriptors with stock-partition
+ * report IDs (0x0010000+ per the stock-registration plan): these
+ * handlers publish no typed frames yet, so no transmit ID is
+ * claimed. Adoption attaches to the existing port; untagged
+ * stock traffic forwards through the shim unchanged. */
+static const struct {
+    const char* name;
+    int (*handler)(const Message* msg);
+    uint32_t report_id;
+} stock_adopt_table[] = {
+    { "router", router_handle_message, 0x10000u },
+    { "scheduler", scheduler_handle_message, 0x10001u },
+    { "reactor", reactor_handle_message, 0x10002u },
+    { "timer", timer_handle_message, 0x10003u },
+    { "modules", modules_handle_message, 0x10004u },
+    { "x_macros", x_macros_handle_message, 0x10005u },
+    { "tests", tests_handle_message, 0x10006u }
+};
+static int stock_adopt_ready[sizeof(stock_adopt_table) /
+                             sizeof(stock_adopt_table[0])];
 /* Dummy-handler tranche 44: knowledge cluster, separate
  * readiness. The final dummy set: with these installed,
  * every declared module has a real handler (269/269). */
@@ -1008,6 +1031,7 @@ void harness_init(void) {
     memset(evolution_ready, 0, sizeof(evolution_ready));
     memset(integrity_ready, 0, sizeof(integrity_ready));
     memset(kernel_ready, 0, sizeof(kernel_ready));
+    memset(stock_adopt_ready, 0, sizeof(stock_adopt_ready));
     memset(knowledge_ready, 0, sizeof(knowledge_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
@@ -1903,6 +1927,43 @@ int harness_connect(void) {
             state.event_subscriptions++;
         } else {
             state.errors++;
+        }
+    }
+
+    /* Stock-registration slice 1: adopt the kernel-adjacent
+     * keystone tier onto the node bus, separate readiness like
+     * the handler tranches. A module whose port or handler is
+     * unavailable is reported and simply not adopted; the
+     * connected predicate does not depend on adoption. */
+    for (unsigned int i = 0;
+         i < sizeof(stock_adopt_table) / sizeof(stock_adopt_table[0]);
+         ++i) {
+        if (stock_adopt_ready[i]) continue;
+        NodeBusNodeInfo existing;
+        if (node_bus_find(stock_adopt_table[i].name, &existing) == 0 &&
+            existing.adopted) {
+            stock_adopt_ready[i] = 1;
+            state.stock_nodes_adopted++;
+            continue;
+        }
+        if (kernel_get_port(stock_adopt_table[i].name) < 0) {
+            fprintf(stderr, "[Harness] Stock node unavailable: %s.\n",
+                    stock_adopt_table[i].name);
+            continue;
+        }
+        NodeBusDescriptor desc = {0};
+        desc.name = stock_adopt_table[i].name;
+        desc.version_major = NODE_BUS_PROTOCOL_MAJOR;
+        desc.version_minor = NODE_BUS_PROTOCOL_MINOR;
+        desc.rx_ids = &stock_adopt_table[i].report_id;
+        desc.rx_count = 1;
+        desc.transport = NODE_BUS_TRANSPORT_IN_PROCESS;
+        if (node_bus_adopt(&desc, stock_adopt_table[i].handler) == 0) {
+            stock_adopt_ready[i] = 1;
+            state.stock_nodes_adopted++;
+        } else {
+            fprintf(stderr, "[Harness] Stock node adoption failed: %s.\n",
+                    stock_adopt_table[i].name);
         }
     }
 
