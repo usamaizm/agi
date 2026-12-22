@@ -1,6 +1,7 @@
 #include "kernel.h"
 #include "node_bus.h"
 #include "reactor.h"
+#include "router.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -469,6 +470,9 @@ int main(void) {
     NodeBusDescriptor reporter = descriptor("reporter", reporter_tx, 1,
                                             NULL, 0, NULL, NULL);
     assert(node_bus_register(&reporter) == NODE_BUS_OK);
+    /* Joining learns the declared route to the adopted receiver. */
+    assert(router_lookup(router_module_state(), "reporter", "cognition",
+                         "MSG_NOTIFY") == 1);
     assert(node_bus_producer_of(0x10000, &info) == NODE_BUS_OK);
     assert(strcmp(info.name, "reporter") == 0);
     assert(node_bus_publish("reporter", 0x10000, "report", 7) == NODE_BUS_OK);
@@ -483,6 +487,9 @@ int main(void) {
      * and keeps the port; count moves back down. */
     assert(node_bus_detach("reporter") == NODE_BUS_ERR_INVALID);
     assert(node_bus_detach("cognition") == NODE_BUS_OK);
+    /* Detach retires the route the adoption declared. */
+    assert(router_lookup(router_module_state(), "reporter", "cognition",
+                         "MSG_NOTIFY") == -1);
     assert(node_bus_adopted_count() == 0);
     assert(node_bus_find("cognition", &info) == NODE_BUS_ERR_NOT_FOUND);
     assert(kernel_get_port("cognition") >= 0);
@@ -491,9 +498,15 @@ int main(void) {
     assert(stock_seen == 3 && strcmp(stock_payload, "after") == 0);
     assert(node_bus_stats()->adopted == 1);
     assert(node_bus_stats()->detached == 1);
-    /* Re-adopt, then unregister means detach for adopted nodes. */
+    /* Re-adopt, then unregister means detach for adopted nodes.
+     * Adopting while the producer is present learns the route;
+     * unregister-as-detach retires it again. */
     assert(node_bus_adopt(&stock_desc, stock_capture_handler) == NODE_BUS_OK);
+    assert(router_lookup(router_module_state(), "reporter", "cognition",
+                         "MSG_NOTIFY") == 1);
     assert(node_bus_unregister("cognition") == NODE_BUS_OK);
+    assert(router_lookup(router_module_state(), "reporter", "cognition",
+                         "MSG_NOTIFY") == -1);
     assert(node_bus_adopted_count() == 0);
     assert(kernel_get_port("cognition") >= 0);
 
@@ -509,6 +522,45 @@ int main(void) {
         assert(node_bus_register(&bulk) == NODE_BUS_OK);
     }
     assert(node_bus_count() > 32);
+    /* Route learning: joining learns descriptor-declared routes,
+     * leaving retires exactly those declarations. */
+    {
+        unsigned long learned_before = node_bus_stats()->learned_routes;
+        Recorder route_rec = {0};
+        static const uint32_t route_a_tx[] = {0xA00, 0xA01};
+        static const uint32_t route_a_rx[] = {0xA02};
+        static const uint32_t route_b_tx[] = {0xA02};
+        static const uint32_t route_b_rx[] = {0xA00, 0xA01};
+        NodeBusDescriptor route_a = descriptor("route_a", route_a_tx, 2,
+                                               route_a_rx, 1,
+                                               record_handler, &route_rec);
+        NodeBusDescriptor route_b = descriptor("route_b", route_b_tx, 1,
+                                               route_b_rx, 2,
+                                               record_handler, &route_rec);
+        assert(node_bus_register(&route_a) == NODE_BUS_OK);
+        assert(node_bus_stats()->learned_routes == learned_before);
+        assert(node_bus_register(&route_b) == NODE_BUS_OK);
+        /* two shared IDs one way (refcounted), one the other */
+        assert(node_bus_stats()->learned_routes == learned_before + 2);
+        assert(router_lookup(router_module_state(), "route_a", "route_b",
+                             "MSG_NOTIFY") == 1);
+        assert(router_lookup(router_module_state(), "route_b", "route_a",
+                             "MSG_NOTIFY") == 1);
+        assert(router_lookup(router_module_state(), "route_a", "cognition",
+                             "MSG_NOTIFY") == -1);
+        /* explicit deny wins over the learned route */
+        assert(router_allow(router_module_state(), "route_b", "route_a",
+                            "MSG_NOTIFY", 0, 0) >= 0);
+        assert(router_lookup(router_module_state(), "route_b", "route_a",
+                             "MSG_NOTIFY") == 0);
+        assert(node_bus_unregister("route_b") == NODE_BUS_OK);
+        assert(node_bus_stats()->learned_routes == learned_before);
+        assert(router_lookup(router_module_state(), "route_a", "route_b",
+                             "MSG_NOTIFY") == -1);
+        assert(router_lookup(router_module_state(), "route_b", "route_a",
+                             "MSG_NOTIFY") == 0); /* explicit deny stays */
+        assert(node_bus_unregister("route_a") == NODE_BUS_OK);
+    }
 
     /* Stock coexistence: the simulated stock module plus every
      * joined node, nothing displaced. */
