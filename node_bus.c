@@ -6,12 +6,15 @@
  * existing kernel port fabric (one real mailbox per node), so a
  * joined node is dispatched and supervised exactly like a stock
  * module. Nothing in the 269-module registry, the harness handler
- * tables, or the fabric route declarations is touched.
+ * tables, or the fabric route declarations is touched. Router
+ * routes are learned from descriptors on join and retired on
+ * leave (see node_bus.h); explicit policy still wins.
  */
 
 #include "node_bus.h"
 
 #include "kernel.h"
+#include "router.h"
 
 #include <string.h>
 
@@ -234,6 +237,86 @@ static int valid_id_list(const uint32_t* ids, size_t count) {
     return 1;
 }
 
+
+static int learned_rule_exists(RouterState* router, const char* source,
+                               const char* target) {
+    for (int i = 0; i < router->rule_count; i++) {
+        RouterRule* rule = &router->rules[i];
+        if (rule->learned && strcmp(rule->source, source) == 0 &&
+            strcmp(rule->target, target) == 0 &&
+            strcmp(rule->signal_type, "MSG_NOTIFY") == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+static int shares_declared_id(const uint32_t* tx_ids, size_t tx_count,
+                              const uint32_t* rx_ids, size_t rx_count) {
+    for (size_t i = 0; i < tx_count; i++) {
+        if (id_in(rx_ids, rx_count, tx_ids[i])) return 1;
+    }
+    return 0;
+}
+
+/* Descriptor-driven route learning: for every other node, each
+ * shared declared ID declares one producer->receiver route.
+ * Learning is refcounted per ID pair, so forgetting on leave
+ * retires exactly what joining declared — a route backed by two
+ * shared IDs survives losing one declaration. Returns 0, or -1
+ * when the router table cannot hold every new learned rule; the
+ * capacity check runs before any rule is touched, so a failed
+ * learn changes nothing (no partial declarations to roll back,
+ * and refcounts backing other joins are never decremented). */
+static int learn_routes_for(NodeEntry* node, int forget) {
+    RouterState* router = router_module_state();
+    if (!forget) {
+        int needed = 0;
+        for (int n = 0; n < node_count; n++) {
+            NodeEntry* other = &nodes[n];
+            if (other == node) continue;
+            if (shares_declared_id(node->tx_ids, node->tx_count,
+                                   other->rx_ids, other->rx_count) &&
+                !learned_rule_exists(router, node->name, other->name)) {
+                needed++;
+            }
+            if (shares_declared_id(other->tx_ids, other->tx_count,
+                                   node->rx_ids, node->rx_count) &&
+                !learned_rule_exists(router, other->name, node->name)) {
+                needed++;
+            }
+        }
+        if (router->rule_count + needed > ROUTER_MAX_RULES) return -1;
+    }
+    for (int n = 0; n < node_count; n++) {
+        NodeEntry* other = &nodes[n];
+        if (other == node) continue;
+        for (size_t i = 0; i < node->tx_count; i++) {
+            if (!id_in(other->rx_ids, other->rx_count, node->tx_ids[i])) {
+                continue;
+            }
+            int rc = forget
+                ? router_forget(router, node->name, other->name, "MSG_NOTIFY")
+                : router_learn(router, node->name, other->name, "MSG_NOTIFY");
+            if (rc < 0 && !forget) return -1;
+            if (rc == 1 && forget) stats.learned_routes--;
+            if (rc == 1 && !forget) stats.learned_routes++;
+        }
+        for (size_t i = 0; i < other->tx_count; i++) {
+            if (!id_in(node->rx_ids, node->rx_count, other->tx_ids[i])) {
+                continue;
+            }
+            int rc = forget
+                ? router_forget(router, other->name, node->name, "MSG_NOTIFY")
+                : router_learn(router, other->name, node->name, "MSG_NOTIFY");
+            if (rc < 0 && !forget) return -1;
+            if (rc == 1 && forget) stats.learned_routes--;
+            if (rc == 1 && !forget) stats.learned_routes++;
+        }
+    }
+    return 0;
+}
+
 /* Shared admission path for native and legacy-translated nodes.
  * Every check runs before the kernel port is allocated, so a
  * rejected descriptor leaves no partial registration behind. */
@@ -321,6 +404,14 @@ static int register_common(const char* name, uint16_t version_major,
     node->handler = handler;
     node->legacy_handler = legacy_handler;
     node->state = state;
+    if (learn_routes_for(node, 0) != 0) {
+        /* Router table full: learning changed nothing; roll back
+         * the registration itself — no partial join. */
+        kernel_unregister_module(name);
+        node_count--;
+        memset(node, 0, sizeof(*node));
+        return reject_registration(NODE_BUS_ERR_FULL, name, 0);
+    }
     stats.registered++;
     return NODE_BUS_OK;
 }
@@ -457,7 +548,15 @@ int node_bus_adopt(const NodeBusDescriptor* descriptor,
     }
     node->rx_count = descriptor->rx_count;
     node_count++;
+    if (learn_routes_for(node, 0) != 0) {
+        /* Router table full: learning changed nothing and the
+         * stock handler was never replaced — no partial adoption. */
+        node_count--;
+        memset(node, 0, sizeof(*node));
+        return reject_registration(NODE_BUS_ERR_FULL, descriptor->name, 0);
+    }
     if (kernel_set_module_handler(descriptor->name, adopted_shim) != 0) {
+        learn_routes_for(node, 1);
         node_count--;
         memset(node, 0, sizeof(*node));
         return reject_registration(NODE_BUS_ERR_INVALID, descriptor->name, 0);
@@ -473,6 +572,8 @@ int node_bus_detach(const char* name) {
     if (kernel_set_module_handler(name, node->stock_handler) != 0) {
         return record_reject(NODE_BUS_ERR_INVALID, name, 0);
     }
+    /* Retire exactly the routes this adoption declared. */
+    learn_routes_for(node, 1);
     int index = (int)(node - nodes);
     for (int i = index; i + 1 < node_count; i++) nodes[i] = nodes[i + 1];
     node_count--;
@@ -488,6 +589,9 @@ int node_bus_unregister(const char* name) {
     if (kernel_unregister_module(name) != 0) {
         return record_reject(NODE_BUS_ERR_INVALID, name, 0);
     }
+    /* Retire exactly the routes this node's declarations backed;
+     * routes other nodes still declare stay learned. */
+    learn_routes_for(node, 1);
     int index = (int)(node - nodes);
     for (int i = index; i + 1 < node_count; i++) nodes[i] = nodes[i + 1];
     node_count--;

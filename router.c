@@ -71,23 +71,85 @@ void router_cleanup(void* state_ptr) {
     router_init(state_ptr);
 }
 
-int router_allow(RouterState* r, const char* source, const char* target, const char* signal_type, int allowed, int advisory_only) {
-    if (!r || !source || !target || !signal_type ||
-        !source[0] || !target[0] || !signal_type[0] ||
-        strlen(source) >= sizeof(r->rules[0].source) ||
-        strlen(target) >= sizeof(r->rules[0].target) ||
-        strlen(signal_type) >= sizeof(r->rules[0].signal_type) ||
-        r->rule_count >= ROUTER_MAX_RULES) return -1;
-    RouterRule* rule = &r->rules[r->rule_count++];
+static int valid_rule_args(RouterState* r, const char* source,
+                           const char* target, const char* signal_type) {
+    return r && source && target && signal_type &&
+           source[0] && target[0] && signal_type[0] &&
+           strlen(source) < sizeof(r->rules[0].source) &&
+           strlen(target) < sizeof(r->rules[0].target) &&
+           strlen(signal_type) < sizeof(r->rules[0].signal_type);
+}
+
+static void fill_rule(RouterRule* rule, const char* source,
+                      const char* target, const char* signal_type,
+                      int allowed, int advisory_only, int learned) {
+    memset(rule, 0, sizeof(*rule));
     strncpy(rule->source, source, sizeof(rule->source) - 1);
-    rule->source[sizeof(rule->source) - 1] = '\0';
     strncpy(rule->target, target, sizeof(rule->target) - 1);
-    rule->target[sizeof(rule->target) - 1] = '\0';
     strncpy(rule->signal_type, signal_type, sizeof(rule->signal_type) - 1);
-    rule->signal_type[sizeof(rule->signal_type) - 1] = '\0';
     rule->allowed = allowed ? 1 : 0;
     rule->advisory_only = advisory_only ? 1 : 0;
-    return r->rule_count - 1;
+    rule->learned = learned ? 1 : 0;
+    rule->refcount = learned ? 1 : 0;
+}
+
+int router_allow(RouterState* r, const char* source, const char* target, const char* signal_type, int allowed, int advisory_only) {
+    if (!valid_rule_args(r, source, target, signal_type) ||
+        r->rule_count >= ROUTER_MAX_RULES) return -1;
+    /* Explicit policy inserts ahead of learned rules so it wins
+     * first-match whenever it is installed. */
+    int at = r->rule_count;
+    while (at > 0 && r->rules[at - 1].learned) at--;
+    memmove(&r->rules[at + 1], &r->rules[at],
+            (size_t)(r->rule_count - at) * sizeof(RouterRule));
+    fill_rule(&r->rules[at], source, target, signal_type,
+              allowed, advisory_only, 0);
+    r->rule_count++;
+    return at;
+}
+
+int router_learn(RouterState* r, const char* source, const char* target, const char* signal_type) {
+    if (!valid_rule_args(r, source, target, signal_type)) return -1;
+    for (int i = 0; i < r->rule_count; i++) {
+        RouterRule* rule = &r->rules[i];
+        if (rule->learned && strcmp(rule->source, source) == 0 &&
+            strcmp(rule->target, target) == 0 &&
+            strcmp(rule->signal_type, signal_type) == 0) {
+            rule->refcount++;
+            return 0;
+        }
+    }
+    if (r->rule_count >= ROUTER_MAX_RULES) return -1;
+    fill_rule(&r->rules[r->rule_count++], source, target, signal_type,
+              1, 0, 1);
+    return 1;
+}
+
+int router_forget(RouterState* r, const char* source, const char* target, const char* signal_type) {
+    if (!valid_rule_args(r, source, target, signal_type)) return -1;
+    for (int i = 0; i < r->rule_count; i++) {
+        RouterRule* rule = &r->rules[i];
+        if (rule->learned && strcmp(rule->source, source) == 0 &&
+            strcmp(rule->target, target) == 0 &&
+            strcmp(rule->signal_type, signal_type) == 0) {
+            if (--rule->refcount > 0) return 0;
+            memmove(&r->rules[i], &r->rules[i + 1],
+                    (size_t)(r->rule_count - i - 1) * sizeof(RouterRule));
+            r->rule_count--;
+            memset(&r->rules[r->rule_count], 0, sizeof(RouterRule));
+            return 1;
+        }
+    }
+    return -1;
+}
+
+int router_learned_count(RouterState* r) {
+    if (!r) return -1;
+    int count = 0;
+    for (int i = 0; i < r->rule_count; i++) {
+        if (r->rules[i].learned) count++;
+    }
+    return count;
 }
 
 int router_lookup(RouterState* r, const char* source, const char* target, const char* signal_type) {

@@ -47,6 +47,8 @@ typedef struct {
     char signal_type[32];
     int allowed;
     int advisory_only;
+    int learned;  /* 1 = learned from a node descriptor, not explicit policy */
+    int refcount; /* learned rules only: declarations backing this route */
 } RouterRule;
 
 typedef struct {
@@ -76,6 +78,21 @@ int router_allow(RouterState* r, const char* source, const char* target, const c
  * -1 = no matching rule or invalid arguments. A signal_type of "*"
  * matches any type. The first matching rule decides. */
 int router_lookup(RouterState* r, const char* source, const char* target, const char* signal_type);
+/* Route learning: record a route declared by a joining node's
+ * descriptor (producer -> receiver for a shared message ID).
+ * Learned rules are refcounted (one count per declaring ID pair)
+ * and always sit after explicit rules, so explicit policy — allow
+ * or deny, whenever installed — wins first-match over anything
+ * learned. Returns 1 when a new rule was created, 0 when an
+ * existing learned rule's refcount rose, -1 on invalid/full. */
+int router_learn(RouterState* r, const char* source, const char* target, const char* signal_type);
+/* Retire one declaration of a learned route; the rule is removed
+ * when its refcount reaches zero. Returns 1 when removed, 0 when
+ * the refcount merely fell, -1 when no such learned rule exists.
+ * Explicit rules are never touched. */
+int router_forget(RouterState* r, const char* source, const char* target, const char* signal_type);
+/* Number of learned rules currently in the table. */
+int router_learned_count(RouterState* r);
 /* Boolean convenience wrapper around router_lookup(); no-match is false. */
 int router_is_allowed(RouterState* r, const char* source, const char* target, const char* signal_type);
 /* Append a pending source/target signal; returns its index or -1 on failure. */
