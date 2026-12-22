@@ -220,17 +220,23 @@ reactor, timer, modules, x_macros, tests — receive-only with
 stock-partition report IDs (`0x10000`–`0x10006`); they publish no
 typed frames yet, so no transmit ID is claimed for them. The
 remaining stock modules adopt tier by tier as their traffic
-migrates; generated descriptors and router route learning are
-later slices, not claimed here.
+migrates; generated descriptors are a later slice, not claimed
+here.
 
 Honest limits: a node's code must already be linked into the
 process (the descriptor carries a handler function pointer) — this
 is plug-and-play at the bus/registration layer, not dynamic loading
 of unknown binaries.
-Node frames are counted as undeclared by the router send hook under
-the existing migration semantics (recorded, still delivered);
-teaching router/fabric to learn declared routes from descriptors is
-a follow-up. Descriptors are declarations inside one trusted
+Router routes are learned from descriptors: joining or adopting
+learns a refcounted `MSG_NOTIFY` route for every
+producer→receiver pair sharing a declared ID, leaving or
+detaching retires exactly those declarations, and explicit router
+policy (allow or deny, whenever installed) always wins over a
+learned route, so declared node frames are counted allowed by the
+router send hook rather than undeclared. No traffic is sniffed, no
+route is learned for an undeclared pair, and fabric's explicit
+link table is not rewritten by learning. Descriptors are
+declarations inside one trusted
 process, not authentication.
 
 ## 4. Message taxonomy
