@@ -217,6 +217,7 @@ AGI_SOURCES := \
     pipelines.c \
     pipes.c \
     planning.c \
+    plan_persistence.c \
     planning_executor.c \
     port.c \
     ports.c \
