@@ -219,6 +219,7 @@ AGI_SOURCES := \
     planning.c \
     plan_persistence.c \
     planning_executor.c \
+    platonic.c \
     port.c \
     ports.c \
     programming.c \
