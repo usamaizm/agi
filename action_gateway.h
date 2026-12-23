@@ -33,6 +33,10 @@ typedef enum {
     ACTION_GATEWAY_DENIAL_REPLAY_UNAVAILABLE,
     ACTION_GATEWAY_DENIAL_IDEMPOTENCY_RECORD_FAILED,
     ACTION_GATEWAY_DENIAL_EXECUTION_FAILED,
+    /* Pre-gateway exact-pair allowlist refusal (cognition agency):
+     * recorded via action_gateway_record_denial so the ledger
+     * invariant sum(reasons) == denied holds for every caller. */
+    ACTION_GATEWAY_DENIAL_ALLOWLIST,
     ACTION_GATEWAY_DENIAL_REASON_COUNT
 } ActionGatewayDenialReason;
 
@@ -83,6 +87,13 @@ uint64_t action_gateway_denial_count(const ActionGateway *gateway,
 ActionGatewayDenialReason action_gateway_last_denial_reason(
     const ActionGateway *gateway);
 const char *action_gateway_denial_reason_name(ActionGatewayDenialReason reason);
+/* Record a denial refused before action_gateway_execute (e.g. the
+ * cognition exact-pair allowlist) in the same ledger: increments
+ * denied, the reason counter, and last_denial_reason together.
+ * Returns false and records nothing for NULL gateway or a
+ * NONE/out-of-range reason. Saturating at UINT64_MAX. */
+bool action_gateway_record_denial(ActionGateway *gateway,
+                                  ActionGatewayDenialReason reason);
 
 bool action_gateway_execute(
     ActionGateway *gateway,

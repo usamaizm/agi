@@ -60,15 +60,21 @@ static bool scoped_idempotency_key(
     return true;
 }
 
-static bool deny(ActionGateway *gateway, ActionGatewayDenialReason reason) {
-    if (gateway) {
-        gateway->denied++;
-        if (reason > ACTION_GATEWAY_DENIAL_NONE &&
-            reason < ACTION_GATEWAY_DENIAL_REASON_COUNT) {
-            gateway->denial_reasons[reason]++;
-            gateway->last_denial_reason = reason;
-        }
+bool action_gateway_record_denial(ActionGateway *gateway,
+                                  ActionGatewayDenialReason reason) {
+    if (!gateway || reason <= ACTION_GATEWAY_DENIAL_NONE ||
+        reason >= ACTION_GATEWAY_DENIAL_REASON_COUNT) {
+        return false;
     }
+    if (gateway->denied < UINT64_MAX) gateway->denied++;
+    if (gateway->denial_reasons[reason] < UINT64_MAX)
+        gateway->denial_reasons[reason]++;
+    gateway->last_denial_reason = reason;
+    return true;
+}
+
+static bool deny(ActionGateway *gateway, ActionGatewayDenialReason reason) {
+    (void)action_gateway_record_denial(gateway, reason);
     return false;
 }
 
@@ -101,6 +107,7 @@ const char *action_gateway_denial_reason_name(ActionGatewayDenialReason reason) 
     case ACTION_GATEWAY_DENIAL_IDEMPOTENCY_RECORD_FAILED:
         return "idempotency_record_failed";
     case ACTION_GATEWAY_DENIAL_EXECUTION_FAILED: return "execution_failed";
+    case ACTION_GATEWAY_DENIAL_ALLOWLIST: return "allowlist";
     case ACTION_GATEWAY_DENIAL_REASON_COUNT: return "unknown";
     }
     return "unknown";

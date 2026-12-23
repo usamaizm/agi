@@ -113,6 +113,13 @@ static int execute_one_shot(const char* input_line) {
                 printf("  gateway calls=%llu denied=%llu\n",
                        (unsigned long long)cog->agency_gateway_executed,
                        (unsigned long long)cog->agency_gateway_denied);
+                printf("  denial ledger last=%s allowlist=%llu permission=%llu\n",
+                       action_gateway_denial_reason_name(
+                           cognition_agency_last_denial_reason()),
+                       (unsigned long long)cognition_agency_denial_count(
+                           ACTION_GATEWAY_DENIAL_ALLOWLIST),
+                       (unsigned long long)cognition_agency_denial_count(
+                           ACTION_GATEWAY_DENIAL_PERMISSION));
                 printf("  decision history=%d latest-sequence=%llu\n",
                        cog->agency_decision_count,
                        (unsigned long long)cog->agency_decision_sequence);
