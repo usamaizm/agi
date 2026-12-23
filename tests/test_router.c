@@ -74,6 +74,28 @@ int main(void) {
     assert(router_allow(&w, "sensors", "working_memory", "MSG_ERROR", 0, 0) == 1);
     assert(router_lookup(&w, "sensors", "working_memory", "MSG_ERROR") == 1);  /* wildcard rule is first */
 
+    /* route learning: refcounted, explicit policy always wins */
+    RouterState learned;
+    router_init(&learned);
+    assert(router_learn(&learned, "lidar", "planner", "MSG_NOTIFY") == 1);
+    assert(router_learn(&learned, "lidar", "planner", "MSG_NOTIFY") == 0);
+    assert(router_learned_count(&learned) == 1);
+    assert(router_lookup(&learned, "lidar", "planner", "MSG_NOTIFY") == 1);
+    assert(router_lookup(&learned, "lidar", "planner", "MSG_ERROR") == -1);
+    /* explicit deny installed after learning still wins */
+    assert(router_allow(&learned, "lidar", "planner", "MSG_NOTIFY", 0, 0) >= 0);
+    assert(router_lookup(&learned, "lidar", "planner", "MSG_NOTIFY") == 0);
+    /* forgetting one declaration keeps the refcounted route;
+     * forgetting the last removes it, explicit rule untouched */
+    assert(router_forget(&learned, "lidar", "planner", "MSG_NOTIFY") == 0);
+    assert(router_learned_count(&learned) == 1);
+    assert(router_forget(&learned, "lidar", "planner", "MSG_NOTIFY") == 1);
+    assert(router_learned_count(&learned) == 0);
+    assert(router_lookup(&learned, "lidar", "planner", "MSG_NOTIFY") == 0);
+    assert(router_forget(&learned, "lidar", "planner", "MSG_NOTIFY") == -1);
+    assert(router_learn(&learned, "", "planner", "MSG_NOTIFY") == -1);
+    assert(router_learned_count(NULL) == -1);
+
     /* capacity */
     RouterState big;
     router_init(&big);

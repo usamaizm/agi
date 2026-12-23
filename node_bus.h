@@ -51,10 +51,13 @@
  *   The node count is measured live (node_bus_count /
  *   node_bus_adopted_count), never a constant: adoption, joining,
  *   detach, and unplugging all move it.
- *   Node frames are counted as undeclared by the router send hook
- *   (existing migration semantics: recorded, still delivered);
- *   teaching router/fabric to learn routes from descriptors is a
- *   follow-up, not claimed here.
+ *   Router route learning is descriptor-driven: joining or
+ *   adopting learns a refcounted MSG_NOTIFY route for every
+ *   producer->receiver pair sharing a declared ID, leaving or
+ *   detaching retires exactly those declarations, and explicit
+ *   router policy always wins over a learned route. No traffic
+ *   is sniffed and no route is learned for an undeclared pair.
+ *   Fabric's explicit link table is not rewritten by learning.
  * - Descriptors are declarations inside one trusted process, not
  *   authentication. The frame tag rejects accidental bypass sends;
  *   it is not a security boundary against in-process code.
@@ -218,6 +221,7 @@ typedef struct {
     unsigned long handler_rejections;
     unsigned long arbitration_blocked;
     unsigned long probes_rejected;
+    unsigned long learned_routes; /* learned router rules currently held */
     /* Most recent rejection, for diagnosis. */
     char last_rejected_name[NODE_BUS_NAME_MAX];
     uint32_t last_rejected_id;
