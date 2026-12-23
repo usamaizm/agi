@@ -161,6 +161,26 @@ int main(void) {
     assert(action_gateway_denial_count(&f.gateway,
                                        ACTION_GATEWAY_DENIAL_SANDBOX) == 0);
 
+    /* Pre-gateway allowlist refusal records through the same ledger. */
+    fixture_init(&f);
+    assert(action_gateway_record_denial(&f.gateway,
+                                        ACTION_GATEWAY_DENIAL_ALLOWLIST));
+    assert(f.gateway.denied == 1);
+    assert(action_gateway_denial_count(&f.gateway,
+                                       ACTION_GATEWAY_DENIAL_ALLOWLIST) == 1);
+    assert(action_gateway_last_denial_reason(&f.gateway) ==
+           ACTION_GATEWAY_DENIAL_ALLOWLIST);
+    assert(strcmp(action_gateway_denial_reason_name(
+                      ACTION_GATEWAY_DENIAL_ALLOWLIST), "allowlist") == 0);
+    /* Invalid recordings record nothing. */
+    assert(!action_gateway_record_denial(NULL,
+                                         ACTION_GATEWAY_DENIAL_ALLOWLIST));
+    assert(!action_gateway_record_denial(&f.gateway,
+                                         ACTION_GATEWAY_DENIAL_NONE));
+    assert(!action_gateway_record_denial(
+        &f.gateway, ACTION_GATEWAY_DENIAL_REASON_COUNT));
+    assert(f.gateway.denied == 1);
+
     puts("test_action_gateway_denials: OK");
     return 0;
 }
