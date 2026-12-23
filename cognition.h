@@ -20,6 +20,7 @@
 #include "memory_safety.h"
 #include "module.h"
 #include "permission_manager.h"
+#include "action_gateway.h"
 #include "observation.h"
 #include "port.h"
 
@@ -265,6 +266,12 @@ void cognition_cycle(Cognition* c);
 bool cognition_agency_action_is_allowlisted(PermissionAction permission,
                                          const char* action,
                                          const char* resource);
+/* Production reader for the gateway denial ledger: per-reason count
+ * and last reason for the cognition agency gateway (0 / NONE before
+ * initialization). Allowlist pre-denials are recorded with
+ * ACTION_GATEWAY_DENIAL_ALLOWLIST, so counts sum to total denials. */
+uint64_t cognition_agency_denial_count(ActionGatewayDenialReason reason);
+ActionGatewayDenialReason cognition_agency_last_denial_reason(void);
 int cognition_agency_tick(Cognition* c);
 /* Propose a goal from existing cognition/graph state without replenishing
  * the finite action budget. Requires at least two remaining credits. */

@@ -1639,6 +1639,18 @@ bool cognition_agency_action_is_allowlisted(PermissionAction permission,
            permission_manager_check(&state->permissions, permission, resource);
 }
 
+uint64_t cognition_agency_denial_count(ActionGatewayDenialReason reason) {
+    CognAgencyGatewayState* state = &cognition_agency_gateway_state;
+    if (!state->initialized) return 0;
+    return action_gateway_denial_count(&state->gateway, reason);
+}
+
+ActionGatewayDenialReason cognition_agency_last_denial_reason(void) {
+    CognAgencyGatewayState* state = &cognition_agency_gateway_state;
+    if (!state->initialized) return ACTION_GATEWAY_DENIAL_NONE;
+    return action_gateway_last_denial_reason(&state->gateway);
+}
+
 static bool cognition_agency_execute_action(
     Cognition* c, PermissionAction permission, const char* action,
     const char* resource, ActionGatewayExecuteFn executor, void* context,
@@ -1647,7 +1659,10 @@ static bool cognition_agency_execute_action(
     CognAgencyGatewayState* state = &cognition_agency_gateway_state;
     if (!cognition_agency_action_is_allowlisted(permission, action, resource)) {
         if (c->agency_gateway_denied < UINT64_MAX) c->agency_gateway_denied++;
-        if (state->gateway.denied < UINT64_MAX) state->gateway.denied++;
+        /* Record in the gateway ledger, not just the denied total,
+         * so sum(reasons) == denied holds for allowlist refusals. */
+        (void)action_gateway_record_denial(
+            &state->gateway, ACTION_GATEWAY_DENIAL_ALLOWLIST);
         return false;
     }
     int64_t now = clock_now_ms();
