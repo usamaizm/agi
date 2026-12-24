@@ -53,9 +53,12 @@ post-cancellation outcomes.
   those effects.
 - The verifier is supplied by the embedding application. The bridge cannot
   establish that a verifier is honest or sufficiently independent.
-- The task executor has a fixed capacity of 64 task records per instance and
-  does not yet reclaim terminal records. Capacity exhaustion is reported; it
-  does not silently discard task history.
+- The task executor has a fixed capacity of 64 task records per instance.
+  Terminal records remain available for inspection until the embedding
+  application explicitly acknowledges them with `task_executor_forget`;
+  queued/running records cannot be forgotten. Forgetting compacts the queue
+  and invalidates borrowed pointers returned by `task_executor_get`. Capacity
+  exhaustion is reported rather than silently discarding task history.
 - Planning state is a process-local singleton. This bridge does not add
   crash recovery, durable traces, parallel scheduling, or cross-process
   execution.
@@ -67,8 +70,10 @@ post-cancellation outcomes.
 
 `tests/test_planning_executor.c` covers verified success, unverified
 execution, execution failure without retry, deadline expiry, cancellation,
-and queue exhaustion. These are deterministic contract tests, not evidence
-of general task-solving ability.
+and queue exhaustion. `tests/test_runtime_services.c` covers explicit
+acknowledgement/reclamation of terminal task records and refusal to forget
+queued work. These are deterministic contract tests, not evidence of general
+task-solving ability.
 
 ## Unified goal view (read-only groundwork)
 
