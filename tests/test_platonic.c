@@ -60,7 +60,7 @@ static void test_multiseed_alignment(void) {
         0x5eed5eedULL
     };
     double worst_aligned = 1.0;
-    double worst_identity = 1.0;
+    double strongest_identity = -1.0;
 
     for (size_t seed = 0; seed < sizeof(seeds) / sizeof(seeds[0]); seed++) {
         rng_state = seeds[seed];
@@ -116,7 +116,7 @@ static void test_multiseed_alignment(void) {
             double aligned_mean = aligned_sum / (double)held_out;
             double identity_mean = identity_sum / (double)held_out;
             if (aligned_mean < worst_aligned) worst_aligned = aligned_mean;
-            if (identity_mean < worst_identity) worst_identity = identity_mean;
+            if (identity_mean > strongest_identity) strongest_identity = identity_mean;
             CHECK(aligned_mean > 0.9999,
                   "multi-seed held-out alignment remains accurate");
             CHECK(aligned_mean > identity_mean + 0.1,
@@ -125,8 +125,8 @@ static void test_multiseed_alignment(void) {
     }
 
     printf("multi-seed alignment: seeds=%zu worst_aligned=%.6f "
-           "worst_identity_control=%.6f\n",
-           sizeof(seeds) / sizeof(seeds[0]), worst_aligned, worst_identity);
+           "strongest_identity_control=%.6f\n",
+           sizeof(seeds) / sizeof(seeds[0]), worst_aligned, strongest_identity);
 }
 
 int main(void) {
