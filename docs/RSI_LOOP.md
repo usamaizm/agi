@@ -1,10 +1,13 @@
 # RSI proposal loop substrate
 
 Status: implemented and unit-tested (`rsi_loop.c/.h`,
-`tests/test_rsi_loop.c`); infrastructure beside `node_bus`, not a
+`tests/test_rsi_loop.c`, plus the executor `rsi_exec.c/.h`,
+`tests/test_rsi_exec.c`); infrastructure beside `node_bus`, not a
 registered stock module, no production caller yet. This is RSI-1 of
 the recursive self-improvement game plan: the verified loop a
-candidate change must pass through, as a record-keeping substrate.
+candidate change must pass through, as a record-keeping substrate,
+with an executor that runs the sandbox checks and held-out
+evaluation and feeds them through the loop.
 
 ## The loop
 
@@ -33,14 +36,27 @@ proposal about the proposal machinery itself goes through the same
 loop with no exemptions — the recursion in recursive
 self-improvement, at the record level.
 
+## Executor
+
+`rsi_exec_run` runs a candidate supplied as callbacks bound to the
+proposal's exact digest: no callback runs on a digest mismatch, a
+missing sandbox check counts as failed (never skipped), a required
+sandbox failure rejects without running the evaluator, and the
+held-out scorer counts candidate abstentions in the denominator
+(score 0) and regressions per case before the loop judges the
+recorded evaluation against the immutable bar. Callbacks never
+receive the loop, so a candidate cannot mutate the record that
+judges it. Auto-promote/auto-reject are caller flags; without them
+the run stops at the evaluated stage.
+
 ## Honest limits
 
-This substrate executes nothing. It does not build candidates, run
-sandboxes, evaluate held-out sets, integrate promoted code, or
-revert rolled-back code; callers supply those results and the
-substrate judges and records them fail-closed. Knowledge promotion
-(PROPOSED to ACCEPTED) is not decided here and remains gated on the
-owner's free-being ruling. Nothing here is autonomous
-self-modification yet; it is the auditable spine that later phases
-(sandbox runner, evaluation harness wiring, promotion/rollback
-execution) attach to.
+Sandboxing here is callback isolation and digest binding, not
+OS-level isolation: no subprocess, no build of candidate source,
+no code integration on promote, and no code revert on rollback --
+promotion records a decision. Knowledge promotion (PROPOSED to
+ACCEPTED) is not decided here and remains gated on the owner's
+free-being ruling. Nothing here is autonomous self-modification
+yet; it is the auditable spine plus an in-process executor that
+later phases (real sandbox runner, promotion/rollback execution)
+attach to.
