@@ -10,7 +10,16 @@
 typedef struct {
     int starts, steps, stops;
     int fail_start, fail_step;
+    int stop_id;
 } Counts;
+
+static int stop_order[4];
+static int stop_count;
+static void stop_record_cb(void *p) {
+    Counts *c = p;
+    c->stops++;
+    stop_order[stop_count++] = c->stop_id;
+}
 
 static int start_cb(void *p) {
     Counts *c = p;
@@ -31,22 +40,29 @@ static int execute_cb(void *p, const char *payload) {
 
 static void test_start_failure_unwinds_started_components(void) {
     RuntimeOrchestrator r;
-    Counts first = {0}, second = {.fail_start = 1}, never = {0};
+    Counts first = {.stop_id = 1}, second = {.stop_id = 2};
+    Counts third = {.fail_start = 1, .stop_id = 3}, never = {0};
+    stop_count = 0;
     runtime_orchestrator_init(&r);
     assert(runtime_orchestrator_register(&r, "first", &first, start_cb,
-                                         step_cb, stop_cb) == 0);
+                                         step_cb, stop_record_cb) == 0);
     assert(runtime_orchestrator_register(&r, "second", &second, start_cb,
-                                         step_cb, stop_cb) == 1);
+                                         step_cb, stop_record_cb) == 1);
+    assert(runtime_orchestrator_register(&r, "third", &third, start_cb,
+                                         step_cb, stop_record_cb) == 2);
     assert(runtime_orchestrator_register(&r, "never", &never, start_cb,
-                                         step_cb, stop_cb) == 2);
+                                         step_cb, stop_record_cb) == 3);
 
     assert(runtime_orchestrator_start(&r) == -9);
     assert(r.status == RUNTIME_FAILED);
-    assert(r.failed_index == 1);
-    assert(r.components[1].last_error == -9);
+    assert(r.failed_index == 2);
+    assert(r.components[2].last_error == -9);
     assert(first.starts == 1 && first.stops == 1);
-    assert(second.starts == 1 && second.stops == 0);
+    assert(second.starts == 1 && second.stops == 1);
+    assert(third.starts == 1 && third.stops == 0);
     assert(never.starts == 0 && never.stops == 0);
+    assert(stop_count == 2);
+    assert(stop_order[0] == 2 && stop_order[1] == 1);
 }
 
 static void test_step_failure_stops_runtime(void) {
