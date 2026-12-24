@@ -22,6 +22,18 @@ int main(void){
  assert(task_executor_get(&e,id)->status==EXEC_TASK_QUEUED);
  assert(task_executor_run_one(&e,2,execute_cb,&calls)==0);
  assert(task_executor_get(&e,id)->status==EXEC_TASK_SUCCEEDED&&calls==2);
+ /* Terminal records are retained until explicitly acknowledged. */
+ uint32_t queued=task_executor_submit(&e,"queued",100,1);
+ assert(queued&& !task_executor_forget(&e,queued));
+ assert(task_executor_cancel(&e,queued));
+ assert(task_executor_forget(&e,queued));
+ assert(task_executor_get(&e,queued)==NULL);
+ assert(task_executor_forget(&e,id));
+ assert(task_executor_get(&e,id)==NULL);
+ assert(e.count==0);
+ uint32_t reused=task_executor_submit(&e,"after-ack",100,1);
+ assert(reused&&task_executor_get(&e,reused)->status==EXEC_TASK_QUEUED);
+ assert(!task_executor_forget(&e,UINT32_MAX));
  PermissionManager pm;permission_manager_init(&pm);
  assert(!permission_manager_check(&pm,PERMISSION_WRITE,"/tmp/x"));
  assert(permission_manager_set(&pm,PERMISSION_WRITE,"/tmp/x",true)==0);
