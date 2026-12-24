@@ -41,6 +41,7 @@ The project identity and four defining properties—self-contained, neutral, sel
 - [Knowledge substrate](../KNOWLEDGE_SUBSTRATE.md) — knowledge-first architecture, epistemic contract, schema, and migration plan.
 - [Promotion evidence contract](PROMOTION_EVIDENCE_CONTRACT.md) — proposed D3 contract for PROPOSED → ACCEPTED promotion; awaiting owner acceptance, nothing promoted under it yet.
 - [Concepts](CONCEPTS.md) — vocabulary and conceptual relationships.
+- [Knowledge base](KNOWLEDGE_BASE.md) — unified self_map/self_model/world_model store, PROPOSED-first facts, evidence-gated capabilities; no production caller yet.
 - [Interconnect architecture](INTERCONNECT_ARCHITECTURE.md) — UCIe/PCIe/CXL/Ethernet standards fabric, CAN-inspired logical module bus (`node_bus`, #251), one legacy bridge; landed vs future labelled.
 - [RSI game plan](RSI_GAMEPLAN.md) — recursive self-improvement loop, phases with entry/exit criteria; design, not a capability claim.
 - [Keystone modules](KEYSTONE_MODULES.md) — 269-module audit: 32 keystone / 28 supporting / 66 candidate-merge / 143 candidate-remove; consensus input, no deletions.
