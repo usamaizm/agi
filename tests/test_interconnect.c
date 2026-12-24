@@ -28,5 +28,23 @@ int main(void){
  assert(interconnect_select_provider(&req,&sel)==AGI_ERR_NOT_FOUND);
  assert(interconnect_unregister_provider("legacy")==AGI_OK);
  assert(interconnect_unregister_provider("modern")==AGI_OK);
+ /* discovery, stats, equal-priority fallback */
+ interconnect_reset();
+ {Endpoint a={0,AGI_ERR_STATE},b={0,AGI_OK};InterconnectProviderInfo info;
+  assert(interconnect_provider_count()==0);
+  assert(interconnect_provider_info(0,&info)==AGI_ERR_NOT_FOUND);
+  assert(interconnect_register_provider("peer-a",INTERCONNECT_TRANSPORT_PCIE,50,mc,send_fake,&a)==AGI_OK);
+  assert(interconnect_register_provider("peer-b",INTERCONNECT_TRANSPORT_ETHERNET,50,mc,send_fake,&b)==AGI_OK);
+  assert(interconnect_provider_count()==2);
+  assert(interconnect_find_provider("peer-b",&info)==AGI_OK&&info.priority==50);
+  assert(strcmp(interconnect_transport_name(info.transport),"ethernet")==0);
+  assert(strcmp(interconnect_transport_name((InterconnectTransport)99),"unknown")==0);
+  req.allow_legacy=1;req.allow_software=1;req.minimum_protocol_revision=1;
+  assert(interconnect_send_auto(&req,"a","b",data,sizeof(data),MSG_NOTIFY,3,&sel)==AGI_OK);
+  assert(strcmp(sel.provider_name,"peer-b")==0&&a.calls==1&&b.calls==1);
+  assert(interconnect_find_provider("peer-a",&info)==AGI_OK&&info.attempts==1&&info.fallbacks==1&&info.successes==0);
+  assert(interconnect_find_provider("peer-b",&info)==AGI_OK&&info.attempts==1&&info.successes==1);
+  assert(interconnect_find_provider("ghost",&info)==AGI_ERR_NOT_FOUND);
+  assert(interconnect_provider_info(0,NULL)==AGI_ERR_INVALID);}
  interconnect_reset();puts("test_interconnect: OK");return 0;
 }
