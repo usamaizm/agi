@@ -94,6 +94,12 @@ bool planning_executor_cancel(PlanningExecutor *executor) {
     return result == 0;
 }
 
+bool planning_executor_forget(PlanningExecutor *executor, uint32_t task_id) {
+    if (!executor || task_id == 0 ||
+        (executor->outstanding && executor->task_id == task_id)) return false;
+    return task_executor_forget(&executor->tasks, task_id);
+}
+
 const ExecTask *planning_executor_get(const PlanningExecutor *executor,
                                       uint32_t task_id) {
     if (!executor) return NULL;
