@@ -39,6 +39,10 @@ int planning_executor_run_one(PlanningExecutor *executor,
 /* Cancels the outstanding queued step and its plan. */
 bool planning_executor_cancel(PlanningExecutor *executor);
 
+/* Explicitly acknowledge and discard a terminal task record to reclaim queue
+ * capacity. The outstanding task cannot be forgotten. */
+bool planning_executor_forget(PlanningExecutor *executor, uint32_t task_id);
+
 /* Read-only access to task status and result by task ID. */
 const ExecTask *planning_executor_get(const PlanningExecutor *executor,
                                       uint32_t task_id);
