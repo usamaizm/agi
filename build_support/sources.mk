@@ -247,6 +247,7 @@ AGI_SOURCES := \
     reviews.c \
     router.c \
     rsi_loop.c \
+    rsi_exec.c \
     run.c \
     running.c \
     runtime_orchestrator.c \
