@@ -59,3 +59,50 @@ anchors lower the reported quality honestly.
   consumes alignments yet. Wiring a caller is follow-up work and must
   keep the quality gate — a transplant is a claim about another mind's
   geometry, and it should only land when the fit earns it.
+
+## Repository baseline for geometry research (issue #247 E1)
+
+Baseline inspected: `main` at `892a2ab8b04ad0ce27e6399bdc9a81046929d198`.
+
+- **Existing representation API:** `PlatonicSpace` stores keyed, L2-normalized
+  `double` vectors with dimensions 1–64 and at most 256 keys. The alignment
+  API estimates an orthogonal transform from shared anchors and reports mean
+  cosine, minimum cosine, and RMS residual. Its only current caller is the
+  unit test; no cognition, memory, model-provider, or bus workflow supplies
+  real learned representations to it.
+- **Model boundary:** `model_provider.h` exposes a process-global text
+  generation callback (conversation context + user input → text output).
+  It has no tokenization, hidden-state, embedding, or activation-extraction
+  interface. No production model is bundled or registered by default.
+- **Other numeric substrate:** `tensor.h` provides fixed-size float
+  Tensor2D/3D/4D containers and basic operations. It is not connected to a
+  model forward pass or a learned representation export path.
+- **Data and controls:** the Platonic unit test creates deterministic synthetic
+  vectors and a known orthogonal transform. The core benchmark fixtures are
+  synthetic task contracts, not embedding corpora. No versioned trained
+  representation dataset, pretrained weights, or independent human-labelled
+  anchor set was found in the inspected paths.
+- **Evaluation infrastructure:** `benchmarks/run_suite.py` writes
+  schema-validated experiment records and supports adapter-based cases, but
+  no production adapters exist for the core suite. Its documented local
+  harness requires POSIX `RLIMIT_AS`, uses per-case wall-time/address-space/
+  output limits, and is explicitly not a filesystem/network/process sandbox.
+  The repository CI includes deterministic evaluation-runner tests; that
+  infrastructure does not provide a GPU allocation or a model embedding
+  benchmark.
+- **Available resource budget:** the benchmark runner's initial per-case
+  limits are 2,000 ms, 64 MiB virtual address space, and 1 MiB input/output.
+  These are harness guardrails, not measurements of a model's needs or a
+  claim about resident memory. No model-training compute budget or hardware
+  profile is defined for this experiment.
+
+### E1 conclusion and E2 gate
+
+E1 identifies a usable *alignment algorithm* and a deterministic synthetic
+test path, but no real representation-producing system to probe. Therefore
+E2 cannot yet make a claim about geometric structure in AGI's learned
+representations. The next valid step is to add or identify a versioned,
+reproducible source of actual activations/embeddings, pin its model and data
+provenance, and compare trained representations against random/untrained
+controls on fixed anchors and held-out concepts. Until then, synthetic
+multi-seed tests validate the numerical alignment routine only.
