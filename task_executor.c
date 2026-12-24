@@ -5,3 +5,18 @@ uint32_t task_executor_submit(TaskExecutor*e,const char*p,uint64_t d,unsigned m)
 const ExecTask*task_executor_get(const TaskExecutor*e,uint32_t id){if(!e||!id)return NULL;for(size_t i=0;i<e->count;i++)if(e->tasks[i].id==id)return &e->tasks[i];return NULL;}
 bool task_executor_cancel(TaskExecutor*e,uint32_t id){if(!e||!id)return false;for(size_t i=0;i<e->count;i++)if(e->tasks[i].id==id&&(e->tasks[i].status==EXEC_TASK_QUEUED||e->tasks[i].status==EXEC_TASK_RUNNING)){e->tasks[i].status=EXEC_TASK_CANCELLED;return true;}return false;}
 int task_executor_run_one(TaskExecutor*e,uint64_t now,TaskExecuteFn fn,void*ctx){if(!e||!fn)return -1;for(size_t i=0;i<e->count;i++){ExecTask*t=&e->tasks[i];if(t->status!=EXEC_TASK_QUEUED)continue;if(t->deadline_ms&&now>t->deadline_ms){t->status=EXEC_TASK_FAILED;t->last_result=-2;return -2;}t->status=EXEC_TASK_RUNNING;t->attempts++;int rc=fn(ctx,t->payload);t->last_result=rc;if(rc==0)t->status=EXEC_TASK_SUCCEEDED;else if(t->attempts<t->max_attempts)t->status=EXEC_TASK_QUEUED;else t->status=EXEC_TASK_FAILED;return rc;}return 0;}
+
+bool task_executor_forget(TaskExecutor*e,uint32_t id){
+ if(!e||!id)return false;
+ for(size_t i=0;i<e->count;i++){
+  ExecTask*t=&e->tasks[i];
+  if(t->id!=id)continue;
+  if(t->status==EXEC_TASK_QUEUED||t->status==EXEC_TASK_RUNNING)return false;
+  if(i+1<e->count)
+   memmove(&e->tasks[i],&e->tasks[i+1],(e->count-i-1)*sizeof(e->tasks[0]));
+  e->count--;
+  memset(&e->tasks[e->count],0,sizeof(e->tasks[0]));
+  return true;
+ }
+ return false;
+}
