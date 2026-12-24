@@ -31,8 +31,19 @@ int main(void){
  assert(task_executor_forget(&e,id));
  assert(task_executor_get(&e,id)==NULL);
  assert(e.count==0);
+ uint32_t ids[TASK_EXECUTOR_CAPACITY];
+ for(size_t i=0;i<TASK_EXECUTOR_CAPACITY;i++){
+  ids[i]=task_executor_submit(&e,"fill",100,1);
+  assert(ids[i]);
+ }
+ assert(e.count==TASK_EXECUTOR_CAPACITY);
+ assert(task_executor_submit(&e,"overflow",100,1)==0&&e.rejected==1);
+ assert(task_executor_cancel(&e,ids[0]));
+ assert(task_executor_forget(&e,ids[0]));
+ assert(e.count==TASK_EXECUTOR_CAPACITY-1);
  uint32_t reused=task_executor_submit(&e,"after-ack",100,1);
  assert(reused&&task_executor_get(&e,reused)->status==EXEC_TASK_QUEUED);
+ assert(e.count==TASK_EXECUTOR_CAPACITY);
  assert(!task_executor_forget(&e,UINT32_MAX));
  PermissionManager pm;permission_manager_init(&pm);
  assert(!permission_manager_check(&pm,PERMISSION_WRITE,"/tmp/x"));
