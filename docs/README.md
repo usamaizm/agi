@@ -7,6 +7,7 @@ The repository has one public entry point ([README](../README.md)) and focused r
 | Need | Canonical document |
 |---|---|
 | Agent workflow and task-to-file navigation | [Agent guide](AGENT_GUIDE.md) |
+| External agent lane claims and proposals | [Agent onboarding](AGENT_ONBOARDING.md) |
 | Build, run, tests, and CI | [Build and testing](BUILD_AND_TESTING.md) |
 | Self-contained build/runtime/test requirements | [Self-containment policy](SELF_CONTAINMENT.md) |
 | Verified compliance findings and remaining gaps | [Self-containment audit](SELF_CONTAINMENT_AUDIT.md) |
