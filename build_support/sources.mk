@@ -142,6 +142,7 @@ AGI_SOURCES := \
     jump.c \
     kernel.c \
     knowledge.c \
+    knowledge_base.c \
     knowledge_graph.c \
     language.c \
     learn.c \
