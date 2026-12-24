@@ -6,6 +6,9 @@ static InterconnectBackend backends[INTERCONNECT_MAX_BACKENDS];
 static size_t backend_count;
 
 static InterconnectProvider providers[INTERCONNECT_MAX_PROVIDERS];
+static uint64_t provider_attempts[INTERCONNECT_MAX_PROVIDERS];
+static uint64_t provider_successes[INTERCONNECT_MAX_PROVIDERS];
+static uint64_t provider_fallbacks[INTERCONNECT_MAX_PROVIDERS];
 static size_t provider_count;
 
 static int path_valid(InterconnectPath path) {
@@ -89,17 +92,14 @@ static int provider_matches(const InterconnectProvider *provider,
 
 static size_t best_provider(const InterconnectRequirements *requirements,
                             size_t payload_size,
-                            int below_priority,
-                            int enforce_priority_limit) {
+                            uint32_t tried_mask) {
     size_t best_index = provider_count;
 
     for (size_t i = 0; i < provider_count; ++i) {
-        if (!provider_matches(&providers[i], requirements, payload_size)) {
+        if ((tried_mask & (UINT32_C(1) << i)) != 0) {
             continue;
         }
-
-        if (enforce_priority_limit &&
-            providers[i].priority >= below_priority) {
+        if (!provider_matches(&providers[i], requirements, payload_size)) {
             continue;
         }
 
@@ -254,12 +254,18 @@ agi_status interconnect_unregister_provider(const char *name) {
     }
 
     if (index + 1 < provider_count) {
-        memmove(&providers[index], &providers[index + 1],
-                (provider_count - index - 1) * sizeof(providers[0]));
+        size_t tail = provider_count - index - 1;
+        memmove(&providers[index], &providers[index + 1], tail * sizeof(providers[0]));
+        memmove(&provider_attempts[index], &provider_attempts[index + 1], tail * sizeof(provider_attempts[0]));
+        memmove(&provider_successes[index], &provider_successes[index + 1], tail * sizeof(provider_successes[0]));
+        memmove(&provider_fallbacks[index], &provider_fallbacks[index + 1], tail * sizeof(provider_fallbacks[0]));
     }
 
     --provider_count;
     memset(&providers[provider_count], 0, sizeof(providers[0]));
+    provider_attempts[provider_count] = 0;
+    provider_successes[provider_count] = 0;
+    provider_fallbacks[provider_count] = 0;
 
     return AGI_OK;
 }
@@ -273,7 +279,7 @@ agi_status interconnect_select_provider(
         return AGI_ERR_INVALID;
     }
 
-    index = best_provider(requirements, 0, 0, 0);
+    index = best_provider(requirements, 0, 0);
     if (index == provider_count) {
         return AGI_ERR_NOT_FOUND;
     }
@@ -299,30 +305,81 @@ agi_status interconnect_send_auto(const InterconnectRequirements *requirements,
         return AGI_ERR_INVALID;
     }
 
-    index = best_provider(requirements, payload_size, 0, 0);
-    while (index != provider_count && attempts++ < provider_count) {
-        status = providers[index].send(providers[index].context,
-                                       source, target, payload,
-                                       payload_size, message_type, correlation_id);
-        if (status == AGI_OK) {
-            copy_selection(selection, &providers[index]);
-            return AGI_OK;
+    {
+        uint32_t tried_mask = 0;
+        index = best_provider(requirements, payload_size, tried_mask);
+        while (index != provider_count && attempts++ < provider_count) {
+            tried_mask |= UINT32_C(1) << index;
+            ++provider_attempts[index];
+            status = providers[index].send(providers[index].context,
+                                           source, target, payload,
+                                           payload_size, message_type, correlation_id);
+            if (status == AGI_OK) {
+                ++provider_successes[index];
+                copy_selection(selection, &providers[index]);
+                return AGI_OK;
+            }
+            if (status != AGI_ERR_NOT_FOUND && status != AGI_ERR_STATE) {
+                return status;
+            }
+            ++provider_fallbacks[index];
+            index = best_provider(requirements, payload_size, tried_mask);
         }
-
-        if (status != AGI_ERR_NOT_FOUND && status != AGI_ERR_STATE) {
-            return status;
-        }
-
-        index = best_provider(requirements, payload_size,
-                              providers[index].priority, 1);
     }
 
     return status;
+}
+
+size_t interconnect_provider_count(void) { return provider_count; }
+
+static void copy_info(InterconnectProviderInfo *info, size_t index) {
+    memset(info, 0, sizeof(*info));
+    memcpy(info->provider_name, providers[index].name, strlen(providers[index].name) + 1);
+    info->transport = providers[index].transport;
+    info->priority = providers[index].priority;
+    info->capabilities = providers[index].capabilities;
+    info->attempts = provider_attempts[index];
+    info->successes = provider_successes[index];
+    info->fallbacks = provider_fallbacks[index];
+}
+
+agi_status interconnect_provider_info(size_t index, InterconnectProviderInfo *info) {
+    if (!info) return AGI_ERR_INVALID;
+    if (index >= provider_count) return AGI_ERR_NOT_FOUND;
+    copy_info(info, index);
+    return AGI_OK;
+}
+
+agi_status interconnect_find_provider(const char *name, InterconnectProviderInfo *info) {
+    size_t index;
+    if (!name || !name[0] || !info) return AGI_ERR_INVALID;
+    index = find_provider(name);
+    if (index == provider_count) return AGI_ERR_NOT_FOUND;
+    copy_info(info, index);
+    return AGI_OK;
+}
+
+const char *interconnect_transport_name(InterconnectTransport transport) {
+    switch (transport) {
+    case INTERCONNECT_TRANSPORT_UCIE: return "ucie";
+    case INTERCONNECT_TRANSPORT_CXL: return "cxl";
+    case INTERCONNECT_TRANSPORT_PCIE: return "pcie";
+    case INTERCONNECT_TRANSPORT_ETHERNET: return "ethernet";
+    case INTERCONNECT_TRANSPORT_SHARED_MEMORY: return "shared_memory";
+    case INTERCONNECT_TRANSPORT_SOCKET: return "socket";
+    case INTERCONNECT_TRANSPORT_IN_PROCESS: return "in_process";
+    case INTERCONNECT_TRANSPORT_LEGACY_BUS: return "legacy_bus";
+    case INTERCONNECT_TRANSPORT_LEGACY_STORAGE: return "legacy_storage";
+    default: return "unknown";
+    }
 }
 
 void interconnect_reset(void) {
     memset(backends, 0, sizeof(backends));
     backend_count = 0;
     memset(providers, 0, sizeof(providers));
+    memset(provider_attempts, 0, sizeof(provider_attempts));
+    memset(provider_successes, 0, sizeof(provider_successes));
+    memset(provider_fallbacks, 0, sizeof(provider_fallbacks));
     provider_count = 0;
 }

@@ -33,7 +33,7 @@ The sequenced implementation plan, acceptance criteria, and outstanding communic
 - `interconnect_send_auto` tries lower-priority eligible providers only when a provider reports `AGI_ERR_NOT_FOUND` (route unavailable) or `AGI_ERR_STATE` (temporarily unusable). Invalid requests and I/O failures are not silently hidden by fallback.
 - Legacy and software providers can be explicitly allowed or excluded by each request. Selection is capability-based, not based on CPU architecture or vendor name.
 
-Provider registration is a startup-time operation before reactor/worker threads. The registry itself is not a concurrent hot-plug manager. A future topology service must serialize discovery, registration, removal, and in-flight teardown.
+Discovery is exact: `interconnect_provider_count`, `interconnect_provider_info`, and `interconnect_find_provider` report registered providers with priority, transport, capabilities, and attempt/success/fallback counters. Equal-priority providers are all eligible for fallback in registration order; a provider is never retried within one send. Provider registration is a startup-time operation before reactor/worker threads. The registry itself is not a concurrent hot-plug manager. A future topology service must serialize discovery, registration, removal, and in-flight teardown.
 
 ## UCIe as the software fabric
 
