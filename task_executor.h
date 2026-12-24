@@ -13,5 +13,9 @@ void task_executor_init(TaskExecutor *executor);
 uint32_t task_executor_submit(TaskExecutor *executor,const char *payload,uint64_t deadline_ms,unsigned max_attempts);
 int task_executor_run_one(TaskExecutor *executor,uint64_t now_ms,TaskExecuteFn execute,void *context);
 bool task_executor_cancel(TaskExecutor *executor,uint32_t id);
-const ExecTask *task_executor_get(const TaskExecutor *executor,uint32_t id);\n/* Explicitly discard a terminal record to reclaim bounded queue capacity.\n * Queued/running tasks cannot be forgotten. Any pointer returned by get()\n * may be invalidated by this operation. */\nbool task_executor_forget(TaskExecutor *executor,uint32_t id);
+const ExecTask *task_executor_get(const TaskExecutor *executor,uint32_t id);
+/* Explicitly discard a terminal record to reclaim bounded queue capacity.
+ * Queued/running tasks cannot be forgotten. Any pointer returned by get()
+ * may be invalidated by this operation. */
+bool task_executor_forget(TaskExecutor *executor,uint32_t id);
 #endif
