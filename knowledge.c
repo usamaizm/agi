@@ -174,7 +174,11 @@ int knowledge_load_merge(KnowledgeState* k) {
     if (!knowledge_fact_count_valid(k)) return -1;
     KnowledgeState candidate;
     memset(&candidate, 0, sizeof(candidate));
-    if (knowledge_load_file(KNOWLEDGE_FILE, &candidate) != 0) return -1;
+    if (knowledge_load_file(KNOWLEDGE_FILE, &candidate) != 0) {
+        k->load_status = -1;
+        return -1;
+    }
+    k->load_status = 0;
     int merged = 0;
     for (int i = 0; i < candidate.fact_count; ++i) {
         int present = 0;
@@ -335,7 +339,7 @@ void knowledge_init(void* state) {
     k->inference_count = 0;
     k->meta_learning_rate = 0.5f;
     k->successful_inferences = 0;
-    knowledge_load(k);
+    k->load_status = knowledge_load(k);
     if (k->fact_count == 0) {
         knowledge_add(k, "i_exist", -1);
         knowledge_add(k, "i_can_learn", -1);
