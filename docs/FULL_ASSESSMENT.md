@@ -46,7 +46,7 @@ A `supported` label means a narrow component contract has an automated test or s
 
 The latest observed push workflow for assessed `main` commit `892a2ab8` was run **1410** and concluded **success** on 2026-12-24: [GitHub Actions run 1410](https://github.com/usamaizm/agi/actions/runs/51577188150).
 
-The workflow currently declares nine jobs: `build-and-test`, `offline-core`, `sanitizers`, `windows-msvc`, `focused-message-path`, `evaluation-runner`, `focused-bus-fabric`, `pqc-openssl-35`, plus the workflow's configured event triggers (not jobs). CI success proves only the checks configured for that revision; it is not a whole-repository correctness or capability evaluation.
+The workflow currently declares eight jobs: `build-and-test`, `offline-core`, `sanitizers`, `windows-msvc`, `focused-message-path`, `evaluation-runner`, `focused-bus-fabric`, `pqc-openssl-35`, plus the workflow's configured event triggers (not jobs). CI success proves only the checks configured for that revision; it is not a whole-repository correctness or capability evaluation.
 
 The test inventory has a duplicate entry for `tests/test_interface_handlers`. This assessment removes the duplicate from the Makefile list; the unique executable test set is therefore 122 binaries, plus the separately configured smoke target where invoked by CI.
 
