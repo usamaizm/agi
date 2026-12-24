@@ -84,3 +84,17 @@ from an empty present store. Nothing is migrated, merged,
 deduplicated, or mutated, and no production caller uses the view
 yet; it is groundwork for unification, not unification itself.
 `tests/test_goal_view.c` pins exact reporting and non-mutation.
+
+## Canonical goal record (migration path)
+
+`goal_record.c`/`goal_record.h` migrate a collected `goal_view`
+into one canonical record per distinct goal text. Identical text
+across sources merges with every provenance kept; status
+disagreement sets `status_conflict` (terminal states outrank
+active/pending for the canonical status) instead of being dropped.
+Priority is the max reported; progress/steps are carried only
+where reported, never derived. Migration is deterministic and
+idempotent and mutates no legacy store. This is the migration
+path toward a single goal store; legacy stores still exist and
+no production caller uses the record set yet.
+`tests/test_goal_record.c` pins merge, conflict, and idempotence.
