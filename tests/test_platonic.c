@@ -51,6 +51,84 @@ static void apply_rot(const double* in, double* out) {
     }
 }
 
+static void test_multiseed_alignment(void) {
+    static PlatonicSpace src, dst;
+    char keys[NKEYS][32];
+    double vectors[NKEYS][DIM];
+    const unsigned long long seeds[] = {
+        1ULL, 7ULL, 42ULL, 99ULL, 2026ULL, 65537ULL, 0x123456789ULL,
+        0x5eed5eedULL
+    };
+    double worst_aligned = 1.0;
+    double worst_identity = 1.0;
+
+    for (size_t seed = 0; seed < sizeof(seeds) / sizeof(seeds[0]); seed++) {
+        rng_state = seeds[seed];
+        CHECK(platonic_space_init(&src, DIM) == PLATONIC_OK,
+              "multi-seed init src");
+        CHECK(platonic_space_init(&dst, DIM) == PLATONIC_OK,
+              "multi-seed init dst");
+
+        for (int k = 0; k < NKEYS; k++) {
+            snprintf(keys[k], sizeof(keys[k]), "seed-%zu-concept-%02d", seed, k);
+            for (int i = 0; i < DIM; i++) vectors[k][i] = rnd();
+            CHECK(platonic_put(&src, keys[k], vectors[k]) == PLATONIC_OK,
+                  "multi-seed put src");
+            if (k < 16) {
+                double rotated[DIM];
+                apply_rot(vectors[k], rotated);
+                CHECK(platonic_put(&dst, keys[k], rotated) == PLATONIC_OK,
+                      "multi-seed put dst");
+            }
+        }
+
+        const char* anchors[12];
+        for (int k = 0; k < 12; k++) anchors[k] = keys[k];
+        PlatonicAlignment alignment;
+        PlatonicQuality quality;
+        CHECK(platonic_align(&src, &dst, anchors, 12, &alignment, &quality) ==
+                  PLATONIC_OK,
+              "multi-seed align");
+
+        double aligned_sum = 0.0;
+        double identity_sum = 0.0;
+        size_t held_out = 0;
+        for (int k = 12; k < 16; k++) {
+            double transformed[DIM];
+            double aligned[DIM];
+            double aligned_cosine = 0.0, identity_cosine = 0.0;
+            apply_rot(vectors[k], transformed);
+            CHECK(platonic_apply(&alignment, vectors[k], aligned) ==
+                      PLATONIC_OK,
+                  "multi-seed apply");
+            CHECK(platonic_cosine(aligned, transformed, DIM,
+                                  &aligned_cosine) == PLATONIC_OK,
+                  "multi-seed aligned cosine");
+            CHECK(platonic_cosine(vectors[k], transformed, DIM,
+                                  &identity_cosine) == PLATONIC_OK,
+                  "multi-seed identity cosine");
+            aligned_sum += aligned_cosine;
+            identity_sum += identity_cosine;
+            held_out++;
+        }
+
+        if (held_out > 0) {
+            double aligned_mean = aligned_sum / (double)held_out;
+            double identity_mean = identity_sum / (double)held_out;
+            if (aligned_mean < worst_aligned) worst_aligned = aligned_mean;
+            if (identity_mean < worst_identity) worst_identity = identity_mean;
+            CHECK(aligned_mean > 0.9999,
+                  "multi-seed held-out alignment remains accurate");
+            CHECK(aligned_mean > identity_mean + 0.1,
+                  "multi-seed alignment beats identity control");
+        }
+    }
+
+    printf("multi-seed alignment: seeds=%zu worst_aligned=%.6f "
+           "worst_identity_control=%.6f\n",
+           sizeof(seeds) / sizeof(seeds[0]), worst_aligned, worst_identity);
+}
+
 int main(void) {
     build_rotation();
     static PlatonicSpace src, dst;
@@ -206,6 +284,9 @@ int main(void) {
            nq.min_cosine, nq.rms_residual);
     CHECK(nq.mean_cosine > 0.95 && nq.mean_cosine < quality.mean_cosine,
           "noise lowers quality honestly");
+
+    /* Deterministic seed sweep with a no-alignment identity control. */
+    test_multiseed_alignment();
 
     if (failures) {
         printf("test_platonic: %d failures\n", failures);
