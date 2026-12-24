@@ -15,6 +15,7 @@ The repository has one public entry point ([README](../README.md)) and focused r
 | Required post-quantum cryptography profile for network peers | [Post-quantum security](POST_QUANTUM_SECURITY.md) |
 | State ownership and persistence | [Persistence](PERSISTENCE.md) |
 | Evidence for current capability claims | [Evaluation](../EVALUATION.md) |
+| Current revision-scoped full repository assessment | [Full repository assessment](FULL_ASSESSMENT.md) |
 | Dated project-wide assessment and audit history | [Project assessment](PROJECT_ASSESSMENT.md) |
 | Registered module inventory | [Module index](../MODULES.md) |
 | Module maturity classification | [Module maturity inventory](../MODULE_MATURITY.md) |
