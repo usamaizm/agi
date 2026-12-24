@@ -41,6 +41,12 @@ typedef struct {
  char provider_name[INTERCONNECT_PROVIDER_NAME_MAX];
  InterconnectTransport transport; InterconnectCapabilities capabilities;
 } InterconnectSelection;
+typedef struct {
+ char provider_name[INTERCONNECT_PROVIDER_NAME_MAX];
+ InterconnectTransport transport; int priority;
+ InterconnectCapabilities capabilities;
+ uint64_t attempts; uint64_t successes; uint64_t fallbacks;
+} InterconnectProviderInfo;
 /* Original path registry retained for source compatibility. */
 agi_status interconnect_register_backend(InterconnectPath,const char*,InterconnectSendFn,void*);
 agi_status interconnect_unregister_backend(InterconnectPath);
@@ -57,5 +63,9 @@ agi_status interconnect_send_auto(const InterconnectRequirements*,const char*,co
  * The UCIe-labelled provider is a logical fabric adapter, not a UCIe PHY. */
 agi_status interconnect_register_ucie_software_provider(void);
 agi_status interconnect_register_local_bus_provider(void);
+size_t interconnect_provider_count(void);
+agi_status interconnect_provider_info(size_t,InterconnectProviderInfo*);
+agi_status interconnect_find_provider(const char*,InterconnectProviderInfo*);
+const char *interconnect_transport_name(InterconnectTransport);
 void interconnect_reset(void);
 #endif
