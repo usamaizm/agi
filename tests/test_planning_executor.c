@@ -48,6 +48,7 @@ int main(void) {
     assert(planning_executor_offer_next(&executor, 100) == -1);
     const ExecTask *task = planning_executor_get(&executor, (uint32_t)task_id);
     assert(task && task->status == EXEC_TASK_QUEUED);
+    assert(!planning_executor_forget(&executor, (uint32_t)task_id));
     assert(planning_get()->plans[plan].current_step == 0);
 
     assert(planning_executor_run_one(&executor, 1, execute_step,
@@ -55,6 +56,10 @@ int main(void) {
     assert(f.execute_calls == 1 && f.verify_calls == 1);
     assert(task->status == EXEC_TASK_SUCCEEDED);
     assert(planning_get()->plans[plan].status == PLAN_COMPLETED);
+    assert(executor.tasks.count == 1);
+    assert(planning_executor_forget(&executor, (uint32_t)task_id));
+    assert(executor.tasks.count == 0);
+    assert(planning_executor_get(&executor, (uint32_t)task_id) == NULL);
     assert(planning_executor_run_one(&executor, 2, execute_step,
                                     verify_step, &f) == 0);
 
@@ -68,6 +73,8 @@ int main(void) {
     task = planning_executor_get(&executor, (uint32_t)task_id);
     assert(task && task->status == EXEC_TASK_FAILED);
     assert(planning_get()->plans[plan].status == PLAN_FAILED);
+    assert(planning_executor_forget(&executor, (uint32_t)task_id));
+    assert(planning_executor_get(&executor, (uint32_t)task_id) == NULL);
 
     /* A failed executor callback is not retried: arbitrary side effects
      * must not be repeated without an idempotency contract. */
@@ -109,6 +116,7 @@ int main(void) {
     assert(task && task->status == EXEC_TASK_CANCELLED);
     assert(planning_get()->plans[plan].status == PLAN_CANCELLED);
     assert(!planning_executor_cancel(&executor));
+    assert(planning_executor_forget(&executor, (uint32_t)task_id));
 
     /* Queue exhaustion is explicit; no task is silently discarded.
      * Terminal records occupy the non-reclaiming queue, so fill only

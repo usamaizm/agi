@@ -70,7 +70,8 @@ post-cancellation outcomes.
 
 `tests/test_planning_executor.c` covers verified success, unverified
 execution, execution failure without retry, deadline expiry, cancellation,
-and queue exhaustion. `tests/test_runtime_services.c` covers explicit
+queue exhaustion, refusal to forget outstanding work, and reclamation of
+terminal planner tasks. `tests/test_runtime_services.c` covers explicit
 acknowledgement/reclamation of terminal task records and refusal to forget
 queued work. These are deterministic contract tests, not evidence of general
 task-solving ability.
