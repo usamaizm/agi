@@ -177,6 +177,7 @@ AGI_SOURCES := \
     migration.c \
     model_provider.c \
     module.c \
+    module_alias.c \
     module_manifest.c \
     module_registry.c \
     module_server.c \
