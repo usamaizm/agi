@@ -1,6 +1,8 @@
 #ifndef HARNESS_H
 #define HARNESS_H
 
+#include "assembly.h"
+
 /*
  * harness.h — central runtime integration and wiring layer.
  *
@@ -207,6 +209,14 @@ typedef struct {
      * stock handlers behind the shim). Separate readiness; the
      * live node count itself is node_bus_count(), measured. */
     int stock_nodes_adopted;
+    /* Lane AG: self-assembly caller. Bonds formed from declared
+     * routes (descriptor evidence); only STABLE bonds (tau=2
+     * independent classes) are authoritative structure. Counts
+     * measured from the assembly store at connect time. */
+    int assembly_nodes;
+    int assembly_bonds;
+    int assembly_stable_bonds;
+    unsigned assembly_yield_per_mille;
     int errors;
 } HarnessState;
 
@@ -290,5 +300,19 @@ int harness_wait_for_input(int input_fd, long max_wait_ms);
 
 /* Read-only diagnostic snapshot of the most recent wiring attempt. */
 const HarnessState* harness_state(void);
+
+/* Self-assembly caller (lane AG): copy out live assembly stats.
+ * Returns 0, or -1 before harness_init / on NULL. */
+int harness_assembly_stats(AssemblyStats* out);
+
+/* True only when the named bond is STABLE (authoritative). */
+int harness_assembly_bond_authoritative(const char* a, const char* b);
+
+/* Record one observed exchange outcome between bonded modules.
+ * Success contributes the EXCHANGE corroboration class; failure
+ * weakens (and may dissolve) the bond. Returns 0, or -1 when the
+ * bond does not exist: exchange evidence never conjures a bond. */
+int harness_assembly_record_exchange(const char* a, const char* b,
+                                     int success);
 
 #endif

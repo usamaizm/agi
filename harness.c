@@ -42,6 +42,7 @@
 #include "danger.h"
 #include "timer.h"
 #include "node_bus.h"
+#include "assembly.h"
 #include "clock.h"
 #include "goal.h"
 #include "awareness.h"
@@ -327,6 +328,13 @@ static const struct {
 };
 
 static HarnessState state;
+/* Lane AG assembly caller state: one store fed at connect time
+ * from declared routes and the adopted keystone tier, then by
+ * observed exchange outcomes. Tick is a local monotonic counter;
+ * it orders evidence, it is not wall time. */
+static Assembly assembly_store;
+static uint64_t assembly_tick;
+static int assembly_ready;
 static int handler_ready[4];
 static int sensor_timer_id;
 static int agency_timer_id;
@@ -1032,12 +1040,113 @@ void harness_init(void) {
     memset(integrity_ready, 0, sizeof(integrity_ready));
     memset(kernel_ready, 0, sizeof(kernel_ready));
     memset(stock_adopt_ready, 0, sizeof(stock_adopt_ready));
+    assembly_init(&assembly_store);
+    assembly_tick = 0;
+    assembly_ready = 0;
     memset(knowledge_ready, 0, sizeof(knowledge_ready));
     goal_ready = 0;
     memset(mind_ready, 0, sizeof(mind_ready));
     sensors_set_cognition_observations_ready(0);
     fabric_init(fabric_state());
     state.initialized = 1;
+}
+
+
+/* Lane AG: feed the assembly store from real declared structure.
+ * Nodes are the declared-route endpoints plus adopted stock nodes;
+ * adopted kernel-adjacent keystone modules are seeds. Each declared
+ * route proposes one bond on DESCRIPTOR evidence (a declared link,
+ * not an observed exchange). A bond touching a seed also gets SEED
+ * corroboration, reaching tau=2 and STABLE; every other bond stays
+ * PROVISIONAL with no authority until a second independent class
+ * (e.g. an observed successful exchange) corroborates it. Nothing
+ * is claimed stable on one signal. Idempotent per connect: bonds
+ * already present are left as they are. */
+static int assembly_is_seed(const char* name) {
+    for (unsigned int i = 0;
+         i < sizeof(stock_adopt_table) / sizeof(stock_adopt_table[0]);
+         ++i) {
+        if (stock_adopt_ready[i] &&
+            strcmp(stock_adopt_table[i].name, name) == 0)
+            return 1;
+    }
+    return 0;
+}
+
+static void assembly_feed_declared(void) {
+    for (unsigned int i = 0; i < sizeof(routes) / sizeof(routes[0]); ++i) {
+        const char* ends[2] = { routes[i].source, routes[i].target };
+        for (int e = 0; e < 2; ++e) {
+            int rc = assembly_add_node(&assembly_store, ends[e],
+                                       assembly_is_seed(ends[e]) != 0);
+            if (rc != ASSEMBLY_OK && rc != ASSEMBLY_ERR_DUPLICATE)
+                state.errors++;
+        }
+    }
+    for (unsigned int i = 0;
+         i < sizeof(stock_adopt_table) / sizeof(stock_adopt_table[0]);
+         ++i) {
+        if (!stock_adopt_ready[i]) continue;
+        int rc = assembly_add_node(&assembly_store,
+                                   stock_adopt_table[i].name, true);
+        if (rc != ASSEMBLY_OK && rc != ASSEMBLY_ERR_DUPLICATE)
+            state.errors++;
+    }
+    for (unsigned int i = 0; i < sizeof(routes) / sizeof(routes[0]); ++i) {
+        AssemblyBond existing;
+        if (assembly_bond(&assembly_store, routes[i].source,
+                          routes[i].target, &existing) == ASSEMBLY_OK)
+            continue;
+        if (assembly_propose(&assembly_store, routes[i].source,
+                             routes[i].target,
+                             ASSEMBLY_EVIDENCE_DESCRIPTOR,
+                             ++assembly_tick) != ASSEMBLY_OK) {
+            state.errors++;
+            continue;
+        }
+        if (assembly_is_seed(routes[i].source) ||
+            assembly_is_seed(routes[i].target)) {
+            if (assembly_corroborate(&assembly_store, routes[i].source,
+                                     routes[i].target,
+                                     ASSEMBLY_EVIDENCE_SEED,
+                                     ++assembly_tick) != ASSEMBLY_OK)
+                state.errors++;
+        }
+    }
+    AssemblyStats stats;
+    assembly_stats(&assembly_store, &stats);
+    state.assembly_nodes = (int)stats.nodes;
+    state.assembly_bonds = (int)(stats.provisional + stats.stable +
+                                 stats.weakening);
+    state.assembly_stable_bonds = (int)stats.stable;
+    state.assembly_yield_per_mille = stats.yield_per_mille;
+    assembly_ready = 1;
+}
+
+int harness_assembly_stats(AssemblyStats* out) {
+    if (!out || !assembly_ready) return -1;
+    assembly_stats(&assembly_store, out);
+    return 0;
+}
+
+int harness_assembly_bond_authoritative(const char* a, const char* b) {
+    if (!assembly_ready) return 0;
+    return assembly_bond_authoritative(&assembly_store, a, b) ? 1 : 0;
+}
+
+int harness_assembly_record_exchange(const char* a, const char* b,
+                                     int success) {
+    if (!assembly_ready) return -1;
+    int rc = assembly_record_exchange(&assembly_store, a, b,
+                                      success != 0, ++assembly_tick);
+    if (rc != ASSEMBLY_OK) return -1;
+    AssemblyStats stats;
+    assembly_stats(&assembly_store, &stats);
+    state.assembly_bonds = (int)(stats.provisional + stats.stable +
+                                 stats.weakening);
+    state.assembly_stable_bonds = (int)stats.stable;
+    state.assembly_yield_per_mille = stats.yield_per_mille;
+    return 0;
 }
 
 int harness_connect(void) {
@@ -1978,6 +2087,8 @@ int harness_connect(void) {
         }
     }
 
+    assembly_feed_declared();
+
     state.connected = state.handlers_installed == 4 &&
                       state.sensor_subscriptions ==
                           (int)(sizeof(sensor_links) / sizeof(sensor_links[0])) &&
@@ -2175,15 +2286,24 @@ int harness_post_text_observation(const char* line) {
     long accepted_before = cognition_text_observations_accepted();
     if (kernel_send(kernel_get_port("io"), "cognition", &obs,
                     sizeof(obs), MSG_OBSERVATION) != 0) {
+        (void)harness_assembly_record_exchange("io", "cognition", 0);
         return -1;
     }
-    if (harness_pump_once() != 0) return -1;
+    if (harness_pump_once() != 0) {
+        (void)harness_assembly_record_exchange("io", "cognition", 0);
+        return -1;
+    }
     /* Exactly-once, verified at the receiver: the accepted counter
      * moved by one. Zero means the handler rejected it (the caller
      * falls back to direct perception, loudly); more than one
      * cannot happen for a single send and is also a failure. */
-    return cognition_text_observations_accepted() == accepted_before + 1
-               ? 0 : -1;
+    int delivered =
+        cognition_text_observations_accepted() == accepted_before + 1;
+    /* Observed exchange outcome feeds assembly: success is the
+     * second independent class that can stabilize io-cognition;
+     * failure weakens the provisional bond. */
+    (void)harness_assembly_record_exchange("io", "cognition", delivered);
+    return delivered ? 0 : -1;
 }
 
 /* 1 = readable, 0 = timed out / interrupted, -1 = invalid or failed. */
