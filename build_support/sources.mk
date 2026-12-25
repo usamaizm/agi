@@ -285,6 +285,7 @@ AGI_SOURCES := \
     source_file.c \
     source_files.c \
     spatial.c \
+    spatial_map.c \
     spawn.c \
     speech.c \
     spine.c \
