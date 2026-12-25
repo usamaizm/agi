@@ -466,3 +466,74 @@ int learning_snapshot_read(LearningState* l, curiosity_state* curiosity,
 {
     return learning_load(l, curiosity, meta, path);
 }
+
+int learning_snapshot_verify_digest(const char* path)
+{
+    if (!path || !*path) return -1;
+
+    FILE* f = fopen(path, "rb");
+    if (!f) return -1;
+    unsigned char header[LEARNING_HEADER_LEN];
+    if (fread(header, 1, LEARNING_HEADER_LEN, f) != LEARNING_HEADER_LEN ||
+        memcmp(header, LEARNING_SNAPSHOT_MAGIC, 7) != 0 ||
+        get_u32(header + 7) != LEARNING_SNAPSHOT_VERSION) {
+        fclose(f);
+        return -1;
+    }
+    uint32_t payload_len = get_u32(header + 11);
+    uint32_t checksum = get_u32(header + 15);
+    unsigned char* payload =
+        (unsigned char*)malloc(payload_len ? payload_len : 1);
+    if (!payload) {
+        fclose(f);
+        return -1;
+    }
+    if (fread(payload, 1, payload_len, f) != payload_len ||
+        fgetc(f) != EOF || fnv1a(payload, payload_len) != checksum) {
+        free(payload);
+        fclose(f);
+        return -1;
+    }
+    fclose(f);
+
+    /* Walk sections exactly as learning_load does, but require
+     * the digest: final, once, exact length, matching. */
+    size_t off = 0;
+    int digest_seen = 0;
+    Sha256Ctx digest_ctx;
+    sha256_init(&digest_ctx);
+    while (off + LEARNING_SECTION_HEADER_LEN <= payload_len) {
+        uint32_t tag = get_u32(payload + off);
+        uint32_t len = get_u32(payload + off + 4);
+        off += LEARNING_SECTION_HEADER_LEN;
+        if (len > payload_len - off) {
+            free(payload);
+            return -1;
+        }
+        if (tag == LEARNING_TAG_SHA256_DIGEST) {
+            unsigned char expected[SHA256_DIGEST_LEN];
+            Sha256Ctx verify = digest_ctx;
+            sha256_final(&verify, expected);
+            if (digest_seen || len != SHA256_DIGEST_LEN ||
+                off + len != payload_len ||
+                memcmp(payload + off, expected, SHA256_DIGEST_LEN) != 0) {
+                free(payload);
+                return -1;
+            }
+            digest_seen = 1;
+            off += len;
+            continue;
+        }
+        if (digest_seen) {
+            free(payload);
+            return -1;
+        }
+        sha256_update(&digest_ctx,
+                      payload + off - LEARNING_SECTION_HEADER_LEN,
+                      LEARNING_SECTION_HEADER_LEN + len);
+        off += len;
+    }
+    free(payload);
+    if (off != payload_len || !digest_seen) return -1;
+    return 0;
+}

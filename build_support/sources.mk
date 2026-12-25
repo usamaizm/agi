@@ -17,6 +17,7 @@ AGI_SOURCES := \
     aspirations.c \
     attention.c \
     audit.c \
+    auto_rollback.c \
     autonomous.c \
     awareness.c \
     backup.c \
