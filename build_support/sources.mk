@@ -15,6 +15,7 @@ AGI_SOURCES := \
     arch.c \
     artifact_integrity.c \
     aspirations.c \
+    assembly.c \
     attention.c \
     audit.c \
     auto_rollback.c \
