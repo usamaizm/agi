@@ -70,4 +70,17 @@ int learning_snapshot_write(const LearningState* l,
 int learning_snapshot_read(LearningState* l, curiosity_state* curiosity,
                            MetacognitionState* meta, const char* path);
 
+/*
+ * Milestone D (D4): strict digest verification for automatic
+ * rollback. Returns 0 only when the file is a well-formed v1
+ * snapshot (magic, version, exact length, FNV-1a checksum) whose
+ * final section is the SHA-256 digest (tag 4) and that digest
+ * matches every preceding section. A legacy digest-less file --
+ * which learning_load still accepts -- returns -1 here, as does
+ * any corrupt, truncated, or unreadable file. Reads nothing into
+ * live state; it only answers whether the snapshot on disk is
+ * digest-verified right now.
+ */
+int learning_snapshot_verify_digest(const char* path);
+
 #endif
