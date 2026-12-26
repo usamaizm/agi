@@ -253,6 +253,7 @@ AGI_SOURCES := \
     router.c \
     rsi_loop.c \
     rsi_exec.c \
+    rsi_selfmod.c \
     run.c \
     running.c \
     runtime_orchestrator.c \
