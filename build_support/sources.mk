@@ -208,6 +208,7 @@ AGI_SOURCES := \
     objects.c \
     offset.c \
     organize.c \
+    os_sandbox.c \
     p2p.c \
     pack.c \
     parameter.c \
