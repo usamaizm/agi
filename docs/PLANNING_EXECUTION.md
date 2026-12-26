@@ -95,6 +95,7 @@ active/pending for the canonical status) instead of being dropped.
 Priority is the max reported; progress/steps are carried only
 where reported, never derived. Migration is deterministic and
 idempotent and mutates no legacy store. This is the migration
-path toward a single goal store; legacy stores still exist and
-no production caller uses the record set yet.
+path toward a single goal store; legacy stores still exist. The
+one-shot `goals` command is the production caller (Lane AI),
+printing canonical records with merged/conflict counts.
 `tests/test_goal_record.c` pins merge, conflict, and idempotence.

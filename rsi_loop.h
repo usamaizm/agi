@@ -3,8 +3,8 @@
 
 /* Recursive self-improvement proposal-loop substrate (RSI-1).
  *
- * Infrastructure beside node_bus, not a registered stock module and
- * with no production caller yet. It records the verified loop a
+ * Infrastructure beside node_bus, not a registered stock module.
+ * Production caller: production_callers (`rsi` commands). It records the verified loop a
  * candidate change must pass through:
  *
  *   propose (bar pre-registered, immutable)
