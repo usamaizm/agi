@@ -1157,6 +1157,27 @@ int main(void) {
     assert(wiring->event_subscriptions == 1);
     assert(wiring->fabric_links == 13);
     assert(wiring->errors == 0);
+    /* Lane AG assembly caller: 13 declared routes form 13 bonds;
+     * only the two seed-touching timer bonds reach tau=2 STABLE,
+     * the rest stay provisional with no authority. */
+    assert(wiring->assembly_bonds == 13);
+    assert(wiring->assembly_stable_bonds == 2);
+    assert(wiring->assembly_yield_per_mille == 153);
+    assert(harness_assembly_bond_authoritative("timer", "sensors") == 1);
+    assert(harness_assembly_bond_authoritative("io", "cognition") == 0);
+    AssemblyStats astats;
+    assert(harness_assembly_stats(&astats) == 0);
+    assert(astats.nodes == 18);
+    assert(astats.seeds == 7);
+    assert(astats.provisional == 11);
+    assert(astats.stable == 2);
+    /* Exchange evidence never conjures a bond. */
+    assert(harness_assembly_record_exchange("io", "motor", 1) == -1);
+    /* One observed successful exchange is the second independent
+     * class: io-cognition stabilizes. */
+    assert(harness_assembly_record_exchange("io", "cognition", 1) == 0);
+    assert(harness_assembly_bond_authoritative("io", "cognition") == 1);
+    assert(harness_state()->assembly_stable_bonds == 3);
 
     /* Wiring is idempotent: it must not duplicate subscriptions or routes. */
     assert(harness_connect() == 0);
