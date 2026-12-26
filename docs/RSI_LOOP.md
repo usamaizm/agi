@@ -3,7 +3,9 @@
 Status: implemented and unit-tested (`rsi_loop.c/.h`,
 `tests/test_rsi_loop.c`, plus the executor `rsi_exec.c/.h`,
 `tests/test_rsi_exec.c`); infrastructure beside `node_bus`, not a
-registered stock module, no production caller yet. This is RSI-1 of
+registered stock module. Production caller (Lane AI): one-shot
+`rsi status` / `rsi propose ...`, in-process record-keeping only.
+This is RSI-1 of
 the recursive self-improvement game plan: the verified loop a
 candidate change must pass through, as a record-keeping substrate,
 with an executor that runs the sandbox checks and held-out
