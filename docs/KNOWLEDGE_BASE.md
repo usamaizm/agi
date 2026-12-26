@@ -4,8 +4,10 @@ Owner direction (2026-12-21): there should be a
 `self_map` / `self_model` / `world_model` type knowledge base.
 `knowledge_base.c/.h` is that unified store: three domains, one
 query surface, infrastructure beside `node_bus`, not a registered
-stock module. No production caller yet — this slice is the store
-and its contract, labelled as such.
+stock module. Production caller (Lane AI): the one-shot `self`
+command rebuilds it per invocation from the compiled module
+registry and live bus adoption count; no persistence and no
+world facts are invented by that command.
 
 ## Domains
 

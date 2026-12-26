@@ -19,8 +19,8 @@
  * This complements, and does not replace, knowledge_graph (the
  * canonical assertion store) and the world_model stock module:
  * it is the unified query layer the three domains share, beside
- * node_bus, not a registered stock module. No production caller
- * yet. Fail-closed: invalid, duplicate, oversize, or inconsistent
+ * node_bus, not a registered stock module. Production caller:
+ * production_callers (`self` command). Fail-closed: invalid, duplicate, oversize, or inconsistent
  * input rejects with the store untouched; nothing is truncated,
  * guessed, or silently promoted.
  */

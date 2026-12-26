@@ -54,6 +54,7 @@
 #include "safety.h"
 #include "world_map.h"
 #include "object_library.h"
+#include "production_callers.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -423,10 +424,93 @@ static int execute_one_shot(const char* input_line) {
                 return 0;
             }
 
+            /* Lane AI production callers for caller-less slices. */
+            if (strcmp(io->input, "self") == 0) {
+                static KnowledgeBase kb;
+                if (production_callers_build_self_knowledge(&kb) != 0) {
+                    printf("[Self] Knowledge base build failed closed.\n");
+                    return 0;
+                }
+                printf("[Self] self_map nodes=%zu edges=%zu "
+                       "(tiers unclaimed: audit not compiled in)\n",
+                       kb.node_count, kb.edge_count);
+                printf("[Self] world_model facts proposed=%zu accepted=%zu "
+                       "(none invented by this command)\n",
+                       kb_world_count_status(&kb, KB_FACT_PROPOSED),
+                       kb_world_count_status(&kb, KB_FACT_ACCEPTED));
+                for (size_t i = 0; i < kb.capability_count; ++i) {
+                    const KbCapability* cap = &kb.capabilities[i];
+                    printf("       capability %s level=%d evidence=%u limit: %s\n",
+                           cap->name, (int)cap->level, cap->evidence,
+                           cap->limit);
+                }
+                return 0;
+            }
+
+            if (strcmp(io->input, "rsi status") == 0) {
+                RsiLoop* loop = production_callers_rsi_loop();
+                printf("[RSI] proposals=%d ledger=%d "
+                       "(record-keeping only; promotion integrates "
+                       "no code, state is in-process)\n",
+                       loop->proposal_count,
+                       rsi_loop_ledger_count(loop));
+                return 0;
+            }
+            if (strncmp(io->input, "rsi propose ", 12) == 0) {
+                char target[RSI_LOOP_TARGET_MAX];
+                char digest[RSI_LOOP_DIGEST_MAX];
+                double min_gain = 0;
+                int max_regressions = 0, min_samples = 0;
+                char extra = 0;
+                if (sscanf(io->input + 12, "%47s %79s %lf %d %d %c",
+                           target, digest, &min_gain, &max_regressions,
+                           &min_samples, &extra) == 5) {
+                    RsiBar bar = {min_gain, max_regressions, min_samples, 1};
+                    int id = rsi_loop_propose(
+                        production_callers_rsi_loop(), 0, target, digest,
+                        &bar);
+                    if (id > 0)
+                        printf("[RSI] Proposal %d recorded at stage %s "
+                               "with pre-registered bar (in-process "
+                               "only, nothing executed).\n",
+                               id, rsi_stage_name(RSI_STAGE_PROPOSED));
+                    else
+                        printf("[RSI] Proposal rejected fail-closed.\n");
+                } else {
+                    printf("[RSI] Usage: rsi propose <target> <digest> "
+                           "<min_gain> <max_regressions> <min_samples>\n");
+                }
+                return 0;
+            }
+
+            if (strcmp(io->input, "platonic check") == 0) {
+                double mean_cos = 0, min_cos = 0;
+                if (production_callers_platonic_selfcheck(&mean_cos,
+                                                          &min_cos) == 0)
+                    printf("[Platonic] synthetic-anchor alignment "
+                           "mean_cosine=%.6f min_cosine=%.6f "
+                           "(machinery check only; no external model "
+                           "space claimed)\n", mean_cos, min_cos);
+                else
+                    printf("[Platonic] Self-check failed closed.\n");
+                return 0;
+            }
+
             if (strcmp(io->input, "goals") == 0) {
-                printf("[AGI] Current goals:\n");
-                for (int i = 0; i < cog->goal_count; i++) {
-                    printf("       %s (%.0f%%)\n", cog->goals[i].goal_text, cog->goals[i].priority * 100);
+                static GoalRecordSet canonical;
+                if (production_callers_canonical_goals(cog, &canonical) != 0) {
+                    printf("[AGI] Canonical goal migration failed closed.\n");
+                    return 0;
+                }
+                printf("[AGI] Canonical goals: %d record(s), "
+                       "%d merged duplicate(s), %d status conflict(s)\n",
+                       canonical.count, canonical.merged_duplicates,
+                       canonical.conflicts);
+                for (int i = 0; i < canonical.count; i++) {
+                    const GoalRecord* rec = &canonical.records[i];
+                    printf("       %s (priority %.0f%%, sources=%u%s)\n",
+                           rec->text, rec->priority * 100, rec->sources,
+                           rec->status_conflict ? ", status conflict" : "");
                 }
                 return 0;
             }

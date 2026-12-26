@@ -23,7 +23,11 @@ static const AppCliCommand command_registry[] = {
  {"know","agi know","Show learned facts and exit.",APP_CLI_ONESHOT},
  {"stats","agi stats","Show cognitive statistics and exit.",APP_CLI_ONESHOT},
  {"save","agi save","Save application state and exit.",APP_CLI_ONESHOT},
- {"load","agi load","Load application state and exit.",APP_CLI_ONESHOT}
+ {"load","agi load","Load application state and exit.",APP_CLI_ONESHOT},
+ {"self","agi self","Show self_map/self_model knowledge base and exit.",APP_CLI_ONESHOT},
+ {"rsi","agi rsi status|propose ...","Record/inspect RSI proposals (in-process) and exit.",APP_CLI_ONESHOT},
+ {"platonic","agi platonic check","Run synthetic platonic alignment self-check and exit.",APP_CLI_ONESHOT},
+ {"goals","agi goals","Show canonical goal records and exit.",APP_CLI_ONESHOT}
 };
 static const size_t command_count=sizeof(command_registry)/sizeof(command_registry[0]);
 const char *app_cli_runtime_mode_name(AppRuntimeMode mode) {
@@ -73,7 +77,7 @@ int app_cli_parse(int argc,char *argv[],AppCliRequest *r,FILE *err){
  /* One-shot commands: former REPL verbs, one invocation each.
   * teach/query map to the teach:/ask: dispatch forms. */
  {
-  static const char *const oneshot[]={"teach","query","ask","plan","perceive","know","stats","relations","beliefs","drives","microstats","model","safety","memory","wm","episodic","counterfactuals","attention","curiosity","recall","forget","migrate","run_tests","save","load","tom","profile","learn","agency","goals","unlearn",NULL};
+  static const char *const oneshot[]={"teach","query","ask","plan","perceive","know","stats","relations","beliefs","drives","microstats","model","safety","memory","wm","episodic","counterfactuals","attention","curiosity","recall","forget","migrate","run_tests","save","load","tom","profile","learn","agency","goals","unlearn","self","rsi","platonic",NULL};
   int is_oneshot=0;
   for(int i=0;oneshot[i];i++)if(strcmp(argv[1],oneshot[i])==0)is_oneshot=1;
   if(strncmp(argv[1],"skill:",6)==0||strncmp(argv[1],"feedback:",9)==0)is_oneshot=1;

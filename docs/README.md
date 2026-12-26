@@ -42,7 +42,7 @@ The project identity and four defining properties—self-contained, neutral, sel
 - [Knowledge substrate](../KNOWLEDGE_SUBSTRATE.md) — knowledge-first architecture, epistemic contract, schema, and migration plan.
 - [Promotion evidence contract](PROMOTION_EVIDENCE_CONTRACT.md) — proposed D3 contract for PROPOSED → ACCEPTED promotion; awaiting owner acceptance, nothing promoted under it yet.
 - [Concepts](CONCEPTS.md) — vocabulary and conceptual relationships.
-- [Knowledge base](KNOWLEDGE_BASE.md) — unified self_map/self_model/world_model store, PROPOSED-first facts, evidence-gated capabilities; no production caller yet.
+- [Knowledge base](KNOWLEDGE_BASE.md) — unified self_map/self_model/world_model store, PROPOSED-first facts, evidence-gated capabilities; `self` command caller.
 - [Spatial mapping](SPATIAL_MAPPING.md) — regular 3D grid substrate (Morton keys, log-odds occupancy, unknown ≠ free) plus barycentric/icosahedral/hex layer; no production caller yet.
 - [Self-assembly dynamics](ASSEMBLY.md) — provisional bonds, cooperative tau=2 corroboration, hysteresis, annealing, exact yield; harness caller feeds declared routes and observed exchanges.
 - [Interconnect architecture](INTERCONNECT_ARCHITECTURE.md) — UCIe/PCIe/CXL/Ethernet standards fabric, CAN-inspired logical module bus (`node_bus`, #251), one legacy bridge; landed vs future labelled.

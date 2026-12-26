@@ -1,7 +1,8 @@
 # Platonic Representation Alignment
 
 Status: implemented and unit-tested (`platonic.c`/`platonic.h`,
-`tests/test_platonic.c`); no production caller yet. This document
+`tests/test_platonic.c`); production caller is the one-shot
+`platonic check` synthetic-anchor self-check (Lane AI). This document
 describes only what the code does.
 
 ## Idea
@@ -55,7 +56,7 @@ anchors lower the reported quality honestly.
 
 - Same dimension in both spaces; no dimension-changing maps.
 - Anchors must be at least `dim` and span the space.
-- No production caller: nothing in cognition, memory, or the node bus
-  consumes alignments yet. Wiring a caller is follow-up work and must
+- Only caller is a synthetic self-check: nothing in cognition, memory,
+  or the node bus consumes alignments yet. Wiring a real caller must
   keep the quality gate — a transplant is a claim about another mind's
   geometry, and it should only land when the fit earns it.

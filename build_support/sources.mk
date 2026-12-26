@@ -227,6 +227,7 @@ AGI_SOURCES := \
     platonic.c \
     port.c \
     ports.c \
+    production_callers.c \
     programming.c \
     propagation.c \
     rate_limiter.c \
