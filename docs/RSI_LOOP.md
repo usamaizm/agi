@@ -2,10 +2,12 @@
 
 Status: implemented and unit-tested (`rsi_loop.c/.h`,
 `tests/test_rsi_loop.c`, plus the executor `rsi_exec.c/.h`,
-`tests/test_rsi_exec.c`); infrastructure beside `node_bus`, not a
-registered stock module. Production caller (Lane AI): one-shot
-`rsi status` / `rsi propose ...`, in-process record-keeping only.
-This is RSI-1 of
+`tests/test_rsi_exec.c`, plus self-modification
+`rsi_selfmod.c/.h`, `tests/test_rsi_selfmod.c`); infrastructure
+beside `node_bus`, not a registered stock module. Production
+caller (Lane AI): one-shot `rsi status` / `rsi propose ...`,
+in-process record-keeping only; self-modification has no
+production caller yet. This is RSI-1 of
 the recursive self-improvement game plan: the verified loop a
 candidate change must pass through, as a record-keeping substrate,
 with an executor that runs the sandbox checks and held-out
@@ -51,14 +53,37 @@ receive the loop, so a candidate cannot mutate the record that
 judges it. Auto-promote/auto-reject are caller flags; without them
 the run stops at the evaluated stage.
 
+## Self-modification execution (lane AR)
+
+`rsi_selfmod.c/.h` (`tests/test_rsi_selfmod.c`) is the first slice
+where promotion changes live state. A candidate is a sorted,
+duplicate-free set of changes to named integer slots in a bounded
+in-process self-image; its digest is computed from the canonical
+encoding, never caller-asserted, so the evaluated candidate and
+the applied candidate are the same bytes. Apply requires a
+PROMOTED proposal with a matching digest, snapshots the image
+first, and increments a generation counter. Rollback records the
+loop rollback and restores the exact snapshot. One modification
+may be active at a time. Protected slots (for example the
+promotion bar or safety limits, as registered by the owner) can
+never be changed by a candidate, including a recursive candidate
+targeting this machinery itself.
+
+Honest limits: this modifies bounded runtime parameters in
+memory, not source code or the running binary. There is no
+persistence and no production caller yet, so no stock parameter
+is self-modified in the shipped binary today.
+
 ## Honest limits
 
 Sandboxing here is callback isolation and digest binding, not
 OS-level isolation: no subprocess, no build of candidate source,
 no code integration on promote, and no code revert on rollback --
-promotion records a decision. Knowledge promotion (PROPOSED to
-ACCEPTED) is not decided here and remains gated on the owner's
+promotion records a decision, except that `rsi_selfmod` apply/
+rollback changes and restores bounded in-memory runtime slots.
+Knowledge promotion (PROPOSED to ACCEPTED) is not decided here and remains gated on the owner's
 free-being ruling. Nothing here is autonomous self-modification
-yet; it is the auditable spine plus an in-process executor that
-later phases (real sandbox runner, promotion/rollback execution)
-attach to.
+of shipped code yet; it is the auditable spine plus an in-process executor and
+bounded runtime-slot self-modification that later phases (wiring
+the merged OS sandbox as the runner, code integration/revert)
+attach to; the OS sandbox (#276) is not yet called from here.
