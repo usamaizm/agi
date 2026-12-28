@@ -1,4 +1,5 @@
 #include "harness.h"
+#include "node_bus.h"
 
 #include "cognition.h"
 #include "goal.h"
@@ -1153,31 +1154,61 @@ int main(void) {
     assert(wiring->kernel_handlers_installed == 7);
     assert(wiring->knowledge_handlers_installed == 4);
     assert(wiring->goal_handlers_installed == 1);
+    /* Stock slices 1-2: seven kernel-adjacent plus fourteen mind
+     * keystone modules are adopted receive-only, with unique
+     * stock-partition report IDs and no transmit claim. */
+    assert(wiring->stock_nodes_adopted == 21);
+    assert(node_bus_adopted_count() == 21);
+    assert(node_bus_count() == 21);
+    {
+        const char* adopted[] = {
+            "router", "scheduler", "reactor", "timer", "modules",
+            "x_macros", "tests", "cognition", "reasoning",
+            "knowledge", "knowledge_graph", "learning", "memory",
+            "episodic_memory", "semantic_memory", "working_memory",
+            "consolidation", "metacognition", "goal", "evaluator",
+            "calibration"
+        };
+        for (unsigned int i = 0;
+             i < sizeof(adopted) / sizeof(adopted[0]); ++i) {
+            NodeBusNodeInfo info;
+            assert(node_bus_find(adopted[i], &info) == NODE_BUS_OK);
+            assert(info.adopted == 1);
+            assert(info.tx_count == 0);
+            assert(info.rx_count == 1);
+            assert(info.rx_ids[0] == 0x10000u + i);
+            assert(info.port == kernel_get_port(adopted[i]));
+            assert(node_bus_receiver_count(info.rx_ids[0]) == 1);
+        }
+    }
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
     assert(wiring->fabric_links == 13);
     assert(wiring->errors == 0);
-    /* Lane AG assembly caller: 13 declared routes form 13 bonds;
-     * only the two seed-touching timer bonds reach tau=2 STABLE,
-     * the rest stay provisional with no authority. */
+    /* Lane AG assembly caller, after stock slice 2: 13 declared
+     * routes form 13 bonds; adopted stock nodes (slices 1-2) are
+     * seeds, so the eleven seed-touching bonds reach tau=2 STABLE
+     * and the two bonds with no adopted endpoint (system-sensors,
+     * system-io) stay provisional with no authority. */
     assert(wiring->assembly_bonds == 13);
-    assert(wiring->assembly_stable_bonds == 2);
-    assert(wiring->assembly_yield_per_mille == 153);
+    assert(wiring->assembly_stable_bonds == 11);
+    assert(wiring->assembly_yield_per_mille == 846);
     assert(harness_assembly_bond_authoritative("timer", "sensors") == 1);
-    assert(harness_assembly_bond_authoritative("io", "cognition") == 0);
+    assert(harness_assembly_bond_authoritative("io", "cognition") == 1);
+    assert(harness_assembly_bond_authoritative("system", "io") == 0);
     AssemblyStats astats;
     assert(harness_assembly_stats(&astats) == 0);
-    assert(astats.nodes == 18);
-    assert(astats.seeds == 7);
-    assert(astats.provisional == 11);
-    assert(astats.stable == 2);
+    assert(astats.nodes == 28);
+    assert(astats.seeds == 21);
+    assert(astats.provisional == 2);
+    assert(astats.stable == 11);
     /* Exchange evidence never conjures a bond. */
     assert(harness_assembly_record_exchange("io", "motor", 1) == -1);
     /* One observed successful exchange is the second independent
-     * class: io-cognition stabilizes. */
-    assert(harness_assembly_record_exchange("io", "cognition", 1) == 0);
-    assert(harness_assembly_bond_authoritative("io", "cognition") == 1);
-    assert(harness_state()->assembly_stable_bonds == 3);
+     * class: system-io stabilizes. */
+    assert(harness_assembly_record_exchange("system", "io", 1) == 0);
+    assert(harness_assembly_bond_authoritative("system", "io") == 1);
+    assert(harness_state()->assembly_stable_bonds == 12);
 
     /* Wiring is idempotent: it must not duplicate subscriptions or routes. */
     assert(harness_connect() == 0);
@@ -1185,6 +1216,20 @@ int main(void) {
     assert(harness_state()->event_subscriptions == 1);
     assert(harness_state()->fabric_links == 13);
     assert(harness_state()->goal_handlers_installed == 1);
+    assert(harness_state()->stock_nodes_adopted == 21);
+    assert(node_bus_adopted_count() == 21);
+
+    /* Supervised cognition restoration preserves slice-2 adoption
+     * instead of replacing the shim with the raw stock handler. */
+    assert(harness_restore_cognition_handler() == 0);
+    {
+        NodeBusNodeInfo info;
+        assert(node_bus_find("cognition", &info) == NODE_BUS_OK);
+        assert(info.adopted == 1);
+        assert(info.rx_count == 1 && info.rx_ids[0] == 0x10007u);
+    }
+    assert(harness_state()->stock_nodes_adopted == 21);
+    assert(node_bus_adopted_count() == 21);
 
     /* The newly installed goal handler receives a typed local command. */
     GoalCommandMsg goal_command = {0};
