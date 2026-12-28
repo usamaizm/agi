@@ -23,6 +23,12 @@ typedef struct {
     void* ctx;
     float precision;
     int has_source;
+    /* Perception conditioning + statistics (lane AF). */
+    SensorConditioning conditioning;
+    float median_window[3]; /* last accepted calibrated samples */
+    int median_count;
+    SensorStats stats;
+    double stats_sum;       /* sum of delivered values, for the mean */
     int sub_port[SENSOR_MAX_SUBSCRIPTIONS];
     float sub_threshold[SENSOR_MAX_SUBSCRIPTIONS];
     float sub_last_value[SENSOR_MAX_SUBSCRIPTIONS];
@@ -62,6 +68,91 @@ static Sensor* find_sensor(int id, int* index_out) {
         }
     }
     return NULL;
+}
+
+static void conditioning_defaults(SensorConditioning* cfg) {
+    memset(cfg, 0, sizeof(*cfg));
+    cfg->scale = 1.0f;
+}
+
+static void source_reset_conditioning(SensorSource* src) {
+    conditioning_defaults(&src->conditioning);
+    src->median_count = 0;
+    memset(&src->stats, 0, sizeof(src->stats));
+    src->stats_sum = 0.0;
+}
+
+/* One conditioned sample. On acceptance *value_out is the delivered
+ * value and the sensor's value/last_updated advance. On rejection
+ * the sensor state is preserved exactly, the reject is counted, and
+ * AGI_ERR_STATE is returned. */
+static agi_status sample_sensor(int idx, float* value_out) {
+    SensorSource* src = &sources[idx];
+    Sensor* sensor = &sensors_state.sensors[idx];
+    float raw = src->read_fn(src->ctx);
+    if (!isfinite(raw)) {
+        src->stats.rejected_nonfinite++;
+        src->stats.consecutive_rejects++;
+        return AGI_ERR_STATE;
+    }
+    double calibrated = (double)raw * (double)src->conditioning.scale +
+                        (double)src->conditioning.offset;
+    if (!isfinite(calibrated)) {
+        src->stats.rejected_nonfinite++;
+        src->stats.consecutive_rejects++;
+        return AGI_ERR_STATE;
+    }
+    if (src->conditioning.has_range &&
+        (calibrated < (double)src->conditioning.range_min ||
+         calibrated > (double)src->conditioning.range_max)) {
+        src->stats.rejected_range++;
+        src->stats.consecutive_rejects++;
+        return AGI_ERR_STATE;
+    }
+    float value = (float)calibrated;
+    if (src->conditioning.median_filter) {
+        if (src->median_count < 3) {
+            src->median_window[src->median_count++] = value;
+        } else {
+            src->median_window[0] = src->median_window[1];
+            src->median_window[1] = src->median_window[2];
+            src->median_window[2] = value;
+        }
+        if (src->median_count == 3) {
+            float a = src->median_window[0];
+            float b = src->median_window[1];
+            float d = src->median_window[2];
+            value = a < b ? (b < d ? b : (a < d ? d : a))
+                          : (a < d ? a : (b < d ? d : b));
+        }
+    }
+    int64_t now = clock_now_ms();
+    sensor->value = value;
+    sensor->last_updated = now;
+    if (src->stats.accepted == 0 || value < src->stats.min_value)
+        src->stats.min_value = value;
+    if (src->stats.accepted == 0 || value > src->stats.max_value)
+        src->stats.max_value = value;
+    src->stats.accepted++;
+    src->stats.consecutive_rejects = 0;
+    src->stats.last_accepted_ms = now;
+    src->stats_sum += (double)value;
+    src->stats.mean_value =
+        (float)(src->stats_sum / (double)src->stats.accepted);
+    if (value_out) *value_out = value;
+    return AGI_OK;
+}
+
+static agi_status configure_range(const char* name, float range_min,
+                                  float range_max) {
+    int id = sensor_id_by_name(name);
+    if (id < 0) return AGI_ERR_NOT_FOUND;
+    SensorConditioning cfg;
+    conditioning_defaults(&cfg);
+    cfg.has_range = 1;
+    cfg.range_min = range_min;
+    cfg.range_max = range_max;
+    return sensor_configure(id, &cfg);
 }
 
 static float queue_depth_read(void* ctx) {
@@ -136,6 +227,11 @@ void sensors_init(void* state) {
     sensor_register("port_queue_depth", 100, queue_depth_read, NULL);
     sensor_register("process_rss_kb", 101, rss_read, NULL);
     sensor_register("port_drops_total", 103, drops_read, NULL);
+    /* Built-ins are counts/sizes: a negative reading is a fault,
+     * never a measurement. Upper bounds are generous sanity caps. */
+    (void)configure_range("port_queue_depth", 0.0f, 1.0e7f);
+    (void)configure_range("process_rss_kb", 0.0f, 1.0e12f);
+    (void)configure_range("port_drops_total", 0.0f, 1.0e12f);
 #ifdef _WIN32
     int rss_index = -1;
     Sensor* rss = find_sensor(5, &rss_index);
@@ -152,9 +248,10 @@ void sensors_run(void* state) {
     for (int i = 0; i < sensors_state.count; i++) {
         SensorSource* src = &sources[i];
         if (!src->has_source) continue;
-        float v = src->read_fn(src->ctx);
-        sensors_state.sensors[i].value = v;
-        sensors_state.sensors[i].last_updated = clock_now_ms();
+        float v;
+        /* Rejected samples reach nobody: no accumulator, no
+         * subscriber, no observation, no sense average. */
+        if (sample_sensor(i, &v) != AGI_OK) continue;
         /* Feed the homeostatic layer: the sensor's accumulator
          * tracks its reading level and leaks toward 0 when the
          * sensor goes quiet — staleness made visible. Values are
@@ -229,6 +326,9 @@ agi_status sensor_register(const char* name, int type, SensorReadFn read_fn, voi
             sources[i].read_fn = read_fn;
             sources[i].ctx = ctx;
             sources[i].has_source = 1;
+            /* A new source is a new measurement identity: prior
+             * calibration/statistics described the old source. */
+            source_reset_conditioning(&sources[i]);
             return AGI_OK;   /* re-registering updates the source */
         }
     }
@@ -251,6 +351,7 @@ agi_status sensor_register(const char* name, int type, SensorReadFn read_fn, voi
     sources[idx].ctx = ctx;
     sources[idx].precision = 1.0f;
     sources[idx].has_source = 1;
+    source_reset_conditioning(&sources[idx]);
     sensors_state.count++;
     ensure_sensor_accumulator(name);
     return AGI_OK;
@@ -279,9 +380,15 @@ agi_status sensor_read(int id, float* value_out, int64_t* timestamp_ms_out, floa
         if (precision_out) *precision_out = 0.0f;
         return AGI_REPORT(AGI_ERR_STATE, "sensor_read: no source attached");
     }
-    float v = src->read_fn(src->ctx);
-    s->value = v;
-    s->last_updated = clock_now_ms();
+    float v;
+    if (sample_sensor(idx, &v) != AGI_OK) {
+        /* Report the last accepted reading, honestly timestamped. */
+        if (value_out) *value_out = s->value;
+        if (timestamp_ms_out) *timestamp_ms_out = s->last_updated;
+        if (precision_out) *precision_out = src->precision;
+        return AGI_REPORT(AGI_ERR_STATE,
+                          "sensor_read: reading rejected by conditioning");
+    }
     if (value_out) *value_out = v;
     if (timestamp_ms_out) *timestamp_ms_out = s->last_updated;
     if (precision_out) *precision_out = src->precision;
@@ -314,6 +421,10 @@ agi_status sensor_set_precision(int id, float precision) {
     if (!s || idx < 0) {
         return AGI_REPORT(AGI_ERR_NOT_FOUND, "sensor_set_precision: unknown sensor id");
     }
+    if (!isfinite(precision)) {
+        return AGI_REPORT(AGI_ERR_INVALID,
+                          "sensor_set_precision: non-finite precision");
+    }
     if (precision < 0.0f) precision = 0.0f;
     if (precision > 1.0f) precision = 1.0f;
     sources[idx].precision = precision;
@@ -325,7 +436,83 @@ void sensors_watch_port(int port) {
 }
 
 agi_status sensors_register_stdin(void) {
-    return sensor_register("stdin_line", 102, stdin_read, NULL);
+    agi_status st = sensor_register("stdin_line", 102, stdin_read, NULL);
+    if (st == AGI_OK)
+        (void)configure_range("stdin_line", 0.0f, (float)SENSOR_STDIN_LINE_MAX);
+    return st;
+}
+
+agi_status sensor_configure(int id, const SensorConditioning* cfg) {
+    int idx = -1;
+    if (!find_sensor(id, &idx) || idx < 0) {
+        return AGI_REPORT(AGI_ERR_NOT_FOUND, "sensor_configure: unknown sensor id");
+    }
+    if (!cfg || !isfinite(cfg->scale) || cfg->scale == 0.0f ||
+        !isfinite(cfg->offset) ||
+        (cfg->has_range && (!isfinite(cfg->range_min) ||
+                            !isfinite(cfg->range_max) ||
+                            cfg->range_min > cfg->range_max))) {
+        return AGI_REPORT(AGI_ERR_INVALID, "sensor_configure: bad conditioning");
+    }
+    sources[idx].conditioning = *cfg;
+    sources[idx].conditioning.has_range = cfg->has_range ? 1 : 0;
+    sources[idx].conditioning.median_filter = cfg->median_filter ? 1 : 0;
+    /* A new filter configuration starts a fresh window: samples
+     * gathered under the old calibration are not comparable. */
+    sources[idx].median_count = 0;
+    return AGI_OK;
+}
+
+agi_status sensor_conditioning(int id, SensorConditioning* cfg_out) {
+    int idx = -1;
+    if (!find_sensor(id, &idx) || idx < 0) {
+        return AGI_REPORT(AGI_ERR_NOT_FOUND,
+                          "sensor_conditioning: unknown sensor id");
+    }
+    if (!cfg_out) {
+        return AGI_REPORT(AGI_ERR_INVALID, "sensor_conditioning: NULL out");
+    }
+    *cfg_out = sources[idx].conditioning;
+    return AGI_OK;
+}
+
+agi_status sensor_stats(int id, SensorStats* stats_out) {
+    int idx = -1;
+    if (!find_sensor(id, &idx) || idx < 0) {
+        return AGI_REPORT(AGI_ERR_NOT_FOUND, "sensor_stats: unknown sensor id");
+    }
+    if (!stats_out) {
+        return AGI_REPORT(AGI_ERR_INVALID, "sensor_stats: NULL out");
+    }
+    *stats_out = sources[idx].stats;
+    return AGI_OK;
+}
+
+agi_status sensor_health(int id, int64_t now_ms, int64_t stale_after_ms,
+                         SensorHealth* health_out) {
+    int idx = -1;
+    if (!find_sensor(id, &idx) || idx < 0) {
+        return AGI_REPORT(AGI_ERR_NOT_FOUND, "sensor_health: unknown sensor id");
+    }
+    if (!health_out || stale_after_ms <= 0) {
+        return AGI_REPORT(AGI_ERR_INVALID, "sensor_health: bad argument");
+    }
+    SensorSource* src = &sources[idx];
+    if (src->stats.accepted > 0 && now_ms < src->stats.last_accepted_ms) {
+        return AGI_REPORT(AGI_ERR_INVALID, "sensor_health: clock regression");
+    }
+    if (!src->has_source ||
+        (src->stats.accepted == 0 && src->stats.consecutive_rejects == 0)) {
+        *health_out = SENSOR_HEALTH_UNKNOWN;
+    } else if (src->stats.consecutive_rejects >= 3 ||
+               src->stats.accepted == 0) {
+        *health_out = SENSOR_HEALTH_FAULT;
+    } else if (now_ms - src->stats.last_accepted_ms > stale_after_ms) {
+        *health_out = SENSOR_HEALTH_STALE;
+    } else {
+        *health_out = SENSOR_HEALTH_FRESH;
+    }
+    return AGI_OK;
 }
 
 const char* sensors_last_stdin_line(void) {
