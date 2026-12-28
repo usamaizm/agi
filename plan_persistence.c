@@ -1,4 +1,5 @@
 #include "plan_persistence.h"
+#include "secure_io.h"
 
 #include <errno.h>
 #include <math.h>
@@ -288,7 +289,7 @@ int plan_persistence_save(const PlanningExecutor *executor,
     memcpy(tmp + path_len, ".tmp", 5);
 
     int rc = -1;
-    FILE *f = fopen(tmp, "wb");
+    FILE *f = agi_open_private_temp(tmp);
     if (f) {
         unsigned char header[HEADER_BYTES];
         Cursor h = {header, 0, sizeof(header), 1};

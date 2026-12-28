@@ -1,4 +1,5 @@
 #include "cognition_persistence.h"
+#include "secure_io.h"
 
 #include <errno.h>
 #include <math.h>
@@ -215,9 +216,10 @@ int cognition_save(const Cognition *c,const char *path) {
     if(!c||!path||sizeof(float)!=4||!valid((Cognition*)c)) return -1;
     unsigned char payload[COG_SNAPSHOT_LIMIT]; Writer w={payload,sizeof payload,0,0};
     encode(&w,c); if(w.bad||w.at>UINT32_MAX) return -1;
-    char *tmp=(char*)malloc(strlen(path)+5); if(!tmp) return -1;
-    sprintf(tmp,"%s.tmp",path);
-    FILE *f=fopen(tmp,"wb"); if(!f){free(tmp);return -1;}
+    size_t path_len=strlen(path);
+    char *tmp=(char*)malloc(path_len+5); if(!tmp) return -1;
+    memcpy(tmp,path,path_len); memcpy(tmp+path_len,".tmp",5);
+    FILE *f=agi_open_private_temp(tmp); if(!f){free(tmp);return -1;}
     const unsigned char magic[8]={'A','G','I','C','O','G','N','1'};
     unsigned char header[20]; Writer h={header,sizeof header,0,0};
     put_bytes(&h,magic,8);put_u32(&h,COG_SNAPSHOT_VERSION);put_u32(&h,(uint32_t)w.at);put_u32(&h,checksum(payload,w.at));

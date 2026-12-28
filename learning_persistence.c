@@ -1,4 +1,5 @@
 #include "learning_persistence.h"
+#include "secure_io.h"
 #include "sha256.h"
 
 #include <stdint.h>
@@ -18,6 +19,15 @@
 
 #define LEARNING_HEADER_LEN 19u
 #define LEARNING_SECTION_HEADER_LEN 8u
+
+/* Hard bound on the header-declared payload length, checked
+ * before allocating: a corrupt or hostile header must not be
+ * able to force a multi-gigabyte malloc (payload_len is a
+ * full u32 in the file). Current writers emit under 10 KiB;
+ * 1 MiB leaves two orders of magnitude for future sections
+ * (unknown tags are skipped for forward compatibility)
+ * while keeping the allocation bounded. */
+#define LEARNING_MAX_PAYLOAD_LEN (1024u * 1024u)
 
 /* Fixed payload sizes (see the layout comments in the encoders). */
 #define LEARNING_STATE_PAYLOAD_LEN 6444u
@@ -310,7 +320,7 @@ int learning_save(const LearningState* l, const curiosity_state* curiosity,
         free(payload);
         return -1;
     }
-    FILE* f = fopen(tmp, "wb");
+    FILE* f = agi_open_private_temp(tmp);
     if (!f) {
         free(payload);
         return -1;
@@ -358,7 +368,8 @@ int learning_load(LearningState* l, curiosity_state* curiosity,
     uint32_t version = get_u32(header + 7);
     uint32_t payload_len = get_u32(header + 11);
     uint32_t checksum = get_u32(header + 15);
-    if (version != LEARNING_SNAPSHOT_VERSION) {
+    if (version != LEARNING_SNAPSHOT_VERSION ||
+        payload_len > LEARNING_MAX_PAYLOAD_LEN) {
         fclose(f);
         return -1;
     }
@@ -368,6 +379,13 @@ int learning_load(LearningState* l, curiosity_state* curiosity,
         return -1;
     }
     if (fread(payload, 1, payload_len, f) != payload_len) {
+        free(payload);
+        fclose(f);
+        return -1;
+    }
+    if (fgetc(f) != EOF) {
+        /* Trailing bytes: corrupt, as in the plan/cognition
+         * loaders. The header length is authoritative. */
         free(payload);
         fclose(f);
         return -1;
@@ -404,7 +422,7 @@ int learning_load(LearningState* l, curiosity_state* curiosity,
             sha256_final(&verify, expected);
             if (digest_seen || len != SHA256_DIGEST_LEN ||
                 off + len != payload_len ||
-                memcmp(payload + off, expected, SHA256_DIGEST_LEN) != 0) {
+                !agi_ct_equal(payload + off, expected, SHA256_DIGEST_LEN)) {
                 free(payload);
                 return -1;
             }
@@ -482,6 +500,10 @@ int learning_snapshot_verify_digest(const char* path)
     }
     uint32_t payload_len = get_u32(header + 11);
     uint32_t checksum = get_u32(header + 15);
+    if (payload_len > LEARNING_MAX_PAYLOAD_LEN) {
+        fclose(f);
+        return -1;
+    }
     unsigned char* payload =
         (unsigned char*)malloc(payload_len ? payload_len : 1);
     if (!payload) {
@@ -516,7 +538,7 @@ int learning_snapshot_verify_digest(const char* path)
             sha256_final(&verify, expected);
             if (digest_seen || len != SHA256_DIGEST_LEN ||
                 off + len != payload_len ||
-                memcmp(payload + off, expected, SHA256_DIGEST_LEN) != 0) {
+                !agi_ct_equal(payload + off, expected, SHA256_DIGEST_LEN)) {
                 free(payload);
                 return -1;
             }
