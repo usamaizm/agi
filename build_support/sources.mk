@@ -74,6 +74,7 @@ AGI_SOURCES := \
     dispatch.c \
     drive.c \
     durable_journal.c \
+    dynload.c \
     ecc.c \
     emotion.c \
     encrypt.c \
