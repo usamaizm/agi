@@ -42,7 +42,7 @@ int production_callers_build_self_knowledge_from(
     if (kb_model_set_capability(
             kb, "node-bus-adoption",
             adopted > 0 ? KB_CAP_VERIFIED : KB_CAP_UNKNOWN,
-            "tier-1 stock adoption receive-only; no dynamic loading",
+            "stock adoption slices 1-2 receive-only; no dynamic loading",
             (uint32_t)adopted) != KB_OK)
         return -1;
     if (kb_model_set_capability(

@@ -204,8 +204,9 @@ typedef struct {
     int knowledge_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
-    /* Stock-registration slice 1: kernel-adjacent keystone stock
-     * modules adopted onto the node bus (receive-only descriptors,
+    /* Stock-registration slices 1-2: kernel-adjacent and mind
+     * keystone stock modules adopted onto the node bus
+     * (receive-only descriptors,
      * stock handlers behind the shim). Separate readiness; the
      * live node count itself is node_bus_count(), measured. */
     int stock_nodes_adopted;

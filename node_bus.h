@@ -46,7 +46,11 @@
  *   behind a shim, and detach restores that handler without
  *   releasing the port. Startup adopts the kernel-adjacent
  *   keystone tier (router, scheduler, reactor, timer, modules,
- *   x_macros, tests) receive-only; the remaining stock modules
+ *   x_macros, tests) and then the mind keystone tier (cognition,
+ *   reasoning, knowledge, knowledge_graph, learning, memory,
+ *   episodic_memory, semantic_memory, working_memory,
+ *   consolidation, metacognition, goal, evaluator, calibration)
+ *   receive-only; the remaining stock modules
  *   keep their existing harness wiring until their tier migrates.
  *   The node count is measured live (node_bus_count /
  *   node_bus_adopted_count), never a constant: adoption, joining,
