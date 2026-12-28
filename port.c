@@ -328,6 +328,14 @@ static int port_send_internal(PortManager* pm, int from_port, int to_port,
     Port* port = &pm->ports[to_port];
     wait_handle_unlock(manager_lock);
 
+    /* Policy gate (deny-drop flip): consulted before enqueue,
+     * outside all locks, so an explicit deny drops the message
+     * instead of merely counting it after delivery. */
+    if (pm->send_hook &&
+        pm->send_hook(from_port, to_port, type, remote_source) != 0) {
+        return -1;
+    }
+
     WaitHandle* port_lock = (WaitHandle*)port->wait_handle;
     wait_handle_lock(port_lock);
     if (port->port_id != to_port || port->message_count >= MAX_MESSAGES) {
@@ -364,7 +372,6 @@ static int port_send_internal(PortManager* pm, int from_port, int to_port,
     wait_handle_unlock(port_lock);
 
     wait_handle_signal(pm->global_wait_handle);
-    if (pm->send_hook) pm->send_hook(from_port, to_port, type);
     return 0;
 }
 

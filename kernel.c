@@ -43,7 +43,8 @@ static KernelStats stats = {0};
 static SchedulerState kernel_scheduler;
 static uint64_t next_work_id = 1;
 
-static void kernel_router_hook(int from_port, int to_port, MessageType type);
+static int kernel_router_hook(int from_port, int to_port, MessageType type,
+                              const char* remote_source);
 
 int kernel_init(void) {
     /* One fabric: the kernel polls the same PortManager that
@@ -143,14 +144,20 @@ static const char* message_type_name(MessageType type) {
 /* Router consultation on the send path (issue #12,
  * NERVOUS_SYSTEM.md §4.6), installed as the port manager's send
  * hook so every sender — kernel_send and direct port_send alike —
- * passes the same choke point. The routing table declares intended
- * connections; a send along an undeclared connection is still
- * delivered during migration but counted, so the table converges
- * to truth. An explicit deny rule is counted and logged — also
- * still delivered for now; flipping deny to drop is a later,
- * deliberate step once the table is complete. */
-static void kernel_router_hook(int from_port, int to_port, MessageType type) {
-    const char* source = "system";
+ * passes the same choke point before enqueue. The routing table
+ * declares intended connections; a send along an undeclared
+ * connection is still delivered but counted, so the table
+ * converges to truth (default-deny is not flipped). An explicit
+ * blocking deny rule drops the message: counted, logged, never
+ * queued, and the send fails. Advisory rules never block
+ * (router_lookup reports them allowed). Remote-ingress sends are
+ * judged by their authenticated remote source name, not as
+ * "system", so a local system deny cannot silently drop
+ * authorized remote traffic — and an explicit deny naming the
+ * remote source does drop it. */
+static int kernel_router_hook(int from_port, int to_port, MessageType type,
+                              const char* remote_source) {
+    const char* source = remote_source ? remote_source : "system";
     const char* target = "unknown";
     PortManager* pm = get_port_manager();
     if (pm && from_port >= 0 && from_port < MAX_PORTS &&
@@ -165,13 +172,16 @@ static void kernel_router_hook(int from_port, int to_port, MessageType type) {
                                 message_type_name(type));
     if (verdict > 0) {
         stats.router_allowed++;
-    } else if (verdict == 0) {
-        stats.router_denied++;
-        LOG(LOG_WARN, "router denied send %s -> %s (%s); delivered anyway during migration",
-            source, target, message_type_name(type));
-    } else {
-        stats.router_undeclared++;
+        return 0;
     }
+    if (verdict == 0) {
+        stats.router_denied++;
+        LOG(LOG_WARN, "router denied send %s -> %s (%s); dropped",
+            source, target, message_type_name(type));
+        return 1;
+    }
+    stats.router_undeclared++;
+    return 0;
 }
 
 int kernel_send(int from_port, const char* to_module, const void* data, size_t size, MessageType type) {
