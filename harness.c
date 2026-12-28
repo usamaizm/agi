@@ -936,13 +936,14 @@ static const struct {
 };
 static int kernel_ready[sizeof(kernel_handlers) /
                         sizeof(kernel_handlers[0])];
-/* Stock-registration slice 1: kernel-adjacent keystone tier
- * adopted onto the node bus once their stock handlers are
- * installed. Receive-only descriptors with stock-partition
- * report IDs (0x0010000+ per the stock-registration plan): these
- * handlers publish no typed frames yet, so no transmit ID is
- * claimed. Adoption attaches to the existing port; untagged
- * stock traffic forwards through the shim unchanged. */
+/* Stock-registration slices 1-2: kernel-adjacent keystone tier,
+ * then the mind keystone tier, adopted onto the node bus once
+ * their stock handlers are installed. Receive-only descriptors
+ * with stock-partition report IDs (0x0010000+ per the
+ * stock-registration plan): these handlers publish no typed
+ * frames yet, so no transmit ID is claimed. Adoption attaches
+ * to the existing port; untagged stock traffic forwards through
+ * the shim unchanged. */
 static const struct {
     const char* name;
     int (*handler)(const Message* msg);
@@ -954,7 +955,22 @@ static const struct {
     { "timer", timer_handle_message, 0x10003u },
     { "modules", modules_handle_message, 0x10004u },
     { "x_macros", x_macros_handle_message, 0x10005u },
-    { "tests", tests_handle_message, 0x10006u }
+    { "tests", tests_handle_message, 0x10006u },
+    /* Slice 2: mind keystone tier. */
+    { "cognition", cognition_handle_message, 0x10007u },
+    { "reasoning", reasoning_handle_message, 0x10008u },
+    { "knowledge", knowledge_handle_message, 0x10009u },
+    { "knowledge_graph", knowledge_graph_handle_message, 0x1000au },
+    { "learning", learning_handle_message, 0x1000bu },
+    { "memory", memory_handle_message, 0x1000cu },
+    { "episodic_memory", episodic_memory_handle_message, 0x1000du },
+    { "semantic_memory", semantic_memory_handle_message, 0x1000eu },
+    { "working_memory", working_memory_handle_message, 0x1000fu },
+    { "consolidation", consolidation_handle_message, 0x10010u },
+    { "metacognition", metacognition_handle_message, 0x10011u },
+    { "goal", goal_handle_message, 0x10012u },
+    { "evaluator", evaluator_handle_message, 0x10013u },
+    { "calibration", calibration_handle_message, 0x10014u }
 };
 static int stock_adopt_ready[sizeof(stock_adopt_table) /
                              sizeof(stock_adopt_table[0])];
@@ -987,6 +1003,37 @@ static const struct {
 };
 static int mind_ready[sizeof(mind_handlers) /
                       sizeof(mind_handlers[0])];
+
+static int harness_adopt_stock_entry(unsigned int i) {
+    NodeBusNodeInfo existing;
+    if (stock_adopt_ready[i]) return 0;
+    if (node_bus_find(stock_adopt_table[i].name, &existing) == 0 &&
+        existing.adopted) {
+        stock_adopt_ready[i] = 1;
+        state.stock_nodes_adopted++;
+        return 0;
+    }
+    if (kernel_get_port(stock_adopt_table[i].name) < 0) {
+        fprintf(stderr, "[Harness] Stock node unavailable: %s.\n",
+                stock_adopt_table[i].name);
+        return -1;
+    }
+    NodeBusDescriptor desc = {0};
+    desc.name = stock_adopt_table[i].name;
+    desc.version_major = NODE_BUS_PROTOCOL_MAJOR;
+    desc.version_minor = NODE_BUS_PROTOCOL_MINOR;
+    desc.rx_ids = &stock_adopt_table[i].report_id;
+    desc.rx_count = 1;
+    desc.transport = NODE_BUS_TRANSPORT_IN_PROCESS;
+    if (node_bus_adopt(&desc, stock_adopt_table[i].handler) != 0) {
+        fprintf(stderr, "[Harness] Stock node adoption failed: %s.\n",
+                stock_adopt_table[i].name);
+        return -1;
+    }
+    stock_adopt_ready[i] = 1;
+    state.stock_nodes_adopted++;
+    return 0;
+}
 
 void harness_init(void) {
     memset(&state, 0, sizeof(state));
@@ -1054,7 +1101,7 @@ void harness_init(void) {
 
 /* Lane AG: feed the assembly store from real declared structure.
  * Nodes are the declared-route endpoints plus adopted stock nodes;
- * adopted kernel-adjacent keystone modules are seeds. Each declared
+ * adopted stock modules (slices 1-2) are seeds. Each declared
  * route proposes one bond on DESCRIPTOR evidence (a declared link,
  * not an observed exchange). A bond touching a seed also gets SEED
  * corroboration, reaching tau=2 and STABLE; every other bond stays
@@ -2039,41 +2086,16 @@ int harness_connect(void) {
         }
     }
 
-    /* Stock-registration slice 1: adopt the kernel-adjacent
-     * keystone tier onto the node bus, separate readiness like
-     * the handler tranches. A module whose port or handler is
-     * unavailable is reported and simply not adopted; the
-     * connected predicate does not depend on adoption. */
+    /* Stock-registration slices 1-2: adopt the kernel-adjacent
+     * and mind keystone tiers onto the node bus, separate
+     * readiness like the handler tranches. A module whose port
+     * or handler is unavailable is reported and simply not
+     * adopted; the connected predicate does not depend on
+     * adoption. */
     for (unsigned int i = 0;
          i < sizeof(stock_adopt_table) / sizeof(stock_adopt_table[0]);
          ++i) {
-        if (stock_adopt_ready[i]) continue;
-        NodeBusNodeInfo existing;
-        if (node_bus_find(stock_adopt_table[i].name, &existing) == 0 &&
-            existing.adopted) {
-            stock_adopt_ready[i] = 1;
-            state.stock_nodes_adopted++;
-            continue;
-        }
-        if (kernel_get_port(stock_adopt_table[i].name) < 0) {
-            fprintf(stderr, "[Harness] Stock node unavailable: %s.\n",
-                    stock_adopt_table[i].name);
-            continue;
-        }
-        NodeBusDescriptor desc = {0};
-        desc.name = stock_adopt_table[i].name;
-        desc.version_major = NODE_BUS_PROTOCOL_MAJOR;
-        desc.version_minor = NODE_BUS_PROTOCOL_MINOR;
-        desc.rx_ids = &stock_adopt_table[i].report_id;
-        desc.rx_count = 1;
-        desc.transport = NODE_BUS_TRANSPORT_IN_PROCESS;
-        if (node_bus_adopt(&desc, stock_adopt_table[i].handler) == 0) {
-            stock_adopt_ready[i] = 1;
-            state.stock_nodes_adopted++;
-        } else {
-            fprintf(stderr, "[Harness] Stock node adoption failed: %s.\n",
-                    stock_adopt_table[i].name);
-        }
+        (void)harness_adopt_stock_entry(i);
     }
 
     for (unsigned int i = 0; i < sizeof(routes) / sizeof(routes[0]); ++i) {
@@ -2135,8 +2157,49 @@ int harness_restore_sensor_handler(void) {
 }
 
 int harness_restore_cognition_handler(void) {
-    if (kernel_get_port("cognition") < 0 ||
-        kernel_set_module_handler("cognition", cognition_handle_message) != 0) {
+    if (kernel_get_port("cognition") < 0) {
+        cognition_observations_ready = 0;
+        sensors_set_cognition_observations_ready(0);
+        return -1;
+    }
+    /* Slice 2 adopted cognition. A supervised restart must not
+     * silently replace the adoption shim with the raw handler:
+     * detach, reinstall the stock handler, then re-adopt with
+     * the same descriptor. If cognition was never adopted (an
+     * isolated harness), restoration keeps its old behavior and
+     * does not adopt it as a side effect. */
+    NodeBusNodeInfo existing;
+    int was_adopted =
+        node_bus_find("cognition", &existing) == 0 && existing.adopted;
+    unsigned int entry = 0;
+    int have_entry = 0;
+    for (unsigned int i = 0;
+         i < sizeof(stock_adopt_table) / sizeof(stock_adopt_table[0]);
+         ++i) {
+        if (strcmp(stock_adopt_table[i].name, "cognition") == 0) {
+            entry = i;
+            have_entry = 1;
+            break;
+        }
+    }
+    if (was_adopted && (!have_entry ||
+                        node_bus_detach("cognition") != 0)) {
+        cognition_observations_ready = 0;
+        sensors_set_cognition_observations_ready(0);
+        return -1;
+    }
+    if (was_adopted && stock_adopt_ready[entry]) {
+        stock_adopt_ready[entry] = 0;
+        if (state.stock_nodes_adopted > 0) state.stock_nodes_adopted--;
+    }
+    if (kernel_set_module_handler("cognition",
+                                  cognition_handle_message) != 0) {
+        if (was_adopted) (void)harness_adopt_stock_entry(entry);
+        cognition_observations_ready = 0;
+        sensors_set_cognition_observations_ready(0);
+        return -1;
+    }
+    if (was_adopted && harness_adopt_stock_entry(entry) != 0) {
         cognition_observations_ready = 0;
         sensors_set_cognition_observations_ready(0);
         return -1;
