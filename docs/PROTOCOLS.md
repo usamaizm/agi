@@ -330,9 +330,11 @@ hook. First matching rule wins; rules match on (source, target,
 signal type) with `*` as wildcard type. Three verdicts:
 
 - **allowed** — an advisory or blocking rule matched positively.
-- **denied** — a blocking rule matched negatively. During the
-  migration phase (NERVOUS_SYSTEM.md §4.6) the message is still
-  delivered, but the denial is logged and counted.
+- **denied** — a blocking rule matched negatively. The message
+  is dropped before enqueue (deny-drop flip, lane AN): the send
+  fails, nothing is queued, and the denial is logged and counted.
+  Advisory rules never block. Remote-ingress sends are judged by
+  their authenticated remote source name, not as `system`.
 - **undeclared** — no rule matched. Delivered and counted.
 
 Counters are in `KernelStats` (`router_allowed`,
@@ -344,8 +346,9 @@ Harness-declared rules (`harness.c`): `vision→cognition MSG_NOTIFY`,
 `hearing→cognition MSG_NOTIFY`, `cognition→motor MSG_NOTIFY`,
 `evaluator→cognition *`, `timer→sensors MSG_TIMER`, `system→sensors MSG_TIMER` (fallback),
 `sensors→working_memory MSG_NOTIFY`, and `sensors→cognition MSG_OBSERVATION`.
-Default-deny is not enforced anywhere yet; flipping it is a
-design decision, not a bug fix.
+Default-deny is not enforced anywhere yet — undeclared sends are
+still delivered; flipping that is a design decision, not a bug
+fix. Explicit deny, by contrast, now drops.
 
 ## 8. Not yet adopted (honest list)
 
@@ -357,7 +360,6 @@ design decision, not a bug fix.
 - Existing module producers have not all migrated to the bus facade;
   direct kernel/port calls remain during adoption.
 - No request timeouts, retries, or response matching.
-- Router denials do not block delivery.
 - No cross-process or cross-node transport (see
   `PHY_EVALUATION.md` for the evaluation and revisit triggers).
 - The `events` module (kind counter) is unrelated to the bus and

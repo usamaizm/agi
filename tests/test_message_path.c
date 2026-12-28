@@ -120,23 +120,58 @@ int main(void) {
     assert(wm_count(wm) == 2);
     assert(find_chunk(wm, "hello world") != NULL);
 
-    /* Unknown type: absorbed, not a handler failure. The send is
-     * explicitly denied by rule, yet still delivered during
-     * migration (NERVOUS_SYSTEM.md §4.6) — and counted. */
-    assert(kernel_send(-1, "working_memory", "x", sizeof("x"), MSG_ERROR) == 0);
-    assert(kernel_poll_once(0) == 0);
-    assert(wm_count(wm) == 2);
+    /* Deny-drop flip (lane AN): an explicit blocking deny drops
+     * the message before enqueue — send fails, nothing queued,
+     * handler never sees it, denial counted. Direct port_send
+     * passes the same gate. */
     const SupervisedModule* sup = reactor_supervision_for("working_memory");
     assert(sup != NULL);
-    assert(sup->handler_calls >= 4);
+    long handler_calls_before = sup->handler_calls;
+    assert(kernel_send(-1, "working_memory", "x", sizeof("x"), MSG_ERROR) == -1);
+    assert(port_send(get_port_manager(), -1, kernel_get_port("working_memory"),
+                     "x", sizeof("x"), MSG_ERROR) == -1);
+    assert(port_available(get_port_manager(),
+                          kernel_get_port("working_memory")) == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(wm_count(wm) == 2);
+    assert(sup->handler_calls == handler_calls_before);
+    assert(sup->handler_failures == 0);
+
+    /* Advisory deny never blocks: delivered and absorbed. */
+    assert(router_allow(router, "system", "working_memory",
+                        "MSG_BROADCAST", 0, 1) >= 0);
+    assert(kernel_send(-1, "working_memory", "note", sizeof("note"),
+                       MSG_BROADCAST) == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(sup->handler_calls == handler_calls_before + 1);
+    assert(wm_count(wm) == 2);
+
+    /* Remote ingress is judged by its authenticated source, not
+     * as "system": the system MSG_ERROR deny does not drop it,
+     * but an explicit deny naming the remote source does. */
+    assert(kernel_send_remote_typed("remote_peer", "principal-1",
+                                    "working_memory", "remote-x",
+                                    sizeof("remote-x"), MSG_ERROR, 0) == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(sup->handler_calls == handler_calls_before + 2);
+    assert(router_allow(router, "remote_peer", "working_memory",
+                        "MSG_NOTIFY", 0, 0) >= 0);
+    assert(kernel_send_remote_typed("remote_peer", "principal-1",
+                                    "working_memory", "remote-note",
+                                    sizeof("remote-note"), MSG_NOTIFY, 0) == -1);
+    assert(port_available(get_port_manager(),
+                          kernel_get_port("working_memory")) == 0);
+    assert(kernel_poll_once(0) == 0);
+    assert(sup->handler_calls == handler_calls_before + 2);
     assert(sup->handler_failures == 0);
 
     /* Router verdicts: sensor sends allowed by rule, the system
-     * MSG_REQUEST undeclared (delivered anyway), MSG_ERROR denied. */
+     * MSG_REQUEST undeclared (still delivered — default-deny is
+     * not flipped), explicit denies dropped and counted. */
     const KernelStats* stats = kernel_get_stats();
     assert(stats->router_allowed >= 2);     /* two sensor deliveries */
     assert(stats->router_undeclared >= 1);  /* system MSG_REQUEST */
-    assert(stats->router_denied == 1);      /* system MSG_ERROR */
+    assert(stats->router_denied == 3);      /* 2 local + 1 remote deny */
 
     /* Drop counter: a full queue refuses sends and counts them
      * (plumbing; previously silent). Drain first, then fill. */

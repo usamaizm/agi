@@ -59,11 +59,18 @@ struct Port {
     long dropped;   /* sends refused because the queue was full */
 };
 
-/* Optional observer invoked after every successful enqueue on this
- * manager (outside all locks). The kernel installs its router-policy
- * check here so every sender — kernel_send and direct port_send
- * alike — passes the same choke point. NULL (default) = no hook. */
-typedef void (*PortSendHook)(int from_port, int to_port, MessageType type);
+/* Optional policy gate invoked before enqueue on this manager
+ * (outside all locks), after the destination port is validated.
+ * The kernel installs its router-policy check here so every sender
+ * — kernel_send and direct port_send alike — passes the same choke
+ * point. Return 0 to allow the enqueue; any nonzero return vetoes
+ * the send: nothing is queued, the send returns -1, and the
+ * full-queue dropped counter is not touched (a policy drop is not
+ * a capacity drop). remote_source is the authenticated remote
+ * identity for remote-ingress sends, NULL for local sends.
+ * NULL hook (default) = no gate. */
+typedef int (*PortSendHook)(int from_port, int to_port, MessageType type,
+                            const char* remote_source);
 
 typedef struct {
     Port ports[MAX_PORTS];
