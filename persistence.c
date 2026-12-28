@@ -3,16 +3,74 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
+#ifndef _WIN32
+#include <fcntl.h>
+#include <unistd.h>
+#else
+#include <io.h>
+#endif
+
+/* Durable atomic save: serialize to "<path>.tmp" in the same
+ * directory, check every write, fflush + fsync the file, then
+ * rename over the destination and fsync the parent directory
+ * (POSIX) so the rename itself survives a crash. A failed save
+ * removes the temp file and leaves the previous destination
+ * byte-for-byte untouched; the old in-place fopen("w") truncated
+ * the only copy before a single byte was known good. */
+typedef int (*PersistWriter)(FILE* f, const void* state);
+
+static int sync_parent_dir(const char* path) {
+#ifdef _WIN32
+    (void)path;
+    return 0; /* no directory-fsync equivalent; rename is the commit */
+#else
+    char dir[512];
+    size_t len = strlen(path);
+    if (len == 0 || len >= sizeof(dir)) return -1;
+    memcpy(dir, path, len + 1);
+    char* slash = strrchr(dir, '/');
+    if (!slash) strcpy(dir, ".");
+    else if (slash == dir) slash[1] = '\0';
+    else *slash = '\0';
+    int fd = open(dir, O_RDONLY);
+    if (fd < 0) return -1;
+    int rc = fsync(fd) == 0 ? 0 : -1;
+    if (close(fd) != 0) rc = -1;
+    return rc;
+#endif
+}
+
+static int durable_save(const char* path, PersistWriter write, const void* state) {
+    if (!path || !path[0] || !write || !state) return -1;
+    size_t len = strlen(path);
+    char* tmp = malloc(len + 5);
+    if (!tmp) return -1;
+    memcpy(tmp, path, len);
+    memcpy(tmp + len, ".tmp", 5);
+    int rc = -1;
+    FILE* f = fopen(tmp, "w");
+    if (f) {
+        int ok = write(f, state) == 0 && !ferror(f);
+        if (ok && fflush(f) != 0) ok = 0;
+#ifdef _WIN32
+        if (ok && _commit(_fileno(f)) != 0) ok = 0;
+#else
+        if (ok && fsync(fileno(f)) != 0) ok = 0;
+#endif
+        if (fclose(f) != 0) ok = 0;
+        if (ok && rename(tmp, path) == 0 && sync_parent_dir(path) == 0) rc = 0;
+        if (rc != 0) remove(tmp);
+    }
+    free(tmp);
+    return rc;
+}
 
 #define WM_FILE "wm.dat"
 #define EPISODIC_FILE "episodes.dat"
 #define COUNTER_FACTUAL_FILE "counterfactuals.dat"
 
-int wm_save(const WorkingMemory* wm, const char* filepath) {
-    if (!wm) return -1;
-    const char* path = filepath ? filepath : WM_FILE;
-    FILE* f = fopen(path, "w");
-    if (!f) return -1;
+static int wm_write(FILE* f, const void* state) {
+    const WorkingMemory* wm = state;
 
     fprintf(f, "%d\n", wm->chunk_count);
     for (int i = 0; i < wm->chunk_count; i++) {
@@ -45,8 +103,15 @@ int wm_save(const WorkingMemory* wm, const char* filepath) {
     }
 
     fprintf(f, "meta:%d|%f|%f\n", wm->central_executive_load, wm->avg_activation, wm->decay_global);
-    fclose(f);
-    return 0;
+    return ferror(f) ? -1 : 0;
+}
+
+int wm_save(const WorkingMemory* wm, const char* filepath) {
+    if (!wm || wm->chunk_count < 0 || wm->chunk_count > WM_MAX_CHUNKS ||
+        wm->phono_count < 0 || wm->phono_count > WM_PHONO_LOOP_SIZE ||
+        wm->visuo_count < 0 || wm->visuo_count > WM_VISUO_SIZE ||
+        wm->ep_buf_count < 0 || wm->ep_buf_count > WM_EP_BUF_SIZE) return -1;
+    return durable_save(filepath ? filepath : WM_FILE, wm_write, wm);
 }
 
 int wm_load(WorkingMemory* wm, const char* filepath) {
@@ -127,11 +192,8 @@ int wm_load(WorkingMemory* wm, const char* filepath) {
     return 0;
 }
 
-int episodic_save(const EpisodicMemoryState* em, const char* filepath) {
-    if (!em) return -1;
-    const char* path = filepath ? filepath : EPISODIC_FILE;
-    FILE* f = fopen(path, "w");
-    if (!f) return -1;
+static int episodic_write(FILE* f, const void* state) {
+    const EpisodicMemoryState* em = state;
 
     fprintf(f, "%d\n", em->episode_count);
     for (int i = 0; i < em->episode_count; i++) {
@@ -146,8 +208,13 @@ int episodic_save(const EpisodicMemoryState* em, const char* filepath) {
     }
 
     fprintf(f, "meta:%d|%d|%d\n", em->next_id, em->total_recalls, em->consolidated_count);
-    fclose(f);
-    return 0;
+    return ferror(f) ? -1 : 0;
+}
+
+int episodic_save(const EpisodicMemoryState* em, const char* filepath) {
+    if (!em || em->episode_count < 0 ||
+        em->episode_count > EPISODIC_MEMORY_MAX_EPISODES) return -1;
+    return durable_save(filepath ? filepath : EPISODIC_FILE, episodic_write, em);
 }
 
 int episodic_load(EpisodicMemoryState* em, const char* filepath) {
@@ -192,11 +259,8 @@ int episodic_load(EpisodicMemoryState* em, const char* filepath) {
     return 0;
 }
 
-int counter_factual_save(const CounterFactualState* cs, const char* filepath) {
-    if (!cs) return -1;
-    const char* path = filepath ? filepath : COUNTER_FACTUAL_FILE;
-    FILE* f = fopen(path, "w");
-    if (!f) return -1;
+static int counter_factual_write(FILE* f, const void* state) {
+    const CounterFactualState* cs = state;
 
     fprintf(f, "%d\n", cs->scenario_count);
     for (int i = 0; i < cs->scenario_count; i++) {
@@ -212,8 +276,14 @@ int counter_factual_save(const CounterFactualState* cs, const char* filepath) {
 
     fprintf(f, "meta:%d|%d|%f|%f\n", cs->total_generated, cs->useful_count,
            cs->imagination_depth, cs->learning_rate);
-    fclose(f);
-    return 0;
+    return ferror(f) ? -1 : 0;
+}
+
+int counter_factual_save(const CounterFactualState* cs, const char* filepath) {
+    if (!cs || cs->scenario_count < 0 ||
+        cs->scenario_count > COUNTER_FACTUAL_MAX_SCENARIOS) return -1;
+    return durable_save(filepath ? filepath : COUNTER_FACTUAL_FILE,
+                        counter_factual_write, cs);
 }
 
 int counter_factual_load(CounterFactualState* cs, const char* filepath) {
