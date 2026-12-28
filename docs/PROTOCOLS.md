@@ -205,7 +205,7 @@ as a mock), which requires the expected probe identity and the
 loopback capability bit.
 
 Stock modules join the same contract by adoption
-(`node_bus_adopt` / `node_bus_detach`, stock-registration slice 1):
+(`node_bus_adopt` / `node_bus_detach`, stock-registration slices 1–2):
 the descriptor attaches to the module's existing kernel port — no
 second port — and its harness-installed handler stays behind a
 shim that validates tagged bus frames and forwards untagged stock
@@ -216,8 +216,12 @@ port cap (`MAX_PORTS`), not a fixed node quota, and the counts are
 measured live (`node_bus_count` / `node_bus_adopted_count`):
 adoption, joining, detach, and unplugging all move them. Startup
 adopts the kernel-adjacent keystone tier — router, scheduler,
-reactor, timer, modules, x_macros, tests — receive-only with
-stock-partition report IDs (`0x10000`–`0x10006`); they publish no
+reactor, timer, modules, x_macros, tests — and then the mind
+keystone tier — cognition, reasoning, knowledge, knowledge_graph,
+learning, memory, episodic_memory, semantic_memory,
+working_memory, consolidation, metacognition, goal, evaluator,
+calibration — receive-only with stock-partition report IDs
+(`0x10000`–`0x10014`); they publish no
 typed frames yet, so no transmit ID is claimed for them. The
 remaining stock modules adopt tier by tier as their traffic
 migrates; generated descriptors are a later slice, not claimed

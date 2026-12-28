@@ -9,8 +9,8 @@ stock module.
 
 At `harness_connect()` the harness feeds the store from real
 declared structure: nodes are the declared-route endpoints plus
-adopted stock nodes, adopted kernel-adjacent keystone modules are
-seeds, and each declared route proposes one bond on DESCRIPTOR
+adopted stock nodes, adopted stock modules (kernel-adjacent and
+mind keystone tiers, stock-registration slices 1-2) are seeds, and each declared route proposes one bond on DESCRIPTOR
 evidence. Seed-touching bonds also receive SEED corroboration and
 reach STABLE; all other bonds stay PROVISIONAL, with no authority,
 until a second independent class corroborates them. Observed
