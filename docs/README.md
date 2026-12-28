@@ -14,6 +14,7 @@ The repository has one public entry point ([README](../README.md)) and focused r
 | Current execution paths and source ownership | [System map](../SYSTEM_MAP.md) |
 | Current message, timer, scheduler, and router behavior | [Protocols](PROTOCOLS.md) |
 | Required post-quantum cryptography profile for network peers | [Post-quantum security](POST_QUANTUM_SECURITY.md) |
+| Persistence-path security hardening (private temp files, bounded loads, constant-time digest compare) | [Security hardening](SECURITY_HARDENING.md) |
 | State ownership and persistence | [Persistence](PERSISTENCE.md) |
 | Evidence for current capability claims | [Evaluation](../EVALUATION.md) |
 | Dated project-wide assessment and audit history | [Project assessment](PROJECT_ASSESSMENT.md) |
