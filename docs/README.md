@@ -47,6 +47,7 @@ The project identity and four defining properties—self-contained, neutral, sel
 - [Knowledge base](KNOWLEDGE_BASE.md) — unified self_map/self_model/world_model store, PROPOSED-first facts, evidence-gated capabilities; `self` command caller.
 - [Spatial mapping](SPATIAL_MAPPING.md) — regular 3D grid substrate (Morton keys, log-odds occupancy, unknown ≠ free) plus barycentric/icosahedral/hex layer; no production caller yet.
 - [Self-assembly dynamics](ASSEMBLY.md) — provisional bonds, cooperative tau=2 corroboration, hysteresis, annealing, exact yield; harness caller feeds declared routes and observed exchanges.
+- [Dynamic loading](DYNAMIC_LOADING.md) — runtime loading of plug-and-play node modules from shared libraries, versioned plugin ABI, fail-closed admission; no production caller yet.
 - [Interconnect architecture](INTERCONNECT_ARCHITECTURE.md) — UCIe/PCIe/CXL/Ethernet standards fabric, CAN-inspired logical module bus (`node_bus`, #251), one legacy bridge; landed vs future labelled.
 - [RSI game plan](RSI_GAMEPLAN.md) — recursive self-improvement loop, phases with entry/exit criteria; design, not a capability claim.
 - [Keystone modules](KEYSTONE_MODULES.md) — 269-module audit: 32 keystone / 28 supporting / 66 candidate-merge / 143 candidate-remove; consensus input, no deletions.
