@@ -3,6 +3,8 @@
 **Audit baseline:** `main` at `d24f26abfb32623cce292dc45774c8352ce1f644` (2026-12-09)  
 **Status:** Phase 0 standards and migration plan; source relocation has not begun.
 
+> **Historical baseline notice:** the initial inventory and findings below describe the repository at `d24f26a` on 2026-12-09. They are retained as historical evidence, not current instructions or counts. The 2026-12-29 refresh, verified removals, and current counts appear in [Current inventory refresh](#current-inventory-refresh--2026-12-29). In particular, the placeholder paths listed in the historical findings were subsequently inspected and removed in cleanup PR #305.
+
 This document records the initial repository-wide inventory, defines preservation guarantees, and sets engineering gates for a safe, incremental reorganization. The maintainer has authorized future relocation of modules into appropriate folders, but has explicitly prohibited deleting modules at this stage. This PR itself remains a planning and standards change: it does not move source files, remove modules, or change runtime behavior.
 
 ## Executive conclusion
@@ -100,7 +102,7 @@ The current documents fall into distinct roles:
 | Module inventory | Generated `MODULES.md`, `MODULE_MATURITY.md` | Preserve generator ownership; do not hand-edit generated lists. |
 | Research and proposals | `docs/RESEARCH_PROGRAM.md`, `KNOWLEDGE_SUBSTRATE.md`, `docs/COGNITION_UPGRADE.md`, `docs/NERVOUS_SYSTEM.md`, and related records | Preserve competing hypotheses and label implementation status. |
 | Historical assessments | `ASSESSMENT.md`, `docs/PROJECT_ASSESSMENT.md`, dated audit records | Preserve as history; do not use snapshots as live status. |
-| Work tracking | GitHub issues/PRs, `ROADMAP.md`, `TODO.md`, `SUGGESTIONS.md` | Keep issues authoritative; remove or automate stale mirrors rather than maintaining competing backlogs. |
+| Work tracking | GitHub issues/PRs, `ROADMAP.md`, `TODO.md`, `SUGGESTIONS.md` | Keep issues authoritative; `TODO.md` is a navigation page, not a status mirror. |
 
 ### 4. Several documentation files overlap and should be reconciled
 
@@ -302,3 +304,55 @@ Before structural migration begins, review and approve:
 5. The future policy for tiny placeholder paths and obsolete `list.txt`; for this migration, preserve them unchanged.
 
 Until the build-system migration design and file-by-file ownership map are reviewed, this PR recommends standards, documentation reconciliation, and inventory verification only. Source relocation should follow in focused PRs; deletion and retirement are out of scope.
+
+
+## Current inventory refresh — 2026-12-29
+
+The preceding audit is historical, not current status. Counts below were refreshed from the recursive Git tree and current default-branch files on 2026-12-29. They describe tracked blobs and paths, not runtime reachability or capability.
+
+| Inventory | Current count |
+|---|---:|
+| Tracked files (Git tree blobs, including this cleanup plan and alias retirement) | 1,027 |
+| Root-level C translation units | 348 |
+| Root-level C headers | 355 |
+| Root-level C and header files | 703 |
+| Same-stem C/header pairs | 346 |
+| C files without same-stem headers | 2 |
+| Headers without same-stem C files | 9 |
+| Markdown files | 86 |
+| Files under docs/ | 59 |
+| Files under tests/ | 146 |
+| Files under build_support/ | 14 |
+| Files under research/ | 35 |
+| Files under experiments/ | 17 |
+| Canonical application source entries | 348 |
+| Makefile test-list entries | 133 |
+| Distinct Makefile test-list entries | 132 |
+| Makefile size | 140,477 bytes / 631 lines |
+| Makefile cluster source groups | 43 |
+| Open pull requests at audit time | 27 |
+| Open issues at audit time | 13 |
+
+The one-file placeholder paths source/main.c, src/main.c, cmake/cmake, data/data, lib/lib, libraries/libraries, and make/make, plus the obsolete root list.txt, have now been removed in this cleanup branch after inspection. The current tree has no remaining one-file nested directories. Each placeholder contained only a short literal token (for example, idk, data, or lib); path history showed last substantive commits in 2024; repository search found no code/build consumers beyond the audit itself. The two nested .c files were not in the root-level application manifest. This retires scaffolding only, not registered modules or active application sources.
+
+### Current findings
+
+1. **Crowded root:** 703 root-level C/header files dominate navigation. A filename-only comparison finds 346 same-stem C/header pairs, 2 C files without same-stem headers, and 9 headers without same-stem C files; these are not orphan classifications. The source-manifest checker requires root-level C filenames and registry generators discover root headers. The runtime-boundary checker also scans only root-level C/headers, so a move could silently bypass its archive guard. The MSVC planner flattens object names to basenames and snapshots only root headers, so nested same-basename sources would collide and nested header changes would be missed. Relocation requires coordinated path-aware manifests, explicit application source roots for boundary checks, stable relative object paths, recursive header tracking, POSIX/Windows builds, registry generation, and test changes.
+2. **Module maturity:** the canonical registry contains 269 unique entries. The generated maturity manifest explicitly classifies 18 as supported (narrow test-backed contracts), 18 as placeholders, and 1 as optional integration; the remaining 232 inherit experimental status. This is a more honest capability boundary than treating registration or message-handler presence as support.
+3. **Makefile complexity:** 140,477 bytes and 631 lines; 43 cluster source groups feed many test link rules. TEST_BINS contains one duplicate tests/test_interface_handlers entry. PR #264 already owns that fix; revalidate its stale base and avoid a parallel change. Audit dependencies before restructuring clusters.
+4. **Stale test count:** EVALUATION.md previously said 37 C test binaries; current Makefile lists 133 entries and 132 distinct targets. Makefile remains canonical.
+5. **Duplicated C policy:** CODING_STANDARD.md and C_ENGINEERING_STANDARD.md both claimed to be repository-wide standards. Unique rules are now consolidated in the latter; the former is a compatibility pointer.
+6. **Stale task mirrors:** TODO.md manually duplicated GitHub issue status and contained 2026-12-06 counts and retired launch options. It is now a short pointer to Issues, ROADMAP, SUGGESTIONS, and the concepts/assessment records.
+7. **Unintegrated alias scaffold:** module_alias.c/.h exposed a 17-entry alias table and node-bus descriptor API with only a self-contained test; repository search found no production callers, and its documentation explicitly deferred production registration. The scaffold, standalone test, and build entries were removed instead of carrying an unused compatibility layer.
+8. **Historical module audit risk:** KEYSTONE_MODULES.md and KEYSTONE_PRUNE.md rely on a 2026-12-20 audit base and contain stale candidate classifications. Their headers and docs index now mark them as historical and non-authoritative; no retirement decisions are implied.
+9. **Stale implementation guidance:** SYSTEM_MAP.md, PERSISTENCE.md, and MODULE_CONTRACT.md contained retired terminal/REPL paths or outdated maturity policy and have been corrected; NERVOUS_SYSTEM.md now explicitly labels its 273/268 counts as historical. EVALUATION.md still contains a seven-job CI count, a 37-test count, and pre-persistence-wiring claims. PR #264 already owns its evaluation rewrite, but its old base must be revalidated against current main before merge. The build guide's eight-job count and CLI examples are being corrected in PR #306 to avoid overlapping edits here.
+10. **Parallel-work congestion:** 27 open PRs and 13 open issues at refresh time. Prioritize overlap detection, sequencing, and focused changes over speculative module expansion.
+11. **Preservation constraint:** the previous audit prohibited module deletion and warned against bulk moves. Those constraints remain; this refresh does not authorize module retirement.
+
+### Audit limits
+
+This is a path/build/documentation/collaboration inventory, not a line-by-line review of 349 C files or 356 headers. No module is declared dead based on filename, line count, registry count, or absence of an obvious direct caller. Behavioral review remains subsystem-scoped and test-backed.
+
+### Active cleanup plan
+
+See [Repository simplification plan](REPOSITORY_CLEANUP_PLAN.md) for phases, proposed boundaries, preservation rules, and completion gates.

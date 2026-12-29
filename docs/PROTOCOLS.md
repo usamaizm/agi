@@ -1,5 +1,7 @@
 # Protocols — how information flows between modules
 
+> **Implementation snapshot:** this document contains detailed call-path notes from before the interactive terminal REPL was removed on 2026-12-20. Any reference below to a REPL command or the REPL as a production caller is historical, not a current CLI contract. The current one-shot CLI and runtime entry points are documented in `SYSTEM_MAP.md` and `ENTRYPOINT_ARCHITECTURE.md`; verify implementation claims against current source before relying on them.
+
 This document describes the communication protocols that exist in
 the code today. It is kept honest: if a behavior is not listed
 here as implemented, it is not implemented. The design intent
@@ -502,7 +504,7 @@ truncated). The handler authenticates the `io` producer port,
 dedups by monotonic `seq` (replay/stale rejects, no state change),
 and on acceptance calls `cognition_perceive()` over the exact line
 once; the drain's `cognition_run()` cycles once, as with sensors.
-The REPL scores any pending prediction outcome before posting,
+The retired terminal REPL scored any pending prediction outcome before posting,
 then neither perceives nor cycles again for that line; if the
 route is unavailable or the handler rejects, it perceives/cycles
 directly and reports the degradation on stderr. Either way a line
@@ -583,7 +585,7 @@ Teach contract (teach/query validation slice): `teach: <condition> =
 stores it in the legacy list, mirrors it into the canonical store as
 a PROPOSED assertion (predicate `taught`, testimonial, source
 `teach`, confidence 0.5), and saves both `knowledge.dat` and
-`knowledge_graph.dat`. The REPL confirms the rule only on success; a
+`knowledge_graph.dat`. The retired terminal REPL confirmed the rule only on success; a
 failed save is reported as a failure and the fact stays in memory,
 dirty (`save_dirty`), until the next successful save persists it —
 see `docs/PERSISTENCE.md` for the dirty-not-rollback contract. The
@@ -640,7 +642,7 @@ is not the knowledge reasoning path. Verified conclusions are
 imported into cognition as hypotheses with the conclusion's certainty
 and the reasoning hypothesis's support/contradiction counts. The
 user-facing query path is the `ask: <subject> <predicate> <object>`
-REPL command, which queues a query for the next reason step; `recall`
+retired REPL command, which queued a query for the next reason step; `recall`
 stays for episodes + verbatim memory.
 
 `reasoning_consult_chain` extends the consult to multi-hop chains
@@ -737,7 +739,7 @@ itself (NS-6) is still recorded as decided by #107 and still
 awaits the project owner's confirmation.
 
 The outcome router (`cognition_process_outcome`, `cognition.c`)
-runs in the terminal REPL between `cognition_perceive` and
+ran in the retired terminal REPL between `cognition_perceive` and
 `cognition_cycle`. Reactor mode scores too (D5 entry, PR #171):
 `cognition_perceive_observation` scores the pending prediction
 against the typed observation before perceiving it — exact
@@ -796,8 +798,8 @@ by `learning_rate * (1 - proficiency)` per scored success
 counts as learned above 0.8, and decays 0.01 per `learning_run` tick when
 unpracticed, floored at 0.1. `learning_run` runs once per 10
 cognition cycles. Skills improve only via scored successes;
-unscored cycles never move them. The `skill: <name>` REPL command
-acquires a named skill.
+unscored cycles never move them. The retired `skill: <name>` REPL command
+acquired a named skill; this is not a current CLI command.
 
 Persistence (DQ4, proposed): `learning.dat` v1
 (`learning_persistence.c`, magic `AGILRN1`) is a sectioned binary
@@ -851,7 +853,7 @@ or deadline expiry fails the step; cancellation invalidates the offer. The
 bridge disables automatic retries because callbacks may have side effects.
 It does not grant action permissions, route callbacks through the
 ActionGateway, persist plans, or provide parallel execution. Its
-production caller is the REPL (`plan <word>` / `plan status` /
-`plan cancel`, #241), offer-only: steps are presented, never
-executed or advanced there. See `docs/PLANNING_EXECUTION.md` for
+historical production caller was the REPL (`plan <word>` / `plan status` /
+`plan cancel`, #241), offer-only: steps were presented, never
+executed or advanced there. The REPL has since been removed. See `docs/PLANNING_EXECUTION.md` for
 the contract and explicit limitations.

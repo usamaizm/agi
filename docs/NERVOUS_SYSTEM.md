@@ -1,6 +1,6 @@
 # The nervous system: a neuron-firing communication layer for AGI
 
-> **Status (2026-12-06, counts corrected 2026-12-09): partially implemented.** This document is the
+> **Historical design snapshot (2026-12-06; counts last corrected 2026-12-09):** this document is the
 > design record, grounded in the pre-rename tree (`microkernel.c`,
 > 280 modules — read `kernel.c`, 273 modules today). Implemented by
 > the 2026-12-06 emergent run: the event-driven reactor loop as default (§6.4
@@ -12,6 +12,13 @@
 > replacing the `run_autonomous` sweep, reflex queue, STDP enablement,
 > and 268 of 273 modules still on `dummy_handler`. Open questions §9 are
 > worked through in `docs/CONCEPTS.md`.
+>
+> **Current-status note (2026-12-29):** all counts and runtime statements in
+> this design snapshot are historical. The old 268/273 dummy-handler figure
+> is superseded; use `MODULES.md` for the 269-name registry, `MODULE_MATURITY.md`
+> for the current maturity distribution, and `docs/PROTOCOLS.md` for current
+> producer/consumer and message-handler evidence. The 2026-12-19 handler update
+> later in this document is also revision-scoped, not a capability certification.
 
 
 **Status:** Design proposal for open discussion. Not implemented.

@@ -1,9 +1,9 @@
 # Persistence — current application lifecycle
 
-**Verified against the current source on 2026-12-10 (main `aa27608`).** Stage D
-rows (taught-knowledge atomic save + merge, memory v2, LTM reload,
-`warning_mask`, migration) were verified against main `61fa1bd` on
-2026-12-10 and re-checked against main `aa27608` on 2026-12-10. The teach-path
+**CLI lifecycle wording updated against current source on 2026-12-29.** Stage D
+store details (taught-knowledge atomic save + merge, memory v2, LTM reload,
+`warning_mask`, migration) were verified against main `61fa1bd` and re-checked
+against main `aa27608` on 2026-12-10. The teach-path
 persistence contract below was added against main `4a64f21f` on 2026-12-16
 (teach/query validation slice). The application
 persistence coordinator is `state_manager.c`; the individual stores still
@@ -12,10 +12,11 @@ process working directory.
 
 ## Stores saved by the application coordinator
 
-`state_manager_save()` writes ten stores. It is used by the interactive
-`save` command and by the shutdown paths for all three launch modes
-(`--mode terminal`, `--mode reactor`, `--mode autonomous`). The experimental
-`-i` and `-a` switches were retired by PR #110.
+`state_manager_save()` writes ten stores. It is used by the one-shot
+`agi save` command and by the shutdown path after `agi run --mode reactor`,
+`agi run --mode autonomous`, and one-shot command execution. Plain `agi` is a
+read-only status command and does not start the runtime. The terminal REPL and
+experimental `-i` / `-a` switches are retired.
 
 | Store | File | Format | Save path | Load path |
 |---|---|---|---|---|
@@ -87,7 +88,7 @@ defined and approved (none exists yet). Asserted by
    memory, counterfactual, and learning snapshots; it initializes long-term memory and
    checks the knowledge-graph load result. It also records whether the
    knowledge and semantic-web files exist.
-4. The interactive `load` command calls `state_manager_reload()`: it reloads
+4. The one-shot `agi load` command calls `state_manager_reload()`: it reloads
    the coordinator-managed snapshots, merges taught knowledge
    (`knowledge_load_merge` — facts learned since startup survive a reload),
    re-reads long-term memory (`ltm_reload` — a failed reload keeps the live
@@ -97,7 +98,7 @@ defined and approved (none exists yet). Asserted by
 5. All three application modes save through `state_manager_save()` when
    exiting. In autonomous mode this occurs after `agi_entry_point()` returns.
 
-The `--mode terminal` and `--mode autonomous` paths share the canonical cognition singleton. The redundant test-only `think.c` adapter and pseudo-thought `thinking.c` module have been removed. (The `-i`/`-a` switches were retired by PR #110.)
+The `agi run --mode reactor` and `agi run --mode autonomous` paths share the canonical cognition singleton. The redundant test-only `think.c` adapter and pseudo-thought `thinking.c` module have been removed. (The `-i`/`-a` switches were retired by PR #110.)
 The separate legacy `AGICore` beliefs/drives structure is not part of the
 cognition snapshot and is not persisted.
 
@@ -123,7 +124,7 @@ cognition snapshot and is not persisted.
 - The calibration ledger appends records to `calibration.dat`, the default
   path configured at startup (`init.c`); the ledger is loaded once per
   process at startup and is not part of `state_manager_save()`. The
-  interactive `load` command does not re-load it: the ledger is
+  one-shot `agi load` command does not re-load it: the ledger is
   append-only, and a second load would duplicate records.
 - Configuration files are module-local and are not part of the ten-store
   application snapshot.
@@ -152,8 +153,7 @@ cognition snapshot and is not persisted.
    (`ltm_reload`); there is no background or automatic refresh.
 5. The calibration ledger has a default application wiring
    (`calibration.dat`, loaded once at startup) but is not part of
-   `state_manager_save()`; it is append-only, so the interactive
-   reload command does not re-load it.
+   `state_manager_save()`; it is append-only, so the one-shot `agi load` command does not re-load it.
 
 ## Cleaning build artifacts versus deleting state
 

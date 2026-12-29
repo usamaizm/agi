@@ -28,17 +28,18 @@ and persistence state once, then selects a runtime mode:
 
 | Invocation | Entry behavior |
 |---|---|
-| ./agi | Interactive terminal interface (default) |
-| ./agi --mode terminal | Explicit terminal interface |
-| ./agi --mode reactor | Event-driven runtime without an interactive prompt |
-| ./agi --mode autonomous | Autonomous demonstration interaction |
+| ./agi | Read-only status; runtime is not started |
+| ./agi run --mode reactor | Start the event-driven runtime |
+| ./agi run --mode autonomous | Start the event-driven runtime with the autonomous demonstration setup |
+| ./agi teach <condition> = <result> | Execute one command and exit |
 | ./agi --help / ./agi -h | Display launch help |
 
-All currently supported modes pass through the same application startup and
-shutdown lifecycle. The terminal interaction loop lives in main.c; the
-autonomous demonstration loop lives in agi.c; the reactor is implemented in
-reactor.c. Desktop and browser interfaces are future adapters, not current
-capabilities. See [Entry-point architecture](docs/ENTRYPOINT_ARCHITECTURE.md)
+Both runtime modes pass through the same application startup, persistence,
+and shutdown lifecycle and use the reactor loop in reactor.c. Autonomous mode
+additionally initializes the world/object-library demonstration state and
+bounded-agency timer. One-shot command dispatch lives in main.c; there is no
+interactive terminal REPL. Desktop and browser interfaces are future adapters,
+not current capabilities. See [Entry-point architecture](docs/ENTRYPOINT_ARCHITECTURE.md)
 for the intended adapter boundary and staged rollout. Persistence ownership
 is documented in [Persistence](docs/PERSISTENCE.md); the event-driven message
 path is described in [Protocols](docs/PROTOCOLS.md).
@@ -86,8 +87,8 @@ persistence document rather than duplicating it here.
 
 | Task | Primary files or documents |
 |---|---|
-| Add or change a REPL command | main.c; update the command help and scripted smoke coverage |
-| Change chat response behavior | language.c and the relevant caller in main.c |
+| Add or change a one-shot command | app_cli.c and main.c; update command help and scripted smoke coverage |
+| Change one-shot language interpretation | language.c and the relevant caller in main.c |
 | Change cognition-cycle behavior | cognition.c and its state/consumer contracts |
 | Change message envelope or queue behavior | port.c / port.h, kernel.c, and tests/test_runtime.c or tests/test_message_path.c |
 | Change scheduler policy | scheduler.c / scheduler.h and tests/test_scheduler.c |
@@ -103,8 +104,8 @@ persistence document rather than duplicating it here.
 MODULES.md is generated inventory, not a capability certification. A row in
 that file establishes only what its generated fields say (for example,
 registration, source/header presence, and test references). Consult
-EVALUATION.md and docs/PROJECT_ASSESSMENT.md for the evidence-based distinction
-between supported core, candidate work, and experimental or placeholder code.
+MODULE_MATURITY.md for the current supported, experimental, optional, and
+placeholder classifications, and EVALUATION.md plus focused tests for evidence.
 Names such as "consciousness", "learning", "safety", or "autonomous" are not
 evidence that those capabilities are implemented.
 

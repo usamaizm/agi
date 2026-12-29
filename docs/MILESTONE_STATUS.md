@@ -1,14 +1,16 @@
 # Milestone Status and Evidence Tracker
 
 > Update this file when repository evidence changes. Status labels describe evidence, not optimism. A planned milestone is not implementation authorization.
+>
+> **Historical snapshot (2026-12-20, main `9baadb5`):** this tracker is retained as a dated milestone/acceptance record, not a live status dashboard. Its module-handler counts, active-work table, and PR state are revision-scoped. Use current `ROADMAP.md`, GitHub Issues/PRs, `MODULES.md`, and `MODULE_MATURITY.md` for current repository state.
 
-## Current project snapshot
+## Project snapshot at 2026-12-20
 
 **Last updated:** 2026-12-20  
 **Default branch baseline observed:** `main` at `9baadb5` (PR #251 CAN-bus plug-and-play `node_bus` with legacy bridge merged 2026-12-20). Nervous-system handlers: 269 of 269 declared modules have real fail-closed handlers (tranche 44, #245; random knowledge dynamics removed under owner ruling); many remain state/validate-only, not deep behavior, and 269 is inherited stock, not a design constant — module count is dynamic by design. Also landed: goal view (#244), io→cognition typed route (#246), legacy interactive REPL deleted in favour of one-shot commands (#248), multi-hop ACCEPTED-only reasoning consult (#249, no production caller yet), gateway denial-reason ledger (#250, no production reader yet), `node_bus` dynamic membership + one legacy bridge (#251; no dynamic loading, stock startup registers no nodes yet). Implementation merged is not milestone acceptance anywhere below; no milestone A–F has been accepted by the project owner.  
 **Roadmap:** [AGI Development Roadmap](AGI_ROADMAP.md)
 
-### Active work
+### Active work at snapshot time
 
 | Item | Current state | Evidence / next gate |
 |---|---|---|

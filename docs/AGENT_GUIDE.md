@@ -8,7 +8,9 @@ Use this as a routing index, not a reading list. Read only the section and files
 2. Identify the exact symbol, file, caller, and test involved. Search first; do not dump whole directories or generated inventories.
 3. Read the implementation, its header, direct callers, and focused test. Expand outward only when a dependency or contract requires it.
 4. State the behavior to change and the smallest test that can prove it.
-5. Make one focused change on a topic branch.
+5. Search open PRs for the same behavior or paths. If work already exists, coordinate with that PR instead of creating a parallel implementation; stack changes only when the dependency is explicit.
+6. Before adding a module, registry, store, cache, abstraction, or configuration layer, identify the existing owner and explain why it cannot own the behavior.
+7. Make one focused change on a topic branch.
 
 Do not automatically read the full README, SYSTEM_MAP, MODULES, ROADMAP, project assessments, research notes, or long design documents. They are indexes or background, not mandatory context. Prefer relevant headings, symbol searches, and narrow file ranges.
 

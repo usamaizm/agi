@@ -11,6 +11,8 @@ to supported status.
 - Give each module one explicit responsibility and one authoritative owner for
   its mutable state. Do not add a second store, registry, cache, or lifecycle
   path when an existing owner can provide the required contract.
+- Define interfaces at subsystem boundaries. Do not reach into another
+  component's private state or introduce hidden cross-module dependencies.
 - Keep public interfaces in the module header and implementation details
   private. Do not expose internal structs or mutable globals without a
   documented need.
@@ -18,20 +20,35 @@ to supported status.
   initialization over hidden lookups into unrelated global singletons.
 - Avoid circular dependencies. Shared primitives belong in a lower-level
   component with a narrow API, not in a high-level module.
-- Before creating a module, search for an existing implementation and record
-  why extending it would be wrong. Similar names are not proof of duplication;
+- Before creating a module, search existing implementations, public APIs,
+  callers, tests, and persistence owners; record why extending the existing
+  owner would be wrong. Similar names are not proof of duplication;
   distinct responsibilities must be documented.
-- Keep experimental and optional integrations behind explicit boundaries.
-  Registration or compilation alone is not evidence that a capability works.
+- Keep research experiments and optional integrations separate from supported
+  runtime paths. Do not register or link a component merely to imply that it is
+  usable. Registration or compilation alone is not evidence that a capability works.
+- Prefer the simplest design that satisfies a tested requirement. Do not add
+  abstractions, registries, callbacks, or configuration layers without a
+  demonstrated need.
 
 ## 2. Public API contracts
 
-- Use C11 and include the owning header first in each implementation file.
-- Give public functions one clear contract: accepted inputs, output ownership,
+- Target the repository's C11 baseline and keep code portable across supported
+  GCC/Clang and MSVC build paths. Include the owning header first in each
+  implementation file.
+- Public headers must have include guards and include standard headers needed
+  for exposed types. Expose stable interfaces, not implementation details.
+- Give public functions one clear contract: pointer nullability, buffer capacity,
+  accepted inputs, output ownership,
   side effects, failure behavior, units, and thread/lifetime constraints.
 - Use `agi_status` for new fallible APIs in the supported core, following
   [ERROR_HANDLING.md](ERROR_HANDLING.md). Do not mix sentinel values and status
   codes without documenting the distinction.
+- Distinguish success, invalid input, unavailable functionality, resource
+  exhaustion, and I/O errors. Do not silently convert failure into success or
+  an invented default value.
+- Do not make callers infer success from global state or printed diagnostics;
+  return data and status to the layer that can act on the result.
 - Validate pointers, lengths, capacities, enum values, and arithmetic before
   use. Reject invalid input explicitly; never convert an error into success.
 - Keep functions focused and bounded. Extract helpers when they clarify a
@@ -50,6 +67,10 @@ to supported status.
   already terminated.
 - Check integer overflow before computing allocation sizes, offsets, counters,
   or serialized lengths.
+- Validate data before mutating authoritative state. Prefer parse-then-commit
+  behavior so malformed input cannot leave partially updated state.
+- Do not return pointers to stack storage or rely on assertions as the only
+  validation for untrusted runtime input.
 - Initialize state deterministically. Do not read uninitialized fields or rely
   on zeroed memory unless zero is a documented valid initial state.
 - File updates that must survive interruption should use the established
@@ -58,6 +79,8 @@ to supported status.
 
 ## 4. Errors, diagnostics, and observability
 
+- Propagate errors to the layer that can make a meaningful decision. Do not
+  discard error codes or overwrite a useful failure with generic success.
 - Return explicit failure for unsupported operations. A placeholder must not
   fabricate activity, measurements, reward, delivery, or successful results.
 - Report an error once at the boundary that can act on it; lower-level helpers
@@ -66,6 +89,9 @@ to supported status.
   values. Never relabel a synthetic value as a measurement.
 - Keep diagnostics observational: reading status must not change application
   behavior or manufacture a successful outcome.
+- A safety or permission policy is not an enforcement boundary until every
+  relevant operation invokes and tests the gate.
+- Keep logs bounded and avoid logging secrets, credentials, or private data.
 - Do not use random values as substitutes for sensors, model output, or
   evaluation evidence.
 
@@ -81,6 +107,9 @@ to supported status.
   interact.
 - Avoid holding locks while invoking arbitrary callbacks or performing
   potentially blocking I/O unless the contract explicitly requires it.
+- Signal handlers must use only async-signal-safe operations; defer complex
+  shutdown and cleanup work to the normal execution context.
+- Avoid blocking I/O and unbounded work in event-loop or scheduler callbacks.
 - Use `time_t` for wall-clock timestamps returned by `time()`; do not store
   them in `long`, whose width is platform-dependent. Use `int64_t` or `uint64_t`
   when an API requires a fixed-width integer across platforms; `long` is not a
@@ -93,9 +122,12 @@ to supported status.
 
 - Put maintained automated tests under `tests/`; do not link a test harness
   into the application merely because it has a `.c` extension.
-- Test public behavior, failure paths, boundaries, repeated calls, and resource
-  cleanup. Prefer deterministic tests with explicit fixtures over timing or
-  randomness.
+- Test success, failure, boundary, malformed-input, resource-exhaustion, and
+  lifecycle cases as applicable. Test public behavior, repeated calls, and
+  resource cleanup.
+- Prefer deterministic tests with explicit fixtures over timing or randomness.
+  Avoid external services, network access, or unseeded randomness in the
+  default test suite.
 - Add regression tests for every fixed defect. Tests should fail against the
   old behavior and pass against the corrected behavior.
 - Use focused tests for module contracts and integration tests for actual
@@ -119,6 +151,13 @@ to supported status.
   generated artifacts. Change their inputs and run their generators.
 - Keep POSIX and Windows source membership consistent through the canonical
   manifest, and update build documentation when commands or targets change.
+- Add dependencies only when their maintenance, portability, security, and
+  build costs are justified; prefer existing standard-library or project
+  facilities where they meet the requirement.
+- Measure performance before optimizing. State the workload and baseline, and
+  verify that an optimization preserves behavior.
+- Avoid global compiler flags or platform assumptions that silently weaken
+  diagnostics or portability.
 
 ## 8. Formatting and naming
 

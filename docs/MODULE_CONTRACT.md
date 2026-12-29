@@ -2,27 +2,28 @@
 
 This document defines the minimum metadata and lifecycle expectations for modules. It does not imply that every existing source file already complies. The proposed version-1 JSON Schema is in [schemas/module-manifest.schema.json](../schemas/module-manifest.schema.json).
 
-> **Status (2026-12-06): aspirational.** The schema exists and CI
-> syntax-checks it, but no code consumes manifests at runtime and
-> maturity states are not tracked per module. `MODULES.md` is the
-> generated *inventory* (registration, files, tests, references) —
-> inventory is not maturity. Enforcing this contract is ROADMAP
-> Stage 2 work.
+> **Status (2026-12-29): partially implemented.** The module-manifest schema
+> exists and CI syntax-checks it, but no code consumes manifests at runtime.
+> `MODULES.md` is the generated registry inventory; `MODULE_MATURITY.md` is the
+> generated maturity classification from `build_support/module_maturity.json`.
+> The maturity file currently tracks four states, but the broader manifest
+> contract below remains aspirational until runtime validation and lifecycle
+> enforcement are implemented.
 
 ## Maturity states
 
 | State | Meaning | Runtime policy |
 |---|---|---|
-| experimental | Exploratory code; incomplete or weakly tested | Excluded from supported behavior by default |
-| candidate | Interface and tests exist; validation is in progress | Explicit opt-in only |
-| supported | Contract, tests, resource bounds, and platform claims are verified | Eligible for normal integration |
-| deprecated | Replacement or removal is planned | No new dependents; migration documented |
+| supported | A narrow component contract has focused automated tests or a supported-path smoke test; this is not a claim of broad capability | Supported only within the documented component contract |
+| experimental | Research or scaffold code without a verified supported-core contract | Not part of the supported capability claim |
+| placeholder | A named external capability is not implemented; operation APIs return an explicit unsupported status | Must fail closed; local metadata is not a live integration |
+| optional integration | A local or external adapter that is optional and not part of the required core | Available only when explicitly selected or configured |
 
 Maturity is assigned by maintainers based on evidence. A module cannot promote itself.
 
 ## Required metadata
 
-A future machine-readable manifest should include:
+The long-term machine-readable manifest contract should include (these fields are not yet enforced at runtime):
 
 - id, name, interface_version, and implementation_version;
 - maturity and a concise description;

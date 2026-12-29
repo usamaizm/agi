@@ -17,7 +17,9 @@
 
 ## Checklist
 
-- [ ] The change is focused and reviewable.
+- [ ] The change is focused and reviewable; overlapping open PRs were checked.
+- [ ] Existing modules and state owners were considered before adding a module, store, registry, cache, abstraction, or dependency.
+- [ ] New modules or abstractions have a documented responsibility, owner, caller, test, and reason existing code cannot be extended.
 - [ ] Public APIs, formats, and compatibility implications are documented.
 
 

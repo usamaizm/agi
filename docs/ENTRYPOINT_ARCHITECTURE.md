@@ -9,7 +9,8 @@ which internal loop or subsystem implements a conversation.
 The legacy interactive REPL (an early experiment to check the system
 compiled and could be talked to) was removed by owner ruling
 2026-12-20. Plain launch prints status; real functions are one-shot
-subcommands; the driver runs only via explicit `run --mode`.
+subcommands; the driver runs via explicit `run --mode` (with a legacy
+`--mode` compatibility alias).
 
 ## Current launch contract
 
@@ -40,7 +41,7 @@ The intended dependency direction is:
 
 ```text
                   Desktop adapter (planned)
-                  Terminal adapter (current)
+                  Command-line adapter (current)
                   Browser adapter (planned)
                            |
                     Interface contract

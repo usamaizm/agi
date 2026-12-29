@@ -1,4 +1,7 @@
-# Keystone module audit — 269 registered modules
+# Keystone module audit — historical snapshot
+
+> **Historical, read-only evidence.** The caller counts and candidate classifications below are based on main de99fec, with a limited refresh at 9baadb5 (2026-12-20). They are not a current module ownership map and do not authorize merging or retiring modules. Use generated MODULES.md and MODULE_MATURITY.md for current inventory/maturity, then perform a fresh call-graph, route, state-owner, persistence, and test review before any module change. No module deletions are authorized by this document.
+
 
 Audited at main `de99fec`; refreshed for landing at main `9baadb5`
 (after PR #251 `node_bus`; 269/269 declared modules with real

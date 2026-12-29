@@ -18,6 +18,7 @@ AGI is an experimental C11 research prototype, not an AGI system. A module's nam
 8. Distinguish implemented, tested, supported, experimental, optional, placeholder, and proposed behavior.
 9. Keep contributor identity self-declared. If unknown, write 'unknown'; never infer an agent identity.
 10. Do not commit secrets, private prompts, chat transcripts, or personal data. Security-sensitive or irreversible changes require human review.
+11. Before adding a module, store, registry, cache, abstraction, or parallel PR, check existing ownership and open work; extend the existing owner by default.
 
 ## Fast commands
 
