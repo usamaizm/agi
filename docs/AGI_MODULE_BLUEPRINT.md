@@ -148,9 +148,12 @@ The following identifiers are **design hypotheses only**. This list is not a com
 | `rollback_management` | Revert harmful or invalid changes | Tested recovery path and immutable change history |
 | `capability_reporting` | Report implemented, tested, supported, unavailable, and proposed behavior | No capability claim without evidence |
 
-## Integration sequence
+## Possible dependency ordering — research sketch, not a backlog
 
-Implement in dependency order, not by creating empty stubs for every row.
+The sequence below is a hypothesis about conceptual dependencies, not a roadmap,
+commitment, or instruction to create modules. Start by mapping each
+responsibility to existing owners and tests. Only an owner-approved, scoped
+issue that passes the new-module gate above can authorize a separate module.
 
 1. **Epistemic foundation:** `evidence_source_registry`, `claim_extraction`, `evidence_linking`, `provenance_tracking`, `uncertainty_quantification`, `contradiction_detection`, and `belief_revision`. Extend the canonical knowledge substrate rather than creating a competing truth store.
 2. **Independent verification:** `claim_verification`, `evidence_independence_analysis`, `proof_verification`, and `confidence_calibration`.
