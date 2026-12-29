@@ -26,6 +26,18 @@ int main(void) {
     assert(item->prop_count == original_prop_count);
     assert(resource_get_prop(item, long_key) == NULL);
 
+    /* Cross the initial four-entry capacity and verify both growth paths. */
+    for (int i = 0; i < 5; i++) {
+        char key[16];
+        char value[16];
+        snprintf(key, sizeof(key), "property_%d", i);
+        snprintf(value, sizeof(value), "value_%d", i);
+        assert(resource_set_prop(item, key, value) == 0);
+        assert(strcmp(resource_get_prop(item, key), value) == 0);
+    }
+    assert(item->prop_count == original_prop_count + 5);
+    assert(item->prop_cap >= item->prop_count);
+
     assert(resource_add_link(item, 0, LINK_RELATED, 0.5f) == -1);
     assert(resource_add_link(item, 7, 0, 0.5f) == -1);
     assert(resource_add_link(item, 7, LINK_REFERS_TO + 1, 0.5f) == -1);
@@ -48,6 +60,10 @@ int main(void) {
     assert(resource_del_link(item, 8, LINK_CAUSES) == 0);
     assert(resource_del_link(item, 7, LINK_CAUSES) == 1);
     assert(item->link_count == 0);
+    for (uint32_t target = 1; target <= 5; target++)
+        assert(resource_add_link(item, target, LINK_RELATED, 0.25f) == 0);
+    assert(item->link_count == 5);
+    assert(item->link_cap >= item->link_count);
 
     /* Public structs can be corrupted by callers or bad persistence.
        APIs must reject impossible counts before indexing their arrays. */
@@ -59,8 +75,7 @@ int main(void) {
     item->link_count = item->link_cap + 1;
     assert(resource_add_link(item, 9, LINK_RELATED, 0.5f) == -1);
     assert(resource_del_link(item, 9, LINK_RELATED) == -1);
-    item->link_count = 0;
-
+    item->link_count = 5;
     resource_free(item);
     puts("test_resource: OK");
     return 0;
