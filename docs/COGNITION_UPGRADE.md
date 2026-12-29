@@ -359,6 +359,14 @@ Status (2026-12-09): partially implemented — `cognition_reason` already comput
 - Exit: after learning "rain causes wet", perceiving "rain" raises predicted probability of "wet"; prediction registered and scored.
 - Tests: `tests/test_world_model.c`.
 
+**Implementation status (bounded first slice):** `world_model.c` now registers direct
+`causes` predictions from an explicitly observed focus and scores each prediction
+once against an explicit binary outcome using the mean Brier score. Predictions
+remain separate from observed entities. The implementation does **not** yet learn
+causal relations, infer effects from arbitrary language, feed prediction errors
+into perception surprise or the calibration ledger, or run autonomously from the
+heartbeat. Those remain required before C5.4 is complete.
+
 ### Phase 6 — Measurement (continuous from Phase 4)
 
 **PR C6.1 — Bench harness + capability ledger.** `bench/` runner: seeded task generators, held-out seeds, learning curves, transfer protocol, simplicity-weighted aggregate, ablation flags for chunking/broadcast/precision/dual-path. `CAPABILITIES.md` ledger checked in.
