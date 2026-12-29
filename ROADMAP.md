@@ -4,7 +4,7 @@ This roadmap is provisional. It describes engineering milestones, not a promise 
 
 > **Currency note (2026-12-29).** GitHub issues are the source of truth
 > for work tracking; TODO.md is a navigation page, not a manually maintained
-> status mirror. The sequenced evolution lanes are in docs/PROJECT_ASSESSMENT.md §8. The unified launch
+> status mirror. This roadmap is the current strategic sequence; docs/PROJECT_ASSESSMENT.md §8 is a dated historical rationale, not live task status. The unified launch
 > lifecycle milestone below was verified against PR #110; other checkboxes
 > retain their prior audit dates unless explicitly noted.
 
