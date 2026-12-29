@@ -153,8 +153,7 @@ cognition snapshot and is not persisted.
    (`ltm_reload`); there is no background or automatic refresh.
 5. The calibration ledger has a default application wiring
    (`calibration.dat`, loaded once at startup) but is not part of
-   `state_manager_save()`; it is append-only, so the interactive
-   reload command does not re-load it.
+   `state_manager_save()`; it is append-only, so the one-shot `agi load` command does not re-load it.
 
 ## Cleaning build artifacts versus deleting state
 
