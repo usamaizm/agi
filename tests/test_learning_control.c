@@ -106,6 +106,49 @@ int main(void) {
     assert(learning_get_skill_proficiency(&state, "testing") == proficiency);
     assert(state.skills[0].usage_count == 1 && !state.skills[0].learned);
 
+    /* A tiny held-out interpolation check for the bounded linear
+     * classifier. Train only on x[0] endpoints; score unseen interior
+     * values and vary an irrelevant feature. This is a smoke test, not
+     * evidence of broad or cross-domain generalization. */
+    LearningState heldout;
+    memset(&heldout, 0, sizeof(heldout));
+    learning_init(&heldout);
+    float zero_weights[8] = {0};
+    assert(learning_add_pattern(&heldout, zero_weights, 0.0f) == 0);
+    int baseline_correct = 0;
+    for (int i = 0; i < 20; i++) {
+        float input[8] = {0};
+        input[0] = (i % 2) ? 0.75f : 0.25f;
+        input[1] = (float)(i % 4) / 3.0f;
+        float probability = 0.0f;
+        assert(learning_pattern_predict(&heldout, 0, input, &probability) == 0);
+        int target = input[0] >= 0.5f;
+        if ((probability >= 0.5f) == target) baseline_correct++;
+    }
+    assert(baseline_correct == 10);
+
+    const float train_negative[8] = {0};
+    const float train_positive[8] = {1, 0, 0, 0, 0, 0, 0, 0};
+    for (int epoch = 0; epoch < 100; epoch++) {
+        assert(learning_train_pattern(&heldout, 0, train_negative,
+                                      0.0f, 0.1f) == 0);
+        assert(learning_train_pattern(&heldout, 0, train_positive,
+                                      1.0f, 0.1f) == 0);
+    }
+    int heldout_correct = 0;
+    for (int i = 0; i < 20; i++) {
+        float input[8] = {0};
+        input[0] = (i % 2) ? 0.75f : 0.25f;
+        input[1] = (float)(i % 4) / 3.0f;
+        float probability = 0.0f;
+        assert(learning_pattern_predict(&heldout, 0, input, &probability) == 0);
+        int target = input[0] >= 0.5f;
+        if ((probability >= 0.5f) == target) heldout_correct++;
+    }
+    assert(heldout_correct == 20);
+    printf("linear classifier smoke evaluation: baseline %d/20, held-out %d/20\\n",
+           baseline_correct, heldout_correct);
+
     puts("controlled learning tests passed");
     return 0;
 }
