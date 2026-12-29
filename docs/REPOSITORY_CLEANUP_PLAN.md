@@ -47,7 +47,7 @@ This is a boundary hypothesis, not a mandate. Leave a subsystem at the root unti
 Refresh tree, source, test, module, documentation, CI, issue, and PR inventory. Identify stale facts, duplicate policies, generated-file ownership, placeholder paths, and overlapping work. State what was inspected; an inventory is not a line-by-line code audit.
 
 ### Phase 1 — documentation and build friction
-Maintain one C engineering standard and one owner per fact. Remove stale counts and launch instructions; point to canonical build/test inventory. Remove accidental duplicate Make targets and dependency declarations. Split or generate build metadata only when it reduces total complexity and remains debuggable.
+Maintain one C engineering standard and one owner per fact. Remove stale counts and launch instructions; point to canonical build/test inventory. Remove accidental duplicate Make targets and dependency declarations. Consider consolidating repeated test compiler recipes only after each target's actual C inputs, header dependencies, compile flags, and link libraries are mapped and verified. Split or generate build metadata only when it reduces total complexity and remains debuggable.
 
 ### Phase 2 — module ownership
 Reconcile registry with source manifest, real routes, callers, tests, and maturity. Identify true duplicate responsibilities, not similar names. Decide which components become helpers, remain independent, or are archived. Keep compatibility aliases explicit; no bulk merge/delete.
