@@ -310,32 +310,32 @@ The preceding audit is historical, not current status. Counts below were refresh
 
 | Inventory | Current count |
 |---|---:|
-| Tracked files (Git tree blobs) | 1,037 |
+| Tracked files (Git tree blobs, including this cleanup plan) | 1,030 |
 | Root-level C translation units | 349 |
 | Root-level C headers | 356 |
 | Root-level C and header files | 705 |
-| Markdown files | 85 |
-| Files under docs/ | 58 |
+| Markdown files | 86 |
+| Files under docs/ | 59 |
 | Files under tests/ | 147 |
 | Files under build_support/ | 14 |
 | Files under research/ | 35 |
 | Files under experiments/ | 17 |
 | Canonical application source entries | 349 |
-| Makefile test-list entries | 134 |
+| Makefile test-list entries | 133 |
 | Distinct Makefile test-list entries | 133 |
-| Makefile size | 140,967 bytes / 633 lines |
+| Makefile size | 140,937 bytes / 633 lines |
 | Makefile cluster source groups | 43 |
 | Open pull requests at audit time | 27 |
 | Open issues at audit time | 13 |
 
-The tree also contains one-file placeholder directories named source/, src/, cmake/, data/, lib/, libraries/, and make/. Their presence does not prove they are safe to remove. Check contents, history, inbound references, and intended ownership first.
+The one-file placeholder paths source/main.c, src/main.c, cmake/cmake, data/data, lib/lib, libraries/libraries, and make/make, plus the obsolete root list.txt, have now been removed in this cleanup branch after inspection. Each placeholder contained only a short literal token (for example, idk, data, or lib); path history showed last substantive commits in 2024; repository search found no code/build consumers beyond the audit itself. The two nested .c files were not in the root-level application manifest. This retires scaffolding only, not registered modules or active application sources.
 
 ### Current findings
 
 1. **Crowded root:** 705 root-level C/header files dominate navigation. The source-manifest checker requires root-level C filenames and registry generators discover root headers. Relocation requires coordinated path-aware manifests, POSIX/Windows builds, registry generation, and test changes.
 2. **Makefile complexity:** 140,967 bytes and 633 lines; 43 cluster source groups feed many test link rules. TEST_BINS contains a duplicate tests/test_interface_handlers entry. Remove that accidental duplicate; audit dependencies before restructuring clusters.
-3. **Stale test count:** EVALUATION.md says 37 C test binaries; current Makefile lists 134 entries, 133 distinct. Makefile remains canonical.
-4. **Duplicated C policy:** CODING_STANDARD.md and C_ENGINEERING_STANDARD.md both claim to be repository-wide standards. Consolidate unique rules into the latter and retain the former as a compatibility pointer.
+3. **Stale test count:** EVALUATION.md previously said 37 C test binaries; current Makefile lists 133 entries, all distinct. Makefile remains canonical.
+4. **Duplicated C policy:** CODING_STANDARD.md and C_ENGINEERING_STANDARD.md both claimed to be repository-wide standards. Unique rules are now consolidated in the latter; the former is a compatibility pointer.
 5. **Parallel-work congestion:** 27 open PRs and 13 open issues at refresh time. Prioritize overlap detection, sequencing, and focused changes over speculative module expansion.
 6. **Preservation constraint:** the previous audit prohibited module deletion and warned against bulk moves. Those constraints remain; this refresh does not authorize module retirement.
 
