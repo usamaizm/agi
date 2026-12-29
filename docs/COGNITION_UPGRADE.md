@@ -7,7 +7,7 @@
 > remaining work (§§2–4). Check the source and focused tests when updating it.
 
 
-**Status:** architectural blueprint, drafted 2026-12-05 and updated with implementation evidence through 2026-12-09. The current-code section is a snapshot, not a guarantee that every described mechanism is supported. A first implementation slice makes attention selection deterministic, ranks memory retrieval, and requires explicit recorded inferences before reasoning promotes conclusions. The broader architecture remains a target design. Every current-code claim should be checked against source and tests; every research claim should cite a source.
+**Status:** historical architectural blueprint, drafted 2026-12-05 and updated with implementation evidence through 2026-12-09. Its current-code section is a dated snapshot, not a guarantee that every described mechanism is supported. The terminal REPL was removed on 2026-12-20; current entry points are documented in `SYSTEM_MAP.md` and `docs/ENTRYPOINT_ARCHITECTURE.md`. A first implementation slice makes attention selection deterministic, ranks memory retrieval, and requires explicit recorded inferences before reasoning promotes conclusions. The broader architecture remains a target design. Every current-code claim should be checked against source and tests; every research claim should cite a source.
 
 **Vision constraints (maintainer, 2026-12-05):** a cellular, evolving, self-improving system; values: based on truth, neutral, empathetic, sympathetic, responsive, active — "a good being." The repo's own boundary rule applies throughout (`AGENTS.md`): do not call behavior learning, autonomy, or self-improvement without measurable evidence. This design therefore ships its measurement harness *with* the mechanisms, not after them.
 
@@ -22,7 +22,7 @@
 There is **one `Cognition` allocation**: `static Cognition cognition_state` in
 `cognition.c`, exposed through `cognition_module_state()`.
 
-- Terminal mode (`--mode terminal`, `main.c`) obtains this singleton.
+- `agi run --mode reactor` and `agi run --mode autonomous` both obtain this singleton; plain `agi` is read-only status.
 - The autonomous entry path (`--mode autonomous`, `agi.c`) obtains the same
   singleton; it is a distinct user-interface path, not a second cognition
   state. (The experimental `-i` and `-a` switches were retired by PR #110;
@@ -55,7 +55,7 @@ learning, working-memory, episodic, curiosity, reasoning, goal, planning, and
 action stages. It does **not** call `cognition_perceive()` again. The module
 run callback starts a cycle only when an observation is pending.
 
-The `--mode terminal` and `--mode autonomous` entry paths each explicitly
+The `agi run --mode reactor` and `agi run --mode autonomous` entry paths each explicitly
 perceive an input and then run a cycle against the shared singleton. The
 redundant test-only `think.c` adapter and pseudo-thought `thinking.c` module
 were removed; they are not supported execution paths. (The `-i`/`-a`
@@ -375,7 +375,7 @@ Status (2026-12-09): partially implemented — `cognition_reason` already comput
 2. **Confidence semantics:** is `confidence` a probability (calibration-scored, Brier) or a strength (activation-like)? This design assumes probability for beliefs/predictions and strength for associative links — two different numbers on the same triple. Acceptable, or unify?
 3. **Focus capacity:** hard 4 (Cowan) or tunable to 7 with rehearsal (Miller)? Who may tune it — config only, or runtime-adaptable by load?
 4. **Deliberation budget:** fixed step budget for the slow path, or scaled by affect/arousal and conflict level? What happens on budget exhaustion mid-substate — best-so-far answer, abstain, or ask?
-5. **Broadcast scope:** does the global-workspace broadcast go to all 273 modules or only cognitive subscribers? (Nervous-system open question 11.)
+5. **Broadcast scope:** does the global-workspace broadcast go to all 269 registered modules or only cognitive subscribers? (Nervous-system open question 11.)
 6. **Retraction policy:** when a taught fact is contradicted by perception, which wins by default — and may the system ever retract a *taught* triple without asking the user? (Truth-grounding vs the user's authority over their own teaching.)
 7. **Empathy boundaries:** the maintainer wants empathy/sympathy as values. Where is the line between perspective-taking (reporting a simulated appraisal with uncertainty) and the system claiming feelings of its own? This design never lets simulated affect merge into own affect state — is that the right line?
 8. **Affect in decisions:** may `affect_value` ever override `expected_value` in operator selection (somatic-marker style), or only break ties? Logged either way — but which?
@@ -425,6 +425,6 @@ The following corrections are implemented in `upgrade/cognitive-core-foundations
 
 - The goal and plan tables still contain a small hardcoded starter objective and a static two-step plan. They need goal lifecycle, success criteria, dependency tracking, plan execution, and explicit completion/failure feedback.
 - Prediction scoring currently supports one pending prediction at a time and has no persistent provenance or evaluation horizon. A multi-prediction registry with source independence and calibrated scoring is still required.
-- The `--mode terminal` and `--mode autonomous` entry paths share the canonical cognition singleton. The redundant `think` adapter and pseudo-thought `thinking` module are removed. (The `-i`/`-a` switches were retired by PR #110.) The duplicate `AGICore` state is retired from runtime and preserved only as research history.
+- The `agi run --mode reactor` and `agi run --mode autonomous` entry paths share the canonical cognition singleton. The redundant `think` adapter and pseudo-thought `thinking` module are removed. (The `-i`/`-a` switches were retired by PR #110.) The duplicate `AGICore` state is retired from runtime and preserved only as research history.
 - The theory-of-mind module needs evidence-backed belief updates before it is reconnected to cognition.
 - Self-improvement remains a design goal, not an enabled runtime capability. It must operate on isolated candidate versions, run reproducible benchmarks and safety tests, and support rollback before any candidate can replace live code.
