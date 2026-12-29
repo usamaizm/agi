@@ -31,7 +31,7 @@ void hypothesis_engine_init(HypothesisEngine *e) {
 
 uint32_t hypothesis_add(HypothesisEngine *e, const char *s) {
     if (!e) return 0;
-    if (!engine_valid(e) || !s || !s[0] || strnlen(s, HYPOTHESIS_TEXT) >= HYPOTHESIS_TEXT ||
+    if (!engine_valid(e) || !s || !s[0] || memchr(s, '\0', HYPOTHESIS_TEXT) == NULL ||
         e->count >= HYPOTHESIS_MAX) {
         if (e->rejected != UINT64_MAX) e->rejected++;
         return 0;
@@ -56,7 +56,7 @@ bool hypothesis_add_evidence(HypothesisEngine *e, uint32_t id,
                              EvidencePolarity p, double w, const char *src) {
     if (!e) return false;
     if (!engine_valid(e) || !id || !src || !src[0] ||
-        strnlen(src, HYPOTHESIS_TEXT) >= HYPOTHESIS_TEXT ||
+        memchr(src, '\0', HYPOTHESIS_TEXT) == NULL ||
         !isfinite(w) || w <= 0.0 || w > 1.0 ||
         (p != EVIDENCE_SUPPORTS && p != EVIDENCE_REFUTES)) {
         if (e->rejected != UINT64_MAX) e->rejected++;
