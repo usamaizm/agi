@@ -397,7 +397,7 @@ static void test_world_model(void) {
     assert(world_model_add_relation(wm, "chair", "causes", "wet",
                                     0.75f) == 1);
     assert(world_model_add_relation(wm, "chair", "near", "window",
-                                    0.95f) == 1);
+                                    0.95f) == 2);
     assert(world_model_predict(wm, "missing") == -1);
     assert(world_model_predict(wm, "chair") == 1);
     assert(wm->prediction_count == 1);
