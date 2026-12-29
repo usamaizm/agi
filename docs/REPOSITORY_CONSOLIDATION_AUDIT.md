@@ -3,6 +3,8 @@
 **Audit baseline:** `main` at `d24f26abfb32623cce292dc45774c8352ce1f644` (2026-12-09)  
 **Status:** Phase 0 standards and migration plan; source relocation has not begun.
 
+> **Historical baseline notice:** the initial inventory and findings below describe the repository at `d24f26a` on 2026-12-09. They are retained as historical evidence, not current instructions or counts. The 2026-12-29 refresh, verified removals, and current counts appear in [Current inventory refresh](#current-inventory-refresh--2026-12-29). In particular, the placeholder paths listed in the historical findings were subsequently inspected and removed in cleanup PR #305.
+
 This document records the initial repository-wide inventory, defines preservation guarantees, and sets engineering gates for a safe, incremental reorganization. The maintainer has authorized future relocation of modules into appropriate folders, but has explicitly prohibited deleting modules at this stage. This PR itself remains a planning and standards change: it does not move source files, remove modules, or change runtime behavior.
 
 ## Executive conclusion
@@ -100,7 +102,7 @@ The current documents fall into distinct roles:
 | Module inventory | Generated `MODULES.md`, `MODULE_MATURITY.md` | Preserve generator ownership; do not hand-edit generated lists. |
 | Research and proposals | `docs/RESEARCH_PROGRAM.md`, `KNOWLEDGE_SUBSTRATE.md`, `docs/COGNITION_UPGRADE.md`, `docs/NERVOUS_SYSTEM.md`, and related records | Preserve competing hypotheses and label implementation status. |
 | Historical assessments | `ASSESSMENT.md`, `docs/PROJECT_ASSESSMENT.md`, dated audit records | Preserve as history; do not use snapshots as live status. |
-| Work tracking | GitHub issues/PRs, `ROADMAP.md`, `TODO.md`, `SUGGESTIONS.md` | Keep issues authoritative; remove or automate stale mirrors rather than maintaining competing backlogs. |
+| Work tracking | GitHub issues/PRs, `ROADMAP.md`, `TODO.md`, `SUGGESTIONS.md` | Keep issues authoritative; `TODO.md` is a navigation page, not a status mirror. |
 
 ### 4. Several documentation files overlap and should be reconciled
 
