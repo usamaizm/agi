@@ -46,6 +46,7 @@ The project identity and four defining properties—self-contained, neutral, sel
 - [Perception sensors](PERCEPTION_SENSORS.md) — conditioning pipeline (finite/range rejection, calibration, median-of-3), per-sensor statistics and health; production sensors path.
 - [OS sandbox](OS_SANDBOX.md) — POSIX subprocess isolation (argv-only, group timeout kill, rlimits, capped output) under the stock policy gate; not a filesystem/network jail, no production caller yet.
 - [Knowledge base](KNOWLEDGE_BASE.md) — unified self_map/self_model/world_model store, PROPOSED-first facts, evidence-gated capabilities; `self` command caller.
+- [Memory consolidation](MEMORY_CONSOLIDATION.md) — deterministic episodic-to-semantic consolidation: corroborated clusters become PROPOSED candidates, forgetting leaves tombstones; no production caller yet.
 - [Spatial mapping](SPATIAL_MAPPING.md) — regular 3D grid substrate (Morton keys, log-odds occupancy, unknown ≠ free) plus barycentric/icosahedral/hex layer; no production caller yet.
 - [Self-assembly dynamics](ASSEMBLY.md) — provisional bonds, cooperative tau=2 corroboration, hysteresis, annealing, exact yield; harness caller feeds declared routes and observed exchanges.
 - [Dynamic loading](DYNAMIC_LOADING.md) — runtime loading of plug-and-play node modules from shared libraries, versioned plugin ABI, fail-closed admission; no production caller yet.
