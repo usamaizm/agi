@@ -3,6 +3,7 @@
 #include "sha256.h"
 
 #include <stdint.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -33,6 +34,86 @@
 #define LEARNING_STATE_PAYLOAD_LEN 6444u
 #define LEARNING_CURIOSITY_PAYLOAD_LEN 2860u
 #define LEARNING_METACOGNITION_PAYLOAD_LEN 32u
+
+/* A valid checksum proves byte integrity, not semantic validity. */
+static int curiosity_state_valid(const curiosity_state* cs)
+{
+    if (!cs || !isfinite(cs->drive_level) || cs->drive_level < 0.0f ||
+        cs->drive_level > 1.0f || !isfinite(cs->novelty_seek) ||
+        cs->novelty_seek < 0.0f || cs->novelty_seek > 1.0f ||
+        !isfinite(cs->exploration_bias) || cs->exploration_bias < 0.0f ||
+        cs->exploration_bias > 1.0f || cs->questions_asked < 0 ||
+        cs->knowledge_gained < 0 || cs->info_gain_total < 0.0f ||
+        !isfinite(cs->info_gain_total) || cs->total_exploration_steps < 0 ||
+        cs->known_count < 0 || cs->known_count > CURIOSITY_KNOWN_MAX ||
+        !isfinite(cs->ucb_c_parameter) || cs->ucb_c_parameter < 0.0f ||
+        cs->ucb_c_parameter > 2.0f || cs->last_updated < 0) return 0;
+    for (int i = 0; i < cs->known_count; ++i) {
+        const CuriosityOption* o = &cs->known[i];
+        size_t n = 0;
+        while (n < sizeof(o->word) && o->word[n]) ++n;
+        if (n == 0 || n >= sizeof(o->word) || o->times_selected < 0 ||
+            !isfinite(o->total_reward) || o->total_reward < 0.0f ||
+            !isfinite(o->ucb_value) || o->ucb_value < 0.0f) return 0;
+    }
+    return 1;
+}
+
+static int metacognition_counters_valid(const MetacognitionState* m)
+{
+    if (!m || m->predictions_observed < 0 || m->outcomes_observed < 0 ||
+        m->orphan_outcomes < 0 || m->expired_predictions < 0 ||
+        m->outcomes_observed > m->predictions_observed ||
+        m->expired_predictions > m->predictions_observed -
+                                  m->outcomes_observed) return 0;
+    return 1;
+}
+
+static int learning_state_valid(const LearningState* l)
+{
+    if (!l || l->exp_count < 0 || l->exp_count > MAX_EXPERIENCES ||
+        l->exp_index < 0 || l->exp_index >= MAX_EXPERIENCES ||
+        l->pattern_count < 0 || l->pattern_count > MAX_PATTERNS ||
+        l->skill_count < 0 || l->skill_count > MAX_SKILLS ||
+        l->total_learnings < 0 || l->successful_learnings < 0 ||
+        l->successful_learnings > l->total_learnings || l->run_ticks < 0 ||
+        !isfinite(l->learning_rate) || l->learning_rate < 0.01f ||
+        l->learning_rate > 0.5f || !isfinite(l->decay_rate) ||
+        l->decay_rate < 0.0f || l->decay_rate > 1.0f ||
+        !isfinite(l->reinforcement_strength) ||
+        l->reinforcement_strength < 0.0f ||
+        l->reinforcement_strength > 1.0f ||
+        !isfinite(l->overall_accuracy) || l->overall_accuracy < 0.0f ||
+        l->overall_accuracy > 1.0f) return 0;
+    for (int i = 0; i < l->exp_count; ++i) {
+        const Experience* e = &l->experiences[i];
+        if (!isfinite(e->reward) || e->reward < -1.0f ||
+            e->reward > 1.0f || e->usage_count < 0) return 0;
+        for (int j = 0; j < 8; ++j) if (!isfinite(e->input[j])) return 0;
+        for (int j = 0; j < 4; ++j) if (!isfinite(e->output[j])) return 0;
+    }
+    for (int i = 0; i < l->pattern_count; ++i) {
+        const LearningPattern* p = &l->patterns[i];
+        if (!isfinite(p->bias) || p->bias < -1.0f ||
+            p->bias > 1.0f || !isfinite(p->accuracy) ||
+            p->accuracy < 0.0f || p->accuracy > 1.0f ||
+            p->sample_count < 0) return 0;
+        for (int j = 0; j < 8; ++j)
+            if (!isfinite(p->weights[j]) || p->weights[j] < -1.0f ||
+                p->weights[j] > 1.0f) return 0;
+    }
+    for (int i = 0; i < l->skill_count; ++i) {
+        const Skill* skill = &l->skills[i];
+        size_t name_len = 0;
+        while (name_len < sizeof(skill->name) && skill->name[name_len]) ++name_len;
+        if (name_len == 0 || name_len >= sizeof(skill->name) ||
+            !isfinite(skill->proficiency) || skill->proficiency < 0.1f ||
+            skill->proficiency > 1.0f || skill->usage_count < 0 ||
+            skill->last_practice_tick < 0 ||
+            skill->last_practice_tick > l->run_ticks) return 0;
+    }
+    return 1;
+}
 
 /* --- little-endian helpers (fixed-width, like cognition_persistence.c) --- */
 
@@ -172,7 +253,9 @@ static int decode_state(const unsigned char* p, size_t len, LearningState* l)
         pat->bias = get_f32(q); q += 4;
         pat->accuracy = get_f32(q); q += 4;
         pat->sample_count = get_i32(q); q += 4;
-        pat->active = get_i32(q) != 0; q += 4;
+        int active = get_i32(q); q += 4;
+        if (active != 0 && active != 1) return -1;
+        pat->active = active != 0;
     }
     l->skill_count = get_i32(q); q += 4;
     if (l->skill_count < 0 || l->skill_count > MAX_SKILLS) return -1;
@@ -184,7 +267,9 @@ static int decode_state(const unsigned char* p, size_t len, LearningState* l)
         s->usage_count = get_i32(q); q += 4;
         s->last_practiced = (time_t)get_i64(q); q += 8;
         s->last_practice_tick = get_i32(q); q += 4;
-        s->learned = get_i32(q) != 0; q += 4;
+        int learned = get_i32(q); q += 4;
+        if (learned != 0 && learned != 1) return -1;
+        s->learned = learned != 0;
     }
     l->learning_rate = get_f32(q); q += 4;
     l->decay_rate = get_f32(q); q += 4;
@@ -280,7 +365,9 @@ static int decode_metacognition(const unsigned char* p, size_t len, Metacognitio
 int learning_save(const LearningState* l, const curiosity_state* curiosity,
                   const MetacognitionState* meta, const char* path)
 {
-    if (!l || !curiosity || !meta || !path || !*path) return -1;
+    if (!l || !curiosity || !meta || !path || !*path ||
+        !learning_state_valid(l) || !curiosity_state_valid(curiosity) ||
+        !metacognition_counters_valid(meta)) return -1;
 
     size_t payload_len = LEARNING_SECTION_HEADER_LEN * 4 +
                          LEARNING_STATE_PAYLOAD_LEN +
@@ -464,6 +551,9 @@ int learning_load(LearningState* l, curiosity_state* curiosity,
         return -1;
     }
     free(payload);
+    if (!learning_state_valid(&cand_l) ||
+        !curiosity_state_valid(&cand_c) ||
+        !metacognition_counters_valid(&cand_m)) return -1;
     *l = cand_l;
     *curiosity = cand_c;
     *meta = cand_m;
