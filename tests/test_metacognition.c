@@ -18,10 +18,24 @@ int main(void) {
     assert(calibration_count() == 1);
     assert(calibration_count_for("cognition") == 1);
 
+    /* Failed durable scoring must leave the prediction retryable. */
+    assert(calibration_set_persist_path(".") == AGI_OK);
+    metacognition_observe_prediction(2, 0.7f, "cognition");
+    assert(metacognition_prediction_open(2));
+    metacognition_observe_outcome(2, 1);
+    assert(metacognition_prediction_open(2));
+    assert(ms->outcomes_observed == 1);
+    assert(calibration_count() == 1);
+    assert(calibration_set_persist_path(NULL) == AGI_OK);
+    metacognition_observe_outcome(2, 1);
+    assert(!metacognition_prediction_open(2));
+    assert(ms->outcomes_observed == 2);
+    assert(calibration_count() == 2);
+
     /* orphan outcome: counted, not recorded (confidence unknown) */
     metacognition_observe_outcome(999, 0);
     assert(ms->orphan_outcomes == 1);
-    assert(calibration_count() == 1);
+    assert(calibration_count() == 2); /* orphan adds no third record */
 
     /* abstain: low confidence */
     char reason[128];

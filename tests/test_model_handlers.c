@@ -392,8 +392,39 @@ static void test_world_model(void) {
                                     2.0f) == -1);
     assert(wm->relation_count == 1);
 
+    /* A causal relation yields an explicit, scoreable prediction.
+     * Non-causal relations remain descriptive and are not predicted. */
+    assert(world_model_add_relation(wm, "chair", "causes", "wet",
+                                    0.75f) == 1);
+    assert(world_model_add_relation(wm, "chair", "near", "window",
+                                    0.95f) == 2);
+    assert(world_model_predict(wm, "missing") == -1);
+    assert(world_model_predict(wm, "chair") == 1);
+    assert(wm->prediction_count == 1);
+    assert(strcmp(wm->predictions[0].focus, "chair") == 0);
+    assert(strcmp(wm->predictions[0].predicted, "wet") == 0);
+    assert(wm->predictions[0].confidence == 0.75f);
+    assert(wm->predictions[0].scored == 0);
+    assert(wm->entity_count == 2); /* prediction is not an observation */
+    assert(world_model_brier_score(wm) == -1.0f);
+    assert(world_model_score_prediction(wm, 0, 1) == 0);
+    assert(wm->predictions[0].occurred == 1);
+    assert(wm->scored_prediction_count == 1);
+    assert(fabsf(world_model_brier_score(wm) - 0.0625f) < 0.00001f);
+    assert(world_model_score_prediction(wm, 0, 1) == -1);
+    assert(world_model_score_prediction(wm, 0, 2) == -1);
+    assert(world_model_score_prediction(wm, 1, 1) == -1);
+    assert(world_model_predict(wm, "chair") == 1);
+    assert(wm->prediction_count == 2);
+    assert(world_model_score_prediction(wm, 1, 0) == 0);
+    assert(fabsf(world_model_brier_score(wm) - 0.3125f) < 0.00001f);
+    assert(world_model_predict(NULL, "chair") == -1);
+    assert(world_model_predict(wm, "") == -1);
+    assert(world_model_score_prediction(NULL, 0, 1) == -1);
+    assert(world_model_brier_score(NULL) == -1.0f);
+
     for (int i = 0; i < 200; i++) world_model_run(wm);
-    assert(wm->entity_count == 2 && wm->relation_count == 1);
+    assert(wm->entity_count == 2 && wm->relation_count == 3);
     world_model_cleanup(wm);
     assert(wm->entity_count == 0 && wm->relation_count == 0);
     world_model_init(NULL);

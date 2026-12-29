@@ -17,6 +17,15 @@ int main(void) {
     assert(calibration_record(1, 0.5f, 1, NULL) == AGI_ERR_INVALID);
     assert(calibration_count() == 0);
 
+    /* A persistence failure must not leave a phantom in-memory score.
+     * The current directory is a valid path string but not an appendable
+     * regular file on supported CI platforms. */
+    assert(calibration_set_persist_path(".") == AGI_OK);
+    assert(calibration_record(7, 0.8f, 1, "persistence_failure") == AGI_ERR_IO);
+    assert(calibration_count() == 0);
+    assert(calibration_brier() == -1.0f);
+    assert(calibration_set_persist_path(NULL) == AGI_OK);
+
     /* perfectly calibrated stream: confidence == outcome -> Brier 0 */
     for (int i = 0; i < 10; i++) {
         assert(calibration_record(i, 1.0f, 1, "perfect") == AGI_OK);

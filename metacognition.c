@@ -74,7 +74,11 @@ void metacognition_observe_outcome(long prediction_id, int correct) {
     for (int i = 0; i < METACOGNITION_MAX_OPEN; i++) {
         OpenPrediction* p = &state.open[i];
         if (!p->active || p->prediction_id != prediction_id) continue;
-        calibration_record(p->prediction_id, p->confidence, correct, p->source);
+        /* Keep the prediction open when durable calibration fails so the
+         * caller can retry; never report an outcome as consumed when its
+         * measurement was not committed. */
+        if (calibration_record(p->prediction_id, p->confidence, correct,
+                               p->source) != AGI_OK) return;
         p->active = 0;
         state.open_count--;
         state.outcomes_observed++;
