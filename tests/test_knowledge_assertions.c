@@ -330,6 +330,14 @@ static void test_invalid_input(void) {
     bad.source_type = (AssertionSourceType)(SRC_LEARNING + 1);
     assert(kg_assert_add(&bad) == -1);
     bad = base;
+    bad.premise_count = 1;
+    bad.premise_ids[0] = 0;
+    assert(kg_assert_add(&bad) == -1);
+    bad = base;
+    bad.premise_count = 1;
+    bad.premise_ids[0] = UINT64_MAX;
+    assert(kg_assert_add(&bad) == -1);
+    bad = base;
     bad.premise_count = 5;
     assert(kg_assert_add(&bad) == -1);
     bad = base;

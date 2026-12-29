@@ -261,6 +261,13 @@ int64_t kg_assert_add(const Assertion *in) {
     if (!assertions && kg_init() != 0) return -1;
     if (assertion_count >= (size_t)KG_MAX_ASSERTIONS) return -1;
     if (kg_next_id == 0) return -1; /* id space exhausted */
+    /* A derivation is only auditable when every cited premise resolves
+     * to an existing canonical assertion. Zero is reserved for unused
+     * premise slots, never for an active premise. */
+    for (int i = 0; i < in->premise_count; ++i) {
+        if (in->premise_ids[i] == 0 ||
+            !find_assertion(in->premise_ids[i])) return -1;
+    }
 
     Assertion a = *in;
     for (int i = a.premise_count; i < 4; ++i) a.premise_ids[i] = 0;
