@@ -104,8 +104,8 @@ persistence document rather than duplicating it here.
 MODULES.md is generated inventory, not a capability certification. A row in
 that file establishes only what its generated fields say (for example,
 registration, source/header presence, and test references). Consult
-EVALUATION.md and docs/PROJECT_ASSESSMENT.md for the evidence-based distinction
-between supported core, candidate work, and experimental or placeholder code.
+MODULE_MATURITY.md for the current supported, experimental, optional, and
+placeholder classifications, and EVALUATION.md plus focused tests for evidence.
 Names such as "consciousness", "learning", "safety", or "autonomous" are not
 evidence that those capabilities are implemented.
 
