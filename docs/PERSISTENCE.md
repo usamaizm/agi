@@ -1,6 +1,6 @@
 # Persistence — current application lifecycle
 
-**Verified against the current source on 2026-12-10 (main `aa27608`).** Stage D
+**Verified against the current source on 2026-12-29.** Stage D
 rows (taught-knowledge atomic save + merge, memory v2, LTM reload,
 `warning_mask`, migration) were verified against main `61fa1bd` on
 2026-12-10 and re-checked against main `aa27608` on 2026-12-10. The teach-path
@@ -12,10 +12,11 @@ process working directory.
 
 ## Stores saved by the application coordinator
 
-`state_manager_save()` writes ten stores. It is used by the interactive
-`save` command and by the shutdown paths for all three launch modes
-(`--mode terminal`, `--mode reactor`, `--mode autonomous`). The experimental
-`-i` and `-a` switches were retired by PR #110.
+`state_manager_save()` writes ten stores. It is used by the one-shot
+`agi save` command and by the shutdown path after `agi run --mode reactor`,
+`agi run --mode autonomous`, and one-shot command execution. Plain `agi` is a
+read-only status command and does not start the runtime. The terminal REPL and
+experimental `-i` / `-a` switches are retired.
 
 | Store | File | Format | Save path | Load path |
 |---|---|---|---|---|
