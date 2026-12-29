@@ -264,7 +264,7 @@ static void reasoning_evict_oldest_adv_conclusion(ReasoningState* r) {
 int reasoning_add_hypothesis(ReasoningState* r, const char* claim, float confidence) {
     if (!r || !claim || claim[0] == '\0' ||
         strlen(claim) >= sizeof(r->hypotheses[0].claim) ||
-        !isfinite(confidence) || r->hypothesis_count < 0) return -1;
+        !isfinite(confidence) || !valid_counts(r)) return -1;
     if (r->hypothesis_count >= MAX_HYPOTHESES)
         reasoning_evict_oldest_hypothesis(r);
     ReasoningHypothesis* h = &r->hypotheses[r->hypothesis_count];
@@ -279,7 +279,7 @@ int reasoning_add_hypothesis(ReasoningState* r, const char* claim, float confide
 int reasoning_add_evidence(ReasoningState* r, const char* description, float weight) {
     if (!r || !description || description[0] == '\0' || !isfinite(weight) ||
         weight < 0.0f || weight > 1.0f ||
-        r->evidence_count < 0) return -1;
+        !valid_counts(r)) return -1;
     if (r->evidence_count >= MAX_EVIDENCE)
         reasoning_evict_oldest_evidence(r);
     Evidence* e = &r->evidence[r->evidence_count];
@@ -309,7 +309,7 @@ int reasoning_add_adv_conclusion(ReasoningState* r, const char* statement,
                                  AdvancedReasoningType type, float certainty) {
     if (!r || !statement || statement[0] == '\0' || !isfinite(certainty) ||
         type < REASONING_DEDUCTIVE || type > REASONING_CAUSAL ||
-        r->adv_conclusion_count < 0) return -1;
+        !valid_counts(r)) return -1;
     if (r->adv_conclusion_count >= MAX_ADVANCED_CONCLUSIONS)
         reasoning_evict_oldest_adv_conclusion(r);
     AdvancedConclusion* c = &r->adv_conclusions[r->adv_conclusion_count];
