@@ -376,7 +376,11 @@ int learning_encode_scored_outcome(const Cognition* c, const char* from, const c
     }
     if (c->concept_count < 0 || c->concept_count > MAX_CONCEPTS ||
         c->predictions_scored < 0 || c->cycles < 0 ||
-        !isfinite(c->appreciation)) return -1;
+        !isfinite(c->appreciation) ||
+        !isfinite(c->prediction_accuracy) ||
+        (c->prediction_accuracy != -1.0f &&
+         (c->prediction_accuracy < 0.0f ||
+          c->prediction_accuracy > 1.0f))) return -1;
     float act_from = 0.0f, act_to = 0.0f;
     for (int i = 0; i < c->concept_count; i++) {
         if (strcmp(c->concepts[i].name, from) == 0) act_from = c->concepts[i].activation;
@@ -384,15 +388,19 @@ int learning_encode_scored_outcome(const Cognition* c, const char* from, const c
     }
     if (!isfinite(act_from) || !isfinite(act_to)) return -1;
     int scored = c->predictions_scored;
-    float scored_fraction = scored > 0 ? (float)scored / (float)(scored + 10) : 0.0f;
-    float accuracy = c->prediction_accuracy >= 0.0f ? c->prediction_accuracy : 0.5f;
+    /* Promote before addition: the counters are signed ints and may be
+     * INT_MAX, so adding before conversion would invoke signed overflow. */
+    float scored_fraction = scored > 0
+        ? (float)scored / ((float)scored + 10.0f) : 0.0f;
+    float accuracy = c->prediction_accuracy >= 0.0f
+        ? c->prediction_accuracy : 0.5f;
     input[0] = strength_before;
     input[1] = act_from;
     input[2] = act_to;
     input[3] = scored_fraction;
     input[4] = accuracy;
     input[5] = c->appreciation;
-    input[6] = (float)c->cycles / (float)(c->cycles + 1000);
+    input[6] = (float)c->cycles / ((float)c->cycles + 1000.0f);
     input[7] = 0.0f;
     output[0] = occurred ? 1.0f : 0.0f;
     output[1] = strength_after;
