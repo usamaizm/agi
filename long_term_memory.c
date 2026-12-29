@@ -2,12 +2,20 @@
 #include "memory_safety.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
+#include <limits.h>
 #include <string.h>
 
 static resource** pool = NULL;
 static int pool_count = 0;
 static int pool_cap = 0;
 static int next_id = 1;
+
+/* Bound allocations made from the legacy native-layout snapshot. */
+#define LTM_MAX_RECORDS 100000
+#define LTM_MAX_PROPERTIES 4096
+#define LTM_MAX_LINKS 4096
+#define LTM_MAX_VALUE_BYTES (1024 * 1024)
 
 /* Read one resource record. Returns AGI_OK with *out owned by the
  * caller, or an error with nothing allocated. The fread sequence is
@@ -25,8 +33,16 @@ static agi_status ltm_read_resource(FILE* f, resource** out) {
     if (fread(&ref_count, sizeof(ref_count), 1, f) != 1) return AGI_ERR_IO;
     if (fread(&prop_count, sizeof(prop_count), 1, f) != 1) return AGI_ERR_IO;
     if (fread(&link_count, sizeof(link_count), 1, f) != 1) return AGI_ERR_IO;
+    if (id == 0 || type < RESOURCE_TYPE_WORD || type > RESOURCE_TYPE_REFLEX ||
+        !isfinite(score) || score < 0.0f || score > 1.0f ||
+        ref_count < 0 || prop_count < 0 || prop_count > LTM_MAX_PROPERTIES ||
+        link_count < 0 || link_count > LTM_MAX_LINKS) return AGI_ERR_IO;
     resource* r = resource_alloc(type);
     if (!r) return AGI_ERR_NOMEM;
+    if (!r->props || !r->links) {
+        resource_free(r);
+        return AGI_ERR_NOMEM;
+    }
     r->id = id;
     r->score = score;
     r->created = created;
@@ -39,8 +55,7 @@ static agi_status ltm_read_resource(FILE* f, resource** out) {
             return AGI_ERR_IO;
         }
         char key_buf[65];
-        if (klen > 64) klen = 64;
-        if (klen < 0) {
+        if (klen <= 0 || klen >= 64) {
             resource_free(r);
             return AGI_ERR_IO;
         }
@@ -53,7 +68,7 @@ static agi_status ltm_read_resource(FILE* f, resource** out) {
             resource_free(r);
             return AGI_ERR_IO;
         }
-        if (vlen < 0) {
+        if (vlen < 0 || vlen > LTM_MAX_VALUE_BYTES) {
             resource_free(r);
             return AGI_ERR_IO;
         }
@@ -68,8 +83,12 @@ static agi_status ltm_read_resource(FILE* f, resource** out) {
             return AGI_ERR_IO;
         }
         val[vlen] = '\0';
-        resource_set_prop(r, key_buf, val);
+        int prop_rc = resource_set_prop(r, key_buf, val);
         free(val);
+        if (prop_rc != 0) {
+            resource_free(r);
+            return AGI_ERR_NOMEM;
+        }
     }
     for (int l = 0; l < link_count; l++) {
         uint32_t tid, lt;
@@ -80,7 +99,11 @@ static agi_status ltm_read_resource(FILE* f, resource** out) {
             resource_free(r);
             return AGI_ERR_IO;
         }
-        resource_add_link(r, tid, lt, st);
+        if (tid == 0 || !isfinite(st) || st < 0.0f || st > 1.0f ||
+            resource_add_link(r, tid, lt, st) != 0) {
+            resource_free(r);
+            return AGI_ERR_IO;
+        }
     }
     *out = r;
     return AGI_OK;
@@ -95,7 +118,8 @@ static agi_status ltm_read_pool(FILE* f, resource*** pool_out, int* count_out,
     int file_next_id = 1;
     int count = 0;
     if (fread(&file_next_id, sizeof(file_next_id), 1, f) != 1 ||
-        fread(&count, sizeof(count), 1, f) != 1 || count < 0) {
+        fread(&count, sizeof(count), 1, f) != 1 ||
+        file_next_id < 1 || count < 0 || count > LTM_MAX_RECORDS) {
         return AGI_ERR_IO;
     }
     resource** temp_pool = NULL;
@@ -116,6 +140,19 @@ static agi_status ltm_read_pool(FILE* f, resource*** pool_out, int* count_out,
             }
             temp_pool = np;
             temp_cap = new_cap;
+        }
+        for (int j = 0; j < temp_count; ++j) {
+            if (temp_pool[j]->id == r->id) {
+                resource_free(r);
+                status = AGI_ERR_IO;
+                break;
+            }
+        }
+        if (status != AGI_OK) break;
+        if (r->id >= (uint32_t)file_next_id) {
+            resource_free(r);
+            status = AGI_ERR_IO;
+            break;
         }
         temp_pool[temp_count++] = r;
     }
