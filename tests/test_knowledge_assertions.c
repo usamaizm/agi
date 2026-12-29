@@ -245,6 +245,49 @@ static void test_supersede(void) {
     assert(kg_assert_supersede((uint64_t)new_id, 424242) == -1);
     assert(kg_assert_supersede((uint64_t)old_id, (uint64_t)new_id) == -1);
 
+    /* A retracted assertion cannot be resurrected as a replacement. */
+    Assertion retired = mk("iron", "property", "conductive");
+    int64_t retired_id = kg_assert_add(&retired);
+    assert(retired_id > 0);
+    assert(kg_assert_retract((uint64_t)retired_id, "measurement invalidated") == 0);
+    Assertion candidate = mk("iron", "property", "conductive");
+    int64_t candidate_id = kg_assert_add(&candidate);
+    assert(candidate_id > retired_id);
+    Assertion before_retired, before_candidate;
+    assert(kg_assert_get((uint64_t)retired_id, &before_retired) == 0);
+    assert(kg_assert_get((uint64_t)candidate_id, &before_candidate) == 0);
+    assert(kg_assert_supersede((uint64_t)candidate_id,
+                               (uint64_t)retired_id) == -1);
+    assert(kg_assert_get((uint64_t)retired_id, &got_old) == 0);
+    assert(kg_assert_get((uint64_t)candidate_id, &got_new) == 0);
+    assert(got_old.status == before_retired.status);
+    assert(strcmp(got_old.retraction_reason,
+                  before_retired.retraction_reason) == 0);
+    assert(got_old.supersedes_id == before_retired.supersedes_id);
+    assert(got_new.supersedes_id == before_candidate.supersedes_id);
+
+    /* A replacement already linked to an earlier revision cannot have its
+     * single provenance pointer silently overwritten by another old claim. */
+    Assertion earlier = mk("copper", "property", "conductive");
+    int64_t earlier_id = kg_assert_add(&earlier);
+    Assertion first_replacement = mk("copper", "property", "conductive");
+    int64_t first_replacement_id = kg_assert_add(&first_replacement);
+    Assertion competing_old = mk("copper", "property", "conductive");
+    int64_t competing_old_id = kg_assert_add(&competing_old);
+    assert(earlier_id > 0 && first_replacement_id > earlier_id);
+    assert(competing_old_id > first_replacement_id);
+    assert(kg_assert_supersede((uint64_t)earlier_id,
+                               (uint64_t)first_replacement_id) == 0);
+    Assertion linked_before;
+    assert(kg_assert_get((uint64_t)first_replacement_id, &linked_before) == 0);
+    assert(kg_assert_supersede((uint64_t)competing_old_id,
+                               (uint64_t)first_replacement_id) == -1);
+    assert(kg_assert_get((uint64_t)first_replacement_id, &got_new) == 0);
+    assert(got_new.supersedes_id == linked_before.supersedes_id);
+    assert(kg_assert_get((uint64_t)competing_old_id, &got_old) == 0);
+    assert(got_old.status == ASSERT_ACCEPTED);
+    assert(got_old.supersedes_id == -1);
+
     kg_cleanup();
 }
 
