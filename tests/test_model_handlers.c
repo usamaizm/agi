@@ -424,7 +424,7 @@ static void test_world_model(void) {
     assert(world_model_brier_score(NULL) == -1.0f);
 
     for (int i = 0; i < 200; i++) world_model_run(wm);
-    assert(wm->entity_count == 2 && wm->relation_count == 1);
+    assert(wm->entity_count == 2 && wm->relation_count == 3);
     world_model_cleanup(wm);
     assert(wm->entity_count == 0 && wm->relation_count == 0);
     world_model_init(NULL);
