@@ -45,7 +45,7 @@ static agi_status append_record(long prediction_id, float confidence, int outcom
     if (persist && state.persist_path[0] != '\0') {
         FILE* f = fopen(state.persist_path, "a");
         if (!f) return AGI_REPORT(AGI_ERR_IO, "calibration_record: cannot open persist file");
-        int written = fprintf(f, "%ld %.6f %d %s\\n", pending.prediction_id,
+        int written = fprintf(f, "%ld %.6f %d %s\n", pending.prediction_id,
                               (double)pending.confidence, pending.outcome,
                               pending.source);
         int closed = fclose(f);
