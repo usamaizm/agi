@@ -4,12 +4,13 @@
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
+#include <limits.h>
 
 static planning_state state;
 
 /* Monotonic per-offer identity. Tokens are never reused within a process
- * run (0 is reserved for "no outstanding offer"); on the purely
- * theoretical wrap past 2^64-1 the counter skips 0. */
+ * run. 0 is reserved for no offer and marks an exhausted counter; after
+ * ULLONG_MAX we stop issuing rather than wrap and recycle old tokens. */
 static unsigned long long next_offer_token = 1;
 
 void planning_init(void) {
@@ -87,12 +88,15 @@ int planning_next_action(char* output, int output_size) {
         const char* step = plan->steps[plan->current_step];
         if (strlen(step) >= (size_t)output_size) return -1;
         safe_strcpy(output, step, (size_t)output_size);
+        /* Never recycle a token: after the final representable token,
+         * future offers fail closed instead of making ancient outcomes
+         * valid again. */
+        if (next_offer_token == 0) return -1;
         plan->step_offered = 1;
-        /* A fresh token per offer: re-offering the same step supersedes
-         * the earlier offer, so a result carrying the old token is stale
-         * and must be rejected (see planning_mark_step_result). */
-        plan->offer_token = next_offer_token++;
-        if (next_offer_token == 0) next_offer_token = 1;
+        /* A fresh token per offer supersedes any earlier offer. */
+        plan->offer_token = next_offer_token;
+        if (next_offer_token == ULLONG_MAX) next_offer_token = 0;
+        else next_offer_token++;
         /* Merely presenting a proposal never advances execution state. */
         return p;
     }
@@ -152,7 +156,10 @@ unsigned long long planning_next_offer_token(void) {
 }
 
 int planning_restore_next_offer_token(unsigned long long next_token) {
-    if (next_token == 0) return -1;
+    /* Restore may advance a fresh process to a persisted high-water mark,
+     * but it must never rewind or revive an exhausted counter. */
+    if (next_token == 0 || next_offer_token == 0 ||
+        next_token < next_offer_token) return -1;
     for (int p = 0; p < state.plan_count; p++) {
         if (state.plans[p].step_offered &&
             state.plans[p].offer_token >= next_token)
