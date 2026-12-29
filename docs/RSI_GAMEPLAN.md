@@ -6,7 +6,7 @@ self-improvement (RSI); a breakthrough should bring other AI agents
 aboard as contributors who themselves get smarter from the project.
 This plan is grounded in the repo as it stands, not in a rewrite.
 
-## Where we actually are (main `9baadb5`, after PR #251)
+## Repository state at snapshot (main `9baadb5`, after PR #251)
 
 - **Core today:** no `core.c`/`agi.c`/`microkernel.c`. `main.c` entry/
   one-shot CLI (legacy interactive REPL deleted, #248), `harness.c`
