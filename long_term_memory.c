@@ -265,6 +265,9 @@ int ltm_store(resource* r) {
     } else {
         for (int i = 0; i < pool_count; i++) {
             if (pool[i] && pool[i]->id == r->id) {
+                /* Re-storing the object already owned by the pool is
+                 * an idempotent no-op, not a free-and-reinsert. */
+                if (pool[i] == r) return (int)r->id;
                 resource_free(pool[i]);
                 pool[i] = r;
                 return (int)r->id;
