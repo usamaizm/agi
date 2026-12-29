@@ -32,5 +32,16 @@ int main(void){
  assert(!artifact_integrity_verify(&ai,id,"sha256:bad")&&ai.mismatches==1);
  assert(artifact_integrity_update(&ai,id,"sha256:def"));
  assert(artifact_integrity_get(&ai,id)->version==2&&artifact_integrity_verify(&ai,id,"sha256:def"));
+ /* Malformed caller-owned engine state must fail closed, not index past arrays. */
+ HypothesisEngine corrupt; hypothesis_engine_init(&corrupt);
+ corrupt.count=HYPOTHESIS_MAX+1;
+ assert(hypothesis_add(&corrupt,"unsafe")==0);
+ assert(hypothesis_get(&corrupt,1)==NULL);
+ hypothesis_engine_init(&corrupt);
+ uint32_t ch=hypothesis_add(&corrupt,"bounded hypothesis");
+ assert(ch);
+ corrupt.items[0].evidence_count=HYPOTHESIS_EVIDENCE_MAX+1;
+ assert(!hypothesis_add_evidence(&corrupt,ch,EVIDENCE_SUPPORTS,0.5,"source-X"));
+ assert(hypothesis_get(&corrupt,ch)==NULL);
  puts("evidence and governance tests passed");return 0;
 }
