@@ -9,13 +9,13 @@
 1. Prefer one authoritative implementation per capability. Extend an existing module when its contract already owns the capability; do not create a duplicate merely to obtain a new name.
 2. Every module has a narrow purpose, versioned interface, explicit inputs/outputs, declared dependencies, bounded resources, permission scope, lifecycle, and conformance tests.
 3. Knowledge claims carry source provenance, time/context, epistemic status, uncertainty, and revision history. Observation, inference, hypothesis, preference, and policy are never silently conflated.
-4. A module name or registry entry is not evidence of implementation. Use the maturity vocabulary in [MODULE_CONTRACT.md](MODULE_CONTRACT.md): proposed, experimental, candidate, supported, deprecated.
+4. A module name or registry entry is not evidence of implementation. Use the generated [module maturity inventory](../MODULE_MATURITY.md) and [module contract](MODULE_CONTRACT.md): supported, experimental, placeholder, and optional integration. `proposed` is a design state, not a runtime maturity classification.
 5. External-world actions require least privilege, policy checks, approval where appropriate, idempotency or duplicate protection, and outcome verification.
 6. The system must remain useful when optional capabilities are unavailable. No module may silently change system-wide goals, permissions, evaluation criteria, or audit history.
 
 ## Existing capabilities to extend
 
-These identifiers already appear in the repository's registered module inventory or core source tree. They are starting points, not endorsements of complete functionality.
+These identifiers already appear in the repository's registered module inventory or core source tree. They are starting points, not endorsements of complete functionality; check their current maturity and callers before proposing new boundaries.
 
 | Existing identifier | Intended responsibility in the target architecture |
 |---|---|
@@ -37,9 +37,9 @@ These identifiers already appear in the repository's registered module inventory
 | `safety`, `alignment`, `approval_manager`, `action_gateway` | Safety, approvals, and guarded action paths; verify actual coverage before relying on them |
 | `scheduler`, `reactor`, `event_bus`, `resource_budget` | Runtime orchestration and resource control |
 
-## Proposed capability modules
+## Proposed capability boundaries — not a module-creation backlog
 
-The following are **new proposed module identifiers**, not registered or implemented by this document. Their interfaces should be designed and tested before registration. IDs are deliberately descriptive and use underscores in place of spaces.
+The following identifiers are **design hypotheses only**. This list is not a commitment to create 72 modules, a registry expansion request, or an implementation sequence. Most responsibilities should first be evaluated as functions or contracts within existing owners. Do not create or register a new module until a scoped issue demonstrates a distinct responsibility, state owner/lifecycle, public interface, callers, tests, resource bounds, and dependencies—and explains why extending an existing component is wrong. The module must be approved and independently reviewed before registration. IDs are deliberately descriptive and use underscores in place of spaces.
 
 ### 1. Evidence and epistemic integrity
 
