@@ -15,8 +15,8 @@ green at commit time).
 > implementation snapshot. The dated findings below are retained as historical
 > evidence and must not be repeated as current facts without re-verification.
 
-> **Current-state corrections (2026-12-10, main `33daf19`, verified against
-> source):** the headline numbers below are superseded — 268 of 273 modules
+> **Dated corrections (2026-12-10, main `33daf19`, verified against
+> that revision's source only):** the headline numbers below are superseded — 268 of 273 modules
 > on `dummy_handler` (not 284 of 286); one unified `Cognition` singleton,
 > AGICore retired from runtime (not three diverging instances); 69 files emit
 > reward signal (not 81) and the three fabricated diagnostics are
