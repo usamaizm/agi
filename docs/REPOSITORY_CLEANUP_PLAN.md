@@ -6,6 +6,16 @@
 
 Reduce the cognitive and operational cost of understanding, building, testing, and changing this repository. Preserve useful research, working behavior, provenance, and independent alternatives. A smaller directory tree or module count is not itself success.
 
+## Progress snapshot — 2026-12-29
+
+- **Phase 0 — baseline:** initial tree, build, module-maturity, documentation, and open-work inventories recorded in [the consolidation audit](REPOSITORY_CONSOLIDATION_AUDIT.md). The dated 2026-12-09 inventory is explicitly historical; use its 2026-12-29 refresh for current counts.
+- **Phase 1 — documentation/build friction:** in progress in [PR #305](https://github.com/usamaizm/agi/pull/305). Duplicate C standards are consolidated, `TODO.md` is now a tracker navigation page, historical module-pruning claims are labeled, eight abandoned placeholder paths and an unintegrated alias scaffold have been retired, and project status now reflects the generated maturity inventory.
+- **Phase 2 — module ownership:** not started. The registry currently has 269 entries; maturity evidence classifies 18 narrow supported contracts, 18 placeholders, 1 optional integration, and 232 experimental modules. No registered module has been removed or merged.
+- **Phase 3 — source layout:** not started. The canonical source manifest and registry-header discovery still require root-level files. Do not move files until all build and generator consumers are path-aware.
+- **Code-level resource API hardening:** tracked separately in [PR #306](https://github.com/usamaizm/agi/pull/306); this is not a source-layout migration.
+
+PRs are drafts. CI status must be checked against each exact head revision; no local test results are claimed.
+
 ## Immediate rules
 
 1. Prefer extending an existing component over adding another module, registry, store, cache, abstraction, or lifecycle.
