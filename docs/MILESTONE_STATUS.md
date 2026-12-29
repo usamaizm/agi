@@ -1,6 +1,8 @@
 # Milestone Status and Evidence Tracker
 
 > Update this file when repository evidence changes. Status labels describe evidence, not optimism. A planned milestone is not implementation authorization.
+>
+> **Historical snapshot (2026-12-20, main `9baadb5`):** this tracker is retained as a dated milestone/acceptance record, not a live status dashboard. Its module-handler counts, active-work table, and PR state are revision-scoped. Use current `ROADMAP.md`, GitHub Issues/PRs, `MODULES.md`, and `MODULE_MATURITY.md` for current repository state.
 
 ## Current project snapshot
 
