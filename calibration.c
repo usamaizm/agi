@@ -33,23 +33,28 @@ static agi_status append_record(long prediction_id, float confidence, int outcom
         state.dropped_full++;
         return AGI_REPORT(AGI_ERR_FULL, "calibration_record: ledger full");
     }
-    CalibrationRecord* r = &state.records[state.count++];
-    r->prediction_id = prediction_id;
-    r->confidence = confidence;
-    r->outcome = outcome;
-    strcpy(r->source, source_module);
-    r->recorded_ms = clock_now_ms();
+    /* Stage locally: a failed durable append must not become a
+     * successful in-memory calibration observation. */
+    CalibrationRecord pending;
+    pending.prediction_id = prediction_id;
+    pending.confidence = confidence;
+    pending.outcome = outcome;
+    strcpy(pending.source, source_module);
+    pending.recorded_ms = clock_now_ms();
 
     if (persist && state.persist_path[0] != '\0') {
         FILE* f = fopen(state.persist_path, "a");
         if (!f) return AGI_REPORT(AGI_ERR_IO, "calibration_record: cannot open persist file");
-        int written = fprintf(f, "%ld %.6f %d %s\n", r->prediction_id,
-                              (double)r->confidence, r->outcome, r->source);
+        int written = fprintf(f, "%ld %.6f %d %s\\n", pending.prediction_id,
+                              (double)pending.confidence, pending.outcome,
+                              pending.source);
         int closed = fclose(f);
         if (written < 0 || closed != 0) {
             return AGI_REPORT(AGI_ERR_IO, "calibration_record: persist write failed");
         }
     }
+
+    state.records[state.count++] = pending;
     return AGI_OK;
 }
 
