@@ -215,6 +215,7 @@ static int assertion_input_valid(const Assertion *in) {
     if (!field_fits(in->retraction_reason, sizeof(in->retraction_reason))) return 0;
     if (in->category < ASSERT_FORMAL || in->category > ASSERT_TESTIMONIAL) return 0;
     if (in->source_type < SRC_USER_TEACH || in->source_type > SRC_LEARNING) return 0;
+    if (in->status < ASSERT_PROPOSED || in->status > ASSERT_RETRACTED) return 0;
     /* NaN fails the self-comparison; ±Inf fails the range check. */
     if (in->confidence != in->confidence ||
         in->confidence < 0.0f || in->confidence > 1.0f) return 0;
@@ -268,9 +269,6 @@ int64_t kg_assert_add(const Assertion *in) {
     if (a.created_at == 0) a.created_at = now;
     if (a.updated_at == 0) a.updated_at = a.created_at;
     AssertionStatus submitted_status = a.status;
-    if (submitted_status < ASSERT_PROPOSED || submitted_status > ASSERT_RETRACTED)
-        submitted_status = ASSERT_PROPOSED;
-    a.status = submitted_status;
 
     if (append_assertion(&a) != 0) return -1;
     size_t self = assertion_count - 1;
