@@ -49,11 +49,9 @@ def discover_application_sources(root):
     for relative_root in APPLICATION_SOURCE_DIRS:
         directory = root / relative_root if relative_root else root
         if directory.is_dir():
+            candidates = directory.rglob("*.c") if relative_root else directory.glob("*.c")
             found.update(path.relative_to(root).as_posix()
-                         for path in directory.glob("*.c") if path.is_file())
-            if relative_root:
-                found.update(path.relative_to(root).as_posix()
-                             for path in directory.rglob("*.c") if path.is_file())
+                         for path in candidates if path.is_file())
     return sorted(found)
 
 
