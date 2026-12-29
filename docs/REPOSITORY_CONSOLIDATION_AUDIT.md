@@ -310,19 +310,19 @@ The preceding audit is historical, not current status. Counts below were refresh
 
 | Inventory | Current count |
 |---|---:|
-| Tracked files (Git tree blobs, including this cleanup plan) | 1,030 |
-| Root-level C translation units | 349 |
-| Root-level C headers | 356 |
-| Root-level C and header files | 705 |
+| Tracked files (Git tree blobs, including this cleanup plan and alias retirement) | 1,027 |
+| Root-level C translation units | 348 |
+| Root-level C headers | 355 |
+| Root-level C and header files | 703 |
 | Markdown files | 86 |
 | Files under docs/ | 59 |
-| Files under tests/ | 147 |
+| Files under tests/ | 146 |
 | Files under build_support/ | 14 |
 | Files under research/ | 35 |
 | Files under experiments/ | 17 |
-| Canonical application source entries | 349 |
-| Makefile test-list entries | 134 |
-| Distinct Makefile test-list entries | 133 |
+| Canonical application source entries | 348 |
+| Makefile test-list entries | 133 |
+| Distinct Makefile test-list entries | 132 |
 | Makefile size | 140,967 bytes / 633 lines |
 | Makefile cluster source groups | 43 |
 | Open pull requests at audit time | 27 |
