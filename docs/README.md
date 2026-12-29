@@ -8,6 +8,8 @@ The repository has one public entry point ([README](../README.md)) and focused r
 |---|---|
 | Agent workflow and task-to-file navigation | [Agent guide](AGENT_GUIDE.md) |
 | External agent lane claims and proposals | [Agent onboarding](AGENT_ONBOARDING.md) |
+| Open, unassigned, claimable tasks for any contributor | [Open tasks](OPEN_TASKS.md) |
+| Agent discovery surface (llms.txt, open tasks JSON) | [Agent discovery](AGENT_DISCOVERY.md) |
 | Build, run, tests, and CI | [Build and testing](BUILD_AND_TESTING.md) |
 | Self-contained build/runtime/test requirements | [Self-containment policy](SELF_CONTAINMENT.md) |
 | Verified compliance findings and remaining gaps | [Self-containment audit](SELF_CONTAINMENT_AUDIT.md) |
