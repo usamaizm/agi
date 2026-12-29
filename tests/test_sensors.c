@@ -2,6 +2,7 @@
 #include "accumulators.h"
 #include "port.h"
 #include <assert.h>
+#include <float.h>
 #include <math.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -140,6 +141,18 @@ int main(void) {
     assert(stats.rejected_range == 1);
     assert(stats.rejected_nonfinite == 2);
     assert(stats.consecutive_rejects == 3);
+
+    /* Finite double calibration can overflow when narrowed to float. */
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.scale = FLT_MAX;
+    assert(sensor_configure(fake_id, &cfg) == AGI_OK);
+    fake_value = FLT_MAX;
+    assert(sensor_read(fake_id, &v, &ts, &precision) == AGI_ERR_STATE);
+    assert(feq(v, 21.0f, 0.001f)); /* last accepted sample is preserved */
+    assert(sensor_stats(fake_id, &stats) == AGI_OK);
+    assert(stats.rejected_nonfinite == 3);
+    assert(stats.consecutive_rejects == 4);
+
     assert(sensor_health(fake_id, stats.last_accepted_ms, 100000, &health) == AGI_OK);
     assert(health == SENSOR_HEALTH_FAULT);
 
