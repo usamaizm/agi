@@ -26,6 +26,18 @@ inference_state* inference_get(void) {
 /* Canonical predicate name for a closed link type. The closure only
  * ever closes causes/is_a, so anything else maps to "causes" defensively
  * and is never reached in practice. */
+/* The legacy connection-strength accessor is type-blind. Inference
+ * decisions must distinguish parallel edges between the same nodes. */
+static int has_edge_of_type(int from, int to, link_type type) {
+    const web_node* node = semantic_web_node(from);
+    if (!node) return 0;
+    for (int e = 0; e < node->edge_count; e++) {
+        if (node->edges[e].target == to && node->edges[e].type == type)
+            return 1;
+    }
+    return 0;
+}
+
 static const char* predicate_for_link(link_type type) {
     if (type == link_is_a) return "is_a";
     return "causes";
@@ -128,8 +140,7 @@ int inference_transitive_closure(void) {
                 link_type type_bc = wb->edges[eb].type;
                 if (type_bc != type_ab) continue;
 
-                float existing = semantic_web_connection_strength(a, c);
-                if (existing < 0.01f) {
+                if (!has_edge_of_type(a, c, type_ab)) {
                     /* Derived confidence: product of the two premise
                      * edge strengths x 0.9 (the cognition_reason
                      * factor). Premise ids are recorded only when the
@@ -186,8 +197,7 @@ int inference_symmetry(void) {
             link_type type = wa->edges[e].type;
             if (type == link_causes || type == link_is_a) continue;
 
-            float back = semantic_web_connection_strength(b, a);
-            if (back < 0.01f) {
+            if (!has_edge_of_type(b, a, type)) {
                 semantic_web_link(b, a, type);
                 count++;
             }

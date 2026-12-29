@@ -85,6 +85,11 @@ int main(void) {
     semantic_web_link_by_name("x", "y", link_related);
     semantic_web_link_by_name("y", "z", link_related);
 
+    /* A parallel edge of another type must not block causal closure. */
+    semantic_web_link_by_name("u", "v", link_causes);
+    semantic_web_link_by_name("v", "w", link_causes);
+    semantic_web_link_by_name("u", "w", link_related);
+
     /* Sanity: the feed links are one-directional for causes/is_a and
      * bidirectional for related. */
     assert(semantic_web_connection_strength(semantic_web_find("b"),
@@ -93,7 +98,7 @@ int main(void) {
                                             semantic_web_find("x")) > 0.0f);
 
     int made = inference_transitive_closure();
-    assert(made == 2); /* a->c (causes) and m->o (is_a) only */
+    assert(made == 3); /* a->c, m->o, and u->w despite u->w related */
 
     /* Closure correctness: the derived links exist at strength 0.5. */
     assert(semantic_web_connection_strength(semantic_web_find("a"),
@@ -104,6 +109,8 @@ int main(void) {
     assert(semantic_web_connection_strength(semantic_web_find("x"),
                                             semantic_web_find("z")) == 0.0f);
     assert(find_edge("x", "z", link_related) == NULL);
+    assert(find_edge("u", "w", link_related) != NULL);
+    assert(find_edge("u", "w", link_causes) != NULL);
 
     /* Derived-link marking on the web. */
     const web_edge *ac = find_edge("a", "c", link_causes);
@@ -161,7 +168,10 @@ int main(void) {
     int p = semantic_web_get_or_create("p");
     int q = semantic_web_get_or_create("q");
     semantic_web_link(p, q, link_related);
-    assert(semantic_web_connection_strength(q, p) == 0.0f);
+    /* An opposite-direction edge of another type must not suppress the
+     * reverse related edge. */
+    semantic_web_link(q, p, link_causes);
+    assert(find_edge("q", "p", link_related) == NULL);
     assert(inference_symmetry() == 1);
     assert(semantic_web_connection_strength(q, p) > 0.0f);
     assert(find_edge("q", "p", link_related) != NULL);
