@@ -75,7 +75,7 @@ The Windows build runs the source/generated-file validator, then uses MSVC objec
 
 ## Continuous integration
 
-The workflow in `.github/workflows/ci.yml` currently defines seven jobs. Its Ubuntu build job also validates all repository-local Markdown link targets and runs POSIX builds with warnings treated as errors (`-Werror`):
+The workflow in `.github/workflows/ci.yml` currently defines eight jobs. Its Ubuntu build job also validates all repository-local Markdown link targets and runs POSIX builds with warnings treated as errors (`-Werror`):
 
 1. **build-and-test (Ubuntu):** validates JSON schemas and representative records, tests the MSVC incremental-build planner, builds the application, exercises one-shot behavior and persistence, runs `make test`, and cleans generated files.
 2. **sanitizers (Ubuntu):** runs the component suite with AddressSanitizer and UndefinedBehaviorSanitizer.
@@ -84,6 +84,7 @@ The workflow in `.github/workflows/ci.yml` currently defines seven jobs. Its Ubu
 5. **focused-message-path (Ubuntu):** builds, runs, and sanitizes the working-memory/episodic message-path integration test.
 6. **evaluation-runner (Ubuntu):** tests the deterministic evaluation runner and its schemas.
 7. **focused-bus-fabric (Ubuntu):** builds, runs, and sanitizes the bus/fabric integration test.
+8. **pqc-openssl-35 (Debian Trixie):** installs and verifies OpenSSL 3.5, then builds and runs the optional PQC QUIC TLS test target.
 
 These jobs establish only their listed checks; they do not prove that every experimental module is behaviorally complete.
 
