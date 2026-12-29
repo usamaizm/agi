@@ -321,9 +321,9 @@ The preceding audit is historical, not current status. Counts below were refresh
 | Files under research/ | 35 |
 | Files under experiments/ | 17 |
 | Canonical application source entries | 349 |
-| Makefile test-list entries | 133 |
+| Makefile test-list entries | 134 |
 | Distinct Makefile test-list entries | 133 |
-| Makefile size | 140,937 bytes / 633 lines |
+| Makefile size | 140,967 bytes / 633 lines |
 | Makefile cluster source groups | 43 |
 | Open pull requests at audit time | 27 |
 | Open issues at audit time | 13 |
