@@ -21,6 +21,8 @@
 
 #include <stdio.h>
 #include <stdlib.h>
+#include <stdint.h>
+#include <limits.h>
 #include <string.h>
 
 static int failures = 0;
@@ -57,14 +59,58 @@ int main(void) {
     ltm_init();
     CHECK(ltm_count() == 0);
 
-    /* D: store + save round-trip produces a non-empty file */
+    /* D: a malicious property count must be rejected before it can
+     * drive an unbounded allocation or record-read loop. */
+    {
+        FILE* f = fopen(LTM_FILE, "wb");
+        CHECK(f != NULL);
+        if (f) {
+            int next_id = 2, count = 1, ref_count = 0;
+            int prop_count = INT_MAX, link_count = 0;
+            uint32_t id = 1, type = RESOURCE_TYPE_FACT;
+            float score = 0.5f;
+            uint64_t created = 1, modified = 1;
+            CHECK(fwrite(&next_id, sizeof(next_id), 1, f) == 1);
+            CHECK(fwrite(&count, sizeof(count), 1, f) == 1);
+            CHECK(fwrite(&id, sizeof(id), 1, f) == 1);
+            CHECK(fwrite(&type, sizeof(type), 1, f) == 1);
+            CHECK(fwrite(&score, sizeof(score), 1, f) == 1);
+            CHECK(fwrite(&created, sizeof(created), 1, f) == 1);
+            CHECK(fwrite(&modified, sizeof(modified), 1, f) == 1);
+            CHECK(fwrite(&ref_count, sizeof(ref_count), 1, f) == 1);
+            CHECK(fwrite(&prop_count, sizeof(prop_count), 1, f) == 1);
+            CHECK(fwrite(&link_count, sizeof(link_count), 1, f) == 1);
+            CHECK(fclose(f) == 0);
+        }
+        CHECK(ltm_reload() == AGI_ERR_IO);
+        CHECK(ltm_count() == 0);
+    }
+
+    /* E: reject ID-counter exhaustion without signed overflow. */
+    {
+        int exhausted_header[2] = {INT_MAX, 0};
+        write_bytes(LTM_FILE, exhausted_header, sizeof(exhausted_header));
+        CHECK(ltm_reload() == AGI_OK);
+        CHECK(ltm_next_id() == INT_MAX);
+        resource* exhausted = resource_alloc(RESOURCE_TYPE_FACT);
+        CHECK(exhausted != NULL);
+        if (exhausted) {
+            CHECK(ltm_store(exhausted) == -1);
+            CHECK(ltm_count() == 0);
+            resource_free(exhausted);
+        }
+    }
+
+    /* F: store + save round-trip produces a non-empty file */
     remove(LTM_FILE);
     resource* r = resource_alloc(RESOURCE_TYPE_FACT);
     CHECK(r != NULL);
     if (r) {
         CHECK(resource_set_prop(r, "subject", "test") == 0 ||
               resource_get_prop(r, "subject") != NULL);
-        CHECK(ltm_store(r) >= 0);
+        int stored_id = ltm_store(r);
+        CHECK(stored_id > 0);
+        CHECK(ltm_store(ltm_load((uint32_t)stored_id)) == stored_id);
         ltm_save();
         FILE* f = fopen(LTM_FILE, "rb");
         CHECK(f != NULL);
