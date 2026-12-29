@@ -169,6 +169,7 @@ AGI_SOURCES := \
     main.c \
     make.c \
     memory.c \
+    memory_consolidation.c \
     memset.c \
     messaging.c \
     messenger.c \
