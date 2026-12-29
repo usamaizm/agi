@@ -397,6 +397,12 @@ int kg_assert_supersede(uint64_t old_id, uint64_t new_id) {
     Assertion *new_a = find_assertion(new_id);
     if (!old_a || !new_a) return -1;
     if (old_a->status == ASSERT_RETRACTED) return -1;
+    /* A replacement must itself be current and must not already be the
+     * replacement endpoint of another assertion. Otherwise superseding
+     * could revive retracted knowledge or overwrite an existing provenance
+     * link, making the revision history ambiguous. */
+    if (new_a->status == ASSERT_RETRACTED || new_a->supersedes_id > 0)
+        return -1;
     time_t now = time(NULL);
     old_a->status = ASSERT_RETRACTED;
     old_a->supersedes_id = (int64_t)new_id;
