@@ -70,7 +70,12 @@ def application_headers(root):
 
 
 def application_source_path(root, filename):
-    """Resolve a unique application source by basename for legacy policy tables."""
+    """Resolve an application source by path or unique basename for policy tables."""
+    if "/" in filename:
+        normalized = normalize_source_name(filename)
+        if normalized not in discover_application_sources(root):
+            raise FileNotFoundError(f"application source not found: {normalized}")
+        return root.joinpath(*PurePosixPath(normalized).parts)
     matches = [
         root / name for name in discover_application_sources(root)
         if PurePosixPath(name).name == filename
