@@ -3,6 +3,9 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
 
 APPLICATION_SOURCE_DIRS = ("", "src")
+WINDOWS_RESERVED_NAMES = {"CON", "PRN", "AUX", "NUL"} | {
+    f"{prefix}{number}" for prefix in ("COM", "LPT") for number in range(1, 10)
+}
 
 
 def normalize_source_name(name):
@@ -14,7 +17,9 @@ def normalize_source_name(name):
     if (path.is_absolute() or windows_path.is_absolute() or windows_path.drive
             or path.as_posix() != name
             or any(part in ("", ".", "..") for part in path.parts)
-            or any(not re.fullmatch(r"[A-Za-z0-9_.-]+", part) for part in path.parts)):
+            or any(not re.fullmatch(r"[A-Za-z0-9_.-]+", part) or part.endswith(".")
+                   or part.split(".", 1)[0].upper() in WINDOWS_RESERVED_NAMES
+                   for part in path.parts)):
         raise ValueError(f"source paths must be normalized, portable, and repository-relative: {name!r}")
     if path.suffix != ".c":
         raise ValueError(f"source path must end in .c: {name!r}")
