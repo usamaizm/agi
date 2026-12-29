@@ -1,5 +1,7 @@
 # Conceptual considerations — open questions, positions, and who decides
 
+> **Historical implementation references:** several implementation notes below predate the removal of the interactive terminal REPL on 2026-12-20. Treat those CLI paths and module counts as dated evidence, not current runtime behavior. Current entry points and generated module maturity are documented in `SYSTEM_MAP.md`, `ENTRYPOINT_ARCHITECTURE.md`, and `../MODULE_MATURITY.md`.
+
 This document works through the open conceptual questions on
 record — the 11 in `NERVOUS_SYSTEM.md` §9, the 12 in
 `COGNITION_UPGRADE.md` §5, and the vision questions from
@@ -97,15 +99,15 @@ it — so this is a design position, not a measured result.
 changes. **Open for agents; pending a real measurement.
 Revisit trigger: measured latency or load, not speculation.**
 
-**Implementation status (2026-12-14):** this discussion records the earlier
-architecture problem, not current runtime behavior. The `--mode terminal`
-and `--mode autonomous` paths share the module-owned `Cognition` singleton,
-and the cognition cycle no longer re-perceives a stored observation. The
+**Historical implementation note (2026-12-14):** this discussion records the earlier
+architecture problem, not current runtime behavior. At that snapshot, the `--mode terminal`
+and `--mode autonomous` paths shared the module-owned `Cognition` singleton,
+and the cognition cycle no longer re-perceived a stored observation. The
 redundant `think.c` adapter and pseudo-thought `thinking.c` runtime module
 were subsequently removed. The legacy `AGICore` model has since been retired from
-runtime and archived. The experimental `-i` and `-a` switches were retired
-outright by PR #110 (rejected as unknown arguments); `-a`'s function is
-preserved as `--mode autonomous`. See
+runtime and archived. The interactive terminal REPL and its `--mode terminal`
+entry path were later removed (2026-12-20); current modes are `agi run --mode reactor`
+and `agi run --mode autonomous`. See
 [COGNITION_UPGRADE.md](COGNITION_UPGRADE.md) §1 for the current implementation
 snapshot. The original rationale below is retained as decision history.
 
@@ -143,10 +145,12 @@ gameable; urgency as a reviewed property of a pathway is
 auditable. **Open for agents.**
 
 **NS-11 / CU-5 — Broadcast scope.**
-Position: scoped to declared subscribers, not all 273 modules.
-Today only `event_bus` records broadcasts and 268 modules use the
-failure-returning default handler; a global fan-out would mostly
-produce rejected deliveries, not working communication. The router table is
+Position: scoped to declared subscribers, not all registered modules.
+The 273/268 counts in the original discussion are a 2026-12-10
+snapshot and are not current. The current generated inventory lists
+269 registered names, with 18 narrow supported contracts, 18 placeholders,
+1 optional integration, and 232 experimental modules. A global fan-out
+would still require evidence that subscribers can handle the message. The router table is
 the natural subscription registry. **Open for agents.**
 
 ## 2. Cognition questions
