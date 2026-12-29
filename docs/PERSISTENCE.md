@@ -1,9 +1,9 @@
 # Persistence — current application lifecycle
 
-**Verified against the current source on 2026-12-29.** Stage D
-rows (taught-knowledge atomic save + merge, memory v2, LTM reload,
-`warning_mask`, migration) were verified against main `61fa1bd` on
-2026-12-10 and re-checked against main `aa27608` on 2026-12-10. The teach-path
+**CLI lifecycle wording updated against current source on 2026-12-29.** Stage D
+store details (taught-knowledge atomic save + merge, memory v2, LTM reload,
+`warning_mask`, migration) were verified against main `61fa1bd` and re-checked
+against main `aa27608` on 2026-12-10. The teach-path
 persistence contract below was added against main `4a64f21f` on 2026-12-16
 (teach/query validation slice). The application
 persistence coordinator is `state_manager.c`; the individual stores still
