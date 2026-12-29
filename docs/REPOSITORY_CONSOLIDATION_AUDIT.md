@@ -345,8 +345,9 @@ The one-file placeholder paths source/main.c, src/main.c, cmake/cmake, data/data
 6. **Stale task mirrors:** TODO.md manually duplicated GitHub issue status and contained 2026-12-06 counts and retired launch options. It is now a short pointer to Issues, ROADMAP, SUGGESTIONS, and the concepts/assessment records.
 7. **Unintegrated alias scaffold:** module_alias.c/.h exposed a 17-entry alias table and node-bus descriptor API with only a self-contained test; repository search found no production callers, and its documentation explicitly deferred production registration. The scaffold, standalone test, and build entries were removed instead of carrying an unused compatibility layer.
 8. **Historical module audit risk:** KEYSTONE_MODULES.md and KEYSTONE_PRUNE.md rely on a 2026-12-20 audit base and contain stale candidate classifications. Their headers and docs index now mark them as historical and non-authoritative; no retirement decisions are implied.
-9. **Parallel-work congestion:** 27 open PRs and 13 open issues at refresh time. Prioritize overlap detection, sequencing, and focused changes over speculative module expansion.
-10. **Preservation constraint:** the previous audit prohibited module deletion and warned against bulk moves. Those constraints remain; this refresh does not authorize module retirement.
+9. **Stale implementation guidance:** SYSTEM_MAP.md, PERSISTENCE.md, and MODULE_CONTRACT.md contained retired terminal/REPL paths or outdated maturity policy and have been corrected; NERVOUS_SYSTEM.md now explicitly labels its 273/268 counts as historical. EVALUATION.md still contains a seven-job CI count, a 37-test count, and pre-persistence-wiring claims. PR #264 already owns its evaluation rewrite, but its old base must be revalidated against current main before merge. The build guide's eight-job count and CLI examples are being corrected in PR #306 to avoid overlapping edits here.
+10. **Parallel-work congestion:** 27 open PRs and 13 open issues at refresh time. Prioritize overlap detection, sequencing, and focused changes over speculative module expansion.
+11. **Preservation constraint:** the previous audit prohibited module deletion and warned against bulk moves. Those constraints remain; this refresh does not authorize module retirement.
 
 ### Audit limits
 
