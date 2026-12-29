@@ -73,6 +73,20 @@ int main(void) {
     CHECK(kb_world_add_fact(&kb, "beacon", "state", "lit", "sensor", 0.8, NULL, 0, 0, &id4) == KB_OK);
     CHECK(id4 > id3);
 
+    /* The final representable ID is issued once; exhaustion must fail
+     * closed rather than wrap to zero and later recycle an old identity. */
+    kb_init(&kb);
+    kb.next_fact_id = UINT32_MAX;
+    uint32_t final_id = 0;
+    CHECK(kb_world_add_fact(&kb, "last", "id", "available", "test",
+                            1.0, NULL, 0, 0, &final_id) == KB_OK);
+    CHECK(final_id == UINT32_MAX);
+    CHECK(kb.next_fact_id == 0);
+    CHECK(kb_world_add_fact(&kb, "next", "id", "unavailable", "test",
+                            1.0, NULL, 0, 0, NULL) == KB_ERR_FULL);
+    CHECK(kb.fact_count == 1);
+    CHECK(kb_world_fact(&kb, UINT32_MAX) != NULL);
+
     if (failures) { printf("test_knowledge_base: %d failures\n", failures); return 1; }
     printf("test_knowledge_base: OK\n");
     return 0;
