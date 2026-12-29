@@ -99,6 +99,21 @@ int main(void) {
     assert(learning_recall_best(&negative, sample, recalled) == 0);
     assert(recalled[0] == 42.0f);
 
+    /* Corrupt records loaded from storage are ignored rather than
+     * winning recall through NaN comparison behavior or poisoning output. */
+    LearningState damaged;
+    memset(&damaged, 0, sizeof(damaged));
+    assert(learning_add_experience(&damaged, (float*)positive, output, 0.2f) == 0);
+    float preferred_output[4] = {7.0f, 0, 0, 0};
+    assert(learning_add_experience(&damaged, (float*)positive, preferred_output, 0.9f) == 0);
+    damaged.experiences[1].reward = NAN;
+    float best_input[8] = {0}, best_output[4] = {0};
+    assert(learning_recall_best(&damaged, best_input, best_output) == 0);
+    assert(best_output[0] == output[0]);
+    damaged.experiences[0].output[0] = INFINITY;
+    assert(learning_recall_best(&damaged, best_input, best_output) == -1);
+    assert(learning_recall(&damaged, (float*)positive, best_output) == -1);
+
     assert(learning_acquire_skill(&state, "testing") == 0);
     assert(learning_acquire_skill(&state, "testing") == -1);
     float proficiency = learning_get_skill_proficiency(&state, "testing");
