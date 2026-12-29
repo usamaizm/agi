@@ -39,6 +39,7 @@ static agi_status ltm_read_resource(FILE* f, resource** out) {
         link_count < 0 || link_count > LTM_MAX_LINKS) return AGI_ERR_IO;
     resource* r = resource_alloc(type);
     if (!r) return AGI_ERR_NOMEM;
+    size_t total_value_bytes = 0;
     if (!r->props || !r->links) {
         resource_free(r);
         return AGI_ERR_NOMEM;
@@ -68,10 +69,12 @@ static agi_status ltm_read_resource(FILE* f, resource** out) {
             resource_free(r);
             return AGI_ERR_IO;
         }
-        if (vlen < 0 || vlen > LTM_MAX_VALUE_BYTES) {
+        if (vlen < 0 || vlen > LTM_MAX_VALUE_BYTES ||
+            (size_t)vlen > (4u * 1024u * 1024u) - total_value_bytes) {
             resource_free(r);
             return AGI_ERR_IO;
         }
+        total_value_bytes += (size_t)vlen;
         char* val = (char*)malloc((size_t)vlen + 1);
         if (!val) {
             resource_free(r);
