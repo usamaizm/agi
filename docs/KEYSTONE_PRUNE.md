@@ -1,4 +1,7 @@
-# Keystone prune plan — historical proposal
+# Keystone prune plan — retired proposal
+
+> **Archived and superseded.** The alias-descriptor scaffold described below was never wired into production; its only consumers were its own isolated test and this document. It was removed in repository cleanup PR #305 rather than retained as a speculative compatibility layer. No registered modules were retired and no runtime aliases were introduced. This historical proposal is not an implementation plan.
+
 
 > **Historical, non-authoritative plan.** This proposal is based on the 2026-12-20 module audit. Its alias-table implementation status must be checked against current source and tests; later retirement slices were not approved. It does not authorize module merges, removals, or registry changes. Re-audit the current default branch and obtain maintainer review before acting.
 
