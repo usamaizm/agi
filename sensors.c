@@ -110,6 +110,13 @@ static agi_status sample_sensor(int idx, float* value_out) {
         return AGI_ERR_STATE;
     }
     float value = (float)calibrated;
+    /* A finite double can still overflow when narrowed to the public
+     * float measurement type. Reject it before filtering or delivery. */
+    if (!isfinite(value)) {
+        src->stats.rejected_nonfinite++;
+        src->stats.consecutive_rejects++;
+        return AGI_ERR_STATE;
+    }
     if (src->conditioning.median_filter) {
         if (src->median_count < 3) {
             src->median_window[src->median_count++] = value;
