@@ -106,6 +106,22 @@ int main(void) {
     assert(reasoning_add_adv_conclusion(
         &state, "bad certainty", REASONING_DEDUCTIVE, NAN) == -1);
 
+    /* Corrupt persisted/caller-owned counts must fail closed before the
+     * bounded retention helpers index or shift fixed-size arrays. */
+    ReasoningState corrupt = state;
+    corrupt.hypothesis_count = MAX_HYPOTHESES + 1;
+    assert(reasoning_add_hypothesis(&corrupt, "must not write", 0.5f) == -1);
+    assert(corrupt.hypothesis_count == MAX_HYPOTHESES + 1);
+    corrupt = state;
+    corrupt.evidence_count = MAX_EVIDENCE + 1;
+    assert(reasoning_add_evidence(&corrupt, "must not write", 0.5f) == -1);
+    assert(corrupt.evidence_count == MAX_EVIDENCE + 1);
+    corrupt = state;
+    corrupt.adv_conclusion_count = MAX_ADVANCED_CONCLUSIONS + 1;
+    assert(reasoning_add_adv_conclusion(
+        &corrupt, "must not write", REASONING_DEDUCTIVE, 0.5f) == -1);
+    assert(corrupt.adv_conclusion_count == MAX_ADVANCED_CONCLUSIONS + 1);
+
     reasoning_infer(&state, "rain", "wet", 0.8f);
     reasoning_infer(&state, "wet", "slippery", 0.7f);
     reasoning_infer(&state, "unrelated", "independent", 0.9f);
