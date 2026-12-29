@@ -26,6 +26,7 @@ The repository has one public entry point ([README](../README.md)) and focused r
 | C implementation and review practices | [C engineering standard](C_ENGINEERING_STANDARD.md) |
 | API comments and source documentation | [Code documentation standard](CODE_DOCUMENTATION_STANDARD.md) |
 | Documentation across Markdown, scripts, schemas, and workflows | [Repository documentation standard](REPOSITORY_DOCUMENTATION_STANDARD.md) |
+| Repository cleanup scope, phases, and completion gates | [Repository simplification plan](REPOSITORY_CLEANUP_PLAN.md) |
 | Module interface and maturity expectations | [Module contract](MODULE_CONTRACT.md) |
 
 ## Architecture and design
