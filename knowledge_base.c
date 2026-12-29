@@ -145,6 +145,8 @@ int kb_world_add_fact(KnowledgeBase* kb, const char* subject, const char* predic
     if (!kb || !valid_text(subject, KB_NAME_MAX) ||
         !valid_text(predicate, KB_NAME_MAX) || !valid_text(object, KB_NAME_MAX) ||
         !valid_text(source, KB_NAME_MAX)) return KB_ERR_INVALID;
+    /* Zero is the exhausted sentinel. Never wrap and recycle a fact ID. */
+    if (kb->next_fact_id == 0) return KB_ERR_FULL;
     if (!isfinite(confidence) || confidence < 0.0 || confidence > 1.0)
         return KB_ERR_INVALID;
     if (valid_from < 0 || valid_until < 0) return KB_ERR_INVALID;
@@ -161,7 +163,9 @@ int kb_world_add_fact(KnowledgeBase* kb, const char* subject, const char* predic
     if (kb->fact_count >= KB_MAX_FACTS) return KB_ERR_FULL;
     KbFact* f = &kb->facts[kb->fact_count++];
     memset(f, 0, sizeof(*f));
-    f->id = kb->next_fact_id++;
+    f->id = kb->next_fact_id;
+    if (kb->next_fact_id == UINT32_MAX) kb->next_fact_id = 0;
+    else kb->next_fact_id++;
     copy_text(f->subject, KB_NAME_MAX, subject);
     copy_text(f->predicate, KB_NAME_MAX, predicate);
     copy_text(f->object, KB_NAME_MAX, object);
