@@ -239,6 +239,14 @@ int main(void)
 
         assert(learning_save(l, cs, m, "learning.dat") == 0);
 
+        /* A checksum does not make malformed model values trustworthy. */
+        LearningState invalid_state = *l;
+        invalid_state.learning_rate = NAN;
+        assert(learning_save(&invalid_state, cs, m, "learning-invalid.dat") == -1);
+        invalid_state = *l;
+        invalid_state.patterns[0].weights[0] = INFINITY;
+        assert(learning_save(&invalid_state, cs, m, "learning-invalid.dat") == -1);
+
         /* Fresh state, then load. */
         learning_init(l);
         curiosity_init(cs);
