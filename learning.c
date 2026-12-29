@@ -8,6 +8,19 @@
 
 static LearningState learning_state = {0};
 
+/* Persisted/caller-owned experience records are not trusted merely
+ * because they occupy a live slot. Recall must never let NaN rewards
+ * or non-finite vectors silently influence selection or predictions. */
+static int learning_experience_valid(const Experience* e) {
+    if (!e || !isfinite(e->reward) || e->reward < -1.0f ||
+        e->reward > 1.0f || e->usage_count < 0) return 0;
+    for (int i = 0; i < 8; ++i)
+        if (!isfinite(e->input[i])) return 0;
+    for (int i = 0; i < 4; ++i)
+        if (!isfinite(e->output[i])) return 0;
+    return 1;
+}
+
 void learning_init(void* state) {
     LearningState* l = (LearningState*)state;
     if (!l) return;
@@ -128,6 +141,7 @@ int learning_recall(LearningState* l, float* input, float* output) {
     float best_similarity = -1.0f;
 
     for (int i = 0; i < l->exp_count; i++) {
+        if (!learning_experience_valid(&l->experiences[i])) continue;
         float sim = 0.0f;
         for (int j = 0; j < 8; j++) {
             sim += 1.0f - fabsf(l->experiences[i].input[j] - input[j]);
@@ -161,6 +175,7 @@ int learning_recall_best(LearningState* l, float* input, float* output) {
     float best_reward = -INFINITY;
 
     for (int i = 0; i < l->exp_count; i++) {
+        if (!learning_experience_valid(&l->experiences[i])) continue;
         if (l->experiences[i].reward > best_reward) {
             best_reward = l->experiences[i].reward;
             best_idx = i;
