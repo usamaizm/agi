@@ -9,7 +9,7 @@
 1. Prefer one authoritative implementation per capability. Extend an existing module when its contract already owns the capability; do not create a duplicate merely to obtain a new name.
 2. Every module has a narrow purpose, versioned interface, explicit inputs/outputs, declared dependencies, bounded resources, permission scope, lifecycle, and conformance tests.
 3. Knowledge claims carry source provenance, time/context, epistemic status, uncertainty, and revision history. Observation, inference, hypothesis, preference, and policy are never silently conflated.
-4. A module name or registry entry is not evidence of implementation. Use the generated [module maturity inventory](../MODULE_MATURITY.md) and [module contract](MODULE_CONTRACT.md): supported, experimental, placeholder, and optional integration. `proposed` is a design state, not a runtime maturity classification.
+4. A module name or registry entry is not evidence of implementation. Use the generated [module maturity inventory](../MODULE_MATURITY.md) for current classifications. The long-term [module contract](MODULE_CONTRACT.md) remains an aspirational contract and must stay aligned with that inventory. `proposed` is a design state, not a runtime maturity classification.
 5. External-world actions require least privilege, policy checks, approval where appropriate, idempotency or duplicate protection, and outcome verification.
 6. The system must remain useful when optional capabilities are unavailable. No module may silently change system-wide goals, permissions, evaluation criteria, or audit history.
 
