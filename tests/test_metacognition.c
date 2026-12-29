@@ -35,7 +35,7 @@ int main(void) {
     /* orphan outcome: counted, not recorded (confidence unknown) */
     metacognition_observe_outcome(999, 0);
     assert(ms->orphan_outcomes == 1);
-    assert(calibration_count() == 1);
+    assert(calibration_count() == 2); /* orphan adds no third record */
 
     /* abstain: low confidence */
     char reason[128];
