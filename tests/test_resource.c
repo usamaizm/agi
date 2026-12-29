@@ -30,8 +30,12 @@ int main(void) {
     for (int i = 0; i < 5; i++) {
         char key[16];
         char value[16];
-        snprintf(key, sizeof(key), "property_%d", i);
-        snprintf(value, sizeof(value), "value_%d", i);
+        memcpy(key, "property_", 9);
+        key[9] = (char)('0' + i);
+        key[10] = '\\0';
+        memcpy(value, "value_", 6);
+        value[6] = (char)('0' + i);
+        value[7] = '\\0';
         assert(resource_set_prop(item, key, value) == 0);
         assert(strcmp(resource_get_prop(item, key), value) == 0);
     }
