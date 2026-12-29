@@ -36,6 +36,39 @@
 #define LEARNING_METACOGNITION_PAYLOAD_LEN 32u
 
 /* A valid checksum proves byte integrity, not semantic validity. */
+static int curiosity_state_valid(const curiosity_state* cs)
+{
+    if (!cs || !isfinite(cs->drive_level) || cs->drive_level < 0.0f ||
+        cs->drive_level > 1.0f || !isfinite(cs->novelty_seek) ||
+        cs->novelty_seek < 0.0f || cs->novelty_seek > 1.0f ||
+        !isfinite(cs->exploration_bias) || cs->exploration_bias < 0.0f ||
+        cs->exploration_bias > 1.0f || cs->questions_asked < 0 ||
+        cs->knowledge_gained < 0 || cs->info_gain_total < 0.0f ||
+        !isfinite(cs->info_gain_total) || cs->total_exploration_steps < 0 ||
+        cs->known_count < 0 || cs->known_count > CURIOSITY_KNOWN_MAX ||
+        !isfinite(cs->ucb_c_parameter) || cs->ucb_c_parameter < 0.0f ||
+        cs->ucb_c_parameter > 2.0f || cs->last_updated < 0) return 0;
+    for (int i = 0; i < cs->known_count; ++i) {
+        const CuriosityOption* o = &cs->known[i];
+        size_t n = 0;
+        while (n < sizeof(o->word) && o->word[n]) ++n;
+        if (n == 0 || n >= sizeof(o->word) || o->times_selected < 0 ||
+            !isfinite(o->total_reward) || o->total_reward < 0.0f ||
+            !isfinite(o->ucb_value) || o->ucb_value < 0.0f) return 0;
+    }
+    return 1;
+}
+
+static int metacognition_counters_valid(const MetacognitionState* m)
+{
+    if (!m || m->predictions_observed < 0 || m->outcomes_observed < 0 ||
+        m->orphan_outcomes < 0 || m->expired_predictions < 0 ||
+        m->outcomes_observed > m->predictions_observed ||
+        m->expired_predictions > m->predictions_observed -
+                                  m->outcomes_observed) return 0;
+    return 1;
+}
+
 static int learning_state_valid(const LearningState* l)
 {
     if (!l || l->exp_count < 0 || l->exp_count > MAX_EXPERIENCES ||
@@ -333,7 +366,8 @@ int learning_save(const LearningState* l, const curiosity_state* curiosity,
                   const MetacognitionState* meta, const char* path)
 {
     if (!l || !curiosity || !meta || !path || !*path ||
-        !learning_state_valid(l)) return -1;
+        !learning_state_valid(l) || !curiosity_state_valid(curiosity) ||
+        !metacognition_counters_valid(meta)) return -1;
 
     size_t payload_len = LEARNING_SECTION_HEADER_LEN * 4 +
                          LEARNING_STATE_PAYLOAD_LEN +
@@ -517,7 +551,9 @@ int learning_load(LearningState* l, curiosity_state* curiosity,
         return -1;
     }
     free(payload);
-    if (!learning_state_valid(&cand_l)) return -1;
+    if (!learning_state_valid(&cand_l) ||
+        !curiosity_state_valid(&cand_c) ||
+        !metacognition_counters_valid(&cand_m)) return -1;
     *l = cand_l;
     *curiosity = cand_c;
     *meta = cand_m;
