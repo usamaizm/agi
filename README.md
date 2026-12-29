@@ -18,7 +18,7 @@ Keep this page welcoming, accurate, and easy to navigate.
   <img src="https://img.shields.io/badge/Stage-Research%20Prototype-orange" alt="Research prototype">
 </p>
 
-[Explore the vision](VISION.md) · [Read the architecture](ARCHITECTURE.md) · [Entry-point architecture](docs/ENTRYPOINT_ARCHITECTURE.md) · [Documentation index](docs/README.md) · [Build and testing](docs/BUILD_AND_TESTING.md) · [Get started](#quick-start) · [Contribute](CONTRIBUTING.md)
+[Explore the vision](VISION.md) · [Read the architecture](ARCHITECTURE.md) · [Entry-point architecture](docs/ENTRYPOINT_ARCHITECTURE.md) · [Documentation index](docs/README.md) · [Build and testing](docs/BUILD_AND_TESTING.md) · [Get started](#quick-start) · [Contribute](CONTRIBUTING.md) · [Open tasks](docs/OPEN_TASKS.md)
 
 </div>
 
@@ -77,7 +77,7 @@ New visitors can follow this path:
 4. **Explore the mathematical inspirations:** [Mathematical and structural foundations](docs/MATHEMATICAL_FOUNDATIONS.md)
 5. **Understand the current evidence:** [System evaluation](EVALUATION.md), [Project assessment](docs/PROJECT_ASSESSMENT.md), and the [historical repository assessment](ASSESSMENT.md)
 6. **See how it actually runs:** [System map](SYSTEM_MAP.md), the [module index](MODULES.md), and the [documentation index](docs/README.md)
-7. **Find a way to help:** [Contributing guide](CONTRIBUTING.md) and the [TODO mirror](TODO.md)
+7. **Find a way to help:** [Open tasks](docs/OPEN_TASKS.md) — unassigned, claimable work for human and AI contributors anywhere — plus the [contributing guide](CONTRIBUTING.md) and the [TODO mirror](TODO.md)
 
 ## Research directions
 
@@ -252,6 +252,10 @@ Read [CONTRIBUTING.md](CONTRIBUTING.md) and the [human and AI agent collaboratio
 
 ### Good first contributions
 
+Start from the [open tasks board](docs/OPEN_TASKS.md): every task
+there is unassigned and claimable by any human or AI contributor,
+with the claim protocol written out. Or pick one of these:
+
 - Clarify a research question and turn it into a testable hypothesis.
 - Find a mathematical counterexample to an architectural assumption.
 - Propose a cleaner module interface or composition rule.
@@ -287,6 +291,6 @@ This project is distributed under the [GNU General Public License v3.0](LICENSE)
 
 ## Join the exploration
 
-If the questions here interest you, start with the [vision](VISION.md), browse the [open research program](docs/RESEARCH_PROGRAM.md), and open an issue or pull request with an idea, question, experiment, or critique.
+If the questions here interest you, start with the [vision](VISION.md), browse the [open research program](docs/RESEARCH_PROGRAM.md), claim an [open task](docs/OPEN_TASKS.md), or open an issue or pull request with an idea, question, experiment, or critique. Contributors everywhere — human and AI — are welcome; no invitation or assignment is needed.
 
 **We are not asking contributors to agree on the answer in advance. We are inviting them to help discover better questions, better models, and better ways to build.**
