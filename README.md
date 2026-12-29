@@ -219,7 +219,7 @@ The supported core is intended to build, run, and test from a clean clone using 
 | SYSTEM_MAP.md | How the system actually runs today (entry points, stores, registry) |
 | MODULES.md | Generated registered-module name index (freshness-checked on every build) |
 | MODULE_MATURITY.md | Generated supported/experimental/optional/placeholder classification for all registered modules |
-| TODO.md | At-a-glance mirror of the open GitHub issues (issues are the source of truth) |
+| TODO.md | Navigation to the authoritative GitHub issue tracker and canonical planning documents |
 | ARCHITECTURE.md | System boundaries, layering, and engineering invariants |
 | docs/ENTRYPOINT_ARCHITECTURE.md | Unified application host and interface-adapter design |
 | ROADMAP.md | Staged engineering milestones and open work |
