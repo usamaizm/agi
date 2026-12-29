@@ -88,7 +88,7 @@ defined and approved (none exists yet). Asserted by
    memory, counterfactual, and learning snapshots; it initializes long-term memory and
    checks the knowledge-graph load result. It also records whether the
    knowledge and semantic-web files exist.
-4. The interactive `load` command calls `state_manager_reload()`: it reloads
+4. The one-shot `agi load` command calls `state_manager_reload()`: it reloads
    the coordinator-managed snapshots, merges taught knowledge
    (`knowledge_load_merge` — facts learned since startup survive a reload),
    re-reads long-term memory (`ltm_reload` — a failed reload keeps the live
@@ -98,7 +98,7 @@ defined and approved (none exists yet). Asserted by
 5. All three application modes save through `state_manager_save()` when
    exiting. In autonomous mode this occurs after `agi_entry_point()` returns.
 
-The `--mode terminal` and `--mode autonomous` paths share the canonical cognition singleton. The redundant test-only `think.c` adapter and pseudo-thought `thinking.c` module have been removed. (The `-i`/`-a` switches were retired by PR #110.)
+The `agi run --mode reactor` and `agi run --mode autonomous` paths share the canonical cognition singleton. The redundant test-only `think.c` adapter and pseudo-thought `thinking.c` module have been removed. (The `-i`/`-a` switches were retired by PR #110.)
 The separate legacy `AGICore` beliefs/drives structure is not part of the
 cognition snapshot and is not persisted.
 
@@ -124,7 +124,7 @@ cognition snapshot and is not persisted.
 - The calibration ledger appends records to `calibration.dat`, the default
   path configured at startup (`init.c`); the ledger is loaded once per
   process at startup and is not part of `state_manager_save()`. The
-  interactive `load` command does not re-load it: the ledger is
+  one-shot `agi load` command does not re-load it: the ledger is
   append-only, and a second load would duplicate records.
 - Configuration files are module-local and are not part of the ten-store
   application snapshot.
