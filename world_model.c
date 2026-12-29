@@ -97,6 +97,89 @@ int world_model_add_relation(WorldModelState* wm, const char* from,
     return wm->relation_count - 1;
 }
 
+int world_model_predict(WorldModelState* wm, const char* focus) {
+    int matches = 0;
+    int start;
+    if (!wm || !focus || focus[0] == '\0' ||
+        strlen(focus) >= sizeof(wm->predictions[0].focus) ||
+        !world_model_counts_valid(wm) ||
+        wm->prediction_count < 0 ||
+        wm->prediction_count > WORLD_MODEL_MAX_PREDICTIONS ||
+        wm->scored_prediction_count < 0 ||
+        wm->scored_prediction_count > wm->prediction_count ||
+        !isfinite(wm->prediction_brier_sum) ||
+        wm->prediction_brier_sum < 0.0) {
+        return -1;
+    }
+    if (!world_model_find_entity(wm, focus)) return -1;
+    for (int i = 0; i < wm->relation_count; i++) {
+        const WorldRelation* relation = &wm->relations[i];
+        if (strcmp(relation->from, focus) == 0 &&
+            strcmp(relation->relation, "causes") == 0) {
+            matches++;
+        }
+    }
+    if (matches == 0) return 0;
+    if (matches > WORLD_MODEL_MAX_PREDICTIONS - wm->prediction_count) {
+        return -1;
+    }
+    start = wm->prediction_count;
+    for (int i = 0; i < wm->relation_count; i++) {
+        const WorldRelation* relation = &wm->relations[i];
+        if (strcmp(relation->from, focus) == 0 &&
+            strcmp(relation->relation, "causes") == 0) {
+            WorldPrediction* prediction = &wm->predictions[wm->prediction_count++];
+            memset(prediction, 0, sizeof(*prediction));
+            strcpy(prediction->focus, focus);
+            strcpy(prediction->predicted, relation->to);
+            prediction->confidence = relation->confidence;
+            prediction->occurred = -1;
+        }
+    }
+    return wm->prediction_count - start;
+}
+
+int world_model_score_prediction(WorldModelState* wm, int prediction_index,
+                                 int occurred) {
+    WorldPrediction* prediction;
+    double error;
+    if (!wm || !world_model_counts_valid(wm) ||
+        wm->prediction_count < 0 ||
+        wm->prediction_count > WORLD_MODEL_MAX_PREDICTIONS ||
+        wm->scored_prediction_count < 0 ||
+        wm->scored_prediction_count > wm->prediction_count ||
+        !isfinite(wm->prediction_brier_sum) ||
+        wm->prediction_brier_sum < 0.0 ||
+        prediction_index < 0 || prediction_index >= wm->prediction_count ||
+        (occurred != 0 && occurred != 1)) {
+        return -1;
+    }
+    prediction = &wm->predictions[prediction_index];
+    if (prediction->scored || !world_model_unit(prediction->confidence)) {
+        return -1;
+    }
+    error = (double)prediction->confidence - (double)occurred;
+    wm->prediction_brier_sum += error * error;
+    prediction->scored = 1;
+    prediction->occurred = occurred;
+    wm->scored_prediction_count++;
+    return 0;
+}
+
+float world_model_brier_score(const WorldModelState* wm) {
+    if (!wm || !world_model_counts_valid(wm) ||
+        wm->prediction_count < 0 ||
+        wm->prediction_count > WORLD_MODEL_MAX_PREDICTIONS ||
+        wm->scored_prediction_count <= 0 ||
+        wm->scored_prediction_count > wm->prediction_count ||
+        !isfinite(wm->prediction_brier_sum) ||
+        wm->prediction_brier_sum < 0.0) {
+        return -1.0f;
+    }
+    return (float)(wm->prediction_brier_sum /
+                   (double)wm->scored_prediction_count);
+}
+
 const WorldEntity* world_model_find_entity(WorldModelState* wm,
                                            const char* name) {
     if (!wm || !name || !world_model_counts_valid(wm)) return NULL;
