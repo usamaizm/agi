@@ -1,6 +1,6 @@
 # The nervous system: a neuron-firing communication layer for AGI
 
-> **Status (2026-12-06, counts corrected 2026-12-09): partially implemented.** This document is the
+> **Historical design snapshot (2026-12-06; counts last corrected 2026-12-09):** this document is the
 > design record, grounded in the pre-rename tree (`microkernel.c`,
 > 280 modules — read `kernel.c`, 273 modules today). Implemented by
 > the 2026-12-06 emergent run: the event-driven reactor loop as default (§6.4
