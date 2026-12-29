@@ -86,7 +86,22 @@ int main(void) {
         CHECK(ltm_count() == 0);
     }
 
-    /* E: store + save round-trip produces a non-empty file */
+    /* E: reject ID-counter exhaustion without signed overflow. */
+    {
+        int exhausted_header[2] = {INT_MAX, 0};
+        write_bytes(LTM_FILE, exhausted_header, sizeof(exhausted_header));
+        CHECK(ltm_reload() == AGI_OK);
+        CHECK(ltm_next_id() == INT_MAX);
+        resource* exhausted = resource_alloc(RESOURCE_TYPE_FACT);
+        CHECK(exhausted != NULL);
+        if (exhausted) {
+            CHECK(ltm_store(exhausted) == -1);
+            CHECK(ltm_count() == 0);
+            resource_free(exhausted);
+        }
+    }
+
+    /* F: store + save round-trip produces a non-empty file */
     remove(LTM_FILE);
     resource* r = resource_alloc(RESOURCE_TYPE_FACT);
     CHECK(r != NULL);
