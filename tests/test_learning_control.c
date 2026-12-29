@@ -146,7 +146,7 @@ int main(void) {
         if ((probability >= 0.5f) == target) heldout_correct++;
     }
     assert(heldout_correct == 20);
-    printf("linear classifier smoke evaluation: baseline %d/20, held-out %d/20\\n",
+    printf("linear classifier smoke evaluation: baseline %d/20, held-out %d/20\n",
            baseline_correct, heldout_correct);
 
     puts("controlled learning tests passed");
