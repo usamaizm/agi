@@ -401,7 +401,8 @@ agi_status sensor_subscribe(int id, int port, float change_threshold) {
     if (!s || idx < 0) {
         return AGI_REPORT(AGI_ERR_NOT_FOUND, "sensor_subscribe: unknown sensor id");
     }
-    if (port < 0 || change_threshold < 0.0f) {
+    if (port < 0 || !isfinite(change_threshold) ||
+        change_threshold < 0.0f) {
         return AGI_REPORT(AGI_ERR_INVALID, "sensor_subscribe: bad port or threshold");
     }
     SensorSource* src = &sources[idx];
