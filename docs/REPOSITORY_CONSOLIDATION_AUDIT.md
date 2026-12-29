@@ -333,14 +333,15 @@ The one-file placeholder paths source/main.c, src/main.c, cmake/cmake, data/data
 ### Current findings
 
 1. **Crowded root:** 705 root-level C/header files dominate navigation. The source-manifest checker requires root-level C filenames and registry generators discover root headers. Relocation requires coordinated path-aware manifests, POSIX/Windows builds, registry generation, and test changes.
-2. **Makefile complexity:** 140,967 bytes and 633 lines; 43 cluster source groups feed many test link rules. TEST_BINS contains a duplicate tests/test_interface_handlers entry. Remove that accidental duplicate; audit dependencies before restructuring clusters.
-3. **Stale test count:** EVALUATION.md previously said 37 C test binaries; current Makefile lists 133 entries, all distinct. Makefile remains canonical.
-4. **Duplicated C policy:** CODING_STANDARD.md and C_ENGINEERING_STANDARD.md both claimed to be repository-wide standards. Unique rules are now consolidated in the latter; the former is a compatibility pointer.
-5. **Stale task mirrors:** TODO.md manually duplicated GitHub issue status and contained 2026-12-06 counts and retired launch options. It is now a short pointer to Issues, ROADMAP, SUGGESTIONS, and the concepts/assessment records.
-6. **Unintegrated alias scaffold:** module_alias.c/.h exposed a 17-entry alias table and node-bus descriptor API with only a self-contained test; repository search found no production callers, and its documentation explicitly deferred production registration. The scaffold, standalone test, and build entries were removed instead of carrying an unused compatibility layer.
-7. **Historical module audit risk:** KEYSTONE_MODULES.md and KEYSTONE_PRUNE.md rely on a 2026-12-20 audit base and contain stale candidate classifications. Their headers and docs index now mark them as historical and non-authoritative; no retirement decisions are implied.
-8. **Parallel-work congestion:** 27 open PRs and 13 open issues at refresh time. Prioritize overlap detection, sequencing, and focused changes over speculative module expansion.
-9. **Preservation constraint:** the previous audit prohibited module deletion and warned against bulk moves. Those constraints remain; this refresh does not authorize module retirement.
+2. **Module maturity:** the canonical registry contains 269 unique entries. The generated maturity manifest explicitly classifies 18 as supported (narrow test-backed contracts), 18 as placeholders, and 1 as optional integration; the remaining 232 inherit experimental status. This is a more honest capability boundary than treating registration or message-handler presence as support.
+3. **Makefile complexity:** 140,967 bytes and 633 lines; 43 cluster source groups feed many test link rules. TEST_BINS contains a duplicate tests/test_interface_handlers entry. Remove that accidental duplicate; audit dependencies before restructuring clusters.
+4. **Stale test count:** EVALUATION.md previously said 37 C test binaries; current Makefile lists 133 entries, all distinct. Makefile remains canonical.
+5. **Duplicated C policy:** CODING_STANDARD.md and C_ENGINEERING_STANDARD.md both claimed to be repository-wide standards. Unique rules are now consolidated in the latter; the former is a compatibility pointer.
+6. **Stale task mirrors:** TODO.md manually duplicated GitHub issue status and contained 2026-12-06 counts and retired launch options. It is now a short pointer to Issues, ROADMAP, SUGGESTIONS, and the concepts/assessment records.
+7. **Unintegrated alias scaffold:** module_alias.c/.h exposed a 17-entry alias table and node-bus descriptor API with only a self-contained test; repository search found no production callers, and its documentation explicitly deferred production registration. The scaffold, standalone test, and build entries were removed instead of carrying an unused compatibility layer.
+8. **Historical module audit risk:** KEYSTONE_MODULES.md and KEYSTONE_PRUNE.md rely on a 2026-12-20 audit base and contain stale candidate classifications. Their headers and docs index now mark them as historical and non-authoritative; no retirement decisions are implied.
+9. **Parallel-work congestion:** 27 open PRs and 13 open issues at refresh time. Prioritize overlap detection, sequencing, and focused changes over speculative module expansion.
+10. **Preservation constraint:** the previous audit prohibited module deletion and warned against bulk moves. Those constraints remain; this refresh does not authorize module retirement.
 
 ### Audit limits
 
