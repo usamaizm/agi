@@ -53,9 +53,13 @@ typedef struct {
 
 resource* resource_alloc(uint32_t type);
 void      resource_free(resource* r);
+/* Property keys must be non-empty and shorter than the fixed key field.
+ * On failure, an existing property remains unchanged. */
 int       resource_set_prop(resource* r, const char* key, const char* value);
 const char* resource_get_prop(const resource* r, const char* key);
+/* Links require a nonzero target, a LINK_* type, and finite strength [0,1]. */
 int       resource_add_link(resource* r, uint32_t target_id, uint32_t link_type, float strength);
+/* Returns 1 when removed, 0 when absent, and -1 for invalid resource state. */
 int       resource_del_link(resource* r, uint32_t target_id, uint32_t link_type);
 
 #endif
