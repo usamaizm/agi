@@ -9,6 +9,9 @@ from pathlib import Path
 import re
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from source_manifest import application_source_path, discover_application_sources
+
 ROOT = Path(__file__).resolve().parent.parent
 FUNCTIONS = {
     "network.c": {"network_fetch": "NETWORK_ERR_UNSUPPORTED"},
@@ -80,7 +83,8 @@ def function_body(source, name):
 def main():
     failures = []
     for filename, functions in FUNCTIONS.items():
-        source = (ROOT / filename).read_text(encoding="utf-8")
+        source_path = application_source_path(ROOT, filename)
+        source = source_path.read_text(encoding="utf-8")
         for name, status in functions.items():
             try:
                 body = function_body(source, name)
@@ -103,7 +107,7 @@ def main():
         ("module_manifest.c", "module_manifest_run"),
     )
     for filename, function in observational_callbacks:
-        source = (ROOT / filename).read_text(encoding="utf-8")
+        source = application_source_path(ROOT, filename).read_text(encoding="utf-8")
         try:
             body = function_body(source, function)
         except ValueError as error:
@@ -112,8 +116,11 @@ def main():
         if re.search(r"\b(?:context_add_reward|emit_action|rand)\s*\(", body) or "ACTION_REWARD" in body:
             failures.append(f"{filename}:{function} must not synthesize reward from observational state")
 
-    main_source = (ROOT / "main.c").read_text(encoding="utf-8")
-    if "agi_entry_point" in main_source or (ROOT / "agi.c").exists():
+    main_source_path = application_source_path(ROOT, "main.c")
+    main_source = main_source_path.read_text(encoding="utf-8")
+    if "agi_entry_point" in main_source or any(
+        Path(name).name == "agi.c" for name in discover_application_sources(ROOT)
+    ):
         failures.append("main.c must remain the sole entry point; legacy agi.c is retired")
     if "run_interactive" in main_source or "execute_one_shot(request.command)" not in main_source:
         failures.append("legacy REPL must stay removed; one-shot commands dispatch via execute_one_shot()")
@@ -130,7 +137,7 @@ def main():
         ("autonomous.c", "autonomous_init"),
     )
     for filename, function in null_safe_initializers:
-        source = (ROOT / filename).read_text(encoding="utf-8")
+        source = application_source_path(ROOT, filename).read_text(encoding="utf-8")
         try:
             body = function_body(source, function)
         except ValueError as error:
@@ -142,7 +149,8 @@ def main():
             failures.append(f"{filename}:{function} must reject NULL state before initialization")
     # Global reward and penalty signals are disabled until an evidence-bearing,
     # task-correlated outcome API has a real consumer. Periodic modules must not synthesize them.
-    for source_path in sorted(ROOT.glob("*.c")):
+    for relative_name in discover_application_sources(ROOT):
+        source_path = ROOT / relative_name
         source = source_path.read_text(encoding="utf-8")
         if source_path.name != "context.c" and re.search(r"\bcontext_add_(?:reward|penalty)\s*\(", source):
             failures.append(f"{source_path.name} must not call global reward/penalty APIs directly")
@@ -158,7 +166,7 @@ def main():
             if re.search(r"\bemit_action\s*\(\s*[^,]+,\s*(?:ACTION_REWARD|ACTION_PENALTY|1|2)\s*,", body):
                 failures.append(f"{source_path.name}:{name} must not emit global reward/penalty from a periodic callback")
 
-    registry = (ROOT / "module_registry.c").read_text(encoding="utf-8")
+    registry = application_source_path(ROOT, "module_registry.c").read_text(encoding="utf-8")
     try:
         handler = function_body(registry, "dummy_handler")
         if "return -1;" not in handler or "return 0;" in handler:
@@ -167,7 +175,7 @@ def main():
         failures.append(str(error))
 
     for filename in ("network.c", "http.c", "internet.c", "socket.c", "tcp.c", "networks.c", "i2p.c", "p2p.c", "server.c", "ip.c", "vision.c", "hearing.c", "speech.c", "motor.c"):
-        source = (ROOT / filename).read_text(encoding="utf-8")
+        source = application_source_path(ROOT, filename).read_text(encoding="utf-8")
         for function in ("network_run", "http_run", "internet_run", "socket_run", "tcp_run", "networks_run", "i2p_run", "p2p_run", "server_run", "ip_run", "vision_run", "hearing_run", "speech_run", "motor_run"):
             if function not in source:
                 continue

@@ -24,6 +24,8 @@ jobs:
         run: python build_support/check_markdown_links.py
       - name: Test incremental MSVC build planning
         run: python3 build_support/test_build_msvc.py
+      - name: Test path-aware source manifest
+        run: python3 build_support/test_source_manifest.py
       - name: Build the runnable AGI prototype
         run: make
       - name: Verify the second build is already up to date

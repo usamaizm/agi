@@ -59,7 +59,7 @@ cognition persistence, bus/fabric, harness integration, integer overflow boundar
 smoke path. A passing binary proves only its own assertions; most application
 modules are not directly linked into a dedicated behavioral test.
 
-The application build uses a canonical source list (`build_support/sources.txt`); `build_support/sources.mk` is generated from it. The obsolete unreferenced `test_main.c` registry harness is not part of the application build; maintained tests live under `tests/` and are invoked by `make test`.
+The application build uses a canonical source list (`build_support/sources.txt`) containing normalized repository-relative `.c` paths from the application root and `src/`; `build_support/sources.mk` is generated from it. Research, experiment, test, and archive directories are excluded from application discovery. The obsolete unreferenced `test_main.c` registry harness is not part of the application build; maintained tests live under `tests/` and are invoked by `make test`.
 
 A passing test establishes only the assertions in that test. Most source files are not directly linked into a dedicated test binary, so a successful full build must not be described as behavioral test coverage for every module. When changing a component without a focused test, add one or provide a reproducible manual/scripted verification and state its limits.
 
@@ -71,7 +71,7 @@ From a Visual Studio Developer Command Prompt:
 build.bat
 ~~~
 
-The Windows build runs the source/generated-file validator, then uses MSVC object files in `build/obj/`. Source-only changes recompile the affected translation units; any root `.h` or `.inc` change conservatively rebuilds all application objects; unchanged builds skip compilation and linking. Removed sources are pruned from the object set. The planner is regression-tested on POSIX CI, while the Windows job exercises the actual compiler and linker. Windows CI does not run the POSIX `make test` suite.
+The Windows build runs the source/generated-file validator, then uses MSVC object files in `build/obj/` while preserving each source's relative directory. This prevents same-basename translation units in different directories from colliding. Source-only changes recompile the affected translation units; any application `.h` or `.inc` change under the root or `src/` conservatively rebuilds all application objects; unchanged builds skip compilation and linking. Removed sources are pruned from the object set. The planner is regression-tested on POSIX CI, while the Windows job exercises the actual compiler and linker. Windows CI does not run the POSIX `make test` suite.
 
 ## Continuous integration
 
@@ -97,7 +97,7 @@ A green workflow means these jobs passed for that revision. It does not prove th
 
 ## Source and generated-file maintenance
 
-When adding, removing, or renaming a root-level `.c` file, update the canonical `build_support/sources.txt` list and regenerate the derived Makefile include with `python3 build_support/gen_sources_mk.py`. Do not edit `build_support/sources.mk` by hand. Follow [AGENTS.md](../AGENTS.md) for module registration and generated registry/index steps. Do not hand-edit generated registry chains, module names, or the module maturity inventory. Regenerate the maturity inventory with `python3 build_support/gen_module_maturity.py` when changing `x_macros.h` or the maturity manifest. Run the same validator used by the build:
+When adding, removing, or renaming an application `.c` file under the repository root or `src/`, update `build_support/sources.txt` using a normalized repository-relative POSIX path and regenerate the derived Makefile include with `python3 build_support/gen_sources_mk.py`. Paths must be portable across case-insensitive Windows filesystems; do not use `..`, absolute paths, backslashes, spaces, or Make metacharacters. Do not edit `build_support/sources.mk` by hand. Follow [AGENTS.md](../AGENTS.md) for module registration and generated registry/index steps. Do not hand-edit generated registry chains, module names, or the module maturity inventory. Regenerate the maturity inventory with `python3 build_support/gen_module_maturity.py` when changing `x_macros.h` or the maturity manifest. Run the same validator used by the build:
 
 ~~~sh
 python3 build_support/check_source_manifest.py

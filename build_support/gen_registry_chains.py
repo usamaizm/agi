@@ -26,6 +26,9 @@ from pathlib import Path
 import re
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from source_manifest import application_headers
+
 root = Path(__file__).resolve().parent.parent
 INC_PATH = root / "module_registry_chains.inc"
 
@@ -64,12 +67,15 @@ def parse_entries():
 def declared_accessors():
     """Every function name declared where module_registry.c can see it.
 
-    Root headers, plus module_registry.c itself: the x_macros module has
+    Application-root headers (root and src/), plus module_registry.c itself:
+    the x_macros module has
     no header of its own (x_macros.h is the MODULE_ENTRY list), so the
     registry carries local extern declarations for it.
     """
     declared = set()
-    for header in root.glob("*.h"):
+    for header in application_headers(root):
+        if header.suffix != ".h":
+            continue
         text = header.read_text(encoding="utf-8", errors="replace")
         declared.update(re.findall(r"\b([A-Za-z_][A-Za-z0-9_]*)\s*\(", text))
     registry_c = (root / "module_registry.c").read_text(encoding="utf-8", errors="replace")
@@ -91,7 +97,7 @@ def generate():
         state_fn, module_fn = accessors_for(name)
         for fn in (state_fn, module_fn):
             if fn not in declared:
-                missing.append(f"{name}: {fn} not declared in any root header")
+                missing.append(f"{name}: {fn} not declared in an application header")
     if missing:
         raise SystemExit("unresolvable module accessors:\n  " + "\n  ".join(missing))
 
