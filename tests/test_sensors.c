@@ -102,6 +102,99 @@ int main(void) {
     assert(sensor_read(did, &v, &ts, &precision) == AGI_OK);
     assert(v >= 1.0f);
 
+    /* --- Perception conditioning (lane AF) --- */
+    SensorStats stats;
+    SensorHealth health;
+    SensorConditioning cfg;
+    assert(sensor_stats(9999, &stats) == AGI_ERR_NOT_FOUND);
+    assert(sensor_stats(fake_id, NULL) == AGI_ERR_INVALID);
+    assert(sensor_health(1, 1000, 100, &health) == AGI_OK);
+    assert(health == SENSOR_HEALTH_UNKNOWN); /* legacy, no source */
+    assert(sensor_health(fake_id, 1000, 0, &health) == AGI_ERR_INVALID);
+
+    /* calibration + range: raw 10 -> 10*2+1 = 21, inside [0,25] */
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.has_range = 1; cfg.range_min = 0.0f; cfg.range_max = 25.0f;
+    cfg.scale = 2.0f; cfg.offset = 1.0f;
+    assert(sensor_configure(fake_id, &cfg) == AGI_OK);
+    SensorConditioning got;
+    assert(sensor_conditioning(fake_id, &got) == AGI_OK);
+    assert(got.has_range == 1 && feq(got.scale, 2.0f, 0.001f));
+    fake_value = 10.0f;
+    assert(sensor_read(fake_id, &v, &ts, &precision) == AGI_OK);
+    assert(feq(v, 21.0f, 0.001f));
+    int64_t good_ts = ts;
+
+    /* out of range (raw 20 -> 41): rejected, last good preserved */
+    fake_value = 20.0f;
+    assert(sensor_read(fake_id, &v, &ts, &precision) == AGI_ERR_STATE);
+    assert(feq(v, 21.0f, 0.001f) && ts == good_ts);
+
+    /* non-finite: rejected, never delivered, counted separately */
+    fake_value = NAN;
+    assert(sensor_read(fake_id, &v, &ts, &precision) == AGI_ERR_STATE);
+    assert(feq(v, 21.0f, 0.001f));
+    fake_value = INFINITY;
+    sensors_run(sensors_module_state());
+    assert(sensor_stats(fake_id, &stats) == AGI_OK);
+    assert(stats.rejected_range == 1);
+    assert(stats.rejected_nonfinite == 2);
+    assert(stats.consecutive_rejects == 3);
+    assert(sensor_health(fake_id, stats.last_accepted_ms, 100000, &health) == AGI_OK);
+    assert(health == SENSOR_HEALTH_FAULT);
+
+    /* invalid conditioning is rejected with config untouched */
+    cfg.scale = 0.0f;
+    assert(sensor_configure(fake_id, &cfg) == AGI_ERR_INVALID);
+    cfg.scale = 2.0f; cfg.range_min = 30.0f; /* min > max */
+    assert(sensor_configure(fake_id, &cfg) == AGI_ERR_INVALID);
+    assert(sensor_conditioning(fake_id, &got) == AGI_OK);
+    assert(feq(got.range_min, 0.0f, 0.001f) && feq(got.scale, 2.0f, 0.001f));
+    assert(sensor_set_precision(fake_id, NAN) == AGI_ERR_INVALID);
+
+    /* recovery clears consecutive rejects; health fresh then stale */
+    fake_value = 5.0f; /* -> 11 */
+    assert(sensor_read(fake_id, &v, &ts, &precision) == AGI_OK);
+    assert(feq(v, 11.0f, 0.001f));
+    assert(sensor_stats(fake_id, &stats) == AGI_OK);
+    assert(stats.consecutive_rejects == 0);
+    assert(stats.min_value <= 11.0f && stats.max_value >= 21.0f);
+    assert(sensor_health(fake_id, stats.last_accepted_ms, 1000, &health) == AGI_OK);
+    assert(health == SENSOR_HEALTH_FRESH);
+    assert(sensor_health(fake_id, stats.last_accepted_ms + 1001, 1000,
+                         &health) == AGI_OK);
+    assert(health == SENSOR_HEALTH_STALE);
+    assert(sensor_health(fake_id, stats.last_accepted_ms - 1, 1000,
+                         &health) == AGI_ERR_INVALID);
+
+    /* median-of-3 suppresses a single spike */
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.scale = 1.0f; cfg.median_filter = 1;
+    assert(sensor_configure(fake_id, &cfg) == AGI_OK);
+    fake_value = 1.0f;
+    assert(sensor_read(fake_id, &v, NULL, NULL) == AGI_OK && feq(v, 1.0f, 0.001f));
+    fake_value = 2.0f;
+    assert(sensor_read(fake_id, &v, NULL, NULL) == AGI_OK && feq(v, 2.0f, 0.001f));
+    fake_value = 100.0f; /* spike: median(1,2,100) = 2 */
+    assert(sensor_read(fake_id, &v, NULL, NULL) == AGI_OK && feq(v, 2.0f, 0.001f));
+    fake_value = 3.0f;   /* median(2,100,3) = 3 */
+    assert(sensor_read(fake_id, &v, NULL, NULL) == AGI_OK && feq(v, 3.0f, 0.001f));
+
+    /* built-ins carry a non-negative range */
+    assert(sensor_conditioning(qid, &got) == AGI_OK);
+    assert(got.has_range == 1 && got.range_min == 0.0f);
+
+    /* re-registering resets conditioning and statistics */
+    assert(sensor_register("fake", 200, fake_read, NULL) == AGI_OK);
+    assert(sensor_conditioning(fake_id, &got) == AGI_OK);
+    assert(got.has_range == 0 && got.median_filter == 0 &&
+           feq(got.scale, 1.0f, 0.001f));
+    assert(sensor_stats(fake_id, &stats) == AGI_OK);
+    assert(stats.accepted == 0 && stats.rejected_nonfinite == 0);
+    assert(sensor_health(fake_id, 1000, 100, &health) == AGI_OK);
+    assert(health == SENSOR_HEALTH_UNKNOWN);
+
+
     port_manager_destroy(pm);
     printf("test_sensors: OK\n");
     return 0;

@@ -54,6 +54,64 @@ int sensor_id_by_name(const char* name);   /* sensor id, or -1 if unknown */
 agi_status sensor_read(int id, float* value_out, int64_t* timestamp_ms_out, float* precision_out);
 agi_status sensor_subscribe(int id, int port, float change_threshold);
 agi_status sensor_set_precision(int id, float precision);
+
+/* --- Perception conditioning (lane AF) -------------------------------
+ * Every raw reading, from sensors_run() and sensor_read() alike,
+ * passes one conditioning pipeline before it can reach a subscriber,
+ * the sense aggregate, an accumulator, or a typed Observation:
+ *
+ *   raw -> finite check -> calibration (raw*scale + offset)
+ *       -> optional range check -> optional median-of-3 filter
+ *       -> delivered value
+ *
+ * A non-finite raw value, a non-finite calibrated value, or a
+ * calibrated value outside the configured range is REJECTED:
+ * counted, never delivered, and the last accepted value/timestamp
+ * are preserved (honest staleness, never a fabricated or clamped
+ * substitute). sensor_read() on a rejected sample returns
+ * AGI_ERR_STATE and reports the last accepted value/timestamp.
+ * Defaults are identity calibration, no range, no filter, so an
+ * unconfigured sensor behaves exactly as before except that
+ * non-finite readings no longer propagate. Re-registering a name
+ * installs a new source and resets conditioning and statistics.
+ */
+typedef struct {
+    int has_range;        /* nonzero: reject outside [range_min, range_max] */
+    float range_min;
+    float range_max;
+    float scale;          /* finite, nonzero; default 1 */
+    float offset;         /* finite; default 0 */
+    int median_filter;    /* nonzero: median of last 3 accepted samples */
+} SensorConditioning;
+
+agi_status sensor_configure(int id, const SensorConditioning* cfg);
+agi_status sensor_conditioning(int id, SensorConditioning* cfg_out);
+
+typedef struct {
+    uint64_t accepted;
+    uint64_t rejected_nonfinite;
+    uint64_t rejected_range;
+    uint64_t consecutive_rejects;
+    float min_value;      /* delivered values; 0 when accepted == 0 */
+    float max_value;
+    float mean_value;
+    int64_t last_accepted_ms; /* 0 = never accepted */
+} SensorStats;
+
+agi_status sensor_stats(int id, SensorStats* stats_out);
+
+typedef enum {
+    SENSOR_HEALTH_UNKNOWN = 0, /* no source, or never sampled */
+    SENSOR_HEALTH_FRESH,       /* accepted within stale_after_ms */
+    SENSOR_HEALTH_STALE,       /* last accepted older than stale_after_ms */
+    SENSOR_HEALTH_FAULT        /* rejecting: >=3 consecutive, or never accepted */
+} SensorHealth;
+
+/* stale_after_ms must be > 0 and now_ms must not precede the last
+ * accepted sample; otherwise AGI_ERR_INVALID and *health_out is
+ * untouched. */
+agi_status sensor_health(int id, int64_t now_ms, int64_t stale_after_ms,
+                         SensorHealth* health_out);
 void sensors_watch_port(int port);              /* port for the queue-depth sensor; -1 = total */
 agi_status sensors_register_stdin(void);
 const char* sensors_last_stdin_line(void);
