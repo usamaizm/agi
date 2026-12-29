@@ -228,7 +228,7 @@ tests/test_recursive_self_improvement: tests/test_recursive_self_improvement.c s
 tests/test_knowledge_graph: tests/test_knowledge_graph.c knowledge_graph.c knowledge_graph.h
 	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_knowledge_graph.c knowledge_graph.c -o $@
 
-tests/test_knowledge_assertions: tests/test_knowledge_assertions.c knowledge_graph.c knowledge_graph.h
+tests/test_knowledge_assertions: tests/test_knowledge_assertions.c knowledge_graph.c knowledge_graph.h evidence_ledger.c evidence_ledger.h
 	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_knowledge_assertions.c knowledge_graph.c -o $@
 
 tests/test_knowledge_retrieval: tests/test_knowledge_retrieval.c reasoning.c reasoning.h knowledge_graph.c knowledge_graph.h memory.c memory.h module.c module.h context.c context.h
