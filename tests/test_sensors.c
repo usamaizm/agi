@@ -153,6 +153,12 @@ int main(void) {
     assert(stats.rejected_nonfinite == 3);
     assert(stats.consecutive_rejects == 4);
 
+    /* Restore the original calibration for the remaining recovery checks. */
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.has_range = 1; cfg.range_min = 0.0f; cfg.range_max = 25.0f;
+    cfg.scale = 2.0f; cfg.offset = 1.0f;
+    assert(sensor_configure(fake_id, &cfg) == AGI_OK);
+
     assert(sensor_health(fake_id, stats.last_accepted_ms, 100000, &health) == AGI_OK);
     assert(health == SENSOR_HEALTH_FAULT);
 
