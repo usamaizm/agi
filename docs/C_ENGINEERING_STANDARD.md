@@ -20,8 +20,9 @@ to supported status.
   initialization over hidden lookups into unrelated global singletons.
 - Avoid circular dependencies. Shared primitives belong in a lower-level
   component with a narrow API, not in a high-level module.
-- Before creating a module, search for an existing implementation and record
-  why extending it would be wrong. Similar names are not proof of duplication;
+- Before creating a module, search existing implementations, public APIs,
+  callers, tests, and persistence owners; record why extending the existing
+  owner would be wrong. Similar names are not proof of duplication;
   distinct responsibilities must be documented.
 - Keep research experiments and optional integrations separate from supported
   runtime paths. Do not register or link a component merely to imply that it is
@@ -32,8 +33,13 @@ to supported status.
 
 ## 2. Public API contracts
 
-- Use C11 and include the owning header first in each implementation file.
-- Give public functions one clear contract: accepted inputs, output ownership,
+- Target the repository's C11 baseline and keep code portable across supported
+  GCC/Clang and MSVC build paths. Include the owning header first in each
+  implementation file.
+- Public headers must have include guards and include standard headers needed
+  for exposed types. Expose stable interfaces, not implementation details.
+- Give public functions one clear contract: pointer nullability, buffer capacity,
+  accepted inputs, output ownership,
   side effects, failure behavior, units, and thread/lifetime constraints.
 - Use `agi_status` for new fallible APIs in the supported core, following
   [ERROR_HANDLING.md](ERROR_HANDLING.md). Do not mix sentinel values and status
