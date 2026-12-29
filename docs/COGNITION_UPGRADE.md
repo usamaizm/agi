@@ -15,7 +15,7 @@
 
 ---
 
-## 1. Current cognition: what actually happens today
+## 1. Cognition implementation at the 2026-12-10 snapshot
 
 ### 1.1 One Cognition state and one parallel legacy model
 
