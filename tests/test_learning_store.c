@@ -246,6 +246,10 @@ int main(void)
         invalid_state = *l;
         invalid_state.patterns[0].weights[0] = INFINITY;
         assert(learning_save(&invalid_state, cs, m, "learning-invalid.dat") == -1);
+        invalid_state = *l;
+        invalid_state.patterns[0].active = false;
+        assert(learning_save(&invalid_state, cs, m, "learning-forgotten.dat") == 0);
+        remove("learning-forgotten.dat");
 
         /* Fresh state, then load. */
         learning_init(l);
