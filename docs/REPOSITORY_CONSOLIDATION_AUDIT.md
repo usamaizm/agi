@@ -316,6 +316,9 @@ The preceding audit is historical, not current status. Counts below were refresh
 | Root-level C translation units | 348 |
 | Root-level C headers | 355 |
 | Root-level C and header files | 703 |
+| Same-stem C/header pairs | 346 |
+| C files without same-stem headers | 2 |
+| Headers without same-stem C files | 9 |
 | Markdown files | 86 |
 | Files under docs/ | 59 |
 | Files under tests/ | 146 |
@@ -330,11 +333,11 @@ The preceding audit is historical, not current status. Counts below were refresh
 | Open pull requests at audit time | 27 |
 | Open issues at audit time | 13 |
 
-The one-file placeholder paths source/main.c, src/main.c, cmake/cmake, data/data, lib/lib, libraries/libraries, and make/make, plus the obsolete root list.txt, have now been removed in this cleanup branch after inspection. Each placeholder contained only a short literal token (for example, idk, data, or lib); path history showed last substantive commits in 2024; repository search found no code/build consumers beyond the audit itself. The two nested .c files were not in the root-level application manifest. This retires scaffolding only, not registered modules or active application sources.
+The one-file placeholder paths source/main.c, src/main.c, cmake/cmake, data/data, lib/lib, libraries/libraries, and make/make, plus the obsolete root list.txt, have now been removed in this cleanup branch after inspection. The current tree has no remaining one-file nested directories. Each placeholder contained only a short literal token (for example, idk, data, or lib); path history showed last substantive commits in 2024; repository search found no code/build consumers beyond the audit itself. The two nested .c files were not in the root-level application manifest. This retires scaffolding only, not registered modules or active application sources.
 
 ### Current findings
 
-1. **Crowded root:** 705 root-level C/header files dominate navigation. The source-manifest checker requires root-level C filenames and registry generators discover root headers. Relocation requires coordinated path-aware manifests, POSIX/Windows builds, registry generation, and test changes.
+1. **Crowded root:** 703 root-level C/header files dominate navigation. A filename-only comparison finds 346 same-stem C/header pairs, 2 C files without same-stem headers, and 9 headers without same-stem C files; these are not orphan classifications. The source-manifest checker requires root-level C filenames and registry generators discover root headers. Relocation requires coordinated path-aware manifests, POSIX/Windows builds, registry generation, and test changes.
 2. **Module maturity:** the canonical registry contains 269 unique entries. The generated maturity manifest explicitly classifies 18 as supported (narrow test-backed contracts), 18 as placeholders, and 1 as optional integration; the remaining 232 inherit experimental status. This is a more honest capability boundary than treating registration or message-handler presence as support.
 3. **Makefile complexity:** 140,967 bytes and 633 lines; 43 cluster source groups feed many test link rules. TEST_BINS contains one duplicate tests/test_interface_handlers entry. PR #264 already owns that fix; revalidate its stale base and avoid a parallel change. Audit dependencies before restructuring clusters.
 4. **Stale test count:** EVALUATION.md previously said 37 C test binaries; current Makefile lists 133 entries and 132 distinct targets. Makefile remains canonical.
