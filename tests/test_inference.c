@@ -171,7 +171,7 @@ int main(void) {
     /* An opposite-direction edge of another type must not suppress the
      * reverse related edge. */
     semantic_web_link(q, p, link_causes);
-    assert(semantic_web_connection_strength(q, p) == 0.0f);
+    assert(find_edge("q", "p", link_related) == NULL);
     assert(inference_symmetry() == 1);
     assert(semantic_web_connection_strength(q, p) > 0.0f);
     assert(find_edge("q", "p", link_related) != NULL);
