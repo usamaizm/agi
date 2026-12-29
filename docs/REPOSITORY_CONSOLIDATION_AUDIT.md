@@ -336,8 +336,10 @@ The one-file placeholder paths source/main.c, src/main.c, cmake/cmake, data/data
 2. **Makefile complexity:** 140,967 bytes and 633 lines; 43 cluster source groups feed many test link rules. TEST_BINS contains a duplicate tests/test_interface_handlers entry. Remove that accidental duplicate; audit dependencies before restructuring clusters.
 3. **Stale test count:** EVALUATION.md previously said 37 C test binaries; current Makefile lists 133 entries, all distinct. Makefile remains canonical.
 4. **Duplicated C policy:** CODING_STANDARD.md and C_ENGINEERING_STANDARD.md both claimed to be repository-wide standards. Unique rules are now consolidated in the latter; the former is a compatibility pointer.
-5. **Parallel-work congestion:** 27 open PRs and 13 open issues at refresh time. Prioritize overlap detection, sequencing, and focused changes over speculative module expansion.
-6. **Preservation constraint:** the previous audit prohibited module deletion and warned against bulk moves. Those constraints remain; this refresh does not authorize module retirement.
+5. **Stale task mirrors:** TODO.md manually duplicated GitHub issue status and contained 2026-12-06 counts and retired launch options. It is now a short pointer to Issues, ROADMAP, SUGGESTIONS, and the concepts/assessment records.
+6. **Historical module audit risk:** KEYSTONE_MODULES.md and KEYSTONE_PRUNE.md rely on a 2026-12-20 audit base and contain stale candidate classifications. Their headers and docs index now mark them as historical and non-authoritative; no retirement decisions are implied.
+7. **Parallel-work congestion:** 27 open PRs and 13 open issues at refresh time. Prioritize overlap detection, sequencing, and focused changes over speculative module expansion.
+8. **Preservation constraint:** the previous audit prohibited module deletion and warned against bulk moves. Those constraints remain; this refresh does not authorize module retirement.
 
 ### Audit limits
 
