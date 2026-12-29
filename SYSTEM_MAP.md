@@ -28,17 +28,18 @@ and persistence state once, then selects a runtime mode:
 
 | Invocation | Entry behavior |
 |---|---|
-| ./agi | Interactive terminal interface (default) |
-| ./agi --mode terminal | Explicit terminal interface |
-| ./agi --mode reactor | Event-driven runtime without an interactive prompt |
-| ./agi --mode autonomous | Autonomous demonstration interaction |
+| ./agi | Read-only status; runtime is not started |
+| ./agi run --mode reactor | Start the event-driven runtime |
+| ./agi run --mode autonomous | Start the event-driven runtime with the autonomous demonstration setup |
+| ./agi teach <condition> = <result> | Execute one command and exit |
 | ./agi --help / ./agi -h | Display launch help |
 
-All currently supported modes pass through the same application startup and
-shutdown lifecycle. The terminal interaction loop lives in main.c; the
-autonomous demonstration loop lives in agi.c; the reactor is implemented in
-reactor.c. Desktop and browser interfaces are future adapters, not current
-capabilities. See [Entry-point architecture](docs/ENTRYPOINT_ARCHITECTURE.md)
+Both runtime modes pass through the same application startup, persistence,
+and shutdown lifecycle and use the reactor loop in reactor.c. Autonomous mode
+additionally initializes the world/object-library demonstration state and
+bounded-agency timer. One-shot command dispatch lives in main.c; there is no
+interactive terminal REPL. Desktop and browser interfaces are future adapters,
+not current capabilities. See [Entry-point architecture](docs/ENTRYPOINT_ARCHITECTURE.md)
 for the intended adapter boundary and staged rollout. Persistence ownership
 is documented in [Persistence](docs/PERSISTENCE.md); the event-driven message
 path is described in [Protocols](docs/PROTOCOLS.md).
