@@ -2,6 +2,7 @@
 #include "semantic_web.h"
 
 #include <assert.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -209,6 +210,20 @@ int main(void) {
 
     planning_tick();
     assert(p->status == PLAN_FAILED); /* terminal state remains unchanged */
+
+    /* Exhausting the 64-bit offer-token space must stop issuance rather
+     * than wrap to 1 and make a stale outcome valid again. */
+    assert(planning_restore_next_offer_token(ULLONG_MAX) == 0);
+    int final_token_plan = planning_create("final-token");
+    assert(final_token_plan >= 0);
+    assert(planning_next_action(action, (int)sizeof(action)) == final_token_plan);
+    assert(planning_offer_token(final_token_plan) == ULLONG_MAX);
+    assert(planning_mark_step_result(final_token_plan, ULLONG_MAX, true) == 0);
+    assert(planning_next_offer_token() == 0);
+    int exhausted_plan = planning_create("exhausted-token");
+    assert(exhausted_plan >= 0);
+    assert(planning_next_action(action, (int)sizeof(action)) == -1);
+    assert(planning_restore_next_offer_token(1) == -1);
 
     for (int i = planning_get()->plan_count; i < MAX_PLANS; i++)
         assert(planning_create("capacity") == i);
