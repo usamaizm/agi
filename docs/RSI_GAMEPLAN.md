@@ -1,6 +1,6 @@
 # AGI recursive self-improvement game plan
 
-Design doc, 2026-12-20. Owner direction (Usama, voice call): the
+Historical design snapshot, 2026-12-20 (main `9baadb5`). Current issue status and module maturity are tracked elsewhere; this document's module-overlap categories are not current classifications or permission to merge/retire code. See `MODULE_MATURITY.md`, `ROADMAP.md`, and GitHub Issues before acting. Owner direction (Usama, voice call): the
 system stays in flux, core included; the goal is to hit recursive
 self-improvement (RSI); a breakthrough should bring other AI agents
 aboard as contributors who themselves get smarter from the project.
@@ -16,10 +16,10 @@ This plan is grounded in the repo as it stands, not in a rewrite.
   behavioral core. Non-registered keystone infra (`action_gateway`,
   `planning_executor`, `learning_persistence`, `state_manager`,
   `module_registry`) sits outside the module count.
-- **Modules:** 269 registered, **269/269 with real fail-closed
+- **Modules (historical snapshot only):** 269 registered, **269/269 with real fail-closed
   handlers** after tranche 44 (#245); random knowledge dynamics
-  removed under owner's ruling. Keystone audit: **32 keystone / 28 supporting /
-  66 candidate-merge / 143 candidate-remove**. Many handlers are
+  removed under owner's ruling. The keystone audit's **32 keystone / 28 supporting /
+  66 candidate-merge / 143 candidate-remove** categories are historical proposals, not current classifications or retirement authority. Current generated maturity is 18 supported, 18 placeholders, 1 optional integration, and 232 experimental. Many handlers are
   honest state/validate-only, not deep behavior. 269 is inherited
   stock, not architecture; count must fluctuate.
 - **Epistemics:** teach/imports/`kg_add`/consolidation write PROPOSED
