@@ -250,7 +250,10 @@ void ltm_close(void) {
 int ltm_store(resource* r) {
     if (!r) return -1;
     if (r->id == 0) {
-        r->id = (uint32_t)(next_id++);
+        /* next_id is signed and persisted as an int. Refuse the last
+         * unrepresentable successor instead of overflowing it. */
+        if (next_id < 1 || next_id >= INT_MAX) return -1;
+        r->id = (uint32_t)next_id++;
         if (pool_count >= pool_cap) {
             int new_cap = pool_cap ? pool_cap * 2 : 64;
             resource** np = (resource**)realloc(pool, (size_t)new_cap * sizeof(resource*));
@@ -267,6 +270,8 @@ int ltm_store(resource* r) {
                 return (int)r->id;
             }
         }
+        if (r->id >= (uint32_t)INT_MAX) return -1;
+        if (r->id >= (uint32_t)next_id) next_id = (int)r->id + 1;
         if (pool_count >= pool_cap) {
             int new_cap = pool_cap ? pool_cap * 2 : 64;
             resource** np = (resource**)realloc(pool, (size_t)new_cap * sizeof(resource*));
