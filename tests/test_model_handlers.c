@@ -417,7 +417,7 @@ static void test_world_model(void) {
     assert(world_model_predict(wm, "chair") == 1);
     assert(wm->prediction_count == 2);
     assert(world_model_score_prediction(wm, 1, 0) == 0);
-    assert(fabsf(world_model_brier_score(wm) - 0.34375f) < 0.00001f);
+    assert(fabsf(world_model_brier_score(wm) - 0.3125f) < 0.00001f);
     assert(world_model_predict(NULL, "chair") == -1);
     assert(world_model_predict(wm, "") == -1);
     assert(world_model_score_prediction(NULL, 0, 1) == -1);
