@@ -328,7 +328,7 @@ The preceding audit is historical, not current status. Counts below were refresh
 | Canonical application source entries | 348 |
 | Makefile test-list entries | 133 |
 | Distinct Makefile test-list entries | 132 |
-| Makefile size | 140,967 bytes / 633 lines |
+| Makefile size | 140,477 bytes / 631 lines |
 | Makefile cluster source groups | 43 |
 | Open pull requests at audit time | 27 |
 | Open issues at audit time | 13 |
@@ -339,7 +339,7 @@ The one-file placeholder paths source/main.c, src/main.c, cmake/cmake, data/data
 
 1. **Crowded root:** 703 root-level C/header files dominate navigation. A filename-only comparison finds 346 same-stem C/header pairs, 2 C files without same-stem headers, and 9 headers without same-stem C files; these are not orphan classifications. The source-manifest checker requires root-level C filenames and registry generators discover root headers. Relocation requires coordinated path-aware manifests, POSIX/Windows builds, registry generation, and test changes.
 2. **Module maturity:** the canonical registry contains 269 unique entries. The generated maturity manifest explicitly classifies 18 as supported (narrow test-backed contracts), 18 as placeholders, and 1 as optional integration; the remaining 232 inherit experimental status. This is a more honest capability boundary than treating registration or message-handler presence as support.
-3. **Makefile complexity:** 140,967 bytes and 633 lines; 43 cluster source groups feed many test link rules. TEST_BINS contains one duplicate tests/test_interface_handlers entry. PR #264 already owns that fix; revalidate its stale base and avoid a parallel change. Audit dependencies before restructuring clusters.
+3. **Makefile complexity:** 140,477 bytes and 631 lines; 43 cluster source groups feed many test link rules. TEST_BINS contains one duplicate tests/test_interface_handlers entry. PR #264 already owns that fix; revalidate its stale base and avoid a parallel change. Audit dependencies before restructuring clusters.
 4. **Stale test count:** EVALUATION.md previously said 37 C test binaries; current Makefile lists 133 entries and 132 distinct targets. Makefile remains canonical.
 5. **Duplicated C policy:** CODING_STANDARD.md and C_ENGINEERING_STANDARD.md both claimed to be repository-wide standards. Unique rules are now consolidated in the latter; the former is a compatibility pointer.
 6. **Stale task mirrors:** TODO.md manually duplicated GitHub issue status and contained 2026-12-06 counts and retired launch options. It is now a short pointer to Issues, ROADMAP, SUGGESTIONS, and the concepts/assessment records.
