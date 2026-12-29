@@ -108,7 +108,9 @@ int main(void) {
     if (r) {
         CHECK(resource_set_prop(r, "subject", "test") == 0 ||
               resource_get_prop(r, "subject") != NULL);
-        CHECK(ltm_store(r) >= 0);
+        int stored_id = ltm_store(r);
+        CHECK(stored_id > 0);
+        CHECK(ltm_store(ltm_load((uint32_t)stored_id)) == stored_id);
         ltm_save();
         FILE* f = fopen(LTM_FILE, "rb");
         CHECK(f != NULL);
