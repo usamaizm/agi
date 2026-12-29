@@ -15,7 +15,7 @@ Reduce the cognitive and operational cost of understanding, building, testing, a
 5. Change generated files only through their generators. Keep one authoritative input per generated inventory.
 6. Do not delete experimental or placeholder modules merely to improve counts. Archive with provenance and a clear build/registration boundary when retirement is justified.
 7. Avoid drive-by refactors. Each change needs one reviewable objective and a focused verification plan.
-8. Keep main usable. Draft PRs are not evidence of integration; resolve overlapping work before layering more changes on top.
+8. Keep main usable. Before editing, inspect open PRs for the same paths or behavior. Extend or supersede existing work instead of opening a duplicate. Draft PRs are not evidence of integration; resolve overlapping work before layering more changes on top.
 
 ## Proposed target layout (not yet migrated)
 
