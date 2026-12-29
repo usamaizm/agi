@@ -16,6 +16,7 @@
  *   new.supersedes_id = old).
  */
 #include "knowledge_graph.h"
+#include "evidence_ledger.h"
 
 #include <assert.h>
 #include <math.h>
@@ -368,6 +369,33 @@ static void test_invalid_input(void) {
     kg_cleanup();
 }
 
+static void test_evidence_ledger(void) {
+    assert(kg_init() == 0);
+    evidence_ledger_clear();
+    Assertion a = mk("water", "boils_at", "100_C");
+    int64_t aid = kg_assert_add(&a);
+    assert(aid > 0);
+    int64_t e1 = evidence_ledger_add((uint64_t)aid, "lab-report-A", "publisher-A", "page-4", EVIDENCE_SUPPORTS_ASSERTION, 0.8);
+    assert(e1 > 0);
+    assert(evidence_ledger_add((uint64_t)aid, "mirror-A", "publisher-A", "page-4", EVIDENCE_SUPPORTS_ASSERTION, 0.8) == -1);
+    int64_t e2 = evidence_ledger_add((uint64_t)aid, "lab-report-B", "publisher-B", "table-2", EVIDENCE_REFUTES_ASSERTION, 0.4);
+    assert(e2 > e1);
+    assert(evidence_ledger_add((uint64_t)aid, "bad", "publisher-C", "", EVIDENCE_SUPPORTS_ASSERTION, NAN) == -1);
+    EvidenceRecord record;
+    assert(evidence_ledger_get((uint64_t)e1, &record) == 0);
+    assert(record.assertion_id == (uint64_t)aid && strcmp(record.source_id, "lab-report-A") == 0);
+    EvidenceSummary summary;
+    assert(evidence_ledger_summarize((uint64_t)aid, &summary) == 0);
+    assert(summary.count == 2 && summary.supporting_count == 1 && summary.refuting_count == 1);
+    assert(summary.independent_support_groups == 1 && summary.independent_refute_groups == 1);
+    assert(summary.support_weight == 0.8 && summary.refute_weight == 0.4);
+    assert(kg_assert_retract((uint64_t)aid, "test retraction") == 0);
+    assert(evidence_ledger_add((uint64_t)aid, "late-source", "publisher-D", "p1", EVIDENCE_SUPPORTS_ASSERTION, 0.5) == -1);
+    evidence_ledger_clear();
+    assert(evidence_ledger_summarize((uint64_t)aid, &summary) == 0 && summary.count == 0);
+    kg_cleanup();
+}
+
 static void test_cap(void) {
     assert(KG_MAX_ASSERTIONS == 4096);
     assert(kg_init() == 0);
@@ -592,6 +620,7 @@ int main(void) {
     test_v2_round_trip();
     test_v1_migration();
     test_malformed_and_truncated();
+    test_evidence_ledger();
     test_cap(); /* last: fills the store to the cap */
 
     char cmd[320];
