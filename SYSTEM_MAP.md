@@ -87,8 +87,8 @@ persistence document rather than duplicating it here.
 
 | Task | Primary files or documents |
 |---|---|
-| Add or change a REPL command | main.c; update the command help and scripted smoke coverage |
-| Change chat response behavior | language.c and the relevant caller in main.c |
+| Add or change a one-shot command | app_cli.c and main.c; update command help and scripted smoke coverage |
+| Change one-shot language interpretation | language.c and the relevant caller in main.c |
 | Change cognition-cycle behavior | cognition.c and its state/consumer contracts |
 | Change message envelope or queue behavior | port.c / port.h, kernel.c, and tests/test_runtime.c or tests/test_message_path.c |
 | Change scheduler policy | scheduler.c / scheduler.h and tests/test_scheduler.c |
