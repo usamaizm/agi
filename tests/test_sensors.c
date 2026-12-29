@@ -48,6 +48,11 @@ int main(void) {
     /* unknown id */
     assert(sensor_read(9999, &v, &ts, &precision) == AGI_ERR_NOT_FOUND);
 
+    /* Invalid thresholds must not create subscriptions that can never fire. */
+    assert(sensor_subscribe(fake_id, port, NAN) == AGI_ERR_INVALID);
+    assert(sensor_subscribe(fake_id, port, INFINITY) == AGI_ERR_INVALID);
+    assert(sensor_subscribe(fake_id, port, -INFINITY) == AGI_ERR_INVALID);
+
     /* subscription: notify only past the change threshold */
     assert(sensor_subscribe(fake_id, port, 0.1f) == AGI_OK);
     fake_value = 0.45f;   /* change 0.03 < 0.1: no message */
