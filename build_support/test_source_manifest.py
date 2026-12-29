@@ -74,6 +74,7 @@ def test_policy_file_resolution_follows_nested_application_source():
         expected = root / "src" / "transport" / "network.c"
         expected.write_text("int network;")
         assert application_source_path(root, "network.c") == expected
+        assert application_source_path(root, "src/transport/network.c") == expected
 
 
 def test_policy_file_resolution_rejects_ambiguous_basenames():
