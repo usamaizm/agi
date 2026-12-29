@@ -37,6 +37,7 @@ int main(void) {
     }
     assert(item->prop_count == original_prop_count + 5);
     assert(item->prop_cap >= item->prop_count);
+    const int populated_prop_count = item->prop_count;
 
     assert(resource_add_link(item, 0, LINK_RELATED, 0.5f) == -1);
     assert(resource_add_link(item, 7, 0, 0.5f) == -1);
@@ -70,7 +71,7 @@ int main(void) {
     item->prop_count = item->prop_cap + 1;
     assert(resource_set_prop(item, "unsafe", "value") == -1);
     assert(resource_get_prop(item, "subject") == NULL);
-    item->prop_count = original_prop_count;
+    item->prop_count = populated_prop_count;
 
     item->link_count = item->link_cap + 1;
     assert(resource_add_link(item, 9, LINK_RELATED, 0.5f) == -1);
