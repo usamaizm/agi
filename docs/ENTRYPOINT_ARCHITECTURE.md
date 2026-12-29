@@ -40,7 +40,7 @@ The intended dependency direction is:
 
 ```text
                   Desktop adapter (planned)
-                  Terminal adapter (current)
+                  Command-line adapter (current)
                   Browser adapter (planned)
                            |
                     Interface contract
