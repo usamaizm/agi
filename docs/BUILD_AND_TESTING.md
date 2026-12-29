@@ -50,7 +50,7 @@ full list.** Test sources live under `tests/`. Add a test binary to
 coverage boundary to the test source or the relevant subsystem guide.
 
 The suite covers the knowledge graph, runtime ports, kernel, memory, model
-provider, persistence parsing, timers, neuron/synapse primitives, calibration,
+provider, persistence parsing, resource property/link contracts, timers, neuron/synapse primitives, calibration,
 accumulators, code generation, reactor, router, metacognition, sensors,
 message delivery, checked allocation, drive-state lifecycle, scheduler, unavailable integrations,
 diagnostics, research modules, runtime services, evidence decisions,
