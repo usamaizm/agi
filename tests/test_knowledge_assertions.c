@@ -11,7 +11,7 @@
  * - Duplicate submission is NOT deduplicated: adding the same triple twice
  *   creates two assertions with distinct ids (the store has no dedup rule;
  *   only functional/polarity conflicts are detected).
- * - An invalid status on add degrades to PROPOSED instead of rejecting.
+ * - Invalid assertion statuses are rejected at the API boundary.
  * - kg_assert_supersede sets the link BOTH ways (old.supersedes_id = new,
  *   new.supersedes_id = old).
  */
@@ -351,19 +351,16 @@ static void test_invalid_input(void) {
     strcpy(bad.subject, "s2");
     assert(kg_assert_add(&bad) > 0);
 
-    /* Invalid status degrades to PROPOSED instead of rejecting. */
+    /* Invalid status is rejected rather than silently converted into a
+     * seemingly valid PROPOSED assertion. */
     bad = base;
     strcpy(bad.subject, "s3");
     bad.status = (AssertionStatus)99;
-    int64_t id = kg_assert_add(&bad);
-    assert(id > 0);
-    Assertion got;
-    assert(kg_assert_get((uint64_t)id, &got) == 0);
-    assert(got.status == ASSERT_PROPOSED);
+    assert(kg_assert_add(&bad) == -1);
 
-    /* Nothing invalid got stored: only the 3 valid adds above. */
+    /* Nothing invalid got stored: only the 2 valid boundary adds above. */
     Assertion out[8];
-    assert(kg_assert_query_all(NULL, NULL, NULL, -1, out, 8) == 3);
+    assert(kg_assert_query_all(NULL, NULL, NULL, -1, out, 8) == 2);
 
     kg_cleanup();
 }
