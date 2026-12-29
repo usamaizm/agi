@@ -1,0 +1,363 @@
+{
+    "$defs": {
+        "claim": {
+            "additionalProperties": false,
+            "description": "One contributor's claim on one task. Identity is self-declared; 'unknown' is valid and guessing is not.",
+            "properties": {
+                "base_commit": {
+                    "pattern": "^[0-9a-f]{40}$",
+                    "type": "string"
+                },
+                "blockers": {
+                    "type": "string"
+                },
+                "branch": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "type": "string"
+                },
+                "contributor_identity": {
+                    "minLength": 1,
+                    "type": "string"
+                },
+                "date": {
+                    "format": "date",
+                    "type": "string"
+                },
+                "lane": {
+                    "maxLength": 16,
+                    "minLength": 1,
+                    "type": "string"
+                },
+                "model_and_version": {
+                    "minLength": 1,
+                    "type": "string"
+                },
+                "scope_in": {
+                    "minLength": 1,
+                    "type": "string"
+                },
+                "scope_out": {
+                    "minLength": 1,
+                    "type": "string"
+                },
+                "task_id": {
+                    "pattern": "^[a-z][a-z0-9-]*$",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "lane",
+                "task_id",
+                "base_commit",
+                "branch",
+                "scope_in",
+                "scope_out",
+                "date"
+            ],
+            "type": "object"
+        },
+        "task": {
+            "additionalProperties": false,
+            "allOf": [
+                {
+                    "if": {
+                        "properties": {
+                            "claimable": {
+                                "const": true
+                            }
+                        },
+                        "required": [
+                            "claimable"
+                        ]
+                    },
+                    "then": {
+                        "properties": {
+                            "acceptance": {
+                                "minItems": 1
+                            },
+                            "status": {
+                                "const": "open"
+                            }
+                        }
+                    }
+                }
+            ],
+            "properties": {
+                "acceptance": {
+                    "items": {
+                        "minLength": 1,
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "claimable": {
+                    "type": "boolean"
+                },
+                "docs": {
+                    "items": {
+                        "minLength": 1,
+                        "type": "string"
+                    },
+                    "type": "array"
+                },
+                "id": {
+                    "pattern": "^[a-z][a-z0-9-]*$",
+                    "type": "string"
+                },
+                "lane": {
+                    "maxLength": 16,
+                    "minLength": 1,
+                    "type": "string"
+                },
+                "notes": {
+                    "type": "string"
+                },
+                "status": {
+                    "enum": [
+                        "open",
+                        "claimed",
+                        "blocked",
+                        "done"
+                    ]
+                },
+                "tier": {
+                    "enum": [
+                        "good-first",
+                        "integration-depth",
+                        "depth"
+                    ]
+                },
+                "title": {
+                    "maxLength": 200,
+                    "minLength": 1,
+                    "type": "string"
+                }
+            },
+            "required": [
+                "id",
+                "lane",
+                "title",
+                "status",
+                "claimable",
+                "tier",
+                "acceptance",
+                "docs"
+            ],
+            "type": "object"
+        }
+    },
+    "$id": "https://github.com/usamaizm/agi/blob/main/schemas/open-tasks.schema.json",
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "additionalProperties": false,
+    "description": "Machine-readable open, unassigned, claimable tasks plus the claim protocol. A snapshot for orientation only: verify current main, open issues, open pull requests, and CI before claiming. Listing a task reserves nothing and assigns it to no one.",
+    "properties": {
+        "claim_protocol": {
+            "additionalProperties": false,
+            "properties": {
+                "claim_record": {
+                    "additionalProperties": false,
+                    "properties": {
+                        "description": {
+                            "minLength": 1,
+                            "type": "string"
+                        },
+                        "example": {
+                            "$ref": "#/$defs/claim"
+                        },
+                        "optional_fields": {
+                            "items": {
+                                "pattern": "^[a-z][a-z0-9_]*$",
+                                "type": "string"
+                            },
+                            "type": "array",
+                            "uniqueItems": true
+                        },
+                        "required_fields": {
+                            "items": {
+                                "pattern": "^[a-z][a-z0-9_]*$",
+                                "type": "string"
+                            },
+                            "minItems": 1,
+                            "type": "array",
+                            "uniqueItems": true
+                        }
+                    },
+                    "required": [
+                        "description",
+                        "required_fields",
+                        "optional_fields",
+                        "example"
+                    ],
+                    "type": "object"
+                },
+                "human_readable": {
+                    "minLength": 1,
+                    "type": "string"
+                },
+                "steps": {
+                    "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                            "action": {
+                                "minLength": 1,
+                                "type": "string"
+                            },
+                            "id": {
+                                "pattern": "^[a-z][a-z0-9-]*$",
+                                "type": "string"
+                            },
+                            "required": {
+                                "type": "boolean"
+                            }
+                        },
+                        "required": [
+                            "id",
+                            "action",
+                            "required"
+                        ],
+                        "type": "object"
+                    },
+                    "minItems": 1,
+                    "type": "array"
+                },
+                "version": {
+                    "pattern": "^[0-9]+\\.[0-9]+$",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "version",
+                "human_readable",
+                "steps",
+                "claim_record"
+            ],
+            "type": "object"
+        },
+        "generated_against": {
+            "additionalProperties": false,
+            "properties": {
+                "branch": {
+                    "minLength": 1,
+                    "type": "string"
+                },
+                "commit": {
+                    "pattern": "^[0-9a-f]{40}$",
+                    "type": "string"
+                },
+                "date": {
+                    "format": "date",
+                    "type": "string"
+                },
+                "note": {
+                    "minLength": 1,
+                    "type": "string"
+                },
+                "repository": {
+                    "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "repository",
+                "branch",
+                "commit",
+                "date",
+                "note"
+            ],
+            "type": "object"
+        },
+        "not_claimable": {
+            "items": {
+                "additionalProperties": false,
+                "properties": {
+                    "id": {
+                        "pattern": "^[a-z][a-z0-9-]*$",
+                        "type": "string"
+                    },
+                    "reason": {
+                        "minLength": 1,
+                        "type": "string"
+                    },
+                    "title": {
+                        "minLength": 1,
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "id",
+                    "title",
+                    "reason"
+                ],
+                "type": "object"
+            },
+            "type": "array"
+        },
+        "policy": {
+            "additionalProperties": false,
+            "properties": {
+                "advertising": {
+                    "minLength": 1,
+                    "type": "string"
+                },
+                "assignment": {
+                    "const": "open-unassigned"
+                },
+                "attribution": {
+                    "const": "self-declared-or-unknown"
+                },
+                "contributors_named": {
+                    "const": false
+                },
+                "first_valid_claim_wins": {
+                    "const": true
+                },
+                "knowledge_entry": {
+                    "const": "PROPOSED-only"
+                },
+                "merge_requires_exact_head_green": {
+                    "const": true
+                },
+                "one_lane_one_branch_one_scope": {
+                    "const": true
+                }
+            },
+            "required": [
+                "assignment",
+                "contributors_named",
+                "first_valid_claim_wins",
+                "one_lane_one_branch_one_scope",
+                "merge_requires_exact_head_green",
+                "knowledge_entry",
+                "attribution",
+                "advertising"
+            ],
+            "type": "object"
+        },
+        "schema": {
+            "minLength": 1,
+            "type": "string"
+        },
+        "schema_version": {
+            "const": "1.0"
+        },
+        "tasks": {
+            "items": {
+                "$ref": "#/$defs/task"
+            },
+            "minItems": 1,
+            "type": "array"
+        }
+    },
+    "required": [
+        "schema_version",
+        "schema",
+        "generated_against",
+        "policy",
+        "claim_protocol",
+        "tasks",
+        "not_claimable"
+    ],
+    "title": "AGI open tasks board",
+    "type": "object"
+}
