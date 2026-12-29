@@ -53,7 +53,7 @@ Maintain one C engineering standard and one owner per fact. Remove stale counts 
 Reconcile registry with source manifest, real routes, callers, tests, and maturity. Identify true duplicate responsibilities, not similar names. Decide which components become helpers, remain independent, or are archived. Keep compatibility aliases explicit; no bulk merge/delete.
 
 ### Phase 3 — source layout
-First make source discovery, registry generation, Make, MSVC, and CI consume a path-aware canonical manifest. Move one cohesive subsystem at a time, preserving history where possible. Require POSIX build/test, Windows build, generator freshness, and Markdown-link checks per migration.
+First make source discovery, registry generation, Make, MSVC, and CI consume a path-aware canonical manifest. Preserve relative paths in MSVC object names (the current planner flattens basenames) and include nested headers in dependency snapshots (the current planner tracks root headers only). Move one cohesive subsystem at a time, preserving history where possible. Require POSIX build/test, Windows build, generator freshness, and Markdown-link checks per migration.
 
 ### Phase 4 — implementation boundaries
 Consolidate duplicate state ownership, persistence, registries, and APIs only where call-graph and behavior evidence support it. Prefer small cohesive APIs and explicit ownership over new orchestration layers. Add preservation tests before removing legacy paths; measure before optimizing.
