@@ -1,6 +1,7 @@
 #include "reasoning.h"
 
 #include <assert.h>
+#include <stdio.h>
 #include <math.h>
 #include <string.h>
 
@@ -19,6 +20,21 @@ void module_create(Module* module, const char* name, void* state,
 int main(void) {
     ReasoningState state;
     reasoning_init(&state);
+
+    /* Eviction must preserve an externally owned source pointer. */
+    ReasoningState eviction_state;
+    ReasoningHypothesis external_source = {0};
+    reasoning_init(&eviction_state);
+    for (int i = 0; i < MAX_HYPOTHESES; ++i) {
+        char claim[32];
+        snprintf(claim, sizeof(claim), "eviction claim %d", i);
+        assert(reasoning_add_hypothesis(&eviction_state, claim, 0.5f) == i);
+    }
+    eviction_state.adv_conclusion_count = 1;
+    eviction_state.adv_conclusions[0].source_hypothesis = &external_source;
+    assert(reasoning_add_hypothesis(&eviction_state, "replacement claim", 0.5f)
+           == MAX_HYPOTHESES - 1);
+    assert(eviction_state.adv_conclusions[0].source_hypothesis == &external_source);
 
     assert(state.strategy_count == 4);
     for (int i = 0; i < state.strategy_count; ++i)

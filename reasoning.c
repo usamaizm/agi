@@ -224,8 +224,8 @@ void reasoning_cleanup(void* state) {
  */
 static void reasoning_evict_oldest_hypothesis(ReasoningState* r) {
     if (!r || r->hypothesis_count <= 0) return;
-    ReasoningHypothesis* first = &r->hypotheses[0];
-    ReasoningHypothesis* last = &r->hypotheses[r->hypothesis_count];
+    /* Compare pointers for equality only: relational comparisons between
+     * an externally supplied source pointer and this array are undefined. */
     for (int i = 1; i < r->hypothesis_count; ++i)
         r->hypotheses[i - 1] = r->hypotheses[i];
     --r->hypothesis_count;
@@ -236,12 +236,19 @@ static void reasoning_evict_oldest_hypothesis(ReasoningState* r) {
             --r->evidence[i].hypothesis_index;
     }
     for (int i = 0; i < r->adv_conclusion_count; ++i) {
-        ReasoningHypothesis* src = r->adv_conclusions[i].source_hypothesis;
-        if (!src || src < first || src >= last) continue;
-        if (src == first)
+        ReasoningHypothesis* source = r->adv_conclusions[i].source_hypothesis;
+        int source_index = -1;
+        for (int j = 0; j <= r->hypothesis_count; ++j) {
+            if (source == &r->hypotheses[j]) {
+                source_index = j;
+                break;
+            }
+        }
+        if (source_index == 0)
             r->adv_conclusions[i].source_hypothesis = NULL;
-        else
-            r->adv_conclusions[i].source_hypothesis = src - 1;
+        else if (source_index > 0)
+            r->adv_conclusions[i].source_hypothesis =
+                &r->hypotheses[source_index - 1];
     }
     if (r->active_hypothesis == 0) r->active_hypothesis = -1;
     else if (r->active_hypothesis > 0) --r->active_hypothesis;
