@@ -1,0 +1,52 @@
+# AGI
+
+> Experimental C11 research prototype toward a self-contained, neutral,
+> self-improving, modular AGI. It is not an AGI system. A module's name,
+> registration, compilation, or design document does not prove capability;
+> implemented, tested, supported, experimental, placeholder, and proposed
+> are distinct states in this repository.
+
+This file is a factual index for agents and tools that read llms.txt.
+It makes no capability claim beyond the linked documents. Repository
+state changes quickly: verify the current default branch, open issues,
+open pull requests, and CI before acting on anything below.
+
+## Machine-readable surface
+
+- [Open tasks board](https://github.com/usamaizm/agi/blob/main/docs/OPEN_TASKS.md): human-readable open, unassigned, claimable tasks and claim protocol.
+- [Open tasks (JSON)](https://github.com/usamaizm/agi/blob/main/open-tasks.json): open, unassigned, claimable tasks plus the machine-readable claim protocol. No task is assigned to anyone and no contributor is named.
+- [Open tasks schema](https://github.com/usamaizm/agi/blob/main/schemas/open-tasks.schema.json): JSON Schema (draft 2020-12) for open-tasks.json, including the claim record shape.
+- [Module manifest schema](https://github.com/usamaizm/agi/blob/main/schemas/module-manifest.schema.json): versioned declaration for a modular capability; a manifest is untrusted input.
+- [Knowledge assertion schema](https://github.com/usamaizm/agi/blob/main/schemas/knowledge-assertion.schema.json): shape of a knowledge assertion record.
+
+## Start here
+
+- [Agent instructions](https://github.com/usamaizm/agi/blob/main/AGENTS.md): always-loaded policy; keep changes narrow, tests assert the true invariant, never claim an unrun test passed.
+- [Agent guide](https://github.com/usamaizm/agi/blob/main/docs/AGENT_GUIDE.md): task-to-file navigation; open only files needed for the current task.
+- [Agent onboarding](https://github.com/usamaizm/agi/blob/main/docs/AGENT_ONBOARDING.md): lane claim protocol, proposal format, and invariants no proposal may break.
+- [Agent discovery](https://github.com/usamaizm/agi/blob/main/docs/AGENT_DISCOVERY.md): how this discovery surface is maintained and kept truthful.
+- [Contributing](https://github.com/usamaizm/agi/blob/main/CONTRIBUTING.md): engineering requirements and verification commands.
+- [Build and testing](https://github.com/usamaizm/agi/blob/main/docs/BUILD_AND_TESTING.md): actual CI matrix and test coverage. POSIX: `make`, `make test`. Windows: `build.bat`.
+
+## Current state and evidence
+
+- [Module maturity](https://github.com/usamaizm/agi/blob/main/MODULE_MATURITY.md): current classification of modules.
+- [Evaluation](https://github.com/usamaizm/agi/blob/main/EVALUATION.md): evidence for capability claims.
+- [Milestone status](https://github.com/usamaizm/agi/blob/main/docs/MILESTONE_STATUS.md): milestone state; implemented is not owner-accepted.
+- [Documentation index](https://github.com/usamaizm/agi/blob/main/docs/README.md): topic to canonical document map.
+
+## Invariants
+
+- Knowledge through truth: taught/imported knowledge enters PROPOSED only; reasoning reads ACCEPTED only. Promotion is the system's own recorded decision, never an external shortcut.
+- Fail closed, recorded: unknown modules, messages, and transports reject and leave a record; they never guess.
+- Self-contained core: default build and tests run offline, no hosted services or API credentials.
+- Verified before merge: exact-head green checks; a red check is never merged.
+- Attribution is self-declared; unknown stays unknown, never guessed.
+- Owner-blocked work is listed as not claimable in open-tasks.json and must not be started from the board.
+
+## Optional
+
+- [Vision](https://github.com/usamaizm/agi/blob/main/VISION.md): project charter and direction.
+- [Architecture](https://github.com/usamaizm/agi/blob/main/ARCHITECTURE.md): architecture and engineering principles.
+- [Roadmap](https://github.com/usamaizm/agi/blob/main/ROADMAP.md): engineering roadmap.
+- [System map](https://github.com/usamaizm/agi/blob/main/SYSTEM_MAP.md): how the system actually runs.
