@@ -25,7 +25,7 @@ def test_rejects_absolute_parent_and_backslash_paths():
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         for invalid in ("/tmp/outside.c", "../outside.c", "src/../outside.c",
-                        "src\\outside.c", "src/file.h", "src//file.c", "./src/file.c", "C:/temp/file.c"):
+                        "src\\outside.c", "src/file.h", "src//file.c", "./src/file.c", "C:/temp/file.c", "src/CON.c", "folder./source.c"):
             try:
                 source_names(root, [invalid])
             except ValueError:
