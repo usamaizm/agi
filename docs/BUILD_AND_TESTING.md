@@ -26,17 +26,17 @@ make check-self-containment
 python3 build_support/check_markdown_links.py
 ./agi
 ./agi teach sky = blue
-./agi --mode reactor
-./agi --mode autonomous
+./agi run --mode reactor
+./agi run --mode autonomous
 ./agi --help
 make clean
 ~~~
 
 - ./agi prints read-only status by default (no interactive REPL).
-- ./agi teach sky = blue explicitly selects the terminal interface.
-- ./agi run --mode reactor runs the event-driven driver.
-- ./agi --mode autonomous starts the autonomous demonstration interaction.
-- The retired experimental -i and -a switches are rejected; use named --mode values instead.
+- ./agi teach sky = blue runs one command and exits.
+- ./agi run --mode reactor starts the event-driven driver.
+- ./agi run --mode autonomous starts the event-driven driver with autonomous demonstration setup.
+- The retired terminal REPL and experimental -i / -a switches are rejected; select a runtime explicitly with 'agi run --mode reactor' or 'agi run --mode autonomous'.
 - --help lists the supported launch modes. Desktop and browser adapters are not implemented yet; see [Entry-point architecture](ENTRYPOINT_ARCHITECTURE.md).
 - make clean removes the POSIX and Windows executables, declared test binaries, the object/dependency directory, and the state files listed in the Makefile. It is not a general-purpose backup or data migration command.
 
@@ -93,7 +93,7 @@ A green workflow means these jobs passed for that revision. It does not prove th
 ### Workflow maintenance notes
 
 - **2026-12-09 (PR #108):** `.github/dependabot.yml` added (weekly GitHub Actions updates, at most 5 open PRs); `actions/checkout` bumped v4→v7 and `actions/setup-python` v5→v7 with Python pinned to 3.12 in the build-and-test and evaluation-runner jobs; a top-level `permissions: contents: read` was added to the workflow.
-- **2026-12-09 (PR #110):** the build-and-test job's legacy `./agi -i` / `./agi -a` invocations were replaced with `./agi teach sky = blue` / `./agi --mode autonomous` when those switches were retired.
+- **2026-12-09 (PR #110):** the build-and-test job's legacy `./agi -i` / `./agi -a` invocations were replaced with `./agi teach sky = blue` / `./agi run --mode autonomous` when those switches were retired.
 - These are factual records of changes that landed; separate maintainer ratification of workflow changes is pending.
 
 ## Source and generated-file maintenance
