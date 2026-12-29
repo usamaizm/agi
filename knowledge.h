@@ -84,6 +84,9 @@ typedef struct {
      * confirmation, and the fact is never silently dropped (dirty,
      * not rollback — see docs/PERSISTENCE.md). */
     int save_dirty;
+    /* Startup knowledge.dat load result; coordinator checks file presence
+     * to distinguish first-run absence from a malformed snapshot. */
+    int load_status;
 } KnowledgeState;
 
 void knowledge_init(void* state);

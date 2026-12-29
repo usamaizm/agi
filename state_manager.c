@@ -82,6 +82,9 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
     } else if (knowledge_status < 0) {
         failures |= STATE_STORE_KNOWLEDGE;
         if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
+    } else if (state->knowledge->load_status != 0) {
+        failures |= STATE_STORE_KNOWLEDGE;
+        if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
     } else if (report) {
         report->loaded_mask |= STATE_STORE_KNOWLEDGE;
     }

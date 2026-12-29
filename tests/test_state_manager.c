@@ -163,6 +163,7 @@ int main(void) {
     assert(state.counter_factual == &counterfactual);
 
     /* Missing snapshots are expected on first startup, not load failures. */
+    knowledge.load_status = -1; /* ignored while knowledge.dat is absent */
     assert(state_manager_load(&state, &report) == 0);
     assert(report.failed_mask == 0);
     assert(report.loaded_mask == 0);
@@ -181,6 +182,10 @@ int main(void) {
 
     touch("cognition.dat");
     touch("knowledge.dat");
+    /* A present but malformed file must not be reported as a clean load. */
+    assert(state_manager_load(&state, &report) == -1);
+    assert((report.failed_mask & STATE_STORE_KNOWLEDGE) != 0);
+    knowledge.load_status = 0;
     touch("semantic_web.dat"); /* saved after startup; presence is reported at load */
     touch("memory.dat");
     touch("wm.dat");
