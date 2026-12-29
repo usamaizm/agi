@@ -250,6 +250,12 @@ int main(void)
         invalid_state.patterns[0].active = false;
         assert(learning_save(&invalid_state, cs, m, "learning-forgotten.dat") == 0);
         remove("learning-forgotten.dat");
+        curiosity_state invalid_curiosity = *cs;
+        invalid_curiosity.drive_level = NAN;
+        assert(learning_save(l, &invalid_curiosity, m, "learning-invalid.dat") == -1);
+        MetacognitionState invalid_meta = *m;
+        invalid_meta.outcomes_observed = invalid_meta.predictions_observed + 1;
+        assert(learning_save(l, cs, &invalid_meta, "learning-invalid.dat") == -1);
 
         /* Fresh state, then load. */
         learning_init(l);
