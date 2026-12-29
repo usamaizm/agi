@@ -48,7 +48,7 @@ Static source inspection has identified areas that need targeted investigation a
 2. Port lifecycle, synchronization, condition-variable correctness, and resource cleanup — addressed on this base; regression coverage still expanding.
 3. Module registration capacity versus the number of declared registrations, including visibility of registration failures — addressed on this base; regression coverage still expanding.
 4. The application source inventory now has one canonical `build_support/sources.txt`; `sources.mk` is generated and checked for freshness. Separating supported build inputs from experimental files remains open.
-5. Coverage gaps between the module registry and configured tests remain. The current Makefile lists 133 distinct test-target entries plus the scripted smoke target; these exercise focused slices, while most application modules do not have dedicated behavioral coverage. The Makefile is canonical; see [Build and testing](docs/BUILD_AND_TESTING.md) rather than copying counts into other documents.
+5. Coverage gaps between the module registry and the configured test target remain: 37 C test binaries plus the smoke test exercise focused slices, while most application modules lack dedicated behavioral coverage.
 6. Command-loop consistency and checking persistence operation results — save-on-exit and per-store result reporting landed 2026-12-06; cognition persistence and kg wiring remain open (docs/PERSISTENCE.md).
 7. Windows build reproducibility and error handling: incremental MSVC planning is tested on POSIX CI and the actual compiler/linker path runs on Windows CI. The Windows job is build-only; it does not run the POSIX behavioral test suite. Toolchain pinning and Windows behavioral tests remain open. Re-check compiler warnings against the current revision before carrying forward any warning counts from older audits.
 
@@ -69,4 +69,4 @@ A module should graduate from experimental to supported only after contract test
 
 ## Next priorities
 
-The immediate repository-level priority is the staged [Repository simplification plan](docs/REPOSITORY_CLEANUP_PLAN.md): consolidate duplicated standards, remove stale inventory claims, simplify build/test metadata, classify modules by real ownership and behavior, and migrate source paths only after build and registry tooling become path-aware. Capability and research priorities remain in [ROADMAP.md](ROADMAP.md); controlled experimentation and promotion boundaries remain in [SELF_IMPROVEMENT.md](SELF_IMPROVEMENT.md).
+See [ROADMAP.md](ROADMAP.md) and the sequenced lanes in [docs/PROJECT_ASSESSMENT.md](docs/PROJECT_ASSESSMENT.md) (neutralize fabricated diagnostics; then resolve remaining integration debt, reconcile the legacy AGICore model and other duplicate state, and close the self-improvement loop via a bench harness). The design for safe experimentation and promotion is in [SELF_IMPROVEMENT.md](SELF_IMPROVEMENT.md).
