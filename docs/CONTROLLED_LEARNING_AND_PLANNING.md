@@ -22,6 +22,7 @@ A learning update requires an explicit supervised target supplied by a caller. A
 - A checkpoint captures weights, bias, training accuracy, and sample count, and can restore that complete pattern state; checkpoint restore is explicit.
 - Evaluation uses paired baseline/candidate measurements. Promotion requires the minimum sample count, the configured mean improvement, and no per-case regression worse than the configured tolerance. A mean cannot hide a catastrophic regression.
 - The pattern's stored accuracy is in-sample running correctness, and the legacy overall-accuracy field is only the fraction of rewards above 0.5; neither is a held-out capability metric. Evaluation does not itself mutate or deploy a model. A caller records the decision and obtains human review before treating a candidate as trusted.
+- `tests/test_learning_control.c` includes a deterministic held-out interpolation smoke check for the linear classifier (endpoint training examples, interior test values, and an irrelevant varying feature). It asserts improvement over the untrained baseline, but is deliberately a tiny synthetic sanity check—not a benchmark suite, transfer result, or evidence of general learning.
 
 ### Retention and poisoning limits
 
