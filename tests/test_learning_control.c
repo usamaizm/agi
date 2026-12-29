@@ -2,6 +2,7 @@
 
 #include <assert.h>
 #include <math.h>
+#include <limits.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -105,6 +106,29 @@ int main(void) {
     assert(learning_practice_skill(&state, "testing") == 0);
     assert(learning_get_skill_proficiency(&state, "testing") == proficiency);
     assert(state.skills[0].usage_count == 1 && !state.skills[0].learned);
+
+    /* Feature encoding must not overflow signed counters before casting. */
+    Cognition cognition;
+    memset(&cognition, 0, sizeof(cognition));
+    cognition.predictions_scored = INT_MAX;
+    cognition.cycles = INT_MAX;
+    cognition.prediction_accuracy = 0.75f;
+    cognition.appreciation = 0.5f;
+    float encoded_input[8] = {0}, encoded_output[4] = {0};
+    assert(learning_encode_scored_outcome(&cognition, "missing-a",
+                                          "missing-b", 0.4f, 0.6f, true,
+                                          encoded_input, encoded_output) == 0);
+    assert(isfinite(encoded_input[3]) && encoded_input[3] > 0.999f);
+    assert(isfinite(encoded_input[6]) && encoded_input[6] > 0.999f);
+    assert(encoded_input[4] == 0.75f);
+    cognition.prediction_accuracy = NAN;
+    assert(learning_encode_scored_outcome(&cognition, "missing-a",
+                                          "missing-b", 0.4f, 0.6f, true,
+                                          encoded_input, encoded_output) == -1);
+    cognition.prediction_accuracy = 1.1f;
+    assert(learning_encode_scored_outcome(&cognition, "missing-a",
+                                          "missing-b", 0.4f, 0.6f, true,
+                                          encoded_input, encoded_output) == -1);
 
     puts("controlled learning tests passed");
     return 0;
