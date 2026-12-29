@@ -61,7 +61,7 @@ static int learning_state_valid(const LearningState* l)
     }
     for (int i = 0; i < l->pattern_count; ++i) {
         const LearningPattern* p = &l->patterns[i];
-        if (!p->active || !isfinite(p->bias) || p->bias < -1.0f ||
+        if (!isfinite(p->bias) || p->bias < -1.0f ||
             p->bias > 1.0f || !isfinite(p->accuracy) ||
             p->accuracy < 0.0f || p->accuracy > 1.0f ||
             p->sample_count < 0) return 0;
