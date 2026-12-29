@@ -81,6 +81,9 @@ to supported status.
   interact.
 - Avoid holding locks while invoking arbitrary callbacks or performing
   potentially blocking I/O unless the contract explicitly requires it.
+- Signal handlers must use only async-signal-safe operations; defer complex
+  shutdown and cleanup work to the normal execution context.
+- Avoid blocking I/O and unbounded work in event-loop or scheduler callbacks.
 - Use `time_t` for wall-clock timestamps returned by `time()`; do not store
   them in `long`, whose width is platform-dependent. Use `int64_t` or `uint64_t`
   when an API requires a fixed-width integer across platforms; `long` is not a
