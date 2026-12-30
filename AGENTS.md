@@ -1,6 +1,6 @@
 # Agent instructions
 
-This file is the repository's always-loaded policy. Keep it short. Do not preload the documentation set. Start with the [agent guide](docs/AGENT_GUIDE.md), then open only files needed for the current task.
+This file is the repository's always-loaded policy. Keep it short. Do not preload the documentation set. Start with the [agent guide](docs/AGENT_GUIDE.md), then open only files needed for the current task. Open, unassigned work and the machine-readable claim protocol live in [open-tasks.json](open-tasks.json) (schema: [schemas/open-tasks.schema.json](schemas/open-tasks.schema.json)); [llms.txt](llms.txt) is the factual index for discovery tooling. See [agent discovery](docs/AGENT_DISCOVERY.md) for how that surface is kept truthful.
 
 ## Project boundary
 

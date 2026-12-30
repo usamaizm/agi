@@ -1,0 +1,389 @@
+{
+    "claim_protocol": {
+        "claim_record": {
+            "description": "Fields a claim must state. Identity is self-declared; use 'unknown' rather than guessing anyone's identity.",
+            "example": {
+                "base_commit": "8e30c56c390a0a7a8ab25edd38b5cc8fbaefdcf5",
+                "branch": "test/example-focused-test",
+                "contributor_identity": "unknown",
+                "date": "2026-12-29",
+                "lane": "GF1",
+                "scope_in": "one focused test for one documented behavior",
+                "scope_out": "no production behavior change",
+                "task_id": "gf1-focused-test"
+            },
+            "optional_fields": [
+                "contributor_identity",
+                "model_and_version",
+                "blockers"
+            ],
+            "required_fields": [
+                "lane",
+                "task_id",
+                "base_commit",
+                "branch",
+                "scope_in",
+                "scope_out",
+                "date"
+            ]
+        },
+        "human_readable": "docs/AGENT_ONBOARDING.md",
+        "steps": [
+            {
+                "action": "Check open issues and open pull requests for an existing claim or covering PR. If one exists, pick another task or offer review instead of duplicating work.",
+                "id": "check-collisions",
+                "required": true
+            },
+            {
+                "action": "Open an issue titled 'claim: <lane> <task>' or comment on the existing task issue with a claim record (see claim_record).",
+                "id": "record-claim",
+                "required": true
+            },
+            {
+                "action": "Start from current main. If main moves, refresh onto it and re-derive build lists and docs; never ship from a stale base.",
+                "id": "base-on-current-main",
+                "required": true
+            },
+            {
+                "action": "Build green, focused tests passing, sanitizer run where applicable. Report exact commands and outcomes; a check not run is reported as not run.",
+                "id": "verify",
+                "required": true
+            },
+            {
+                "action": "Open a pull request against main stating problem, changed paths, tests, compatibility, risks, remaining gaps, and honest limits.",
+                "id": "propose",
+                "required": true
+            },
+            {
+                "action": "If blocked, release the claim explicitly on the claim issue. When work lands, record outcome and evidence there and remove the task from the board.",
+                "id": "release-or-record",
+                "required": true
+            }
+        ],
+        "version": "1.0"
+    },
+    "generated_against": {
+        "branch": "main",
+        "commit": "8e30c56c390a0a7a8ab25edd38b5cc8fbaefdcf5",
+        "date": "2026-12-29",
+        "note": "Snapshot for orientation only. Verify current main, open issues, open pull requests, and CI before claiming; this file does not reserve work.",
+        "repository": "usamaizm/agi"
+    },
+    "not_claimable": [
+        {
+            "id": "free-being-promotion-policy",
+            "reason": "Waiting on an owner ruling recorded in the repository. Do not build or enable promotion machinery from this board.",
+            "title": "Free-being / knowledge-promotion policy and consequences design"
+        },
+        {
+            "id": "module-deletions",
+            "reason": "Audit evidence is not permission; deletions wait for an owner ruling.",
+            "title": "Module deletions"
+        },
+        {
+            "id": "milestone-acceptance",
+            "reason": "Implemented and merged is not owner-accepted.",
+            "title": "Milestone acceptance"
+        },
+        {
+            "id": "learned-skill-decay",
+            "reason": "Waiting on an owner ruling.",
+            "title": "Learned-skill decay policy"
+        },
+        {
+            "id": "agency-auto-enable",
+            "reason": "Waiting on an owner ruling.",
+            "title": "Agency auto-enable and abstention sampling"
+        },
+        {
+            "id": "first-hardware-target",
+            "reason": "No target chosen; nothing is MEASURED until measured on it.",
+            "title": "First hardware target selection and measurement claims"
+        },
+        {
+            "id": "ethernet-scope-coherency",
+            "reason": "Waiting on an owner ruling; bounded slices already landed do not settle production scope.",
+            "title": "Ethernet discovery/auth production scope and coherency"
+        },
+        {
+            "id": "az-agi-complete",
+            "reason": "Explicitly not claimable. This repository is a research prototype, not an AGI system.",
+            "title": "AZ: AGI complete"
+        }
+    ],
+    "policy": {
+        "advertising": "none; this surface exists so a contributor who finds the repository can orient and claim work by its merit",
+        "assignment": "open-unassigned",
+        "attribution": "self-declared-or-unknown",
+        "contributors_named": false,
+        "first_valid_claim_wins": true,
+        "knowledge_entry": "PROPOSED-only",
+        "merge_requires_exact_head_green": true,
+        "one_lane_one_branch_one_scope": true
+    },
+    "schema": "schemas/open-tasks.schema.json",
+    "schema_version": "1.0",
+    "tasks": [
+        {
+            "acceptance": [
+                "Test fails on a deliberately broken invariant and passes on main",
+                "Exact commands and outcomes reported"
+            ],
+            "claimable": true,
+            "docs": [
+                "docs/BUILD_AND_TESTING.md",
+                "CONTRIBUTING.md"
+            ],
+            "id": "gf1-focused-test",
+            "lane": "GF1",
+            "status": "open",
+            "tier": "good-first",
+            "title": "Add a focused test for a documented behavior that lacks one"
+        },
+        {
+            "acceptance": [
+                "No claim strengthened beyond implementation",
+                "Links verified"
+            ],
+            "claimable": true,
+            "docs": [
+                "docs/README.md",
+                "docs/REPOSITORY_DOCUMENTATION_STANDARD.md"
+            ],
+            "id": "gf2-clarify-doc",
+            "lane": "GF2",
+            "status": "open",
+            "tier": "good-first",
+            "title": "Clarify one subsystem document so a newcomer can follow it"
+        },
+        {
+            "acceptance": [
+                "Exact commands, environment, and numbers reported, including failures",
+                "No generalization claim beyond the evidence"
+            ],
+            "claimable": true,
+            "docs": [
+                "EVALUATION.md",
+                "docs/RESEARCH_ITEM_TEMPLATE.md"
+            ],
+            "id": "gf3-reproduce-experiment",
+            "lane": "GF3",
+            "status": "open",
+            "tier": "good-first",
+            "title": "Reproduce a benchmark or experiment and report limitations"
+        },
+        {
+            "acceptance": [
+                "Research item with predictions and failure conditions",
+                "Evidence needed for acceptance stated before results"
+            ],
+            "claimable": true,
+            "docs": [
+                "docs/RESEARCH_ITEM_TEMPLATE.md"
+            ],
+            "id": "gf4-testable-hypothesis",
+            "lane": "GF4",
+            "status": "open",
+            "tier": "good-first",
+            "title": "Turn a research question into a testable hypothesis"
+        },
+        {
+            "acceptance": [
+                "Counterexample checked by a runnable test or proof sketch"
+            ],
+            "claimable": true,
+            "docs": [
+                "docs/MATHEMATICAL_FOUNDATIONS.md"
+            ],
+            "id": "gf5-counterexample",
+            "lane": "GF5",
+            "status": "open",
+            "tier": "good-first",
+            "title": "Find a mathematical counterexample to an architectural assumption"
+        },
+        {
+            "acceptance": [
+                "Evidence-linked classification",
+                "No capability claim changed without tests"
+            ],
+            "claimable": true,
+            "docs": [
+                "MODULE_MATURITY.md",
+                "docs/MODULE_CONTRACT.md"
+            ],
+            "id": "gf6-handler-audit",
+            "lane": "GF6",
+            "status": "open",
+            "tier": "good-first",
+            "title": "Audit one module's handler: real behavior vs state/validate-only"
+        },
+        {
+            "acceptance": [
+                "State-effect assertions plus reject cases in focused tests",
+                "Sanitizer run clean on new code",
+                "Honest limits stated; no production caller claimed unless one exists"
+            ],
+            "claimable": true,
+            "docs": [
+                "docs/NERVOUS_SYSTEM.md",
+                "docs/PROTOCOLS.md",
+                "MODULE_MATURITY.md"
+            ],
+            "id": "z1-handler-deepening",
+            "lane": "Z1",
+            "notes": "Claim one module group at a time; most handlers are bookkeeping today. Fail closed on invalid input; report-sync behavior retained as a consistency check where it exists.",
+            "status": "open",
+            "tier": "integration-depth",
+            "title": "Deepen state/validate-only module handlers into real command/query behavior"
+        },
+        {
+            "acceptance": [
+                "Descriptor generation is pure and fail-closed",
+                "No enforcement flip without a separate proposal",
+                "Assembly/route evidence reported exactly as measured"
+            ],
+            "claimable": true,
+            "docs": [
+                "docs/PROTOCOLS.md",
+                "docs/NERVOUS_SYSTEM.md"
+            ],
+            "id": "x1-stock-adoption",
+            "lane": "X1",
+            "notes": "Adopted stock nodes are receive-only today; enforcement changes need their own proposal.",
+            "status": "open",
+            "tier": "integration-depth",
+            "title": "Continue stock-node adoption: remaining tiers, generated descriptors, typed transmit IDs"
+        },
+        {
+            "acceptance": [
+                "Held-out split sealed; leakage counted and poisons the verdict",
+                "Abstention counted as a result, never hidden",
+                "Continuous metric reported beside any threshold"
+            ],
+            "claimable": true,
+            "docs": [
+                "EVALUATION.md",
+                "docs/EVALUATION_PLAN.md"
+            ],
+            "id": "aq-generalization-corpus",
+            "lane": "AQ",
+            "notes": "Synthetic cases must be labelled synthetic; no generalization claim without evidence.",
+            "status": "open",
+            "tier": "integration-depth",
+            "title": "Build the generalization corpus: held-out cases, counted abstention, no training leakage"
+        },
+        {
+            "acceptance": [
+                "Pre-registered continuous metric plus threshold twin",
+                "Shuffled-label null reported; excess over null stated",
+                "Candidate signals seed proposals only; sandbox and held-out gates still dispose"
+            ],
+            "claimable": true,
+            "docs": [
+                "docs/ASSEMBLY.md",
+                "EVALUATION.md"
+            ],
+            "id": "ay-measured-emergence",
+            "lane": "AY",
+            "notes": "Weak emergence is the engineering target. Never claim emergence from a threshold metric alone.",
+            "status": "open",
+            "tier": "integration-depth",
+            "title": "Measured production emergence and self-assembly yield"
+        },
+        {
+            "acceptance": [
+                "Refinement verified against exact cases",
+                "Unknown is never silently treated as free"
+            ],
+            "claimable": true,
+            "docs": [
+                "docs/README.md"
+            ],
+            "id": "at-spatial-geodesic",
+            "lane": "AT",
+            "notes": "Builds on the merged spatial substrate; occupied/free/unknown stay distinct.",
+            "status": "open",
+            "tier": "integration-depth",
+            "title": "Geodesic refinement below face level in spatial mapping"
+        },
+        {
+            "acceptance": [
+                "Non-finite and out-of-range samples rejected and counted, never clamped",
+                "Grounded facts enter PROPOSED with provenance"
+            ],
+            "claimable": true,
+            "docs": [
+                "docs/PERCEPTION_SENSORS.md",
+                "docs/KNOWLEDGE_BASE.md"
+            ],
+            "id": "aw-sensor-grounding",
+            "lane": "AW",
+            "notes": "Perception conditioning is merged; grounding facts enter PROPOSED only.",
+            "status": "open",
+            "tier": "integration-depth",
+            "title": "Sensor grounding into the world model"
+        },
+        {
+            "acceptance": [
+                "Unavailable states report a reason and fail closed",
+                "No capability claimed before a real backend runs"
+            ],
+            "claimable": true,
+            "docs": [
+                "docs/ENTRYPOINT_ARCHITECTURE.md"
+            ],
+            "id": "ab-desktop-adapter",
+            "lane": "AB",
+            "notes": "Honest unavailable-with-reason until a real backend exists; no fake window, no REPL.",
+            "status": "open",
+            "tier": "integration-depth",
+            "title": "Real desktop / OS adapter"
+        },
+        {
+            "acceptance": [
+                "Caller exercised end to end in tests",
+                "Limits of the wiring stated plainly"
+            ],
+            "claimable": true,
+            "docs": [
+                "docs/MILESTONE_STATUS.md",
+                "docs/README.md"
+            ],
+            "id": "aab-azz-production-callers",
+            "lane": "AAB-AZZ",
+            "notes": "Claim one substrate at a time. A substrate without a caller is not integrated behavior; say so.",
+            "status": "open",
+            "tier": "integration-depth",
+            "title": "Production callers, persistence, and transport for landed substrates"
+        },
+        {
+            "acceptance": [
+                "One bounded slice with focused tests and honest limits"
+            ],
+            "claimable": true,
+            "docs": [
+                "docs/README.md",
+                "ROADMAP.md"
+            ],
+            "id": "baa-zzz-depth",
+            "lane": "BAA-ZZZ",
+            "notes": "Claim one slice at a time. Lane labels are a map, not a requirement.",
+            "status": "open",
+            "tier": "depth",
+            "title": "Depth tier: handler deepening, corpora, hardware breadth"
+        },
+        {
+            "acceptance": [],
+            "claimable": false,
+            "docs": [
+                "docs/README.md"
+            ],
+            "id": "aaaa-breathing-room",
+            "lane": "AAAA",
+            "notes": "Breathing room so the next step never runs out; no task needed yet.",
+            "status": "open",
+            "tier": "depth",
+            "title": "Always waiting behind ZZZ"
+        }
+    ]
+}
