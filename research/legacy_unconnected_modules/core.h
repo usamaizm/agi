@@ -72,25 +72,25 @@ typedef struct {
 typedef struct {
     Belief beliefs[MAX_BELIEFS];
     int belief_count;
-    
+
     Drive drives[4];
-    
+
     Goal goals[MAX_GOALS];
     int goal_count;
-    
+
     Plan plans[MAX_PLANS];
     int plan_count;
-    
+
     CausalLink causal_graph[48];
     int link_count;
-    
+
     Observation observations[MAX_OBSERVATIONS];
     int obs_count;
     int obs_head;
-    
+
     time_t last_thought;
     int thought_count;
-    
+
     float overall_belief_confidence;
     time_t startup_time;
 } AGICore;

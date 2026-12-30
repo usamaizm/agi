@@ -3,6 +3,7 @@
  * Exhaustion is explicit; ids never wrap or repeat.
  */
 #include "id.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static IdState id_state = {0};
@@ -50,7 +51,7 @@ void id_set_prefix(IdState* is, const char* prefix) {
         return;
     }
     memset(is->prefix, 0, sizeof(is->prefix));
-    strcpy(is->prefix, prefix);
+    safe_strcpy(is->prefix, prefix, sizeof(is->prefix));
 }
 
 /* Zero-padded fixed field: nonempty, NUL-terminated, all padding
@@ -65,7 +66,33 @@ static int id_padded_field(const char* field, size_t size) {
     return 1;
 }
 
+static int id_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(IdCmdMsg)) return -1;
+    IdCmdMsg cmd;
+    memcpy(&cmd, msg->data, sizeof(cmd));
+    if (cmd.magic != ID_CMD_MAGIC) return -1;
+    int prefix_empty = cmd.prefix[0] == '\0';
+    if (cmd.op == ID_CMD_SET_PREFIX) {
+        if (cmd.expected != 0 ||
+            !id_padded_field(cmd.prefix, sizeof(cmd.prefix)))
+            return -1;
+        id_set_prefix(&id_state, cmd.prefix);
+        return strcmp(id_state.prefix, cmd.prefix) == 0 ? 0 : -1;
+    }
+    if (!prefix_empty) return -1;
+    for (size_t i = 0; i < sizeof(cmd.prefix); i++)
+        if (cmd.prefix[i] != '\0') return -1;
+    if (cmd.op == ID_CMD_PEEK) {
+        if (cmd.expected < 1) return -1;
+        return id_peek(&id_state) == cmd.expected ? 0 : -1;
+    }
+    if (cmd.op != ID_CMD_ISSUE || cmd.expected != 0) return -1;
+    return id_next(&id_state) > 0 ? 0 : -1;
+}
+
 int id_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST)
+        return id_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(IdPrefixMsg)) {
         return -1;

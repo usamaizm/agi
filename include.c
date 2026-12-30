@@ -1,4 +1,5 @@
 #include "include.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static IncludeState state = {0};
@@ -40,8 +41,8 @@ void include_define(IncludeState* is, const char* source_file, const char* inclu
         return;
     }
     memset(&is->current, 0, sizeof(is->current));
-    strcpy(is->current.source_file, source_file);
-    strcpy(is->current.included_file, included_file);
+    safe_strcpy(is->current.source_file, source_file, sizeof(is->current.source_file));
+    safe_strcpy(is->current.included_file, included_file, sizeof(is->current.included_file));
     is->current.system_include = system_include;
     is->initialized = 1;
 }
@@ -72,8 +73,9 @@ int include_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state.current, 0, sizeof(state.current));
-    strcpy(state.current.source_file, payload.source_file);
-    strcpy(state.current.included_file, payload.included_file);
+    safe_strcpy(state.current.source_file, payload.source_file, sizeof(state.current.source_file));
+    safe_strcpy(state.current.included_file, payload.included_file,
+                sizeof(state.current.included_file));
     state.current.system_include = payload.system_include;
     state.current.resolved = payload.resolved;
     state.initialized = 1;

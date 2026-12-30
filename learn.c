@@ -1,4 +1,6 @@
 #include "learn.h"
+#include "protocols.h"
+#include "memory_safety.h"
 #include <limits.h>
 #include <math.h>
 #include <stdio.h>
@@ -52,7 +54,7 @@ int learn_add(LearnState* l, const char* concept, float strength) {
 
     LearnedItem* item = &l->learned[l->learned_count++];
     memset(item, 0, sizeof(*item));
-    strcpy(item->concept, concept);
+    safe_strcpy(item->concept, concept, sizeof(item->concept));
     item->strength = strength;
     item->learned_at = time(NULL);
     item->times_recalled = 0;
@@ -85,7 +87,7 @@ int learn_add_teacher(LearnState* l, const char* name, float trust) {
 
     Teacher* t = &l->teachers[l->teacher_count++];
     memset(t, 0, sizeof(*t));
-    strcpy(t->teacher, name);
+    safe_strcpy(t->teacher, name, sizeof(t->teacher));
     t->trust = trust;
     t->last_lesson = time(NULL);
 
@@ -105,7 +107,72 @@ int learn_from_teacher(LearnState* l, const char* teacher, const char* concept) 
     return -1;
 }
 
+
+/* Tranche 2 command helpers: padded fixed-size strings must be
+ * NUL-terminated with zero padding (goal-handler precedent), and
+ * replies ride MSG_RESPONSE echoing the correlation id. */
+static int cmd_str_valid(const char* s, size_t cap, int allow_empty) {
+    const char* end = (const char*)memchr(s, 0, cap);
+    if (!end || (!allow_empty && end == s)) return 0;
+    for (const char* p = end + 1; p < s + cap; ++p)
+        if (*p != 0) return 0;
+    return 1;
+}
+
+static void learn_cmd_reply(const Message* msg, const LearnCommandReplyMsg* reply) {
+    if (msg->from_port >= 0) {
+        int self = port_find(get_port_manager(), "learn");
+        proto_respond(self, msg, reply, sizeof(*reply));
+    }
+}
+
+static int learn_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(LearnCommandMsg)) return -1;
+    LearnCommandMsg cmd;
+    memcpy(&cmd, msg->data, sizeof(cmd));
+    if (!cmd_str_valid(cmd.text, sizeof(cmd.text), 1) ||
+        !cmd_str_valid(cmd.text2, sizeof(cmd.text2), 1)) return -1;
+    LearnState* l = learn_module_state();
+    LearnCommandReplyMsg reply;
+    memset(&reply, 0, sizeof(reply));
+    reply.command = cmd.command;
+    int rc = -1;
+    switch ((LearnCommand)cmd.command) {
+        case LEARN_COMMAND_ADD_CONCEPT:
+            if (cmd.text2[0] || !isfinite(cmd.value)) return -1;
+            rc = learn_add(l, cmd.text, cmd.value);
+            reply.result = rc == 0 ? 1 : 0;
+            reply.value = l->learned_count;
+            break;
+        case LEARN_COMMAND_RECALL: {
+            if (cmd.text2[0] || cmd.value != 0.0f) return -1;
+            int idx = learn_recall(l, cmd.text);
+            reply.result = idx;
+            reply.value = idx >= 0 ? l->learned[idx].times_recalled : 0;
+            rc = idx >= 0 ? 0 : -1;
+            break;
+        }
+        case LEARN_COMMAND_ADD_TEACHER:
+            if (cmd.text[0] || !isfinite(cmd.value)) return -1;
+            rc = learn_add_teacher(l, cmd.text2, cmd.value);
+            reply.result = rc == 0 ? 1 : 0;
+            reply.value = l->teacher_count;
+            break;
+        case LEARN_COMMAND_FROM_TEACHER:
+            if (cmd.value != 0.0f) return -1;
+            rc = learn_from_teacher(l, cmd.text2, cmd.text);
+            reply.result = rc == 0 ? 1 : 0;
+            reply.value = l->learned_count;
+            break;
+        default:
+            return -1;
+    }
+    learn_cmd_reply(msg, &reply);
+    return rc;
+}
+
 int learn_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return learn_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(LearnReportMsg)) {
         return -1;
@@ -128,13 +195,13 @@ int learn_handle_message(const Message* msg) {
         const char* concept = l->learned[l->learned_count - 1].concept;
         if (strnlen(concept, sizeof(last_concept)) >= sizeof(last_concept))
             return -1;
-        strcpy(last_concept, concept);
+        safe_strcpy(last_concept, concept, sizeof(last_concept));
     }
     if (l->teacher_count > 0) {
         const char* teacher = l->teachers[l->teacher_count - 1].teacher;
         if (strnlen(teacher, sizeof(last_teacher)) >= sizeof(last_teacher))
             return -1;
-        strcpy(last_teacher, teacher);
+        safe_strcpy(last_teacher, teacher, sizeof(last_teacher));
     }
     if (payload.learned_count != (int64_t)l->learned_count ||
         payload.teacher_count != (int64_t)l->teacher_count ||

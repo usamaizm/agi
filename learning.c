@@ -1,4 +1,5 @@
 #include "learning.h"
+#include "protocols.h"
 #include "module.h"
 #include <stdio.h>
 #include <string.h>
@@ -77,7 +78,7 @@ void learning_cleanup(void* state) {
                l->exp_count, l->pattern_count, l->skill_count);
         printf("[Learning] Total learnings: %d, Success rate: %.2f%%\n",
                l->total_learnings,
-               l->total_learnings > 0 ? (l->successful_learnings * 100.0f / l->total_learnings) : 0);
+               l->total_learnings > 0 ? ((float)l->successful_learnings * 100.0f / (float)l->total_learnings) : 0);
     }
 }
 
@@ -545,7 +546,65 @@ int learning_forget_pattern(LearningState* l, int pattern_index) {
     return 0;
 }
 
+
+/* Tranche 2 command helpers: padded fixed-size strings must be
+ * NUL-terminated with zero padding (goal-handler precedent), and
+ * replies ride MSG_RESPONSE echoing the correlation id. */
+static int cmd_str_valid(const char* s, size_t cap, int allow_empty) {
+    const char* end = (const char*)memchr(s, 0, cap);
+    if (!end || (!allow_empty && end == s)) return 0;
+    for (const char* p = end + 1; p < s + cap; ++p)
+        if (*p != 0) return 0;
+    return 1;
+}
+
+static void learning_cmd_reply(const Message* msg, const LearningCommandReplyMsg* reply) {
+    if (msg->from_port >= 0) {
+        int self = port_find(get_port_manager(), "learning");
+        proto_respond(self, msg, reply, sizeof(*reply));
+    }
+}
+
+static int learning_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(LearningCommandMsg))
+        return -1;
+    LearningCommandMsg cmd;
+    memcpy(&cmd, msg->data, sizeof(cmd));
+    if (!cmd_str_valid(cmd.name, sizeof(cmd.name), 0)) return -1;
+    LearningState* l = learning_module_state();
+    int rc;
+    switch ((LearningCommand)cmd.command) {
+        case LEARNING_COMMAND_ACQUIRE_SKILL:
+            rc = learning_acquire_skill(l, cmd.name);
+            break;
+        case LEARNING_COMMAND_PRACTICE_SKILL:
+            rc = learning_practice_skill(l, cmd.name);
+            break;
+        case LEARNING_COMMAND_QUERY_SKILL:
+            rc = 0;
+            break;
+        default:
+            return -1;
+    }
+    LearningCommandReplyMsg reply;
+    memset(&reply, 0, sizeof(reply));
+    reply.command = cmd.command;
+    for (int i = 0; i < l->skill_count; i++) {
+        if (strcmp(l->skills[i].name, cmd.name) == 0) {
+            reply.result = 1;
+            reply.value = l->skills[i].usage_count;
+            reply.value_f = l->skills[i].proficiency;
+            break;
+        }
+    }
+    learning_cmd_reply(msg, &reply);
+    if (cmd.command == LEARNING_COMMAND_QUERY_SKILL)
+        return reply.result ? 0 : -1;
+    return rc;
+}
+
 int learning_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return learning_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(LearningReportMsg)) {
         return -1;

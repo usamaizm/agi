@@ -1,4 +1,5 @@
 #include "invariant.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static InvariantState state = {0};
@@ -42,8 +43,8 @@ void invariant_define(InvariantState* is, const char* name, const char* rule, in
         return;
     }
     memset(&is->current, 0, sizeof(is->current));
-    strcpy(is->current.name, name);
-    strcpy(is->current.rule, rule);
+    safe_strcpy(is->current.name, name, sizeof(is->current.name));
+    safe_strcpy(is->current.rule, rule, sizeof(is->current.rule));
     is->current.severity = severity;
     is->initialized = 1;
 }
@@ -75,8 +76,8 @@ int invariant_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state.current, 0, sizeof(state.current));
-    strcpy(state.current.name, payload.name);
-    strcpy(state.current.rule, payload.rule);
+    safe_strcpy(state.current.name, payload.name, sizeof(state.current.name));
+    safe_strcpy(state.current.rule, payload.rule, sizeof(state.current.rule));
     state.current.severity = payload.severity;
     state.current.satisfied = payload.satisfied;
     state.initialized = 1;

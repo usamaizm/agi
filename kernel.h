@@ -30,7 +30,23 @@ typedef struct {
     long router_allowed;
     long router_undeclared;
     long router_denied;
+    long bus_frames_dispatched; /* via the bus dispatch hook, below */
 } KernelStats;
+
+/* Bus dispatch hook: moves up to max_frames queued bus frames into
+ * receiver mailboxes (enqueue only; handlers still run through the
+ * normal mailbox drain) and returns how many it dispatched, or a
+ * negative value when dispatch is blocked. kernel_poll_once() calls
+ * it at the start of every causal round, so frames published before
+ * the poll, and frames a handler publishes while handling, are
+ * delivered and handled in the same poll within the round budget.
+ * This inversion keeps the kernel free of a link dependency on the
+ * bus layer: node_bus installs its dispatcher here (see node_bus.h),
+ * and tests that link the kernel without the bus simply never
+ * install one. Install/replace/clear (NULL) only while the reactor
+ * is quiescent; kernel_init() clears any installed hook. */
+typedef int (*KernelBusDispatchFn)(int max_frames);
+void kernel_set_bus_dispatch_hook(KernelBusDispatchFn fn);
 
 /* Initialize the shared port fabric, routing hook, and scheduler; 0 on success. */
 int kernel_init(void);

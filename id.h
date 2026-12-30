@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "port.h"
+#include <stdint.h>
 
 #define MAX_ID 2147483647
 
@@ -34,6 +35,15 @@ typedef struct {
 /* Real handler (dummy-handler tranche 9): MSG_NOTIFY IdPrefixMsg
  * records the prefix exactly; it issues no id. Unknown types and
  * malformed payloads reject (-1) with state untouched. */
+#define ID_CMD_MAGIC 0x49444331u
+typedef enum { ID_CMD_ISSUE=1, ID_CMD_PEEK=2,
+               ID_CMD_SET_PREFIX=3 } IdCmdOp;
+typedef struct { uint32_t magic; int32_t op; int32_t expected;
+                 char prefix[16]; } IdCmdMsg;
+/* Tranche 9: MSG_REQUEST issue (observable last_issued;
+ * exhaustion rejects, never wraps) / peek (0 iff next id is
+ * expected) / set-prefix. No reset command: issued ids are
+ * never reused by message. Remote rejects. */
 int id_handle_message(const Message* msg);
 
 IdState* id_module_state(void);

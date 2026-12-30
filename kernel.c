@@ -42,6 +42,12 @@ static volatile sig_atomic_t shutdown_requested = 0;
 static KernelStats stats = {0};
 static SchedulerState kernel_scheduler;
 static uint64_t next_work_id = 1;
+static KernelBusDispatchFn bus_dispatch_hook = NULL;
+
+/* Frames dispatched per causal round. Matches the node bus pending
+ * cap, so one round can drain a full arbitration queue; frames a
+ * handler publishes during the drain arbitrate in the next round. */
+#define KERNEL_BUS_FRAMES_PER_ROUND 64
 
 static int kernel_router_hook(int from_port, int to_port, MessageType type,
                               const char* remote_source);
@@ -61,7 +67,12 @@ int kernel_init(void) {
     memset(&stats, 0, sizeof(stats));
     scheduler_init(&kernel_scheduler);
     next_work_id = 1;
+    bus_dispatch_hook = NULL;
     return 0;
+}
+
+void kernel_set_bus_dispatch_hook(KernelBusDispatchFn fn) {
+    bus_dispatch_hook = fn;
 }
 
 int kernel_register_module(const char* name, KernelModule* mod) {
@@ -325,6 +336,18 @@ int kernel_poll_once(long timeout_ms) {
      * The next round sees that event without introducing periodic polling. */
     int round = 0;
     for (; round < 64 && !shutdown_requested; ++round) {
+        /* Arbitrate queued bus frames into receiver mailboxes
+         * before scanning for ready work: a frame published before
+         * this poll, or by a handler in an earlier round (typed TX
+         * announcements included), is delivered and handled in
+         * this same poll. A blocked frame (full receiver mailbox)
+         * stays queued; the drain below frees the mailbox and the
+         * next round retries. No hook installed (bus not linked)
+         * means no bus queue exists to dispatch. */
+        if (bus_dispatch_hook) {
+            int dispatched = bus_dispatch_hook(KERNEL_BUS_FRAMES_PER_ROUND);
+            if (dispatched > 0) stats.bus_frames_dispatched += dispatched;
+        }
         int ready_count = 0;
         for (int i = 0; i < module_count; ++i) {
             RegisteredModule* rm = &registered_modules[i];

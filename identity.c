@@ -1,4 +1,5 @@
 #include "identity.h"
+#include "memory_safety.h"
 #include "module.h"
 #include <math.h>
 #include <stdlib.h>
@@ -51,9 +52,9 @@ void identity_init(void* state) {
     s->penalty_amount = 0.5f;
     s->last_reflection = time(NULL);
     s->self_awareness = 0.5f;
-    strcpy(s->self_model[s->model_count++], "i_exist");
-    strcpy(s->self_model[s->model_count++], "i_am_learning");
-    strcpy(s->self_model[s->model_count++], "i_can_improve");
+    safe_strcpy(s->self_model[s->model_count++], "i_exist", sizeof(s->self_model[0]));
+    safe_strcpy(s->self_model[s->model_count++], "i_am_learning", sizeof(s->self_model[0]));
+    safe_strcpy(s->self_model[s->model_count++], "i_can_improve", sizeof(s->self_model[0]));
 }
 
 void identity_reflect(IdentityState* s) {
@@ -78,7 +79,36 @@ IdentityState* identity_module_state(void) {
     return &identity_state;
 }
 
+static int identity_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(IdentityCmdMsg))
+        return -1;
+    IdentityCmdMsg cmd;
+    memcpy(&cmd, msg->data, sizeof(cmd));
+    if (cmd.magic != IDENTITY_CMD_MAGIC) return -1;
+    IdentityState* s = &identity_state;
+    if (!identity_state_valid(s)) return -1;
+    if (cmd.op == IDENTITY_CMD_REFLECT) {
+        if (!identity_field(cmd.entry, sizeof(cmd.entry), 1) ||
+            cmd.entry[0] != '\0') return -1;
+        identity_reflect(s);
+        return identity_state_valid(s) ? 0 : -1;
+    }
+    if (!identity_field(cmd.entry, sizeof(cmd.entry), 0)) return -1;
+    int present = 0;
+    for (int i = 0; i < s->model_count; i++)
+        if (strcmp(s->self_model[i], cmd.entry) == 0) present = 1;
+    if (cmd.op == IDENTITY_CMD_QUERY_ENTRY) return present ? 0 : -1;
+    if (cmd.op != IDENTITY_CMD_ADD_ENTRY || present ||
+        s->model_count >= MAX_SELF_MODEL) return -1;
+    safe_strcpy(s->self_model[s->model_count], cmd.entry,
+                sizeof(s->self_model[0]));
+    s->model_count++;
+    return 0;
+}
+
 int identity_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST)
+        return identity_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(IdentityReportMsg)) {
         return -1;
@@ -107,7 +137,7 @@ int identity_handle_message(const Message* msg) {
             return -1;
         }
     }
-    strcpy(s->self_model[s->model_count++], payload.entry);
+    safe_strcpy(s->self_model[s->model_count++], payload.entry, sizeof(s->self_model[0]));
     return 0;
 }
 

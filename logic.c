@@ -1,4 +1,5 @@
 #include "logic.h"
+#include "memory_safety.h"
 
 #include <limits.h>
 #include <math.h>
@@ -59,7 +60,7 @@ int logic_add_premise(LogicState* l, const char* premise, float truth) {
     }
     Premise* entry = &l->premises[l->premise_count];
     memset(entry, 0, sizeof(*entry));
-    strcpy(entry->premise, premise);
+    safe_strcpy(entry->premise, premise, sizeof(entry->premise));
     entry->truth_value = truth;
     entry->asserted = time(NULL);
     l->premise_count++;
@@ -86,7 +87,7 @@ int logic_form_syllogism(LogicState* l, const char* conclusion) {
         s->premises[i] = l->premises[i];
         total += l->premises[i].truth_value;
     }
-    strcpy(s->conclusion, conclusion);
+    safe_strcpy(s->conclusion, conclusion, sizeof(s->conclusion));
     s->confidence = total / (float)l->premise_count;
     s->validity = LOGIC_UNDETERMINED;
     s->formed = time(NULL);
@@ -118,7 +119,7 @@ int logic_detect_fallacy(LogicState* l, const char* fallacy) {
     if (l->fallacy_count >= MAX_FALLACIES) return -1;
     Fallacy* entry = &l->fallacies[l->fallacy_count];
     memset(entry, 0, sizeof(*entry));
-    strcpy(entry->fallacy, fallacy);
+    safe_strcpy(entry->fallacy, fallacy, sizeof(entry->fallacy));
     entry->detected_count = 1;
     l->fallacy_count++;
     return l->fallacy_count - 1;

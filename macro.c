@@ -1,4 +1,5 @@
 #include "macro.h"
+#include "memory_safety.h"
 #include <limits.h>
 #include <string.h>
 
@@ -44,9 +45,9 @@ void macro_define(MacroState* ms, const char* name, const char* params, const ch
         return;
     }
     memset(ms, 0, sizeof(*ms));
-    strcpy(ms->name, name);
-    if (params) strcpy(ms->params, params);
-    strcpy(ms->body, body);
+    safe_strcpy(ms->name, name, sizeof(ms->name));
+    if (params) safe_strcpy(ms->params, params, sizeof(ms->params));
+    safe_strcpy(ms->body, body, sizeof(ms->body));
     ms->is_defined = 1;
 }
 
@@ -54,7 +55,7 @@ void macro_expand(MacroState* ms, const char* args, char* out, int max_out) {
     (void)args;
     if (!ms || !ms->is_defined || !out || max_out <= 0) return;
     if (strlen(ms->body) >= (size_t)max_out) return;
-    strcpy(out, ms->body);
+    safe_strcpy(out, ms->body, (size_t)max_out);
     if (ms->expansion_count < INT_MAX) ms->expansion_count++;
 }
 
@@ -88,7 +89,34 @@ int macro_report_valid(const MacroReportMsg* payload,
     return 1;
 }
 
+
+static int macro_handle_command(const Message* msg) {
+    if (!msg || msg->is_remote || msg->size != sizeof(MacroCmdMsg)) return -1;
+    MacroCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != MACRO_CMD_MAGIC) return -1;
+    if (p.op == MACRO_CMD_DEFINE) {
+        if (!macro_padded_field(p.name,sizeof(p.name),0) || !macro_padded_field(p.params,sizeof(p.params),1) || !macro_padded_field(p.body,sizeof(p.body),1)) return -1;
+        macro_define(&macro_state,p.name,p.params,p.body);
+        return macro_state.is_defined && !strcmp(macro_state.name,p.name) ? 0 : -1;
+    }
+    if (p.op == MACRO_CMD_EXPAND) {
+        if (!macro_state.is_defined) return -1;
+        char out[512]; out[0]='\0'; int before = macro_state.expansion_count;
+        macro_expand(&macro_state,NULL,out,(int)sizeof(out));
+        return macro_state.expansion_count == before + 1 ? 0 : -1;
+    }
+    if (p.op == MACRO_CMD_UNDEF) {
+        if (!macro_state.is_defined) return -1;
+        macro_undef(&macro_state); return macro_state.is_defined ? -1 : 0;
+    }
+    if (p.op == MACRO_CMD_QUERY) {
+        if (!macro_padded_field(p.name,sizeof(p.name),0)) return -1;
+        return macro_state.is_defined && !strcmp(macro_state.name,p.name) ? 0 : -1;
+    }
+    return -1;
+}
 int macro_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return macro_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(MacroReportMsg)) {
         return -1;
@@ -97,9 +125,9 @@ int macro_handle_message(const Message* msg) {
     memcpy(&payload, msg->data, sizeof(payload));
     if (!macro_report_valid(&payload, 0)) return -1;
     memset(&macro_state, 0, sizeof(macro_state));
-    strcpy(macro_state.name, payload.name);
-    strcpy(macro_state.params, payload.params);
-    strcpy(macro_state.body, payload.body);
+    safe_strcpy(macro_state.name, payload.name, sizeof(macro_state.name));
+    safe_strcpy(macro_state.params, payload.params, sizeof(macro_state.params));
+    safe_strcpy(macro_state.body, payload.body, sizeof(macro_state.body));
     macro_state.expansion_count = payload.expansion_count;
     macro_state.is_defined = payload.is_defined;
     return 0;

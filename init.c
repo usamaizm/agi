@@ -14,6 +14,7 @@
 #include "context.h"
 #include "kernel.h"
 #include "module_registry.h"
+#include "module_server.h"
 #include "scanner.h"
 #include "semantic_web.h"
 #include "ecc.h"
@@ -72,7 +73,7 @@ static int init_phase_modules(void) {
      * existing bounded in-process message queues; neither claims PHY support. */
     AGI_REPORT(interconnect_register_ucie_software_provider(), "init: registering UCIe software fabric");
     AGI_REPORT(interconnect_register_local_bus_provider(), "init: registering local bus fallback");
-    if (module_registry_register_all() != 0) {
+    if (module_server_register_all() != 0) {
         fprintf(stderr, "[Init] Module registry initialization incomplete.\n");
         kernel_shutdown();
         return -1;
