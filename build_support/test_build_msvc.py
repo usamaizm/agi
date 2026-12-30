@@ -161,7 +161,7 @@ def test_msvc_manifest_accepts_nested_application_sources_only():
         (root / "tests").mkdir()
         (root / "tests" / "fixture.c").write_text("int fixture;")
         (root / "build_support" / "sources.txt").write_text(
-            "root.c\\nsrc/reasoning/belief.c\\n", encoding="utf-8"
+            "root.c\nsrc/reasoning/belief.c\n", encoding="utf-8"
         )
         assert read_source_names(root) == ["root.c", "src/reasoning/belief.c"]
 
