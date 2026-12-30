@@ -56,13 +56,13 @@ This repository is **not currently an AGI system**. It contains a C-based protot
 
 | Area | Current position |
 |---|---|
-| Knowledge representation | A bounded, tested knowledge-graph core, wired as a module; persisted on every shutdown save (`kg_save`, `state_manager.c:224`) and loaded at startup (`knowledge_graph.c:386`) |
-| Runtime | A modular C kernel with an event-driven reactor loop and a first real message path (sensors → working memory): in reactor mode a periodic timer (1000 ms default, `AGI_SENSOR_INTERVAL_MS` override) delivers sensor samples to working memory (Milestone A, PR #113, main `67565f8`); since Milestone B (PR #117, main `83f7907`) typed observations from the same timer also drive cognition in reactor mode; 265 of 269 declared modules have real fail-closed message handlers (remaining dummy: knowledge/knowledge_graph/learning/learn, held decision); one-shot command input enters via the `system -> io` message route; the legacy interactive REPL was removed (owner ruling 2026-12-20) |
+| Knowledge representation | A bounded, tested knowledge-graph core, wired as a module; persisted on every coordinator save (`kg_save` in `state_manager.c`) and loaded at startup; teach/imports enter PROPOSED-only, reasoning consult is ACCEPTED-only |
+| Runtime | A modular C kernel with an event-driven reactor loop and a first real message path (sensors → working memory): in reactor mode a periodic timer (1000 ms default, `AGI_SENSOR_INTERVAL_MS` override) delivers sensor samples to working memory (Milestone A, PR #113, main `67565f8`); since Milestone B (PR #117, main `83f7907`) typed observations from the same timer also drive cognition in reactor mode; all 269 declared modules have dedicated fail-closed message handlers (#245; no dummy handlers remain), though many are still state/validate-only rather than deep behavior — handler deepening is open, claimable work (see [TODO.md](TODO.md)); CAN-bus plug-and-play `node_bus` (#251) with stock-node adoption slices 1–2; one-shot command input enters via the `system -> io` message route; the legacy interactive REPL was removed (owner ruling 2026-12-20) |
 | Memory | A bounded persistent memory component; not a complete semantic or autobiographical memory |
-| Interactive learning | Exact-match taught rules entering as PROPOSED only; not open-ended machine learning; one-shot `agi plan <word>` offers planning steps without executing them (#241) |
+| Taught learning | Exact-match taught rules entering as PROPOSED only; not open-ended machine learning; one-shot `agi plan <word>` offers planning steps without executing them (#241) |
 | Language integration | Provider-neutral interface; no model provider is configured by default |
 | Cognitive modules | Research experiments with varying maturity |
-| Self-improvement | Design and roadmap; controlled autonomous promotion is not implemented |
+| Self-improvement | RSI substrate merged: proposal loop with pre-registered bar (#260), digest-bound executor with held-out evaluation (#270), OS sandbox subprocess isolation (#276), bounded in-memory self-modification with snapshot rollback (#277), production record-keeping caller (`agi rsi`, #275). Not yet: candidate source builds, shipped-code self-modification, or knowledge self-promotion — promotion machinery is unbuilt pending the owner's free-being ruling |
 | General intelligence | A long-term research objective, not an achieved capability |
 
 A file existing in the repository does not mean its behavior is supported. See [Evaluation](EVALUATION.md), the [module maturity policy](docs/MODULE_CONTRACT.md), and the [engineering roadmap](ROADMAP.md) for scope and evidence.
@@ -77,7 +77,7 @@ New visitors can follow this path:
 4. **Explore the mathematical inspirations:** [Mathematical and structural foundations](docs/MATHEMATICAL_FOUNDATIONS.md)
 5. **Understand the current evidence:** [System evaluation](EVALUATION.md), [Project assessment](docs/PROJECT_ASSESSMENT.md), and the [historical repository assessment](ASSESSMENT.md)
 6. **See how it actually runs:** [System map](SYSTEM_MAP.md), the [module index](MODULES.md), and the [documentation index](docs/README.md)
-7. **Find a way to help:** [Open tasks](docs/OPEN_TASKS.md) — unassigned, claimable work for human and AI contributors anywhere — plus the [contributing guide](CONTRIBUTING.md) and the [TODO mirror](TODO.md)
+7. **Find a way to help:** [Open tasks](docs/OPEN_TASKS.md) — unassigned, claimable work for human and AI contributors anywhere — plus the [contributing guide](CONTRIBUTING.md) and [TODO.md](TODO.md), dated canonical status with claimable tasks and acceptance criteria
 
 ## Research directions
 
@@ -134,6 +134,10 @@ current command contract, target architecture, and migration sequence.
 
 ## Quick start
 
+New here? The [five-minute quickstart](docs/QUICKSTART.md) builds the binary
+and runs a verified teach/query/plan/perceive/RSI demo
+(`scripts/quickstart-demo.sh`), with honest limits stated up front.
+
 ### Requirements
 
 - A C11-compatible compiler (GCC or Clang on POSIX)
@@ -143,7 +147,7 @@ current command contract, target architecture, and migration sequence.
 
 ### Build and test on Linux or macOS with a POSIX toolchain
 
-    make
+    make -j4
     make test
 
 Plain launch prints read-only status (no fake chat):
@@ -154,9 +158,20 @@ Real functions are one-shot subcommands:
 
     ./agi teach sky = blue
     ./agi query sky taught blue
+
+Note: `teach` stores the rule as **PROPOSED**, not accepted knowledge, and
+reasoning consults ACCEPTED knowledge only — so `query` abstaining with
+"not verified" is the epistemic rule working as designed, not a failure.
+Knowledge is gained through truth and verification, not assertion. For a
+demo that verifies end-to-end today, run `./agi status`, `./agi doctor`,
+or `./agi self`.
     ./agi plan sky
     ./agi perceive water causes fire
     ./agi stats
+
+One-shot commands print only their result. Add `--verbose` before the
+command (or set `AGI_VERBOSE=1`) to also see the initialization and
+shutdown logs.
 
 Run the driver explicitly when needed:
 
@@ -181,13 +196,13 @@ Show available launch options:
 
 The legacy interactive REPL (the old `-i` experiment), `-a`, `agi chat`, and `--mode terminal` are removed and rejected. The formal adapter abstraction, desktop UI, and browser UI are future work.
 
-Clean generated build artifacts without deleting saved application state:
+Clean generated build artifacts — **warning:** at this baseline
+`make clean` also deletes the persisted state files listed in the
+Makefile target, and there is no `make clean-state` target. Back up
+state first if you intend to keep it (see
+[Persistence](docs/PERSISTENCE.md)):
 
     make clean
-
-To explicitly delete persisted application state (after backing it up):
-
-    make clean-state
 
 ### Build on Windows
 
@@ -203,7 +218,7 @@ Then run:
 
     ./agi teach sky = blue
 
-This stores an exact-match condition/result rule. It is a small deterministic demonstration—not general language learning. The CI workflow also exercises knowledge, memory, reasoning, statistics, and persistence paths.
+This stores an exact-match condition/result rule as PROPOSED knowledge. It is a small deterministic demonstration—not general language learning, and a following `query` abstains until the knowledge is verified and accepted through the promotion path (not yet built; see the status table). The CI workflow also exercises knowledge, memory, reasoning, statistics, and persistence paths.
 
 For detailed build assumptions and limitations, see [Evaluation](EVALUATION.md) and [Roadmap](ROADMAP.md).
 
@@ -219,7 +234,7 @@ The supported core is intended to build, run, and test from a clean clone using 
 | SYSTEM_MAP.md | How the system actually runs today (entry points, stores, registry) |
 | MODULES.md | Generated registered-module name index (freshness-checked on every build) |
 | MODULE_MATURITY.md | Generated supported/experimental/optional/placeholder classification for all registered modules |
-| TODO.md | At-a-glance mirror of the open GitHub issues (issues are the source of truth) |
+| TODO.md | Dated canonical status snapshot and claimable-task board (GitHub issues remain the source of truth for tracked work) |
 | ARCHITECTURE.md | System boundaries, layering, and engineering invariants |
 | docs/ENTRYPOINT_ARCHITECTURE.md | Unified application host and interface-adapter design |
 | ROADMAP.md | Staged engineering milestones and open work |
@@ -264,7 +279,7 @@ with the claim protocol written out. Or pick one of these:
 - Map a connection—or a contradiction—between two existing research ideas.
 - Improve documentation so a new contributor can understand a subsystem.
 
-Use the [research-item template](docs/RESEARCH_ITEM_TEMPLATE.md) or [proposal template](docs/PROPOSAL_TEMPLATE.md) to make ideas easy to review.
+Finishable tasks with acceptance criteria are listed in [TODO.md](TODO.md); claim one with the claim issue template (`.github/ISSUE_TEMPLATE/claim-task.md`) — open and unassigned, first valid claim wins, owner-blocked items are marked not claimable. Use the [research-item template](docs/RESEARCH_ITEM_TEMPLATE.md) or [proposal template](docs/PROPOSAL_TEMPLATE.md) to make ideas easy to review.
 
 ## Roadmap
 

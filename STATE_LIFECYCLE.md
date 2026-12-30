@@ -21,8 +21,9 @@ The module implementations remain the owners of their storage. The root
 does not allocate shadow copies or transfer ownership. Application lifecycle
 code should use the bound root instead of inventing another instance.
 
-The runtime, interactive `-i` mode, AGI `-a` mode, and `think` pipeline now
-share the cognition module singleton. Do not instantiate a local `Cognition`
+One-shot commands and the `run --mode reactor|autonomous` drivers share
+the cognition module singleton. The legacy REPL and `-i`/`-a` switches were
+removed (#248); plain `agi` prints read-only status. Do not instantiate a local `Cognition`
 or call `cognition_init()` from an entry point. Module initialization is the
 single initialization point. The duplicate `AGICore` beliefs/drives structure
 has been retired from runtime; the `beliefs` and `drives` commands read from
@@ -37,28 +38,30 @@ the canonical cognition state.
    then loads existing `memory.dat`, `wm.dat`, `episodes.dat`, and
    `counterfactuals.dat` snapshots. Missing files are expected on first run
    and are reported separately from malformed or unreadable files.
-4. The interactive `save` and `load` commands use the same coordinator.
-5. Normal shutdown and return from `-a` mode call `state_manager_save()`.
+4. The one-shot `save` and `load` commands use the same coordinator.
+5. Normal shutdown calls `state_manager_save()`.
    Save failures are reported with a per-store bit mask rather than being
    silently discarded.
 
-The coordinator currently saves nine stores:
+The coordinator currently saves ten stores (bit positions from
+`state_manager.h`):
 
 | Bit | Store | File / owner |
 |---|---|---|
-| 0 | Cognition | `cognition.dat` (versioned snapshot) |
-| 1 | Knowledge facts | `knowledge.dat` |
-| 2 | Bounded persistent memory | `memory.dat` |
-| 3 | Working memory | `wm.dat` |
-| 4 | Episodic memory | `episodes.dat` |
-| 5 | Counterfactual memory | `counterfactuals.dat` |
-| 6 | Semantic web | `semantic_web.dat` |
-| 7 | Long-term resource memory | `ltm.dat` |
+| 0 | Knowledge facts | `knowledge.dat` |
+| 1 | Bounded persistent memory | `memory.dat` |
+| 2 | Working memory | `wm.dat` |
+| 3 | Episodic memory | `episodes.dat` |
+| 4 | Counterfactual memory | `counterfactuals.dat` |
+| 5 | Semantic web | `semantic_web.dat` |
+| 6 | Long-term resource memory | `ltm.dat` |
+| 7 | Cognition | `cognition.dat` (versioned snapshot) |
 | 8 | Knowledge graph triples | `knowledge_graph.dat` |
+| 9 | Learning | `learning.dat` (versioned sectioned binary, SHA-256 digest section) |
 
 Semantic-web loading still occurs inside its module initializer. Knowledge
 is also initialized there, then explicitly reloaded by `state_manager_reload()`
-when its snapshot exists so the interactive `load` command restores taught
+when its snapshot exists so the one-shot `load` command restores taught
 facts. The LTM loader treats a missing file as an empty store and is attempted
 only once per process.
 
@@ -81,12 +84,12 @@ The following work remains deliberately open:
   and retain an explicit migration or reject unsupported versions.
 - The knowledge store currently persists facts, not all patterns,
   associations, categories, and inference metadata.
-- Working-memory, episodic, counterfactual, knowledge, and semantic-web
-  serializers still need a common versioned, validated, atomic file contract.
-  The memory loader validates into a candidate before replacing live state,
-  but its writer still truncates in place (tracked separately in PR #40).
-  The `kg_*` graph writer is the stronger atomic-write example; the whole
-  application does not yet share those guarantees.
+- Several serializers now use durable atomic saves (temp file, checked
+  writes, fsync, rename, parent-directory fsync — #278 for working-memory,
+  episodic, and counterfactual stores; knowledge, semantic-web, memory,
+  cognition, learning, and kg writers have their own atomic paths), but
+  formats and validation still differ per store and there is no common
+  versioned contract across all ten.
 - The knowledge graph remains a distinct triple store alongside the fact
   store and semantic web; persistence is wired into the application lifecycle,
   but those stores are not yet one unified knowledge substrate.
@@ -107,8 +110,8 @@ When adding a persistent store:
    existing data as a load failure.
 5. Add tests for round-trip, malformed/truncated input, failed writes, and
    first-run behavior.
-6. Update this document and the persistence table in `SYSTEM_MAP.md`.
+6. Update this document and [docs/PERSISTENCE.md](docs/PERSISTENCE.md).
 
-Avoid adding persistence calls directly to new REPL branches or scattered
+Avoid adding persistence calls directly to new one-shot branches or scattered
 module callbacks. Route application lifecycle operations through the
 coordinator.

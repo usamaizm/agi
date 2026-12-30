@@ -81,3 +81,32 @@ research note, historical assessment, source comment, or module description
 has been re-audited. Historical audit findings remain dated snapshots.
 Repository-local Markdown links and the full build/test suite must be checked
 in CI before merge; no local checkout was available during this pass.
+
+## Documentation sweep — 2026-12-29 (main `b2fc198`, #283; refreshed onto `749ea94`, #310)
+
+All 85 Markdown files were audited for stale claims against the tree.
+Canonical current-behavior pages were corrected in place: ARCHITECTURE,
+ROADMAP, SYSTEM_MAP, EVALUATION, SELF_IMPROVEMENT, STATE_LIFECYCLE,
+docs/PERSISTENCE, docs/BUILD_AND_TESTING, docs/ENTRYPOINT_ARCHITECTURE,
+docs/AGENT_GUIDE, and docs/CONCEPTS (one-shot CLI after REPL removal
+#248; 269/269 fail-closed handlers #245 with most state/validate-only;
+RSI substrate/executor/sandbox/self-modification #260/#270/#276/#277;
+ten persistence stores with correct bit order; durable atomic saves
+#278; Windows CI test scope; 135 unique TEST_BINS entries at the refresh base).
+
+Historical/snapshot documents received or refreshed superseded banners
+instead of silent rewrites: docs/NERVOUS_SYSTEM (design + dated log),
+docs/PROJECT_ASSESSMENT, docs/SELF_CONTAINMENT_AUDIT,
+docs/AGI_CAPABILITY_MATRIX, docs/RELEASE_0_1, docs/COGNITION_UPGRADE,
+docs/REPOSITORY_CONSOLIDATION_AUDIT, and SUGGESTIONS. ASSESSMENT.md and
+AGI_FIX_SUGGESTIONS.md already carried adequate historical banners.
+
+Known mismatch recorded, not papered over: the Makefile `clean` target
+deletes persisted state files and no `clean-state` target exists, while
+older README/PERSISTENCE text claimed the opposite. Documentation now
+warns truthfully; splitting state deletion into its own target is the
+recommended Makefile fix.
+
+Front-door README/TODO/MILESTONE_STATUS/CONTRIBUTING staleness is handled
+by a separate staged set; this sweep deliberately avoided duplicating it
+except for the `make clean` warning above.

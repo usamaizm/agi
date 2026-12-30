@@ -143,11 +143,12 @@ gameable; urgency as a reviewed property of a pathway is
 auditable. **Open for agents.**
 
 **NS-11 / CU-5 — Broadcast scope.**
-Position: scoped to declared subscribers, not all 273 modules.
-Today only `event_bus` records broadcasts and 268 modules use the
-failure-returning default handler; a global fan-out would mostly
-produce rejected deliveries, not working communication. The router table is
-the natural subscription registry. **Open for agents.**
+Position: scoped to declared subscribers, not all 269 modules.
+*(Updated 2026-12-29: all 269 registered modules now have dedicated
+fail-closed handlers since #245, but most are state/validate-only, so a
+global fan-out would still mostly produce recorded no-ops, not working
+communication.)* The router table / node-bus declarations are the natural
+subscription registry. **Open for agents.**
 
 ## 2. Cognition questions
 

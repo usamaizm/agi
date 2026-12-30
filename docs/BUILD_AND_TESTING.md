@@ -13,7 +13,7 @@ This page documents the commands and CI checks defined by the repository's curre
 From the repository root:
 
 ~~~sh
-make
+make -j4
 ~~~
 
 The default target runs `build_support/check_source_manifest.py`, which validates the canonical source list and generated artifacts (registry chains, module index, module maturity inventory, and derived Makefile source list), plus `build_support/check_self_containment.py`, which guards known unsupported integrations against regressing to fabricated success or simulated activity. The default POSIX compiler flags include `-Werror`: warnings in application or test code fail the build. The build compiles each C translation unit into `build/obj/` and links those objects into `agi`. Compiler-generated `.d` files track included headers, so changing one source or one of its included headers rebuilds only affected objects. The first build compiles all listed sources; later builds reuse unchanged objects.
@@ -29,7 +29,7 @@ python3 build_support/check_markdown_links.py
 ./agi run --mode reactor
 ./agi run --mode autonomous
 ./agi --help
-make clean
+make clean   # WARNING: also deletes persisted state files (see below)
 ~~~
 
 - ./agi prints read-only status by default (no interactive REPL).
@@ -38,7 +38,7 @@ make clean
 - ./agi run --mode autonomous starts the event-driven driver with autonomous demonstration setup.
 - The retired terminal REPL and experimental -i / -a switches are rejected; select a runtime explicitly with 'agi run --mode reactor' or 'agi run --mode autonomous'.
 - --help lists the supported launch modes. Desktop and browser adapters are not implemented yet; see [Entry-point architecture](ENTRYPOINT_ARCHITECTURE.md).
-- make clean removes the POSIX and Windows executables, declared test binaries, the object/dependency directory, and the state files listed in the Makefile. It is not a general-purpose backup or data migration command.
+- make clean removes the POSIX and Windows executables, declared test binaries, the object/dependency directory, **and the persisted state files listed in the Makefile target**. There is no make clean-state target at this baseline; back up state first if you intend to keep it. See [Persistence](PERSISTENCE.md).
 
 ## Test suite
 
@@ -55,8 +55,8 @@ accumulators, code generation, reactor, router, metacognition, sensors,
 message delivery, checked allocation, drive-state lifecycle, scheduler, unavailable integrations,
 diagnostics, research modules, runtime services, evidence decisions,
 resilience primitives, attention, reasoning, safety, state management,
-cognition persistence, bus/fabric, harness integration, integer overflow boundaries, controlled supervised learning, bounded planning lifecycle, explicit goal lifecycle, and the interactive
-smoke path. A passing binary proves only its own assertions; most application
+cognition persistence, bus/fabric, harness integration, integer overflow boundaries, controlled supervised learning, bounded planning lifecycle, explicit goal lifecycle, handler clusters, node bus, platonic representation, RSI loop/executor/self-modification, knowledge base, spatial mapping, assembly, OS sandbox, persistence durability, dynamic loading, and the one-shot
+smoke path. (135 unique TEST_BINS entries plus smoke at `749ea94`, 136 with this set's bench harness; the Makefile remains canonical.) A passing binary proves only its own assertions; most application
 modules are not directly linked into a dedicated behavioral test.
 
 The application build uses a canonical source list (`build_support/sources.txt`); `build_support/sources.mk` is generated from it. The obsolete unreferenced `test_main.c` registry harness is not part of the application build; maintained tests live under `tests/` and are invoked by `make test`.
@@ -79,7 +79,7 @@ The workflow in `.github/workflows/ci.yml` currently defines eight jobs. Its Ubu
 
 1. **build-and-test (Ubuntu):** validates JSON schemas and representative records, tests the MSVC incremental-build planner, builds the application, exercises one-shot behavior and persistence, runs `make test`, and cleans generated files.
 2. **sanitizers (Ubuntu):** runs the component suite with AddressSanitizer and UndefinedBehaviorSanitizer.
-3. **windows-msvc (Windows):** runs `build.bat`, including source/generated-file validation and the actual incremental MSVC compile/link path, and compiles and runs the OS-backed shared-memory contract test (`tests/test_shared_memory_os.c`).
+3. **windows-msvc (Windows):** runs `build.bat`, including source/generated-file validation and the actual incremental MSVC compile/link path, and compiles and runs the Ethernet UDP loopback test and the OS-backed shared-memory contract test. It does not run the full POSIX suite.
 4. **offline-core (Ubuntu):** performs a clean build and full default test suite inside a network-disabled Linux network namespace.
 5. **focused-message-path (Ubuntu):** builds, runs, and sanitizes the working-memory/episodic message-path integration test.
 6. **evaluation-runner (Ubuntu):** tests the deterministic evaluation runner and its schemas.

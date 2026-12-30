@@ -16,7 +16,7 @@ static void assert_help_contains(const char *topic, const char *expected) {
     assert(help != NULL);
     app_cli_print_help(help, "agi", topic);
     rewind(help);
-    char output[2048] = {0};
+    char output[4096] = {0};
     size_t count = fread(output, 1, sizeof(output) - 1, help);
     output[count] = '\0';
     assert(strstr(output, expected) != NULL);
@@ -218,6 +218,48 @@ int main(void) {
         assert(r.action == APP_CLI_ONESHOT);
         assert(strcmp(r.command, "plan sky") == 0);
     }
+    /* Quiet one-shot default; --verbose/-v opt-in (merit fix 2). */
+    {
+        char *argv[] = {"agi", "teach", "sky", "=", "blue"};
+        AppCliRequest r = parse(5, argv, 0);
+        assert(r.verbose == 0);
+    }
+    {
+        char *argv[] = {"agi", "--verbose", "teach", "sky", "=", "blue"};
+        AppCliRequest r = parse(6, argv, 0);
+        assert(r.action == APP_CLI_ONESHOT);
+        assert(r.verbose == 1);
+        assert(strcmp(r.command, "teach: sky = blue") == 0);
+    }
+    {
+        char *argv[] = {"agi", "-v", "query", "sky", "taught", "blue"};
+        AppCliRequest r = parse(6, argv, 0);
+        assert(r.action == APP_CLI_ONESHOT);
+        assert(r.verbose == 1);
+    }
+    {
+        char *argv[] = {"agi", "--verbose", "--verbose", "know"};
+        (void)parse(4, argv, -1);
+    }
+    {
+        char *argv[] = {"agi", "run", "--verbose", "--mode", "reactor"};
+        AppCliRequest r = parse(5, argv, 0);
+        assert(r.action == APP_CLI_RUN);
+        assert(r.verbose == 1);
+    }
+    {
+        char *argv[] = {"agi", "run", "--verbose", "--verbose",
+                        "--mode", "reactor"};
+        (void)parse(6, argv, -1);
+    }
+    {
+        char *argv[] = {"agi", "--verbose"};
+        AppCliRequest r = parse(2, argv, 0);
+        assert(r.action == APP_CLI_STATUS);
+        assert(r.verbose == 1);
+    }
+    assert_help_contains(NULL, "--verbose");
+
     puts("app CLI parser tests passed");
     return 0;
 }

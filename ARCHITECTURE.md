@@ -92,7 +92,7 @@ The same architecture should scale across three resource profiles: **microcontro
 
 ## Core versus experiments
 
-The knowledge-graph triple core and its tests are the current evidence-backed foundation. The typed assertion/epistemic contract in [KNOWLEDGE_SUBSTRATE.md](KNOWLEDGE_SUBSTRATE.md) is a target architecture, not yet implemented. The broader module collection is research material. A module graduates only after:
+The knowledge-graph triple core and its tests are the current evidence-backed foundation. The typed assertion/epistemic contract in [KNOWLEDGE_SUBSTRATE.md](KNOWLEDGE_SUBSTRATE.md) is partially implemented: the canonical `kg_*` assertion core carries epistemic status (teach and legacy imports enter PROPOSED-only; reasoning consult is ACCEPTED-only), and the unified self_map/self_model/world_model knowledge base landed in #261. Unified cross-store adapters remain incomplete, so the substrate document remains the target contract. The broader module collection is research material. A module graduates only after:
 
 1. a stable interface and documented ownership rules;
 2. deterministic unit and contract tests;
@@ -115,14 +115,14 @@ The runtime regression suite exercises concurrent message delivery with four pro
 
 ## Application startup contract
 
-Startup now fails if the kernel cannot initialize or if any declared module port fails registration. Interactive commands distinguish cognitive statistics from kernel statistics, retain the full taught rule, and report save/load failures rather than claiming success unconditionally. CI includes an interactive startup smoke test, sanitizer checks, and an MSVC build so these contracts are exercised on more than the compile-only path.
+Startup now fails if the kernel cannot initialize or if any declared module port fails registration. One-shot commands distinguish cognitive statistics from kernel statistics, retain the full taught rule, and report save/load failures rather than claiming success unconditionally. CI includes a scripted one-shot smoke test, sanitizer checks, and an MSVC build so these contracts are exercised on more than the compile-only path. The legacy interactive REPL was removed by owner ruling on 2026-12-20 (#248); plain `agi` prints read-only status.
 
 
-## Current interactive behavior and limits
+## Current one-shot behavior and limits
 
-The interactive language path supports explicit exact-match response rules stored as knowledge facts. For example, a user can teach a condition/result pair, and the language layer returns the stored result when a later input matches the condition (case-insensitively). These rules are persisted in the knowledge store. This is a deterministic lookup facility, not a learned language model.
+The one-shot language path supports explicit exact-match response rules stored as knowledge facts. Taught rules enter as PROPOSED only, so a later `query` abstains until promotion under an accepted policy — that abstention is the epistemic rule working, not a lookup failure. For example, a user can teach a condition/result pair, and the language layer returns the stored result when a later input matches the condition (case-insensitively). These rules are persisted in the knowledge store. This is a deterministic lookup facility, not a learned language model.
 
-The bounded memory store records observations from cognition cycles, supports substring retrieval, tracks short-term versus long-term classification, and persists records in a versioned, validated file format. It is now connected to the interactive save/load and recall paths. It is not yet a complete semantic memory, autobiographical memory, or general world model.
+The bounded memory store records observations from cognition cycles, supports substring retrieval, tracks short-term versus long-term classification, and persists records in a versioned, validated file format. It is connected to the one-shot save/load and recall paths. It is not yet a complete semantic memory, autobiographical memory, or general world model.
 
 The current language system does not have a general foundation model or an open-ended reasoning engine connected. The semantic and cognitive modules provide bounded heuristics and rule-based behavior. General-purpose language understanding, robust multi-step reasoning, autonomous tool use, and evidence-based learning remain major research and implementation milestones.
 

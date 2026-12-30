@@ -59,8 +59,10 @@
 #ifdef _WIN32
 #include <windows.h>
 #include <io.h>
+#include <fcntl.h>
 #else
 #include <unistd.h>
+#include <fcntl.h>
 #endif
 
 static volatile sig_atomic_t running = 1;
@@ -897,6 +899,8 @@ static int execute_one_shot(const char* input_line) {
     }
 }
 
+static int verbose_requested(const AppCliRequest* request);
+
 static int execute_cli_command(const AppCliRequest* request,
                                 const char* executable) {
     if (!request) return 2;
@@ -963,6 +967,8 @@ static int execute_cli_command(const AppCliRequest* request,
         case APP_CLI_CONFIG_SHOW: {
             const char* configured = getenv("AGI_SENSOR_INTERVAL_MS");
             printf("Supported runtime configuration:\n");
+            printf("  AGI_VERBOSE=%s (one-shot init/shutdown logs; default off)\n",
+                   verbose_requested(request) ? "1" : "0");
             if (configured && configured[0] != '\0') {
                 printf("  AGI_SENSOR_INTERVAL_MS=%s (environment)\n", configured);
             } else {
@@ -1007,6 +1013,70 @@ static void install_signal_handlers(void) {
 #endif
 }
 
+
+/* Quiet one-shot output (merit audit 2026-12-29, ranked fix 2):
+ * a one-shot command prints its result only. The banner, module
+ * registration, init phases, and shutdown diagnostics (including
+ * placeholder-default values) are stdout chatter around the result,
+ * so stdout is redirected to the null device for those phases and
+ * restored for the command itself. stderr is never redirected:
+ * errors and warnings stay visible. --verbose/-v or AGI_VERBOSE=1
+ * restores the full log; `agi run` is always loud. If redirection
+ * fails, output stays loud rather than risk losing the result. */
+static int quiet_saved_stdout_fd = -1;
+
+static int quiet_stdout_begin(void) {
+    if (quiet_saved_stdout_fd >= 0) return 0;
+    fflush(stdout);
+#ifdef _WIN32
+    int saved = _dup(1);
+    int null_fd = saved >= 0 ? _open("NUL", _O_WRONLY) : -1;
+    int ok = null_fd >= 0 && _dup2(null_fd, 1) == 0;
+#else
+    int saved = dup(STDOUT_FILENO);
+    int null_fd = saved >= 0 ? open("/dev/null", O_WRONLY) : -1;
+    int ok = null_fd >= 0 && dup2(null_fd, STDOUT_FILENO) == STDOUT_FILENO;
+#endif
+    if (null_fd >= 0) {
+#ifdef _WIN32
+        _close(null_fd);
+#else
+        close(null_fd);
+#endif
+    }
+    if (!ok) {
+        if (saved >= 0) {
+#ifdef _WIN32
+            _close(saved);
+#else
+            close(saved);
+#endif
+        }
+        return -1;
+    }
+    quiet_saved_stdout_fd = saved;
+    return 0;
+}
+
+static void quiet_stdout_end(void) {
+    if (quiet_saved_stdout_fd < 0) return;
+    fflush(stdout);
+#ifdef _WIN32
+    (void)_dup2(quiet_saved_stdout_fd, 1);
+    _close(quiet_saved_stdout_fd);
+#else
+    (void)dup2(quiet_saved_stdout_fd, STDOUT_FILENO);
+    close(quiet_saved_stdout_fd);
+#endif
+    quiet_saved_stdout_fd = -1;
+}
+
+static int verbose_requested(const AppCliRequest* request) {
+    if (request->verbose) return 1;
+    const char* env = getenv("AGI_VERBOSE");
+    return env && env[0] && strcmp(env, "0") != 0;
+}
+
 int main(int argc, char* argv[]) {
     AppCliRequest request;
     if (app_cli_parse(argc, argv, &request, stderr) != 0) {
@@ -1018,6 +1088,9 @@ int main(int argc, char* argv[]) {
         return execute_cli_command(&request, argv[0]);
     }
     AppRuntimeMode mode = request.mode;
+    int quiet = request.action == APP_CLI_ONESHOT &&
+                !verbose_requested(&request);
+    if (quiet) quiet = quiet_stdout_begin() == 0;
 
     printf("=========================================\n");
     printf("  AGI Kernel v%s\n", AGI_VERSION);
@@ -1025,11 +1098,13 @@ int main(int argc, char* argv[]) {
     printf("=========================================\n\n");
 
     if (init_run() != 0) {
-        printf("[Main] Initialization failed!\n");
+        quiet_stdout_end();
+        fprintf(stderr, "[Main] Initialization failed!\n");
         return 1;
     }
 
     if (state_manager_bind(&app_state) != 0) {
+        quiet_stdout_end();
         fprintf(stderr, "[Main] Could not bind canonical application state.\n");
         return 1;
     }
@@ -1051,7 +1126,9 @@ int main(int argc, char* argv[]) {
 
     int result = 0;
     if (request.action == APP_CLI_ONESHOT) {
+        quiet_stdout_end();
         result = execute_one_shot(request.command);
+        if (quiet) quiet_stdout_begin();
     } else {
         if (mode == APP_RUNTIME_AUTONOMOUS) {
             world_init();
@@ -1084,5 +1161,6 @@ int main(int argc, char* argv[]) {
     }
     printf("[Kernel] Cleaned up %d modules.\n", module_registry_cleanup_all());
     printf("[Kernel] Done.\n");
+    quiet_stdout_end();
     return result;
 }

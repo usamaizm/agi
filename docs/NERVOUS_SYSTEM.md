@@ -1,22 +1,23 @@
 # The nervous system: a neuron-firing communication layer for AGI
 
-> **Status (2026-12-06, counts corrected 2026-12-09): partially implemented.** This document is the
-> design record, grounded in the pre-rename tree (`microkernel.c`,
-> 280 modules — read `kernel.c`, 273 modules today). Implemented by
-> the 2026-12-06 emergent run: the event-driven reactor loop as default (§6.4
-> step 4's loop flip; the running reactor has no periodic heartbeat), the first real senders and
-> receivers (sensors → working_memory, production-driven in reactor mode since Milestone A, PR #113; event-bus bridge still test-proven only), the router
-> consulted on every send (§4.6 migration semantics: delivered +
-> counted), and the message taxonomy (`docs/PROTOCOLS.md` is the
-> ground truth for what flows). Not yet: threshold-gated dispatch
-> replacing the `run_autonomous` sweep, reflex queue, STDP enablement,
-> and 268 of 273 modules still on `dummy_handler`. Open questions §9 are
-> worked through in `docs/CONCEPTS.md`.
+> **Status (2026-12-29, main `749ea94`): design record + dated
+> implementation log — partially implemented.** The body below is the
+> original 2026-12-05/06 design with dated implementation updates; counts
+> and "today" claims inside dated sections describe their date, not the
+> current tree. Current truth: event-driven reactor, io→cognition route
+> (#246), CAN-bus plug-and-play `node_bus` with legacy bridge (#251),
+> route learning (#256), stock-node adoption slices 1–2 (#253/#282),
+> explicit deny-drop (#280), and dedicated fail-closed handlers for all
+> 269 registered modules (#245) — most still state/validate-only, not
+> operational. The legacy REPL was removed (#248). Not yet:
+> threshold-gated dispatch replacing the `run_autonomous` sweep, reflex
+> queue, and STDP enablement. `docs/PROTOCOLS.md` is the ground truth for
+> what actually flows; open questions §9 are worked through in
+> `docs/CONCEPTS.md`.
 
-
-**Status:** Design proposal for open discussion. Not implemented.
-**Base:** `origin/main` @ `f335dcf` (2026-12-05). Every current-code claim below
-cites the file (and line, where verified at this commit) it was read from.
+**Original base:** `origin/main` @ `f335dcf` (2026-12-05). Every
+current-code claim in the dated sections below cites the file (and line,
+where verified at that commit) it was read from.
 **Tracks:** GitHub issues #12 (real message flow), #13 (event-driven runtime),
 #22 (vision). Companion reading: `ARCHITECTURE.md`, `SELF_IMPROVEMENT.md`,
 `docs/ERROR_HANDLING.md`, the 2026-12-05 module review and system analysis.

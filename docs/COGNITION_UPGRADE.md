@@ -1,6 +1,11 @@
 # Cognition upgrade design — a thinking system for agi
 
-> **Implementation snapshot (2026-12-10, main `33daf19`):** the observation lifecycle and shared
+> **Design document with dated implementation snapshot (2026-12-10, main
+> `33daf19`; banner refreshed 2026-12-29 at `749ea94`).** Terminal/REPL
+> references in §1 predate the REPL removal (#248); current entry is
+> one-shot commands plus `run --mode` drivers. The bounded world-model
+> prediction slice (#285) is recorded in Phase 5 below. The observation
+> lifecycle and shared
 > `Cognition` singleton described below are implemented in the current source.
 > The broader architecture remains a research design, not an implemented
 > system. This document separates current behavior (§1) from target design and

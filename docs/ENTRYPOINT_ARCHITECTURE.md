@@ -16,7 +16,10 @@ subcommands; the driver runs only via explicit `run --mode`.
 | Command | Current behavior |
 |---|---|
 | `agi` | Print read-only status (no fake chat) |
-| `agi teach/query/plan/perceive/know/stats/save/load ...` | One-shot command, then exit |
+| `agi teach/query/plan/perceive/know/stats/save/load ...` | One-shot command, then exit (teach enters PROPOSED-only; query abstains on unpromoted rules) |
+| `agi self` / `agi goals` | self_map/self_model knowledge-base view / canonical goal records, then exit |
+| `agi rsi status\|propose ...` | Record/inspect RSI proposals in-process, then exit (executes/integrates nothing) |
+| `agi platonic check` | Synthetic platonic alignment self-check, then exit |
 | `agi run --mode reactor` | Run the event-driven reactor driver |
 | `agi run --mode autonomous` | Run the autonomous driver (world/object init, no REPL) |
 | `agi help [command [subcommand]]` | Print root or command-specific help |

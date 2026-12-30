@@ -8,7 +8,7 @@ remains at audit base; re-audit owed now that the CAN lane landed. Read-only aud
 ## What is the core right now?
 
 - No `core.c`, `agi.c`, or `microkernel.c` exists at this base.
-- `main.c` — entry point (`main` at line 1012), CLI/REPL, launch contract.
+- `main.c` — entry point, one-shot CLI dispatch (REPL removed #248), launch contract.
 - `harness.c` — wiring: installs handlers, fabric routes, driver pumping, stdin adapter.
 - `kernel.c` — module registry/port allocation, `kernel_send*`, poll/run, router hook, shutdown. This is the closest thing to a kernel core.
 - `bus.c` + `fabric.c` — message transport and declared-route enforcement (12 routes at base).

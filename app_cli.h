@@ -26,6 +26,9 @@ typedef enum {
 typedef struct {
     AppCliAction action;
     AppRuntimeMode mode;
+    /* --verbose/-v: one-shot commands print init/shutdown logs too.
+     * Default one-shot output is the command result only. */
+    int verbose;
     char help_topic[64];
     /* Joined one-shot command line for APP_CLI_ONESHOT. */
     char command[256];

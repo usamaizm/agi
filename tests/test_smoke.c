@@ -25,8 +25,10 @@ static void clean_state_files(void) {
     }
 }
 
-static int run_cli_command(const char *name, const char *command,
-                           const char *expected, int expected_exit) {
+static int run_cli_command_forbidden(const char *name, const char *command,
+                                     const char *expected,
+                                     const char *forbidden,
+                                     int expected_exit) {
     FILE *pipe = popen(command, "r");
     if (!pipe) {
         fprintf(stderr, "FAIL [%s]: popen failed\n", name);
@@ -62,6 +64,11 @@ static int run_cli_command(const char *name, const char *command,
         fprintf(stderr, "FAIL [%s]: missing output: %s\n", name, expected);
         failures++;
     }
+    if (forbidden && strstr(output, forbidden)) {
+        fprintf(stderr, "FAIL [%s]: forbidden output present: %s\n",
+                name, forbidden);
+        failures++;
+    }
     if (failures == 0) {
         printf("ok [%s]\n", name);
     } else {
@@ -70,6 +77,12 @@ static int run_cli_command(const char *name, const char *command,
     }
     free(output);
     return failures;
+}
+
+static int run_cli_command(const char *name, const char *command,
+                           const char *expected, int expected_exit) {
+    return run_cli_command_forbidden(name, command, expected, NULL,
+                                     expected_exit);
 }
 
 int main(void) {
@@ -119,6 +132,24 @@ int main(void) {
     } else {
         printf("ok [retired-switches]\n");
     }
+    /* Quiet one-shot default: result only, no init/shutdown log.
+     * --verbose and AGI_VERBOSE=1 restore the full log. */
+    failures += run_cli_command_forbidden(
+        "quiet-teach", "./agi teach grass=green 2>/dev/null",
+        "I will remember the complete rule: grass=green",
+        "Registered module", 0);
+    failures += run_cli_command_forbidden(
+        "quiet-query", "./agi query sky taught blue 2>/dev/null",
+        "ask: sky taught blue ->", "Shutting down", 0);
+    failures += run_cli_command(
+        "verbose-flag", "./agi --verbose know 2>/dev/null",
+        "Registered module", 0);
+    failures += run_cli_command(
+        "verbose-env", "AGI_VERBOSE=1 ./agi know 2>/dev/null",
+        "Shutting down", 0);
+    failures += run_cli_command_forbidden(
+        "verbose-env-off", "AGI_VERBOSE=0 ./agi know 2>/dev/null",
+        "I know", "Registered module", 0);
     failures += run_cli_command("cli-version", "./agi --version",
                                 "AGI Kernel v0.1.0", 0);
     failures += run_cli_command("cli-status", "./agi status",

@@ -1,5 +1,12 @@
 # Capability matrix and integration audit
 
+> **Historical audit snapshot — do not use as current status.** Baseline
+> below is 2026-12-16; substantial work has landed since (269/269
+> handlers #245, node bus #251, RSI substrate/executor/sandbox/self-mod
+> #260/#270/#276/#277, knowledge base #261, perception #283). For current
+> evidence use EVALUATION.md and MODULE_MATURITY.md. Banner added
+> 2026-12-29 at `b2fc198`.
+
 **Audit baseline:** `main` at `4a64f21f1356f6f9f950761988c964411b87ffcf` (2026-12-16).
 **Purpose:** distinguish demonstrated behavior from registered modules, prototypes, and intended architecture. This is an engineering inventory, not an AGI certification.
 

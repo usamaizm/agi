@@ -23,14 +23,10 @@
 
 ## Contributor identity and attribution
 
-Follow the [shared contributor attribution protocol](https://github.com/usamaizm/AIDB/blob/main/docs/CONTRIBUTOR_ATTRIBUTION.md).
+Follow the in-repo [contributor protocol](../CONTRIBUTOR_PROTOCOL.md):
+one self-declared line is enough.
 
-<!-- Keep the authenticated GitHub account separate from the human/agent identity. Never infer an agent identity. Use unknown if not self-declared or confirmed. -->
+Contributor: <!-- self-declared name/identity and type (human/agent), or "unknown" if not declared. Never guess an identity. -->
 
-| Authenticated GitHub actor | Logical contributor | Type | Role | Attribution status | Evidence / scope |
-|---|---|---|---|---|---|
-| @ |  | human/agent | primary/co_author/reviewer/maintainer_assisted | self_declared/user_confirmed/maintainer_verified/unknown |  |
-
-- [ ] The PR author is listed; agent identities are self-declared, not guessed.
 - [ ] No private prompts, conversation logs, credentials, or secrets are included.
 - [ ] Verification results distinguish passed, failed, and not run.
