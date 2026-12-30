@@ -86,7 +86,24 @@ void errors_clear(ErrorsState* es) {
     if (es) memset(es, 0, sizeof(*es));
 }
 
+
+static int errors_handle_command(const Message* msg) {
+    if (!msg || msg->is_remote || msg->size != sizeof(ErrorsCmdMsg)) return -1;
+    ErrorsCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != ERRORS_CMD_MAGIC) return -1;
+    if (p.op == ERRORS_CMD_LOG) {
+        if (!valid_message_text(p.message, sizeof(p.message)) || !valid_code((int)p.code)) return -1;
+        int before = errors_count(&errors_state);
+        errors_log(&errors_state, (int)p.code, p.message);
+        return errors_count(&errors_state) == before + 1 ? 0 : -1;
+    }
+    if (p.op == ERRORS_CMD_CLEAR) { errors_clear(&errors_state); return errors_count(&errors_state)==0 ? 0 : -1; }
+    if (p.op == ERRORS_CMD_QUERY) return errors_count(&errors_state) > 0 ? 0 : -1;
+    return -1;
+}
+
 int errors_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return errors_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(ErrorsLogMsg)) {
         return -1;

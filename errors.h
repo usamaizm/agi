@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "port.h"
+#include <stdint.h>
 #include <time.h>
 #include <stdbool.h>
 
@@ -46,6 +47,10 @@ typedef struct {
  * a full log rejects instead of evicting the oldest entry.
  * Unknown types and malformed payloads reject (-1) with
  * state untouched. */
+#define ERRORS_CMD_MAGIC 0x45525253u
+typedef enum { ERRORS_CMD_LOG=1, ERRORS_CMD_CLEAR=2, ERRORS_CMD_QUERY=3 } ErrorsCmdOp;
+typedef struct { uint32_t magic; int32_t op; char message[ERR_MSG_SIZE]; int32_t code; } ErrorsCmdMsg;
+/* Tranche 6: MSG_REQUEST log/clear/query bounded history (distinct from error slot). */
 int errors_handle_message(const Message* msg);
 
 ErrorsState* errors_module_state(void);

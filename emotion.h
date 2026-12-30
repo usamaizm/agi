@@ -13,7 +13,7 @@
 #define EMOTION_PLEASURE 4
 
 typedef struct {
-    float dimensions[5]; 
+    float dimensions[5];
     float homeostasis_target[5];
     float drive[5];
     time_t last_update;

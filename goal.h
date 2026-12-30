@@ -63,6 +63,14 @@ void goal_self_improve(GoalState* g);
 /* Fixed-size local command envelope; remote-origin commands are rejected. */
 typedef enum { GOAL_COMMAND_CREATE = 1, GOAL_COMMAND_ACTIVATE, GOAL_COMMAND_COMPLETE, GOAL_COMMAND_FAIL, GOAL_COMMAND_CANCEL, GOAL_COMMAND_UPDATE } GoalCommand;
 typedef struct { int command; int id; float priority; float progress; char description[64]; } GoalCommandMsg;
+/* Reply to a well-formed local command, sent as MSG_RESPONSE
+ * echoing the request's correlation id (Message.user_data) when
+ * the requester has a port. result is the handler return value
+ * (0 accepted, -1 rejected by the goal API); status/progress are
+ * the goal's state after the command, status -1 when no such
+ * goal exists. Malformed, unknown, and remote-origin commands
+ * get no reply. */
+typedef struct { int command; int id; int result; int status; float progress; } GoalCommandReplyMsg;
 int goal_handle_message(const Message* msg);
 
 GoalState* goal_module_state(void);

@@ -1,4 +1,5 @@
 #include "date.h"
+#include "memory_safety.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -153,7 +154,30 @@ void date_cleanup(void* state) {
     }
 }
 
+static int date_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(DateCmdMsg)) return -1;
+    DateCmdMsg cmd;
+    memcpy(&cmd, msg->data, sizeof(cmd));
+    if (cmd.magic != DATE_CMD_MAGIC) return -1;
+    if (cmd.op == DATE_CMD_REFRESH) {
+        if (cmd.year != 0 || cmd.month != 0 || cmd.day != 0) return -1;
+        date_run(&date_state);
+        return date_state.current.year >= 1970 ? 0 : -1;
+    }
+    if (cmd.op == DATE_CMD_QUERY_LEAP_YEAR) {
+        if (cmd.year < 1970 || cmd.month != 0 || cmd.day != 0)
+            return -1;
+        return date_is_leap_year(cmd.year) ? 0 : -1;
+    }
+    if (cmd.op != DATE_CMD_VALIDATE) return -1;
+    return valid_ymd(cmd.year, cmd.month, cmd.day) &&
+           date_day_of_week(cmd.year, cmd.month, cmd.day) >= 0
+               ? 0 : -1;
+}
+
 int date_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST)
+        return date_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(DateTimezoneMsg)) {
         return -1;
@@ -174,7 +198,8 @@ int date_handle_message(const Message* msg) {
     }
     date_state.timezone_offset = (long)payload.timezone_offset;
     date_state.dst_active = payload.dst_active;
-    strcpy(date_state.timezone_name, payload.timezone_name);
+    safe_strcpy(date_state.timezone_name, payload.timezone_name,
+                sizeof(date_state.timezone_name));
     return 0;
 }
 

@@ -62,6 +62,14 @@ typedef struct {
  * DateTimezoneMsg records the producer's timezone declaration
  * exactly and applies nothing. Unknown types and malformed
  * payloads reject (-1) with state untouched. */
+#define DATE_CMD_MAGIC 0x44415431u
+typedef enum { DATE_CMD_REFRESH=1, DATE_CMD_VALIDATE=2,
+               DATE_CMD_QUERY_LEAP_YEAR=3 } DateCmdOp;
+typedef struct { uint32_t magic; int32_t op; int32_t year;
+                 int32_t month; int32_t day; } DateCmdMsg;
+/* Tranche 9: MSG_REQUEST refresh (fields zero) / validate-date
+ * (0 iff a real date, never normalized) / query-leap-year
+ * (0 iff leap; month/day zero). Remote rejects. */
 int date_handle_message(const Message* msg);
 
 DateState* date_module_state(void);

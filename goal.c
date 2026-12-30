@@ -1,4 +1,5 @@
 #include "goal.h"
+#include "protocols.h"
 
 #include <math.h>
 #include <string.h>
@@ -147,6 +148,22 @@ static int goal_bytes_are_zero(const void* data, size_t size) {
     return 1;
 }
 
+static void goal_cmd_reply(const Message* msg, const GoalCommandMsg* command,
+                           int result) {
+    if (msg->from_port < 0) return;
+    GoalState* g = goal_module_state();
+    int idx = goal_index(g, command->id);
+    GoalCommandReplyMsg reply;
+    memset(&reply, 0, sizeof(reply));
+    reply.command = command->command;
+    reply.id = command->id;
+    reply.result = result;
+    reply.status = idx >= 0 ? (int)g->goals[idx].status : -1;
+    reply.progress = idx >= 0 ? g->goals[idx].progress : 0.0f;
+    int self = port_find(get_port_manager(), "goal");
+    proto_respond(self, msg, &reply, sizeof(reply));
+}
+
 int goal_handle_message(const Message* msg) {
     if (!msg || msg->type != MSG_REQUEST || msg->is_remote ||
         msg->size != sizeof(GoalCommandMsg) ||
@@ -155,6 +172,7 @@ int goal_handle_message(const Message* msg) {
     GoalCommandMsg command;
     memcpy(&command, msg->data, sizeof(command));
     GoalState* g = goal_module_state();
+    int result;
 
     if (command.command == GOAL_COMMAND_CREATE) {
         const char* end = (const char*)memchr(command.description, 0,
@@ -166,8 +184,10 @@ int goal_handle_message(const Message* msg) {
             !isfinite(command.priority) || command.priority < 0.0f ||
             command.priority > 1.0f || command.progress != 0.0f)
             return -1;
-        return goal_create(g, command.id, command.description,
-                           command.priority) >= 0 ? 0 : -1;
+        result = goal_create(g, command.id, command.description,
+                             command.priority) >= 0 ? 0 : -1;
+        goal_cmd_reply(msg, &command, result);
+        return result;
     }
 
     if (command.id <= 0 || command.priority != 0.0f ||
@@ -178,27 +198,37 @@ int goal_handle_message(const Message* msg) {
     switch ((GoalCommand)command.command) {
         case GOAL_COMMAND_ACTIVATE:
             if (command.progress != 0.0f) return -1;
-            return goal_activate(g, command.id);
+            result = goal_activate(g, command.id);
+            break;
         case GOAL_COMMAND_COMPLETE:
             if (command.progress != 0.0f) return -1;
-            return goal_complete(g, command.id);
+            result = goal_complete(g, command.id);
+            break;
         case GOAL_COMMAND_FAIL:
             if (command.progress != 0.0f) return -1;
-            return goal_fail(g, command.id);
+            result = goal_fail(g, command.id);
+            break;
         case GOAL_COMMAND_CANCEL:
             if (command.progress != 0.0f) return -1;
-            return goal_cancel(g, command.id);
+            result = goal_cancel(g, command.id);
+            break;
         case GOAL_COMMAND_UPDATE: {
-            int idx = goal_index(g, command.id);
-            if (idx < 0 || g->goals[idx].status != GOAL_ACTIVE ||
-                !isfinite(command.progress) || command.progress < 0.0f ||
+            if (!isfinite(command.progress) || command.progress < 0.0f ||
                 command.progress > 1.0f) return -1;
+            int idx = goal_index(g, command.id);
+            if (idx < 0 || g->goals[idx].status != GOAL_ACTIVE) {
+                result = -1;
+                break;
+            }
             goal_update(g, command.id, command.progress);
-            return 0;
+            result = 0;
+            break;
         }
         default:
             return -1;
     }
+    goal_cmd_reply(msg, &command, result);
+    return result;
 }
 
 Module* goal_module(void) {

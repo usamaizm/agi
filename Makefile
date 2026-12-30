@@ -329,8 +329,8 @@ tests/test_checked_alloc: tests/test_checked_alloc.c checked_alloc.h error.h
 tests/test_secure_io: tests/test_secure_io.c secure_io.h learning.c learning.h learning_persistence.c learning_persistence.h sha256.c sha256.h curiosity.h metacognition.h module.c module.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_secure_io.c learning.c learning_persistence.c sha256.c module.c -o $@ $(LDLIBS)
 
-tests/test_drive: tests/test_drive.c drive.c drive.h module.c module.h context.c context.h error.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_drive.c drive.c module.c context.c -o $@ $(LDLIBS)
+tests/test_drive: tests/test_drive.c drive.c drive.h module.c module.h context.c context.h error.h port.c port.h clock.c clock.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_drive.c drive.c module.c context.c port.c clock.c -o $@ $(LDLIBS)
 
 tests/test_simulation_guards: tests/test_simulation_guards.c run.c make.c module.c context.c run.h make.h context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_simulation_guards.c run.c make.c module.c context.c -o $@ $(LDLIBS)
@@ -384,12 +384,12 @@ tests/test_action_gateway_denials: tests/test_action_gateway_denials.c action_ga
 tests/test_final_foundations: tests/test_final_foundations.c action_gateway.c durable_journal.c adapter_registry.c learning_evaluator.c action_gateway.h durable_journal.h adapter_registry.h learning_evaluator.h approval_manager.c permission_manager.c sandbox.c circuit_breaker.c rate_limiter.c idempotency_store.c trace_context.c
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_final_foundations.c action_gateway.c durable_journal.c adapter_registry.c learning_evaluator.c approval_manager.c permission_manager.c sandbox.c circuit_breaker.c rate_limiter.c idempotency_store.c trace_context.c -o $@ $(LDLIBS)
 
-tests/test_goal_lifecycle: tests/test_goal_lifecycle.c goal.c goal.h module.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_goal_lifecycle.c goal.c -o $@ $(LDLIBS)
-tests/test_goal_view: tests/test_goal_view.c goal_view.c goal_view.h goal.c goal.h planning.c planning.h cognition.h semantic_web.h memory_safety.h module.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_goal_view.c goal_view.c goal.c planning.c -o $@ $(LDLIBS)
-tests/test_goal_record: tests/test_goal_record.c goal_record.c goal_record.h goal_view.c goal_view.h goal.c goal.h planning.c planning.h cognition.h semantic_web.h memory_safety.h module.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_goal_record.c goal_record.c goal_view.c goal.c planning.c -o $@ $(LDLIBS)
+tests/test_goal_lifecycle: tests/test_goal_lifecycle.c goal.c goal.h module.h port.c port.h clock.c clock.h context.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_goal_lifecycle.c goal.c port.c clock.c -o $@ $(LDLIBS)
+tests/test_goal_view: tests/test_goal_view.c goal_view.c goal_view.h goal.c goal.h planning.c planning.h cognition.h semantic_web.h memory_safety.h module.h port.c port.h clock.c clock.h context.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_goal_view.c goal_view.c goal.c planning.c port.c clock.c -o $@ $(LDLIBS)
+tests/test_goal_record: tests/test_goal_record.c goal_record.c goal_record.h goal_view.c goal_view.h goal.c goal.h planning.c planning.h cognition.h semantic_web.h memory_safety.h module.h port.c port.h clock.c clock.h context.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_goal_record.c goal_record.c goal_view.c goal.c planning.c port.c clock.c -o $@ $(LDLIBS)
 
 tests/test_learning_rollback: tests/test_learning_rollback.c learning.c learning.h learning_persistence.c sha256.c learning_persistence.h curiosity.h metacognition.h module.c module.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_learning_rollback.c learning.c learning_persistence.c sha256.c module.c -o $@ $(LDLIBS)
@@ -464,8 +464,8 @@ tests/test_spatial_map: tests/test_spatial_map.c spatial_map.c spatial_map.h
 tests/test_assembly: tests/test_assembly.c assembly.c assembly.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_assembly.c assembly.c -o $@ $(LDLIBS)
 
-tests/test_production_callers: tests/test_production_callers.c production_callers.c production_callers.h knowledge_base.c goal_record.c goal_view.c goal.c planning.c rsi_loop.c platonic.c module.c semantic_web.c
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_production_callers.c production_callers.c knowledge_base.c goal_record.c goal_view.c goal.c planning.c rsi_loop.c platonic.c module.c semantic_web.c -o $@ $(LDLIBS)
+tests/test_production_callers: tests/test_production_callers.c production_callers.c production_callers.h knowledge_base.c goal_record.c goal_view.c goal.c planning.c rsi_loop.c platonic.c module.c semantic_web.c port.c port.h clock.c clock.h context.c context.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_production_callers.c production_callers.c knowledge_base.c goal_record.c goal_view.c goal.c planning.c rsi_loop.c platonic.c module.c semantic_web.c port.c clock.c context.c -o $@ $(LDLIBS)
 
 tests/test_os_sandbox: tests/test_os_sandbox.c os_sandbox.c os_sandbox.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_os_sandbox.c os_sandbox.c -o $@ $(LDLIBS)

@@ -1,4 +1,5 @@
 #include "decrypt.h"
+#include "memory_safety.h"
 
 #include <limits.h>
 #include <math.h>
@@ -28,7 +29,7 @@ void decrypt_set_key(DecryptState* d, const char* key) {
         strlen(key) >= MAX_KEY_LENGTH) {
         return;
     }
-    strcpy(d->key, key);
+    safe_strcpy(d->key, key, sizeof(d->key));
     d->key_length = strlen(key);
 }
 

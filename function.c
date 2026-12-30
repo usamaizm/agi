@@ -1,4 +1,5 @@
 #include "function.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static FunctionState state = {0};
@@ -43,9 +44,9 @@ void function_define(FunctionState* fs, const char* name, const char* signature,
         return;
     }
     memset(&fs->current, 0, sizeof(fs->current));
-    strcpy(fs->current.name, name);
-    strcpy(fs->current.signature, signature);
-    strcpy(fs->current.module_name, module_name);
+    safe_strcpy(fs->current.name, name, sizeof(fs->current.name));
+    safe_strcpy(fs->current.signature, signature, sizeof(fs->current.signature));
+    safe_strcpy(fs->current.module_name, module_name, sizeof(fs->current.module_name));
     fs->current.parameter_count = parameter_count;
     fs->initialized = 1;
 }
@@ -85,9 +86,9 @@ int function_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state.current, 0, sizeof(state.current));
-    strcpy(state.current.name, payload.name);
-    strcpy(state.current.signature, payload.signature);
-    strcpy(state.current.module_name, payload.module_name);
+    safe_strcpy(state.current.name, payload.name, sizeof(state.current.name));
+    safe_strcpy(state.current.signature, payload.signature, sizeof(state.current.signature));
+    safe_strcpy(state.current.module_name, payload.module_name, sizeof(state.current.module_name));
     state.current.parameter_count = payload.parameter_count;
     state.current.risk_level = payload.risk_level;
     state.current.callable = payload.callable;

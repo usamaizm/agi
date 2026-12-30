@@ -27,6 +27,7 @@
 #include "module.h"
 #include "port.h"
 #include <stdbool.h>
+#include <stdint.h>
 #include <stdio.h>
 
 /* --- The shared convention ------------------------------------------- */
@@ -110,6 +111,10 @@ typedef struct {
  * while an error is active it rejects instead of silently
  * replacing it. Unknown types and malformed payloads reject
  * (-1) with state untouched. */
+#define ERROR_CMD_MAGIC 0x45525231u
+typedef enum { ERROR_CMD_SET=1, ERROR_CMD_CLEAR=2, ERROR_CMD_QUERY=3 } ErrorCmdOp;
+typedef struct { uint32_t magic; int32_t op; char message[128]; int32_t code; } ErrorCmdMsg;
+/* Tranche 6: MSG_REQUEST set/clear/query current-error slot (distinct from errors log). */
 int error_handle_message(const Message* msg);
 
 ErrorState* error_module_state(void);

@@ -3,6 +3,7 @@
  * Ticking never overwrites the reported ok flag.
  */
 #include "health_check.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static HealthCheckState state = {0};
@@ -29,9 +30,11 @@ void health_check_define(HealthCheckState* hs, const char* module_name, int ok, 
         return; /* never truncated into a different check */
     }
     memset(&hs->current, 0, sizeof(hs->current));
-    strcpy(hs->current.module_name, module_name);
+    safe_strcpy(hs->current.module_name, module_name,
+                sizeof(hs->current.module_name));
     hs->current.ok = ok ? 1 : 0;
-    if (message) strcpy(hs->current.message, message);
+    if (message) safe_strcpy(hs->current.message, message,
+                             sizeof(hs->current.message));
     hs->initialized = 1;
 }
 

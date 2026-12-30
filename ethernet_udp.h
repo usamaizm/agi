@@ -61,4 +61,28 @@ agi_status agi_udp_transport_register_provider(AgiUdpTransport *transport,
                                                 const char *provider_name,
                                                 int priority);
 
+/* Measured transport state for production callers (e.g. `agi doctor`).
+ * Plain UDP has no authentication, confidentiality, or replay
+ * protection, so authenticated/provider_eligible/kernel_ingress_eligible
+ * are always 0 for this transport; CRC-32 in the wire envelope is
+ * corruption detection only. */
+typedef struct {
+    int started;
+    int authenticated;
+    int provider_eligible;
+    int kernel_ingress_eligible;
+    uint16_t bound_port;
+    size_t peer_count;
+} AgiUdpTransportStatus;
+
+void agi_udp_transport_status(const AgiUdpTransport *transport,
+                              AgiUdpTransportStatus *out);
+
+/* Production auth gate: AGI_OK only for an authenticated transport.
+ * Plain UDP always returns AGI_ERR_STATE, so a caller that requires
+ * authentication fails closed instead of sending or receiving over an
+ * unauthenticated socket. NULL returns AGI_ERR_INVALID. */
+agi_status agi_udp_transport_require_authenticated(
+    const AgiUdpTransport *transport);
+
 #endif

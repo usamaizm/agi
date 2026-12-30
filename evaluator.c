@@ -1,4 +1,6 @@
 #include "evaluator.h"
+#include "protocols.h"  /* ProtoReplyMsg correlated replies */
+#include "memory_safety.h"
 
 #include <limits.h>
 #include <math.h>
@@ -58,7 +60,7 @@ int evaluator_set_metric(EvaluatorState* ev, const char* name,
     }
     EvaluatorMetric* m = &ev->metrics[ev->metric_count];
     memset(m, 0, sizeof(*m));
-    strcpy(m->name, name);
+    safe_strcpy(m->name, name, sizeof(m->name));
     m->value = value;
     m->weight = weight;
     ev->metric_count++;
@@ -94,7 +96,26 @@ float evaluator_get_metric(EvaluatorState* ev, const char* name) {
     return NAN;
 }
 
+int evaluator_handle_command(const Message* msg) {
+    if (!msg || msg->type != MSG_REQUEST || msg->is_remote || msg->size != sizeof(EvaluatorCmdMsg)) return -1;
+    EvaluatorCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != EVALUATOR_CMD_MAGIC) return -1;
+    int result = -1; double value_f = 0; const char* text = NULL;
+    if (p.op == EVALUATOR_CMD_SET) {
+        if (memchr(p.name,0,sizeof p.name) && p.name[0]) {
+            result = evaluator_set_metric(&state, p.name, p.value, p.weight) >= 0 ? 0 : -1;
+            if (result == 0) { value_f = p.value; text = p.name; }
+        }
+    } else if (p.op == EVALUATOR_CMD_SCORE) {
+        float score = evaluator_score(&state);
+        result = score >= 0.0f ? 0 : -1;
+        if (result == 0) value_f = score;  /* abstain: no fabricated score */
+    }
+    proto_reply_module("evaluator", msg, p.op, result, state.metric_count, value_f, text);
+    return result;
+}
 int evaluator_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return evaluator_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(EvaluatorReportMsg)) {
         return -1;

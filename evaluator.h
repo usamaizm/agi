@@ -52,6 +52,11 @@ typedef struct {
  * EvaluatorReportMsg appends the producer-reported
  * metric exactly. Unknown types and malformed payloads
  * reject (-1) with state untouched. */
+#define EVALUATOR_CMD_MAGIC 0x45564131u
+typedef enum { EVALUATOR_CMD_SET=1, EVALUATOR_CMD_SCORE=2 } EvaluatorCmdOp;
+typedef struct { uint32_t magic; int32_t op; char name[48]; float value; float weight; } EvaluatorCmdMsg;
+/* Tranche 5: MSG_REQUEST set/score invoking real APIs; SCORE counts once
+ * only when a score is reportable. Remote/bad magic reject. */
 int evaluator_handle_message(const Message* msg);
 
 EvaluatorState* evaluator_module_state(void);

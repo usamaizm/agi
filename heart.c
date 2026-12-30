@@ -46,32 +46,32 @@ void heart_run(void* state) {
 
     time_t now = time(NULL);
 
-    
-    
+
+
     if (e) {
-        
+
         h->warmth = 0.7f * h->warmth + 0.3f * e->dimensions[EMOTION_REWARD];
 
-        
+
         h->hope = 0.8f * h->hope + 0.2f * (1.0f - e->dimensions[EMOTION_STRESS]);
 
-        
+
         h->love = 0.7f * h->love + 0.3f * e->dimensions[EMOTION_PLEASURE];
 
-        
+
         h->peace = 0.8f * h->peace + 0.2f * (1.0f - e->dimensions[EMOTION_STRESS]);
 
-        
+
         h->courage = 0.7f * h->courage + 0.3f * e->dimensions[EMOTION_ATTENTION];
     }
 
-    
+
     if (id) {
         h->love = 0.9f * h->love + 0.1f * id->self_awareness;
     }
 
-    
-    
+
+
     if (h->warmth > 1.0f) h->warmth = 1.0f;
     if (h->warmth < 0.0f) h->warmth = 0.0f;
     if (h->courage > 1.0f) h->courage = 1.0f;
@@ -83,10 +83,10 @@ void heart_run(void* state) {
     if (h->peace > 1.0f) h->peace = 1.0f;
     if (h->peace < 0.0f) h->peace = 0.0f;
 
-    
 
-    
-    
+
+
+
 
     h->last_beat = now;
 }

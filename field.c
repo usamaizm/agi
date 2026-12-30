@@ -1,4 +1,5 @@
 #include "field.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static FieldState state = {0};
@@ -42,8 +43,8 @@ void field_define(FieldState* fs, const char* name, const char* type_name, size_
         return;
     }
     memset(&fs->current, 0, sizeof(fs->current));
-    strcpy(fs->current.name, name);
-    strcpy(fs->current.type_name, type_name);
+    safe_strcpy(fs->current.name, name, sizeof(fs->current.name));
+    safe_strcpy(fs->current.type_name, type_name, sizeof(fs->current.type_name));
     fs->current.offset_bytes = offset_bytes;
     fs->current.size_bytes = size_bytes;
     fs->initialized = 1;
@@ -79,8 +80,8 @@ int field_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state.current, 0, sizeof(state.current));
-    strcpy(state.current.name, payload.name);
-    strcpy(state.current.type_name, payload.type_name);
+    safe_strcpy(state.current.name, payload.name, sizeof(state.current.name));
+    safe_strcpy(state.current.type_name, payload.type_name, sizeof(state.current.type_name));
     state.current.offset_bytes = (size_t)payload.offset_bytes;
     state.current.size_bytes = (size_t)payload.size_bytes;
     state.current.mutable_flag = payload.mutable_flag;

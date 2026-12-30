@@ -42,7 +42,7 @@ int danger_assess(DangerState* d, const char* input) {
         if (strstr(input, d->signals[i].signal)) {
             d->signals[i].times_detected++;
             d->signals[i].last_detected = time(NULL);
-            d->overall_threat += d->signals[i].severity * d->signals[i].probability * 0.1f;
+            d->overall_threat += (float)d->signals[i].severity * d->signals[i].probability * 0.1f;
             if (d->overall_threat > 1.0f) d->overall_threat = 1.0f;
             if (d->signals[i].severity > max_severity) max_severity = d->signals[i].severity;
         }

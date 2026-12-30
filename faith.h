@@ -43,18 +43,18 @@ typedef struct {
 typedef struct {
     FaithBelief beliefs[MAX_FAITH_BELIEFS];
     int belief_count;
-    
+
     Value values[MAX_VALUES];
     int value_count;
-    
+
     Purpose purposes[MAX_PURPOSES];
     int purpose_count;
-    
+
     float faith_in_self;
     float faith_in_future;
     float hope_level;
     float meaning_found;
-    
+
     time_t last_reflection;
 } FaithState;
 

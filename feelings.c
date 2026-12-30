@@ -10,7 +10,7 @@ void feelings_init(void* state) {
     f->comfort = 0.5f;
     f->tension = 0.2f;
     f->last_feeling_time = time(NULL);
-    
+
     feelings_sense(f, "curious", 0.6f, "new_input");
     feelings_sense(f, "interested", 0.5f, "learning");
     feelings_sense(f, "alive", 0.7f, "existing");
@@ -18,9 +18,9 @@ void feelings_init(void* state) {
 
 void feelings_run(void* state) {
     FeelingsState* f = (FeelingsState*)state;
-    
+
     feelings_decay(f);
-    
+
     f->warmth *= 0.999f;
     f->comfort *= 0.998f;
     f->tension *= 0.997f;
@@ -32,7 +32,7 @@ void feelings_cleanup(void* state) {
 
 void feelings_sense(FeelingsState* f, const char* feeling, float intensity, const char* cause) {
     if (!f || !feeling) return;
-    
+
     for (int i = 0; i < f->feeling_count; i++) {
         if (strcmp(f->feelings[i].name, feeling) == 0) {
             f->feelings[i].intensity = intensity;
@@ -41,7 +41,7 @@ void feelings_sense(FeelingsState* f, const char* feeling, float intensity, cons
             return;
         }
     }
-    
+
     if (f->feeling_count < MAX_FEELINGS) {
         size_t nlen = strnlen(feeling, 31);
         memcpy(f->feelings[f->feeling_count].name, feeling, nlen);
@@ -56,7 +56,7 @@ void feelings_sense(FeelingsState* f, const char* feeling, float intensity, cons
 
 const char* feelings_current(FeelingsState* f) {
     if (!f || f->feeling_count == 0) return NULL;
-    
+
     float max_int = 0.0f;
     int best = 0;
     for (int i = 0; i < f->feeling_count; i++) {

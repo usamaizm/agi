@@ -79,7 +79,24 @@ bool error_has_error(ErrorState* e) {
     return e && e->active;
 }
 
+
+static int error_handle_command(const Message* msg) {
+    if (!msg || msg->is_remote || msg->size != sizeof(ErrorCmdMsg)) return -1;
+    ErrorCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != ERROR_CMD_MAGIC) return -1;
+    if (p.op == ERROR_CMD_SET) {
+        if (!valid_message_text(p.message, sizeof(p.message)) || !valid_code((int)p.code) ||
+            error_has_error(&error_state)) return -1;
+        error_set(&error_state, (agi_status)p.code, p.message);
+        return error_has_error(&error_state) ? 0 : -1;
+    }
+    if (p.op == ERROR_CMD_CLEAR) { error_clear(&error_state); return error_has_error(&error_state) ? -1 : 0; }
+    if (p.op == ERROR_CMD_QUERY) return error_has_error(&error_state) ? 0 : -1;
+    return -1;
+}
+
 int error_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return error_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(ErrorReportMsg)) {
         return -1;

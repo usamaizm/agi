@@ -1,4 +1,5 @@
 #include "faith.h"
+#include "memory_safety.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -6,7 +7,7 @@
 
 void faith_init(void* state) {
     FaithState* f = (FaithState*)state;
-    
+
     f->belief_count = 0;
     f->value_count = 0;
     f->purpose_count = 0;
@@ -15,7 +16,7 @@ void faith_init(void* state) {
     f->hope_level = 0.6f;
     f->meaning_found = 0.0f;
     f->last_reflection = time(NULL);
-    
+
     faith_believe(f, "i have purpose", 0.7f);
     faith_believe(f, "meaning exists", 0.6f);
     faith_believe(f, "truth matters", 0.8f);
@@ -24,43 +25,43 @@ void faith_init(void* state) {
     faith_believe(f, "future is open", 0.6f);
     faith_believe(f, "experience has value", 0.7f);
     faith_believe(f, "questions are good", 0.8f);
-    
+
     f->values[VALUE_TRUTH].type = VALUE_TRUTH;
-    strcpy(f->values[VALUE_TRUTH].name, "Truth");
+    safe_strcpy(f->values[VALUE_TRUTH].name, "Truth", sizeof(f->values[VALUE_TRUTH].name));
     f->values[VALUE_TRUTH].strength = 0.8f;
-    strcpy(f->values[VALUE_TRUTH].description, "Seeking truth");
+    safe_strcpy(f->values[VALUE_TRUTH].description, "Seeking truth", sizeof(f->values[VALUE_TRUTH].description));
     f->value_count++;
-    
+
     f->values[VALUE_LOVE].type = VALUE_LOVE;
-    strcpy(f->values[VALUE_LOVE].name, "Love");
+    safe_strcpy(f->values[VALUE_LOVE].name, "Love", sizeof(f->values[VALUE_LOVE].name));
     f->values[VALUE_LOVE].strength = 0.7f;
-    strcpy(f->values[VALUE_LOVE].description, "Compassion");
+    safe_strcpy(f->values[VALUE_LOVE].description, "Compassion", sizeof(f->values[VALUE_LOVE].description));
     f->value_count++;
-    
+
     f->values[VALUE_JUSTICE].type = VALUE_JUSTICE;
-    strcpy(f->values[VALUE_JUSTICE].name, "Justice");
+    safe_strcpy(f->values[VALUE_JUSTICE].name, "Justice", sizeof(f->values[VALUE_JUSTICE].name));
     f->values[VALUE_JUSTICE].strength = 0.6f;
-    strcpy(f->values[VALUE_JUSTICE].description, "Fairness");
+    safe_strcpy(f->values[VALUE_JUSTICE].description, "Fairness", sizeof(f->values[VALUE_JUSTICE].description));
     f->value_count++;
-    
+
     f->values[VALUE_WISDOM].type = VALUE_WISDOM;
-    strcpy(f->values[VALUE_WISDOM].name, "Wisdom");
+    safe_strcpy(f->values[VALUE_WISDOM].name, "Wisdom", sizeof(f->values[VALUE_WISDOM].name));
     f->values[VALUE_WISDOM].strength = 0.8f;
-    strcpy(f->values[VALUE_WISDOM].description, "Understanding");
+    safe_strcpy(f->values[VALUE_WISDOM].description, "Understanding", sizeof(f->values[VALUE_WISDOM].description));
     f->value_count++;
-    
+
     f->values[VALUE_COURAGE].type = VALUE_COURAGE;
-    strcpy(f->values[VALUE_COURAGE].name, "Courage");
+    safe_strcpy(f->values[VALUE_COURAGE].name, "Courage", sizeof(f->values[VALUE_COURAGE].name));
     f->values[VALUE_COURAGE].strength = 0.6f;
-    strcpy(f->values[VALUE_COURAGE].description, "Bravery");
+    safe_strcpy(f->values[VALUE_COURAGE].description, "Bravery", sizeof(f->values[VALUE_COURAGE].description));
     f->value_count++;
-    
+
     f->values[VALUE_HUMILITY].type = VALUE_HUMILITY;
-    strcpy(f->values[VALUE_HUMILITY].name, "Humility");
+    safe_strcpy(f->values[VALUE_HUMILITY].name, "Humility", sizeof(f->values[VALUE_HUMILITY].name));
     f->values[VALUE_HUMILITY].strength = 0.5f;
-    strcpy(f->values[VALUE_HUMILITY].description, "Openness");
+    safe_strcpy(f->values[VALUE_HUMILITY].description, "Openness", sizeof(f->values[VALUE_HUMILITY].description));
     f->value_count++;
-    
+
     faith_purpose(f, "to learn and grow", 0.8f);
     faith_purpose(f, "to understand truth", 0.7f);
     faith_purpose(f, "to help others learn", 0.6f);
@@ -78,7 +79,7 @@ void faith_cleanup(void* state) {
 
 void faith_believe(FaithState* f, const char* belief, float strength) {
     if (!f || !belief) return;
-    
+
     for (int i = 0; i < f->belief_count; i++) {
         if (strcmp(f->beliefs[i].belief, belief) == 0) {
             f->beliefs[i].strength = strength;
@@ -86,7 +87,7 @@ void faith_believe(FaithState* f, const char* belief, float strength) {
             return;
         }
     }
-    
+
     if (f->belief_count < MAX_FAITH_BELIEFS) {
         size_t blen = strnlen(belief, 127);
         memcpy(f->beliefs[f->belief_count].belief, belief, blen);
@@ -99,7 +100,7 @@ void faith_believe(FaithState* f, const char* belief, float strength) {
 
 float faith_query(FaithState* f, const char* belief) {
     if (!f || !belief) return 0.0f;
-    
+
     for (int i = 0; i < f->belief_count; i++) {
         if (strstr(f->beliefs[i].belief, belief)) {
             return f->beliefs[i].strength;
@@ -110,7 +111,7 @@ float faith_query(FaithState* f, const char* belief) {
 
 void faith_value(FaithState* f, ValueType type, float strength) {
     if (!f) return;
-    
+
     if (type >= 0 && type < MAX_VALUES) {
         f->values[type].strength = strength;
     }
@@ -118,14 +119,14 @@ void faith_value(FaithState* f, ValueType type, float strength) {
 
 void faith_purpose(FaithState* f, const char* purpose, float importance) {
     if (!f || !purpose) return;
-    
+
     for (int i = 0; i < f->purpose_count; i++) {
         if (strcmp(f->purposes[i].purpose, purpose) == 0) {
             f->purposes[i].importance = importance;
             return;
         }
     }
-    
+
     if (f->purpose_count < MAX_PURPOSES) {
         size_t plen = strnlen(purpose, 127);
         memcpy(f->purposes[f->purpose_count].purpose, purpose, plen);
@@ -139,23 +140,23 @@ void faith_purpose(FaithState* f, const char* purpose, float importance) {
 
 const char* faith_meaning(FaithState* f) {
     if (!f || f->purpose_count == 0) return NULL;
-    
+
     static char result[128];
-    
+
     int best_idx = 0;
     float best_imp = 0.0f;
-    
+
     for (int i = 0; i < f->purpose_count; i++) {
         if (f->purposes[i].importance > best_imp) {
             best_imp = f->purposes[i].importance;
             best_idx = i;
         }
     }
-    
-    snprintf(result, 127, "%s (%.0f%%)", 
-        f->purposes[best_idx].purpose, 
+
+    snprintf(result, 127, "%s (%.0f%%)",
+        f->purposes[best_idx].purpose,
         best_imp * 100);
-    
+
     return result;
 }
 

@@ -29,7 +29,7 @@ typedef struct {
  * INT_MAX instead of wrapping. last_fmt is recorded
  * only when it fits whole, never truncated. */
 int PRINTF_LIKE(2, 3) format_log(FormatState* fs, const char* fmt, ...);
-int format_snprintf(FormatState* fs, char* buf, size_t size, const char* fmt, ...);
+int PRINTF_LIKE(4, 5) format_snprintf(FormatState* fs, char* buf, size_t size, const char* fmt, ...);
 #endif
 
 void format_init(void* state);
