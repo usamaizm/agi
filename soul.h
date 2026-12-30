@@ -10,9 +10,9 @@
 typedef struct {
     char purpose[MAX_PURPOSE];
     float purpose_strength;
-    float essence; 
-    float authenticity; 
-    long existential_moments; 
+    float essence;
+    float authenticity;
+    long existential_moments;
 } SoulState;
 
 void soul_init(void* state);

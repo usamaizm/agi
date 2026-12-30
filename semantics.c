@@ -48,7 +48,7 @@ void semantics_resolve_context(semantic_analysis* analysis) {
 }
 
 void semantics_process(const semantic_analysis* analysis, char* meaning, int meaning_size) {
-    if (!analysis || !meaning) return;
+    if (!analysis || !meaning || meaning_size <= 0) return;
     meaning[0] = '\0';
 
     if (analysis->focus[0]) {
@@ -74,8 +74,8 @@ void semantics_process(const semantic_analysis* analysis, char* meaning, int mea
                           analysis->triples[t].subject,
                           analysis->triples[t].predicate,
                           analysis->triples[t].object);
-            if (t > 0) safe_strcat(buf, "; ", sizeof(buf) - strlen(buf) - 1);
-            safe_strcat(buf, part, sizeof(buf) - strlen(buf) - 1);
+            if (t > 0) safe_strcat(buf, "; ", sizeof(buf));
+            safe_strcat(buf, part, sizeof(buf));
         }
         safe_snprintf(meaning, (size_t)meaning_size, "I understand: %s.", buf);
     } else if (analysis->intent == intent_greeting) {

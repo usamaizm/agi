@@ -5,6 +5,7 @@
  */
 #include "safety.h"
 #include "cognition.h"
+#include "protocols.h"
 #include <stdio.h>
 #include <string.h>
 #include <time.h>
@@ -128,5 +129,14 @@ int safety_handle_message(const Message* msg) {
         (size_t)(nul - (const char*)msg->data) + 1 != msg->size) {
         return -1;
     }
-    return safety_check(&safety_state, (const char*)msg->data) ? 0 : -1;
+    int allowed = safety_check(&safety_state, (const char*)msg->data) ? 1 : 0;
+    if (msg->from_port >= 0) {
+        SafetyCommandReplyMsg reply;
+        memset(&reply, 0, sizeof(reply));
+        reply.allowed = allowed;
+        reply.violations = safety_state.violations;
+        int self = port_find(get_port_manager(), "safety");
+        proto_respond(self, msg, &reply, sizeof(reply));
+    }
+    return allowed ? 0 : -1;
 }

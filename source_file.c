@@ -1,4 +1,5 @@
 #include "source_file.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static SourceFileState state = {0};
@@ -39,8 +40,8 @@ void source_file_define(SourceFileState* sf, const char* path, const char* modul
         return;
     }
     memset(&sf->current, 0, sizeof(sf->current));
-    strcpy(sf->current.path, path);
-    strcpy(sf->current.module_name, module_name);
+    safe_strcpy(sf->current.path, path, sizeof(sf->current.path));
+    safe_strcpy(sf->current.module_name, module_name, sizeof(sf->current.module_name));
     sf->initialized = 1;
 }
 
@@ -75,8 +76,8 @@ int source_file_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state.current, 0, sizeof(state.current));
-    strcpy(state.current.path, payload.path);
-    strcpy(state.current.module_name, payload.module_name);
+    safe_strcpy(state.current.path, payload.path, sizeof(state.current.path));
+    safe_strcpy(state.current.module_name, payload.module_name, sizeof(state.current.module_name));
     state.current.line_count = payload.line_count;
     state.current.function_count = payload.function_count;
     state.current.modified = payload.modified;

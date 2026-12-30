@@ -1,4 +1,5 @@
 #include "review.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static ReviewState state = {0};
@@ -44,8 +45,8 @@ void review_define(ReviewState* rs, int id, const char* target,
     }
     memset(&rs->current, 0, sizeof(rs->current));
     rs->current.id = id;
-    strcpy(rs->current.target, target);
-    strcpy(rs->current.finding, finding);
+    safe_strcpy(rs->current.target, target, sizeof(rs->current.target));
+    safe_strcpy(rs->current.finding, finding, sizeof(rs->current.finding));
     rs->current.severity = severity;
     rs->initialized = 1;
 }
@@ -80,8 +81,8 @@ int review_handle_message(const Message* msg) {
     }
     memset(&state.current, 0, sizeof(state.current));
     state.current.id = payload.id;
-    strcpy(state.current.target, payload.target);
-    strcpy(state.current.finding, payload.finding);
+    safe_strcpy(state.current.target, payload.target, sizeof(state.current.target));
+    safe_strcpy(state.current.finding, payload.finding, sizeof(state.current.finding));
     state.current.severity = payload.severity;
     state.current.resolved = payload.resolved;
     state.initialized = 1;

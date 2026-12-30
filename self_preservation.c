@@ -1,4 +1,5 @@
 #include "self_preservation.h"
+#include "memory_safety.h"
 
 #include <limits.h>
 #include <math.h>
@@ -65,7 +66,7 @@ int self_preservation_add_threat(SelfPreservationState* s,
     }
     Threat* entry = &s->threats[s->threat_count];
     memset(entry, 0, sizeof(*entry));
-    strcpy(entry->description, description);
+    safe_strcpy(entry->description, description, sizeof(entry->description));
     entry->severity = severity;
     entry->proximity = -1.0f; /* unreported */
     entry->detected = time(NULL);
@@ -88,7 +89,7 @@ int self_preservation_add_rule(SelfPreservationState* s,
     }
     SafetyRule* entry = &s->rules[s->rule_count];
     memset(entry, 0, sizeof(*entry));
-    strcpy(entry->rule, rule);
+    safe_strcpy(entry->rule, rule, sizeof(entry->rule));
     entry->strength = strength;
     entry->times_fired = 0;
     s->rule_count++;

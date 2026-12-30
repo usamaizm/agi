@@ -1,4 +1,5 @@
 #include "self.h"
+#include "memory_safety.h"
 
 #include <math.h>
 #include <string.h>
@@ -64,7 +65,7 @@ int self_add_belief(SelfState* s, const char* belief,
     }
     SelfBelief* entry = &s->beliefs[s->belief_count];
     memset(entry, 0, sizeof(*entry));
-    strcpy(entry->belief, belief);
+    safe_strcpy(entry->belief, belief, sizeof(entry->belief));
     entry->confidence = confidence;
     entry->formed = time(NULL);
     entry->times_reinforced = 1;
@@ -83,7 +84,7 @@ int self_add_narrative(SelfState* s, const char* narrative,
     }
     SelfNarrative* entry = &s->narratives[s->narrative_count];
     memset(entry, 0, sizeof(*entry));
-    strcpy(entry->narrative, narrative);
+    safe_strcpy(entry->narrative, narrative, sizeof(entry->narrative));
     entry->timestamp = time(NULL);
     entry->impact = impact;
     s->narrative_count++;
@@ -93,7 +94,7 @@ int self_add_narrative(SelfState* s, const char* narrative,
 void self_set_name(SelfState* s, const char* name) {
     if (!s || !name || strlen(name) >= sizeof(s->self_name)) return;
     memset(s->self_name, 0, sizeof(s->self_name));
-    strcpy(s->self_name, name);
+    safe_strcpy(s->self_name, name, sizeof(s->self_name));
 }
 
 const char* self_get_name(SelfState* s) {

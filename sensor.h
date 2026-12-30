@@ -15,7 +15,7 @@
 typedef struct {
     int id;
     char name[32];
-    int type; 
+    int type;
     float value;
     int64_t last_updated;
 } Sensor;

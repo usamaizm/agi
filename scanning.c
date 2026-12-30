@@ -1,4 +1,5 @@
 #include "scanning.h"
+#include "memory_safety.h"
 #include <limits.h>
 #include <string.h>
 
@@ -47,7 +48,7 @@ int scanning_add_pattern(ScanningState* ss, const char* pattern) {
     }
     ScanPattern* p = &ss->patterns[ss->pattern_count];
     memset(p, 0, sizeof(*p));
-    strcpy(p->pattern, pattern);
+    safe_strcpy(p->pattern, pattern, sizeof(p->pattern));
     return ss->pattern_count++;
 }
 
@@ -102,7 +103,7 @@ int scanning_handle_message(const Message* msg) {
     }
     ScanPattern* p = &state.patterns[state.pattern_count];
     memset(p, 0, sizeof(*p));
-    strcpy(p->pattern, payload.pattern);
+    safe_strcpy(p->pattern, payload.pattern, sizeof(p->pattern));
     p->hit_count = payload.hit_count;
     p->last_result = payload.last_result;
     state.pattern_count++;

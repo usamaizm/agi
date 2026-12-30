@@ -1,4 +1,5 @@
 #include "shell.h"
+#include "memory_safety.h"
 
 #include <string.h>
 #include <time.h>
@@ -54,7 +55,7 @@ int shell_register_command(ShellState* s, const char* cmd,
         if (strcmp(s->commands[i].command, cmd) == 0) {
             if (s->commands[i].handler) return -1;
             /* Complete a reported-only command exactly. */
-            strcpy(s->commands[i].help, help);
+            safe_strcpy(s->commands[i].help, help, sizeof(s->commands[i].help));
             s->commands[i].handler = handler;
             return 0;
         }
@@ -62,8 +63,8 @@ int shell_register_command(ShellState* s, const char* cmd,
     if (s->command_count >= MAX_SHELL_COMMANDS) return -1;
     ShellCommand* entry = &s->commands[s->command_count];
     memset(entry, 0, sizeof(*entry));
-    strcpy(entry->command, cmd);
-    strcpy(entry->help, help);
+    safe_strcpy(entry->command, cmd, sizeof(entry->command));
+    safe_strcpy(entry->help, help, sizeof(entry->help));
     entry->handler = handler;
     s->command_count++;
     return 0;
@@ -76,7 +77,7 @@ int shell_execute(ShellState* s, const char* command) {
     }
 
     char cmd_copy[128];
-    strcpy(cmd_copy, command);
+    safe_strcpy(cmd_copy, command, sizeof(cmd_copy));
 
     char* argv[MAX_COMMAND_ARGS];
     int argc = 0;
@@ -91,10 +92,10 @@ int shell_execute(ShellState* s, const char* command) {
     for (int i = 0; i < s->command_count; i++) {
         if (strcmp(s->commands[i].command, argv[0]) == 0) {
             if (!s->commands[i].handler) return -1;
-            strcpy(s->history[s->command_history_count % 10],
-                   command);
+            safe_strcpy(s->history[s->command_history_count % 10], command,
+                        sizeof(s->history[s->command_history_count % 10]));
             s->command_history_count++;
-            strcpy(s->last_command, command);
+            safe_strcpy(s->last_command, command, sizeof(s->last_command));
             s->last_shell_time = time(NULL);
             return s->commands[i].handler(argc, argv);
         }

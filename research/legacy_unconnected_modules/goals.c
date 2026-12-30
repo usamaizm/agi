@@ -23,7 +23,7 @@ void goals_init(void* state) {
     g->total_progress = 0.0f;
     g->last_planning = time(NULL);
 
-    
+
     goals_add(g, "Increase knowledge", 0.9f);
     goals_add(g, "Improve reasoning", 0.8f);
     goals_add(g, "Maintain system health", 0.7f);
@@ -53,17 +53,17 @@ void goals_evaluate(GoalsState* g) {
     BrainState* b = brain_module_state();
     VitalsState* v = vitals_module_state();
 
-    
+
     for (int i = 0; i < g->goal_count; i++) {
         float new_progress = g->goals[i].progress;
 
-        
+
         if (strstr(g->goals[i].description, "knowledge")) {
             if (k) {
                 new_progress = (float)k->fact_count / MAX_FACTS;
             }
         }
-        
+
         else if (strstr(g->goals[i].description, "reasoning")) {
             if (b) {
                 for (int j = 0; j < b->region_count; j++) {
@@ -73,14 +73,14 @@ void goals_evaluate(GoalsState* g) {
                 }
             }
         }
-        
+
         else if (strstr(g->goals[i].description, "health")) {
             if (v) {
                 float health = vitals_get_health_score(v);
                 if (isfinite(health)) new_progress = health;
             }
         }
-        
+
         else if (strstr(g->goals[i].description, "improvement")) {
             if (ai) {
                 new_progress = 1.0f - ai->total_error / 10.0f;
@@ -91,13 +91,13 @@ void goals_evaluate(GoalsState* g) {
         g->goals[i].progress = new_progress;
         g->goals[i].last_check = time(NULL);
 
-        
+
         if (new_progress > 0.8f && !g->goals[i].completed) {
             g->goals[i].completed = 1;
         }
     }
 
-    
+
     g->total_progress = 0.0f;
     for (int i = 0; i < g->goal_count; i++) {
         g->total_progress += g->goals[i].progress;
@@ -106,7 +106,7 @@ void goals_evaluate(GoalsState* g) {
         g->total_progress /= g->goal_count;
     }
 
-    
+
     g->active_goal_index = 0;
     float best_score = -1.0f;
     for (int i = 0; i < g->goal_count; i++) {
@@ -127,12 +127,12 @@ void goals_run(void* state) {
 
     time_t now = time(NULL);
 
-    
+
     if (now - g->last_planning > 15) {
         goals_evaluate(g);
         g->last_planning = now;
 
-        
+
         KnowledgeState* k = knowledge_module_state();
         AIState* ai = ai_module_state();
 
@@ -145,15 +145,15 @@ void goals_run(void* state) {
         }
     }
 
-    
+
     if (g->total_progress > 0.6f) {
-        emit_action(ctx, 1, g->total_progress * 0.3f, 1); 
+        emit_action(ctx, 1, g->total_progress * 0.3f, 1);
     }
 
-    
+
     for (int i = 0; i < g->goal_count; i++) {
         if (g->goals[i].completed && g->goals[i].last_check == now) {
-            emit_action(ctx, 1, 0.5f, 0); 
+            emit_action(ctx, 1, 0.5f, 0);
         }
     }
 }
@@ -177,7 +177,7 @@ GoalsState* goals_module_state(void) {
 Module* goals_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "goals", &goals_state, 
+        module_create(&m, "goals", &goals_state,
                      goals_init, goals_run, goals_cleanup);
     }
     return &m;
