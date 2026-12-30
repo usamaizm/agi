@@ -42,12 +42,12 @@ int gut_respond(GutState* g) {
         }
     }
 
-    
+
     float total_intensity = 0.0f;
     for (int i = 0; i < g->feeling_count; i++) {
         total_intensity += g->feelings[i].intensity;
     }
-    g->overall_state = total_intensity / g->feeling_count;
+    g->overall_state = total_intensity / (float)g->feeling_count;
 
     return response;
 }

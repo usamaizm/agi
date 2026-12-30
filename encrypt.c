@@ -1,4 +1,5 @@
 #include "encrypt.h"
+#include "memory_safety.h"
 
 #include <limits.h>
 #include <math.h>
@@ -20,7 +21,7 @@ void encrypt_set_key(EncryptState* e, const char* key) {
         strlen(key) >= MAX_KEY_LENGTH) {
         return;
     }
-    strcpy(e->key, key);
+    safe_strcpy(e->key, key, sizeof(e->key));
     e->key_length = strlen(key);
     /* Setting a key measures no entropy. */
     e->entropy = NAN;

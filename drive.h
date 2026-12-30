@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "port.h"
+#include <stdint.h>
 
 #define MAX_DRIVES 12
 
@@ -74,6 +75,11 @@ typedef struct {
  * DriveReportMsg records the producer-reported slot
  * exactly. Unknown types and malformed payloads reject
  * (-1) with state untouched. */
+#define DRIVE_CMD_MAGIC 0x44525631u
+typedef enum { DRIVE_CMD_UPDATE=1 } DriveCmdOp;
+typedef struct { uint32_t magic; int32_t op; int32_t type; float value; } DriveCmdMsg;
+/* Tranche 5: MSG_REQUEST update of an active drive slot, finite 0..1;
+ * urgency recomputed exactly by drive_update. Remote rejects. */
 int drive_handle_message(const Message* msg);
 
 DriveState* drive_module_state(void);

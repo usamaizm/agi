@@ -1,4 +1,5 @@
 #include "dependency.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static DependencyState state = {0};
@@ -44,9 +45,9 @@ void dependency_define(DependencyState* ds, const char* source, const char* targ
         return;
     }
     memset(&ds->current, 0, sizeof(ds->current));
-    strcpy(ds->current.source, source);
-    strcpy(ds->current.target, target);
-    strcpy(ds->current.reason, reason);
+    safe_strcpy(ds->current.source, source, sizeof(ds->current.source));
+    safe_strcpy(ds->current.target, target, sizeof(ds->current.target));
+    safe_strcpy(ds->current.reason, reason, sizeof(ds->current.reason));
     ds->initialized = 1;
 }
 
@@ -89,9 +90,9 @@ int dependency_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state.current, 0, sizeof(state.current));
-    strcpy(state.current.source, payload.source);
-    strcpy(state.current.target, payload.target);
-    strcpy(state.current.reason, payload.reason);
+    safe_strcpy(state.current.source, payload.source, sizeof(state.current.source));
+    safe_strcpy(state.current.target, payload.target, sizeof(state.current.target));
+    safe_strcpy(state.current.reason, payload.reason, sizeof(state.current.reason));
     state.current.required = payload.required;
     state.current.satisfied = payload.satisfied;
     state.initialized = 1;

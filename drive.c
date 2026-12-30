@@ -1,4 +1,6 @@
 #include "drive.h"
+#include "protocols.h"  /* ProtoReplyMsg correlated replies */
+#include "memory_safety.h"
 
 #include <math.h>
 #include <string.h>
@@ -34,7 +36,8 @@ void drive_init(void* state) {
     for (int i = 0; i < MAX_DRIVES; i++) {
         AppDrive* drive = &d->drives[i];
         drive->type = (AppType)i;
-        strcpy(drive->name, drive_get_name((AppType)i));
+        safe_strcpy(drive->name, drive_get_name((AppType)i),
+                    sizeof(drive->name));
         drive->current = -1.0f;
         drive->target = -1.0f;
         drive->threshold = -1.0f;
@@ -110,7 +113,25 @@ const char* drive_get_name(AppType type) {
 
 static DriveState drive_state = {0};
 
+static int drive_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(DriveCmdMsg)) return -1;
+    DriveCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != DRIVE_CMD_MAGIC) return -1;
+    int result = -1; double value_f = 0;
+    if (p.op == DRIVE_CMD_UPDATE && p.type >= 0 && p.type < MAX_DRIVES &&
+        isfinite(p.value) && p.value >= 0.0f && p.value <= 1.0f) {
+        DriveState* d = drive_module_state();
+        if (d && d->drives[p.type].active) {
+            drive_update(d, (AppType)p.type, p.value);
+            result = d->drives[p.type].current == p.value ? 0 : -1;
+            if (result == 0) value_f = d->drives[p.type].current;
+        }
+    }
+    proto_reply_module("drive", msg, p.op, result, p.type, value_f, NULL);
+    return result;
+}
 int drive_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return drive_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(DriveReportMsg)) {
         return -1;

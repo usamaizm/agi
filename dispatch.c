@@ -1,4 +1,5 @@
 #include "dispatch.h"
+#include "memory_safety.h"
 #include <limits.h>
 #include <string.h>
 
@@ -52,7 +53,7 @@ int dispatch_register(DispatchState* ds, int type, const char* port, DispatchHan
     DispatchEntry* e = &ds->entries[ds->entry_count];
     memset(e, 0, sizeof(*e));
     e->type = type;
-    strcpy(e->port, port);
+    safe_strcpy(e->port, port, sizeof(e->port));
     e->handler = handler;
     ds->entry_count++;
     return 0;
@@ -113,7 +114,7 @@ int dispatch_handle_message(const Message* msg) {
     DispatchEntry* e = &state.entries[state.entry_count];
     memset(e, 0, sizeof(*e));
     e->type = payload.type;
-    strcpy(e->port, payload.port);
+    safe_strcpy(e->port, payload.port, sizeof(e->port));
     e->handler = NULL;
     state.entry_count++;
     return 0;

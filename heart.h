@@ -11,15 +11,15 @@ typedef struct {
     char intuition[128];
     float clarity;
     time_t timestamp;
-    float felt_meaning; 
+    float felt_meaning;
 } HeartIntuition;
 
 typedef struct {
-    float warmth;      
-    float courage;     
-    float hope;        
-    float love;        
-    float peace;       
+    float warmth;
+    float courage;
+    float hope;
+    float love;
+    float peace;
     HeartIntuition intuitions[MAX_HEART_INTUITIONS];
     int intuition_count;
     time_t last_beat;

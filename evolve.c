@@ -261,7 +261,26 @@ void evolve_enable_self_evolution(EvolveState* e, bool enable) {
     (void)enable;
 }
 
+
+static int evolve_handle_command(const Message* msg) {
+    if (!msg || msg->is_remote || msg->size != sizeof(EvolveCmdMsg)) return -1;
+    EvolveCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != EVOLVE_CMD_MAGIC || !evolve_counts_valid(&evolve_state)) return -1;
+    if (p.op == EVOLVE_CMD_EVALUATE) {
+        if (p.index < 0 || p.index >= evolve_state.population_size || !isfinite(p.fitness) || p.fitness < 0.0f || p.fitness > 1.0f) return -1;
+        long before = evolve_state.total_evaluations;
+        evolve_evaluate(&evolve_state,p.index,p.fitness);
+        return evolve_state.total_evaluations == before + 1 ? 0 : -1;
+    }
+    if (p.op == EVOLVE_CMD_SELECT) {
+        if (evolve_state.population_size == 0) return -1;
+        evolve_select(&evolve_state); return 0;
+    }
+    if (p.op == EVOLVE_CMD_QUERY_BEST) return evolve_get_best(&evolve_state) ? 0 : -1;
+    return -1;
+}
 int evolve_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return evolve_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(EvolveReportMsg)) {
         return -1;

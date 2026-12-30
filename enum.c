@@ -1,4 +1,5 @@
 #include "enum.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static EnumState enum_state = {0};
@@ -44,7 +45,7 @@ void enum_register(EnumState* es, const char* name, int value) {
     }
     EnumEntry* e = &es->entries[es->count];
     memset(e, 0, sizeof(*e));
-    strcpy(e->name, name);
+    safe_strcpy(e->name, name, sizeof(e->name));
     e->value = value;
     es->count++;
 }
@@ -66,7 +67,7 @@ int enum_reverse(EnumState* es, int value, char* out, int max) {
     for (int i = 0; i < es->count; i++) {
         if (es->entries[i].value == value) {
             if (strlen(es->entries[i].name) >= (size_t)max) return -1;
-            strcpy(out, es->entries[i].name);
+            safe_strcpy(out, es->entries[i].name, (size_t)max);
             return 0;
         }
     }
@@ -96,7 +97,7 @@ int enum_handle_message(const Message* msg) {
     }
     EnumEntry* e = &enum_state.entries[enum_state.count];
     memset(e, 0, sizeof(*e));
-    strcpy(e->name, payload.name);
+    safe_strcpy(e->name, payload.name, sizeof(e->name));
     e->value = payload.value;
     enum_state.count++;
     return 0;

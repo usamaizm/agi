@@ -83,6 +83,11 @@ typedef struct {
  * EvolveReportMsg records the producer-reported totals
  * exactly. Unknown types and malformed payloads reject
  * (-1) with state untouched. */
+
+#define EVOLVE_CMD_MAGIC 0x45563131u
+typedef enum { EVOLVE_CMD_EVALUATE=1, EVOLVE_CMD_SELECT=2, EVOLVE_CMD_QUERY_BEST=3 } EvolveCmdOp;
+typedef struct { uint32_t magic; int32_t op; int32_t index; float fitness; } EvolveCmdMsg;
+/* Tranche 7: MSG_REQUEST evaluate/select/query-best. No generation/self-evolution by message. */
 int evolve_handle_message(const Message* msg);
 
 EvolveState* evolve_module_state(void);

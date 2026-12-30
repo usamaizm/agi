@@ -4,6 +4,7 @@
  * reject instead of stacking.
  */
 #include "health_checks.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static HealthChecksState state = {0};
@@ -65,9 +66,11 @@ int health_checks_add(HealthChecksState* hs, const HealthCheckDescriptor* descri
     }
     int index = hs->check_count;
     memset(&hs->entries[index], 0, sizeof(hs->entries[index]));
-    strcpy(hs->entries[index].module_name, descriptor->module_name);
+    safe_strcpy(hs->entries[index].module_name, descriptor->module_name,
+                sizeof(hs->entries[index].module_name));
     hs->entries[index].ok = descriptor->ok;
-    strcpy(hs->entries[index].message, descriptor->message);
+    safe_strcpy(hs->entries[index].message, descriptor->message,
+                sizeof(hs->entries[index].message));
     hs->check_count++;
     health_checks_recount(hs);
     return index;
@@ -111,9 +114,10 @@ int health_checks_handle_message(const Message* msg) {
     }
     HealthCheckDescriptor descriptor;
     memset(&descriptor, 0, sizeof(descriptor));
-    strcpy(descriptor.module_name, payload.module_name);
+    safe_strcpy(descriptor.module_name, payload.module_name,
+                sizeof(descriptor.module_name));
     descriptor.ok = (int)payload.ok;
-    strcpy(descriptor.message, payload.message);
+    safe_strcpy(descriptor.message, payload.message, sizeof(descriptor.message));
     return health_checks_add(&state, &descriptor) >= 0 ? 0 : -1;
 }
 

@@ -1,4 +1,5 @@
 #include "experiments.h"
+#include "memory_safety.h"
 #include "module.h"
 #include <limits.h>
 #include <math.h>
@@ -80,8 +81,8 @@ int experiments_create(ExperimentsState* ce, const char* name, const char* targe
     }
     Experiment* e = &ce->experiments[ce->experiment_count++];
     e->id = ce->next_id++;
-    strcpy(e->name, name);
-    strcpy(e->target_module, target_module);
+    safe_strcpy(e->name, name, sizeof(e->name));
+    safe_strcpy(e->target_module, target_module, sizeof(e->target_module));
     e->baseline_score = baseline_score;
     e->candidate_score = -1.0f;   /* unreported until complete */
     e->status = EXPERIMENT_DRAFT;
@@ -119,7 +120,7 @@ int experiments_attach_snapshot(ExperimentsState* ce, int id, const char* snapsh
     if (!e || !snapshot_path || !snapshot_path[0]) return -1;
     if (e->status == EXPERIMENT_ROLLED_BACK) return -1;
     if (strlen(snapshot_path) >= sizeof(e->snapshot_path)) return -1;
-    strcpy(e->snapshot_path, snapshot_path);
+    safe_strcpy(e->snapshot_path, snapshot_path, sizeof(e->snapshot_path));
     return 0;
 }
 
@@ -178,8 +179,8 @@ int experiments_handle_message(const Message* msg) {
     Experiment* e = &ce->experiments[ce->experiment_count++];
     memset(e, 0, sizeof(*e));
     e->id = ce->next_id++;
-    strcpy(e->name, payload.name);
-    strcpy(e->target_module, payload.target_module);
+    safe_strcpy(e->name, payload.name, sizeof(e->name));
+    safe_strcpy(e->target_module, payload.target_module, sizeof(e->target_module));
     e->baseline_score = payload.baseline_score;
     e->candidate_score = -1.0f;
     e->status = EXPERIMENT_DRAFT;

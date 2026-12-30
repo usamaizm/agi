@@ -1,4 +1,5 @@
 #include "durable_journal.h"
+#include "memory_safety.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -127,7 +128,7 @@ static int sync_parent_directory(const char *path) {
     memcpy(directory, path, strlen(path) + 1);
     slash = strrchr(directory, '/');
     if (!slash) {
-        strcpy(directory, ".");
+        safe_strcpy(directory, ".", sizeof(directory));
     } else if (slash == directory) {
         slash[1] = '\0';
     } else {
@@ -249,8 +250,8 @@ size_t durable_journal_replay(DurableJournal *journal,
             break;
         }
         for (i = 0; i < length; ++i) {
-            const char high = line[offset + (i * 2)];
-            const char low = line[offset + (i * 2) + 1];
+            const char high = line[(size_t)offset + (size_t)(i * 2)];
+            const char low = line[(size_t)offset + (size_t)(i * 2) + 1];
             int high_nibble, low_nibble;
             if (high >= '0' && high <= '9') high_nibble = high - '0';
             else if (high >= 'a' && high <= 'f') high_nibble = high - 'a' + 10;

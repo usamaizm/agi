@@ -1,4 +1,5 @@
 #include "dynload.h"
+#include "memory_safety.h"
 
 #include <string.h>
 
@@ -158,8 +159,8 @@ static DynLoadEntry* find_by_name(const char* name) {
 
 static void fill_info(const DynLoadEntry* entry, DynLoadPluginInfo* info) {
     memset(info, 0, sizeof(*info));
-    strcpy(info->name, entry->name);
-    strcpy(info->path, entry->path);
+    safe_strcpy(info->name, entry->name, sizeof(info->name));
+    safe_strcpy(info->path, entry->path, sizeof(info->path));
     info->abi_major = entry->plugin.abi_major;
     info->abi_minor = entry->plugin.abi_minor;
     info->registered = entry->registered;
@@ -253,7 +254,7 @@ int dynload_load(const char* path, DynLoadPluginInfo* info) {
     slot->registered = 1;
     slot->handle = handle;
     slot->plugin = *plugin;
-    strcpy(slot->path, path);
+    safe_strcpy(slot->path, path, sizeof(slot->path));
     {
         size_t len = strlen(plugin->descriptor->name);
         if (len >= sizeof(slot->name)) {

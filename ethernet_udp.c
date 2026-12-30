@@ -1,4 +1,5 @@
 #include "ethernet_udp.h"
+#include "memory_safety.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -107,7 +108,7 @@ agi_status agi_udp_transport_start(AgiUdpTransport *t,
 #endif
                              (int)sizeof(off));
         }
-        if (bind(s, it->ai_addr, (int)it->ai_addrlen) == 0) {
+        if (bind(s, it->ai_addr, (agi_socklen_t)it->ai_addrlen) == 0) {
             struct sockaddr_storage local;
             agi_socklen_t local_len = (agi_socklen_t)sizeof(local);
             if (getsockname(s, (struct sockaddr *)&local, &local_len) == 0) {
@@ -173,16 +174,21 @@ agi_status agi_udp_transport_send(void *context, const char *source,
     message.correlation_id = correlation_id;
     if (strlen(source) >= sizeof(message.source) ||
         strlen(target) >= sizeof(message.target)) return AGI_ERR_INVALID;
-    strcpy(message.source, source);
-    strcpy(message.target, target);
+    safe_strcpy(message.source, source, sizeof(message.source));
+    safe_strcpy(message.target, target, sizeof(message.target));
     message.payload = payload;
     message.payload_size = payload_size;
     if (agi_wire_encode(&message, packet, sizeof(packet), &packet_size) != AGI_OK)
         return AGI_ERR_INVALID;
     sent = (int)sendto(socket_value(t), (const char *)packet,
-                       (int)packet_size, 0,
+#ifdef _WIN32
+                       (int)packet_size,
+#else
+                       packet_size,
+#endif
+                       0,
                        (const struct sockaddr *)peer->address.bytes,
-                       (int)peer->address_length);
+                       (agi_socklen_t)peer->address_length);
     return sent == (int)packet_size ? AGI_OK : AGI_ERR_IO;
 }
 agi_status agi_udp_transport_poll(AgiUdpTransport *t, long timeout_ms,
@@ -234,4 +240,27 @@ agi_status agi_udp_transport_register_provider(AgiUdpTransport *t,
      * the runtime provider registry as a remote production capability. */
     (void)t;
     return AGI_ERR_STATE;
+}
+
+void agi_udp_transport_status(const AgiUdpTransport *t,
+                              AgiUdpTransportStatus *out) {
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+    if (!t) return;
+    out->started = t->started ? 1 : 0;
+    /* Plain UDP is never authenticated and never eligible as a
+     * runtime provider or kernel ingress route. */
+    out->authenticated = 0;
+    out->provider_eligible = 0;
+    out->kernel_ingress_eligible = 0;
+    out->bound_port = agi_udp_transport_bound_port(t);
+    out->peer_count = t->peer_count;
+}
+
+agi_status agi_udp_transport_require_authenticated(
+    const AgiUdpTransport *t) {
+    AgiUdpTransportStatus status;
+    if (!t) return AGI_ERR_INVALID;
+    agi_udp_transport_status(t, &status);
+    return status.authenticated ? AGI_OK : AGI_ERR_STATE;
 }

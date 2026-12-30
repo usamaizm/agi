@@ -1,4 +1,5 @@
 #include "header_file.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static HeaderFileState state = {0};
@@ -38,9 +39,9 @@ void header_file_define(HeaderFileState* hf, const char* path, const char* guard
         return;
     }
     memset(&hf->current, 0, sizeof(hf->current));
-    strcpy(hf->current.path, path);
+    safe_strcpy(hf->current.path, path, sizeof(hf->current.path));
     if (guard && guard[0] != '\0') {
-        strcpy(hf->current.guard, guard);
+        safe_strcpy(hf->current.guard, guard, sizeof(hf->current.guard));
         hf->current.has_guard = 1;
     }
     hf->initialized = 1;
@@ -72,8 +73,8 @@ int header_file_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state.current, 0, sizeof(state.current));
-    strcpy(state.current.path, payload.path);
-    strcpy(state.current.guard, payload.guard);
+    safe_strcpy(state.current.path, payload.path, sizeof(state.current.path));
+    safe_strcpy(state.current.guard, payload.guard, sizeof(state.current.guard));
     state.current.declaration_count = payload.declaration_count;
     state.current.include_count = payload.include_count;
     state.current.has_guard = payload.has_guard;

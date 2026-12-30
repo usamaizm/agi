@@ -1,4 +1,5 @@
 #include "format.h"
+#include "memory_safety.h"
 #include <limits.h>
 #include <stdio.h>
 #include <string.h>
@@ -31,7 +32,7 @@ static void format_record(FormatState* fs, const char* fmt,
     }
     memset(fs->last_fmt, 0, sizeof(fs->last_fmt));
     if (strlen(fmt) < sizeof(fs->last_fmt)) {
-        strcpy(fs->last_fmt, fmt);
+        safe_strcpy(fs->last_fmt, fmt, sizeof(fs->last_fmt));
     }
 }
 
