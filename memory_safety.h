@@ -32,8 +32,14 @@ static inline char* safe_strcat(char* dest, const char* src, size_t dest_size) {
         return dest;
     }
 
-    strncat(dest, src, dest_size - len - 1);
-    dest[dest_size - 1] = '\0';
+    /* Append with a bounded memmove, not strncat: strncat's restrict
+     * contract makes fortified builds reject callers whose src may
+     * alias dest storage (e.g. another field of the same struct),
+     * and memmove also keeps such aliasing well-defined. */
+    size_t room = dest_size - len - 1;
+    size_t n = strnlen(src, room);
+    memmove(dest + len, src, n);
+    dest[len + n] = '\0';
     return dest;
 }
 
