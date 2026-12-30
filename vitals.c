@@ -4,8 +4,10 @@
  * consumers must not turn missing telemetry into health evidence.
  */
 #include "vitals.h"
+#include "protocols.h"  /* ProtoReplyMsg correlated replies */
 #include <math.h>
 #include <stdio.h>
+#include <limits.h>
 #include <string.h>
 
 static VitalsState vitals_state = {0};
@@ -67,6 +69,37 @@ Module* vitals_module(void) {
 }
 
 int vitals_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) {
+        if (msg->size != sizeof(VitalsCmdMsg)) return -1;
+        VitalsCmdMsg cmd; memcpy(&cmd, msg->data, sizeof(cmd));
+        if (cmd.magic != VITALS_CMD_MAGIC || msg->is_remote) return -1;
+        int result = -1; double value_f = 0;
+        if (cmd.op == VITALS_CMD_REPORT) {
+            VitalsReportMsg report = {cmd.cpu_load, cmd.memory_usage,
+                                      cmd.temperature, cmd.uptime_hours};
+            Message notify; memset(&notify, 0, sizeof(notify));
+            notify.type = MSG_NOTIFY; notify.size = sizeof(report);
+            memcpy(notify.data, &report, sizeof(report));
+            result = vitals_handle_message(&notify);
+        } else if (cmd.op == VITALS_CMD_SCORE) {
+            float score = vitals_get_health_score(&vitals_state);
+            result = isfinite(score) ? 0 : -1;
+            if (result == 0) value_f = score;
+        } else if (cmd.op == VITALS_CMD_ERROR) {
+            if (vitals_state.error_count < INT_MAX) {
+                vitals_state.error_count++;
+                result = 0;
+            }
+        } else if (cmd.op == VITALS_CMD_RECOVERY) {
+            if (vitals_state.recovery_count < INT_MAX) {
+                vitals_state.recovery_count++;
+                result = 0;
+            }
+        }
+        proto_reply_module("vitals", msg, cmd.op, result,
+                           vitals_state.error_count, value_f, NULL);
+        return result;
+    }
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(VitalsReportMsg)) {
         return -1;

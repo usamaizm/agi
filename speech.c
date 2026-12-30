@@ -1,4 +1,5 @@
 #include "speech.h"
+#include "protocols.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -23,6 +24,25 @@ void speech_say(SpeechState* s, const char* text) {
     if (!s || !text) return;
     strncpy(s->output, text, SPEECH_BUFFER_SIZE - 1);
     s->output[SPEECH_BUFFER_SIZE - 1] = '\0';
+}
+
+/* Declared in speech.h but previously undefined: setters store
+ * caller configuration only (nothing is synthesised), and
+ * speaking is never claimed without an output backend. */
+void speech_set_pitch(SpeechState* s, float pitch) {
+    if (s) s->pitch = pitch;
+}
+
+void speech_set_rate(SpeechState* s, float rate) {
+    if (s) s->rate = rate;
+}
+
+void speech_set_volume(SpeechState* s, float volume) {
+    if (s) s->volume = volume;
+}
+
+int speech_is_speaking(SpeechState* s) {
+    return s ? s->speaking : 0;
 }
 
 static SpeechState state = {0};
@@ -58,5 +78,14 @@ int speech_handle_message(const Message* msg) {
         return -1;
     }
     speech_say(&state, msg->data);
+    if (msg->from_port >= 0) {
+        SpeechCommandReplyMsg reply;
+        memset(&reply, 0, sizeof(reply));
+        reply.result = 0;
+        reply.stored_bytes = (int)strlen(state.output);
+        reply.speaking = state.speaking;
+        int self = port_find(get_port_manager(), "speech");
+        proto_respond(self, msg, &reply, sizeof(reply));
+    }
     return 0;
 }

@@ -5,28 +5,25 @@
 
 static XMacrosState state = {0};
 
-void x_macros_init(void* state) {
-    XMacrosState* xs = (XMacrosState*)state;
+void x_macros_init(void* state_arg) {
+    XMacrosState* xs = (XMacrosState*)state_arg;
     if (!xs) return;
     memset(xs, 0, sizeof(*xs));
     xs->module_count = MOD_COUNT;
 }
 
-void x_macros_run(void* state) {
-    XMacrosState* xs = (XMacrosState*)state;
+static void x_macros_generate(XMacrosState* xs) {
     if (!xs) return;
 
-    printf("[x_macros] Total modules: %d\n", xs->module_count);
-
-    int pos = 0;
+    size_t pos = 0;
     #define MODULE_ENTRY(ptok, runfn) do { \
-        if (pos < (int)sizeof(xs->last_list) - 1) { \
+        if (pos < sizeof(xs->last_list) - 1) { \
             int n = snprintf(xs->last_list + pos, sizeof(xs->last_list) - pos, \
                              "  %-25s %s\n", #ptok, #runfn); \
             if (n > 0) { \
-                pos += n; \
-                if (pos >= (int)sizeof(xs->last_list)) \
-                    pos = (int)sizeof(xs->last_list) - 1; \
+                pos += (size_t)n; \
+                if (pos >= sizeof(xs->last_list)) \
+                    pos = sizeof(xs->last_list) - 1; \
             } \
         } \
     } while(0);
@@ -35,15 +32,27 @@ void x_macros_run(void* state) {
 
     xs->last_list[sizeof(xs->last_list) - 1] = '\0';
     xs->list_generated = 1;
+}
 
+void x_macros_run(void* state_arg) {
+    XMacrosState* xs = (XMacrosState*)state_arg;
+    if (!xs) return;
+    x_macros_generate(xs);
+    printf("[x_macros] Total modules: %d\n", xs->module_count);
     printf("[x_macros] Module list:\n%s", xs->last_list);
 }
 
-void x_macros_cleanup(void* state) {
-    x_macros_init(state);
+void x_macros_cleanup(void* state_arg) {
+    x_macros_init(state_arg);
 }
 
 int x_macros_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST && msg->size == sizeof(XMacrosCmdMsg)) {
+        XMacrosCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+        if (p.magic != X_MACROS_CMD_MAGIC) return -1;
+    if (p.op==X_MACROS_CMD_GENERATE) { x_macros_generate(&state); return state.list_generated&&state.last_list[0]?0:-1; }
+    return -1;
+    }
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(XMacrosReportMsg)) {
         return -1;

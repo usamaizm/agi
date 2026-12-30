@@ -33,7 +33,7 @@ void working_memory_run(void* state) {
     for (int i = 0; i < wm->chunk_count; i++) {
         total += wm->chunks[i].activation;
     }
-    wm->avg_activation = wm->chunk_count > 0 ? total / wm->chunk_count : 0;
+    wm->avg_activation = wm->chunk_count > 0 ? total / (float)wm->chunk_count : 0;
     /* Milestone D (DQ2): the scalar penalty formerly emitted here is
      * replaced by a typed load event. A load excursion is a
      * measurement, not a punishment; the event bus carries it (the
@@ -138,7 +138,7 @@ int wm_focus(WorkingMemory* wm, const char* name) {
     if (idx >= 0) {
         wm->chunks[idx].activation = fminf(1.0f, wm->chunks[idx].activation + 0.3f);
     }
-    wm->central_executive_load = (int)(wm->chunk_count * 12.5f);
+    wm->central_executive_load = (int)((float)wm->chunk_count * 12.5f);
     return idx;
 }
 
@@ -150,7 +150,7 @@ void wm_rehearse(WorkingMemory* wm) {
         wm->chunks[i].last_accessed = time(NULL);
     }
     wm->last_rehearsal = time(NULL);
-    wm->central_executive_load = (int)(wm->chunk_count * 10.0f);
+    wm->central_executive_load = (int)((float)wm->chunk_count * 10.0f);
 }
 
 void wm_decay(WorkingMemory* wm) {

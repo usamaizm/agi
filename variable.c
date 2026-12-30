@@ -1,4 +1,5 @@
 #include "variable.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static VariableState state = {0};
@@ -43,9 +44,9 @@ void variable_define(VariableState* vs, const char* name, const char* type, cons
         return;
     }
     memset(&vs->current, 0, sizeof(vs->current));
-    strcpy(vs->current.name, name);
-    strcpy(vs->current.type, type);
-    strcpy(vs->current.scope, scope);
+    safe_strcpy(vs->current.name, name, sizeof(vs->current.name));
+    safe_strcpy(vs->current.type, type, sizeof(vs->current.type));
+    safe_strcpy(vs->current.scope, scope, sizeof(vs->current.scope));
     vs->current.mutable_flag = mutable_flag;
 }
 
@@ -55,7 +56,7 @@ void variable_set_value(VariableState* vs, const char* value) {
         return;
     }
     memset(vs->current.value, 0, sizeof(vs->current.value));
-    strcpy(vs->current.value, value);
+    safe_strcpy(vs->current.value, value, sizeof(vs->current.value));
     vs->current.initialized = 1;
 }
 
@@ -81,10 +82,10 @@ int variable_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state.current, 0, sizeof(state.current));
-    strcpy(state.current.name, payload.name);
-    strcpy(state.current.type, payload.type);
-    strcpy(state.current.value, payload.value);
-    strcpy(state.current.scope, payload.scope);
+    safe_strcpy(state.current.name, payload.name, sizeof(state.current.name));
+    safe_strcpy(state.current.type, payload.type, sizeof(state.current.type));
+    safe_strcpy(state.current.value, payload.value, sizeof(state.current.value));
+    safe_strcpy(state.current.scope, payload.scope, sizeof(state.current.scope));
     state.current.mutable_flag = payload.mutable_flag;
     state.current.initialized = payload.initialized;
     return 0;

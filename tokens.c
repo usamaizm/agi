@@ -1,4 +1,5 @@
 #include "tokens.h"
+#include "memory_safety.h"
 #include <limits.h>
 #include <math.h>
 #include <string.h>
@@ -39,7 +40,7 @@ int tokens_add(TokensState* ts, const char* text, int type) {
     }
     Token* t = &ts->tokens[ts->count];
     memset(t, 0, sizeof(*t));
-    strcpy(t->text, text);
+    safe_strcpy(t->text, text, sizeof(t->text));
     t->type = type;
     /* Position and weight are unreported, never invented. */
     t->position = 0;
@@ -103,7 +104,7 @@ int tokens_handle_message(const Message* msg) {
     }
     Token* t = &tokens_state.tokens[tokens_state.count];
     memset(t, 0, sizeof(*t));
-    strcpy(t->text, payload.text);
+    safe_strcpy(t->text, payload.text, sizeof(t->text));
     t->type = payload.type;
     t->position = payload.position;
     t->weight = payload.weight;

@@ -1,4 +1,5 @@
 #include "terminal.h"
+#include "memory_safety.h"
 
 #include <string.h>
 
@@ -35,7 +36,7 @@ static void terminal_append(TerminalState* t, const char* text) {
         t->line_count = MAX_TERMINAL_LINES - 1;
     }
     memset(t->lines[t->line_count], 0, MAX_LINE_LENGTH);
-    strcpy(t->lines[t->line_count], text);
+    safe_strcpy(t->lines[t->line_count], text, sizeof(t->lines[t->line_count]));
     t->line_count++;
 }
 
@@ -88,7 +89,7 @@ void terminal_set_prompt(TerminalState* t, const char* prompt) {
         strlen(prompt) >= sizeof(t->prompt)) {
         return;
     }
-    strcpy(t->prompt, prompt);
+    safe_strcpy(t->prompt, prompt, sizeof(t->prompt));
 }
 
 int terminal_handle_message(const Message* msg) {

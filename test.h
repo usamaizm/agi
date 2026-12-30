@@ -65,6 +65,11 @@ typedef struct {
  * TestReportMsg appends the producer-reported entry
  * exactly. Unknown types and malformed payloads reject
  * (-1) with state untouched. */
+
+#define TEST_CMD_MAGIC 0x54453131u
+typedef enum { TEST_CMD_ASSERT=1, TEST_CMD_QUERY=2, TEST_CMD_RUN_ALL=3 } TestCmdOp;
+typedef struct { uint32_t magic; int32_t op; int32_t condition; char name[64]; } TestCmdMsg;
+/* Tranche 7: MSG_REQUEST assert/query/run-all (reported-only entries skip, never pass). */
 int test_handle_message(const Message* msg);
 
 TestState* test_module_state(void);

@@ -1,4 +1,5 @@
 #include "variables.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static VariablesState state = {0};
@@ -89,7 +90,8 @@ int variables_set_value(VariablesState* vs, const char* name, const char* value)
         if (strcmp(vs->entries[i].name, name) == 0) {
             memset(vs->entries[i].value, 0,
                    sizeof(vs->entries[i].value));
-            strcpy(vs->entries[i].value, value);
+            safe_strcpy(vs->entries[i].value, value,
+                        sizeof(vs->entries[i].value));
             vs->entries[i].initialized = 1;
             return 0;
         }

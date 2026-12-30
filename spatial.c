@@ -79,14 +79,57 @@ Module* spatial_module(void) {
     return &m;
 }
 
+static int spatial_coord_ok(int32_t v) {
+    return v >= -10000 && v <= 10000;
+}
+
+static int spatial_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(SpatialCmdMsg))
+        return -1;
+    SpatialCmdMsg cmd;
+    memcpy(&cmd, msg->data, sizeof(cmd));
+    if (cmd.magic != SPATIAL_CMD_MAGIC) return -1;
+    if (cmd.op == SPATIAL_CMD_DECAY) {
+        if (cmd.x != 0 || cmd.y != 0 || cmd.type != 0 ||
+            cmd.max_dist != 0 || cmd.confidence != 0.0f) return -1;
+        if (spatial_state.count < 0 || spatial_state.count > 128)
+            return -1;
+        spatial_run(&spatial_state);
+        return 0;
+    }
+    if (!spatial_coord_ok(cmd.x) || !spatial_coord_ok(cmd.y))
+        return -1;
+    if (cmd.op == SPATIAL_CMD_LOG) {
+        if (cmd.max_dist != 0 || !isfinite(cmd.confidence) ||
+            cmd.confidence < 0.0f || cmd.confidence > 1.0f ||
+            spatial_state.count < 0 || spatial_state.count >= 128)
+            return -1;
+        int before = spatial_state.count;
+        spatial_log_landmark(cmd.x, cmd.y, cmd.type, cmd.confidence);
+        return spatial_state.count == before + 1 ? 0 : -1;
+    }
+    if (cmd.op != SPATIAL_CMD_QUERY_NEAREST ||
+        cmd.confidence != 0.0f || cmd.max_dist < 0 ||
+        cmd.max_dist > 20000) return -1;
+    int out_x = 0, out_y = 0;
+    float out_dist = 0.0f;
+    return spatial_find_nearest(cmd.x, cmd.y, cmd.type,
+                                cmd.max_dist, &out_x, &out_y,
+                                &out_dist) ? 0 : -1;
+}
+
 int spatial_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST)
+        return spatial_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(SpatialLandmarkMsg)) {
         return -1;
     }
     SpatialLandmarkMsg payload;
     memcpy(&payload, msg->data, sizeof(payload));
-    if (!isfinite(payload.confidence) || payload.confidence < 0.0f ||
+    if (!spatial_coord_ok(payload.x) ||
+        !spatial_coord_ok(payload.y) ||
+        !isfinite(payload.confidence) || payload.confidence < 0.0f ||
         payload.confidence > 1.0f) {
         return -1;
     }

@@ -1,4 +1,5 @@
 #include "theory_of_mind.h"
+#include "memory_safety.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -42,10 +43,10 @@ void theory_of_mind_init(void* state) {
     memset(ts, 0, sizeof(ToMState));
     /* The self agent is declared; rapport and social
      * awareness are unreported, not invented. */
-    strcpy(ts->name, "self");
+    safe_strcpy(ts->name, "self", sizeof(ts->name));
     ts->self_index = 0;
     ts->social_awareness = -1.0f;
-    strcpy(ts->agents[0].name, "self");
+    safe_strcpy(ts->agents[0].name, "self", sizeof(ts->agents[0].name));
     ts->agents[0].about_agent_index = -1;
     ts->agents[0].rapport = -1.0f;
     ts->agent_count = 1;
@@ -71,7 +72,7 @@ int tom_register_agent(ToMState* ts, const char* name) {
     if (ts->agent_count >= TOM_MAX_AGENTS) return -1;
     ToMAgent* a = &ts->agents[ts->agent_count];
     memset(a, 0, sizeof(*a));
-    strcpy(a->name, name);
+    safe_strcpy(a->name, name, sizeof(a->name));
     a->about_agent_index = -1;
     a->rapport = -1.0f;
     a->last_seen = time(NULL);
@@ -102,7 +103,7 @@ int tom_add_belief(ToMState* ts, int agent_idx, const char* proposition, ToMBeli
     if (a->belief_count >= TOM_MAX_BELIEFS) return -1;
     ToMBelief* b = &a->beliefs[a->belief_count];
     memset(b, 0, sizeof(*b));
-    strcpy(b->proposition, proposition);
+    safe_strcpy(b->proposition, proposition, sizeof(b->proposition));
     b->value = value;
     b->confidence = confidence;
     b->acquired = time(NULL);
@@ -123,7 +124,7 @@ int tom_add_goal(ToMState* ts, int agent_idx, const char* goal) {
     }
     if (a->goal_count >= TOM_MAX_GOALS) return -1;
     memset(a->goals[a->goal_count], 0, TOM_BELIEF_TEXT_MAX);
-    strcpy(a->goals[a->goal_count], goal);
+    safe_strcpy(a->goals[a->goal_count], goal, sizeof(a->goals[a->goal_count]));
     a->goal_count++;
     return a->goal_count - 1;
 }
@@ -172,7 +173,30 @@ float tom_get_awareness(ToMState* ts) {
     return ts ? ts->social_awareness : -1.0f;
 }
 
+
+static int theory_of_mind_handle_command(const Message* msg) {
+    if (!msg || msg->is_remote || msg->size != sizeof(TheoryOfMindCmdMsg)) return -1;
+    TheoryOfMindCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != THEORY_OF_MIND_CMD_MAGIC || !tom_field(p.agent_name, sizeof(p.agent_name), 0) ||
+        !tom_counts_valid(&tom_state)) return -1;
+    if (p.op == THEORY_OF_MIND_CMD_REGISTER_AGENT) {
+        for (int i=0;i<tom_state.agent_count;i++) if (!strcmp(tom_state.agents[i].name,p.agent_name)) return -1;
+        return tom_register_agent(&tom_state, p.agent_name) >= 0 ? 0 : -1;
+    }
+    int idx=-1; for (int i=0;i<tom_state.agent_count;i++) if (!strcmp(tom_state.agents[i].name,p.agent_name)) idx=i;
+    if (idx < 0 || !tom_field(p.text, sizeof(p.text), 0)) return -1;
+    if (p.op == THEORY_OF_MIND_CMD_ADD_BELIEF) {
+        if (p.value < TOM_BELIEF_FALSE || p.value > TOM_BELIEF_UNKNOWN) return -1;
+        return tom_add_belief(&tom_state, idx, p.text, (ToMBeliefValue)p.value, p.confidence) >= 0 ? 0 : -1;
+    }
+    if (p.op == THEORY_OF_MIND_CMD_ADD_GOAL) return tom_add_goal(&tom_state, idx, p.text) >= 0 ? 0 : -1;
+    if (p.op == THEORY_OF_MIND_CMD_QUERY_BELIEF)
+        return tom_get_belief_about(&tom_state, idx, p.text) ? 0 : -1;
+    return -1;
+}
+
 int theory_of_mind_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return theory_of_mind_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(TheoryOfMindReportMsg)) {
         return -1;

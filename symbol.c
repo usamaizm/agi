@@ -1,4 +1,5 @@
 #include "symbol.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static SymbolState state = {0};
@@ -42,9 +43,9 @@ void symbol_define(SymbolState* ss, const char* name, const char* kind, const ch
         return;
     }
     memset(&ss->current, 0, sizeof(ss->current));
-    strcpy(ss->current.name, name);
-    strcpy(ss->current.kind, kind);
-    strcpy(ss->current.owner_module, owner_module);
+    safe_strcpy(ss->current.name, name, sizeof(ss->current.name));
+    safe_strcpy(ss->current.kind, kind, sizeof(ss->current.kind));
+    safe_strcpy(ss->current.owner_module, owner_module, sizeof(ss->current.owner_module));
     ss->initialized = 1;
 }
 
@@ -85,9 +86,9 @@ int symbol_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state.current, 0, sizeof(state.current));
-    strcpy(state.current.name, payload.name);
-    strcpy(state.current.kind, payload.kind);
-    strcpy(state.current.owner_module, payload.owner_module);
+    safe_strcpy(state.current.name, payload.name, sizeof(state.current.name));
+    safe_strcpy(state.current.kind, payload.kind, sizeof(state.current.kind));
+    safe_strcpy(state.current.owner_module, payload.owner_module, sizeof(state.current.owner_module));
     state.current.exported = payload.exported;
     state.current.resolved = payload.resolved;
     state.initialized = 1;

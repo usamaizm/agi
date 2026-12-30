@@ -68,6 +68,12 @@ typedef struct {
  * TestsReportMsg validates the producer-reported
  * totals. Unknown types and malformed payloads reject
  * (-1) with state untouched. */
+#define TESTS_CMD_MAGIC 0x54535431u
+typedef enum { TESTS_CMD_REGISTER=1, TESTS_CMD_RECORD=2 } TestsCmdOp;
+typedef struct { uint32_t magic; int32_t op; char module_name[32]; char capability[48]; int32_t passed; } TestsCmdMsg;
+/* MSG_REQUEST command payload (handler tranche 1): typed, magic-checked,
+ * fail-closed; invokes the real API, state untouched on reject.
+ * MSG_NOTIFY report-sync above is retained as consistency check. */
 int tests_handle_message(const Message* msg);
 
 TestsState* tests_module_state(void);

@@ -47,6 +47,12 @@ typedef struct {
  * XMacrosReportMsg validates the producer-reported
  * totals. Unknown types and malformed payloads reject
  * (-1) with state untouched. */
+#define X_MACROS_CMD_MAGIC 0x584d4331u
+typedef enum { X_MACROS_CMD_GENERATE=1 } XMacrosCmdOp;
+typedef struct { uint32_t magic; int32_t op; } XMacrosCmdMsg;
+/* MSG_REQUEST command payload (handler tranche 1): typed, magic-checked,
+ * fail-closed; invokes the real API, state untouched on reject.
+ * MSG_NOTIFY report-sync above is retained as consistency check. */
 int x_macros_handle_message(const Message* msg);
 
 XMacrosState* x_macros_module_state(void);

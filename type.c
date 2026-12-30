@@ -1,4 +1,5 @@
 #include "type.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static TypeState state = {0};
@@ -41,8 +42,8 @@ void type_define(TypeState* ts, const char* name, const char* kind, size_t size_
         return;
     }
     memset(&ts->current, 0, sizeof(ts->current));
-    strcpy(ts->current.name, name);
-    strcpy(ts->current.kind, kind);
+    safe_strcpy(ts->current.name, name, sizeof(ts->current.name));
+    safe_strcpy(ts->current.kind, kind, sizeof(ts->current.kind));
     ts->current.size_bytes = size_bytes;
     ts->initialized = 1;
 }
@@ -80,8 +81,8 @@ int type_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state.current, 0, sizeof(state.current));
-    strcpy(state.current.name, payload.name);
-    strcpy(state.current.kind, payload.kind);
+    safe_strcpy(state.current.name, payload.name, sizeof(state.current.name));
+    safe_strcpy(state.current.kind, payload.kind, sizeof(state.current.kind));
     state.current.size_bytes = (size_t)payload.size_bytes;
     state.current.pointer_depth = payload.pointer_depth;
     state.current.is_const = payload.is_const;

@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "port.h"
+#include <stdint.h>
 #include <time.h>
 
 typedef struct {
@@ -34,6 +35,12 @@ typedef struct {
  * TimeSpeedMsg sets the virtual-time speed exactly and reports
  * nothing. Unknown types and malformed payloads reject (-1)
  * with state untouched. */
+#define TIME_CMD_MAGIC 0x54494D31u
+typedef enum { TIME_CMD_SET_SPEED=1, TIME_CMD_TICK=2,
+               TIME_CMD_QUERY_SPEED=3 } TimeCmdOp;
+typedef struct { uint32_t magic; int32_t op; float speed; } TimeCmdMsg;
+/* Tranche 9: MSG_REQUEST set-speed / tick (speed must be 0) /
+ * query-speed (0 iff exact match). Remote rejects. */
 int time_module_handle_message(const Message* msg);
 
 TimeState* time_module_module_state(void);

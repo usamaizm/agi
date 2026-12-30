@@ -1,4 +1,5 @@
 #include "x_macro.h"
+#include "memory_safety.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -42,10 +43,10 @@ int x_macro_define(XMacroState* xs, const char* macro_name,
     int expansion_count = xs->expansion_count;
     memset(xs, 0, sizeof(XMacroState));
     xs->expansion_count = expansion_count;
-    strcpy(xs->current_macro, macro_name);
+    safe_strcpy(xs->current_macro, macro_name, sizeof(xs->current_macro));
     xs->entry_count = count;
     for (int i = 0; i < count; i++) {
-        strcpy(xs->entries[i], entries[i]);
+        safe_strcpy(xs->entries[i], entries[i], sizeof(xs->entries[i]));
     }
     return 0;
 }
@@ -117,9 +118,10 @@ int x_macro_handle_message(const Message* msg) {
     if (state.entry_count == 0) {
         memset(state.entries, 0, sizeof(state.entries));
         memset(state.current_list, 0, sizeof(state.current_list));
-        strcpy(state.current_macro, payload.macro_name);
+        safe_strcpy(state.current_macro, payload.macro_name, sizeof(state.current_macro));
     }
-    strcpy(state.entries[state.entry_count], payload.entry);
+    safe_strcpy(state.entries[state.entry_count], payload.entry,
+                sizeof(state.entries[0]));
     state.entry_count++;
     return 0;
 }

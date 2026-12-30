@@ -142,6 +142,19 @@ int tests_register_all(void) {
 }
 
 int tests_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST && msg->size == sizeof(TestsCmdMsg)) {
+        TestsCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+        if (p.magic != TESTS_CMD_MAGIC) return -1;
+    if (p.op==TESTS_CMD_REGISTER) {
+        if (!memchr(p.module_name,0,sizeof p.module_name)||!memchr(p.capability,0,sizeof p.capability)) return -1;
+        return tests_capability_register(&state,p.module_name,p.capability)>=0?0:-1;
+    }
+    if (p.op==TESTS_CMD_RECORD) {
+        if (!memchr(p.capability,0,sizeof p.capability)||(p.passed!=0&&p.passed!=1)) return -1;
+        return tests_capability_record_result(&state,p.capability,p.passed);
+    }
+    return -1;
+    }
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(TestsReportMsg)) {
         return -1;

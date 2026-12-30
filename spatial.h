@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "port.h"
+#include <stdint.h>
 #include <stdbool.h>
 #include <time.h>
 
@@ -36,6 +37,16 @@ typedef struct {
  * SpatialLandmarkMsg payload logs a landmark. Any other
  * type/size, non-finite or out-of-range confidence, or a full
  * table is rejected with state untouched. */
+#define SPATIAL_CMD_MAGIC 0x53504131u
+typedef enum { SPATIAL_CMD_LOG=1, SPATIAL_CMD_QUERY_NEAREST=2,
+               SPATIAL_CMD_DECAY=3 } SpatialCmdOp;
+typedef struct { uint32_t magic; int32_t op; int32_t x; int32_t y;
+                 int32_t type; int32_t max_dist;
+                 float confidence; } SpatialCmdMsg;
+/* Tranche 9: MSG_REQUEST log-landmark / query-nearest (0 iff
+ * found within max_dist; abstains -1 when none) / decay-run
+ * (fields zero). Coordinates bounded to +-10000 and max_dist
+ * to 20000 so distance math cannot overflow. Remote rejects. */
 int spatial_handle_message(const Message* msg);
 
 SpatialState* spatial_module_state(void);
