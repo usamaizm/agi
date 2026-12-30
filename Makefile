@@ -292,8 +292,8 @@ tests/test_clock_timer: tests/test_clock_timer.c clock.c timer.c port.c module.c
 tests/test_neuron_synapse: tests/test_neuron_synapse.c neuron.c synapse.c clock.c module.c context.c neuron.h synapse.h nervous_system.h clock.h module.h context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_neuron_synapse.c neuron.c synapse.c clock.c module.c context.c -o $@ $(LDLIBS)
 
-tests/test_calibration: tests/test_calibration.c calibration.c clock.c module.c context.c calibration.h clock.h module.h context.h error.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_calibration.c calibration.c clock.c module.c context.c -o $@ $(LDLIBS)
+tests/test_calibration: tests/test_calibration.c calibration.c clock.c module.c context.c calibration.h clock.h module.h context.h error.h port.c port.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_calibration.c calibration.c clock.c module.c context.c port.c -o $@ $(LDLIBS)
 
 tests/test_accumulators: tests/test_accumulators.c accumulators.c clock.c port.c module.c context.c accumulators.h clock.h port.h module.h context.h error.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_accumulators.c accumulators.c clock.c port.c module.c context.c -o $@ $(LDLIBS)
@@ -307,8 +307,8 @@ tests/test_reactor: tests/test_reactor.c reactor.c kernel.c scheduler.c logging.
 tests/test_router: tests/test_router.c router.c module.c context.c router.h module.h context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_router.c router.c module.c context.c -o $@ $(LDLIBS)
 
-tests/test_metacognition: tests/test_metacognition.c metacognition.c calibration.c clock.c module.c context.c metacognition.h calibration.h clock.h module.h context.h error.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_metacognition.c metacognition.c calibration.c clock.c module.c context.c -o $@ $(LDLIBS)
+tests/test_metacognition: tests/test_metacognition.c metacognition.c calibration.c clock.c module.c context.c metacognition.h calibration.h clock.h module.h context.h error.h port.c port.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_metacognition.c metacognition.c calibration.c clock.c module.c context.c port.c -o $@ $(LDLIBS)
 
 tests/test_sensors: tests/test_sensors.c sensors.c sense.c clock.c port.c module.c context.c accumulators.c sensors.h sensor.h sense.h clock.h port.h module.h context.h error.h accumulators.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_sensors.c sensors.c sense.c clock.c port.c module.c context.c accumulators.c -o $@ $(LDLIBS)
