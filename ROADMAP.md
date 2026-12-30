@@ -2,11 +2,12 @@
 
 This roadmap is provisional. It describes engineering milestones, not a promise that the system will achieve artificial general intelligence. Completion requires implementation, tests, documentation, and reviewable evidence.
 
-> **Currency note (2026-12-09).** GitHub issues are the source of truth
-> for work tracking (see TODO.md for the mirror); the sequenced
-> evolution lanes are in docs/PROJECT_ASSESSMENT.md §8. The unified launch
-> lifecycle milestone below was verified against PR #110; other checkboxes
-> retain their prior audit dates unless explicitly noted.
+> **Currency note (2026-12-29, main `749ea94`, #310; merge run #284–#300 landed since #283).** GitHub issues are
+> the source of truth for work tracking. Checkboxes below were re-checked
+> against the tree at this baseline during the 2026-12-29 documentation
+> sweep; dated parentheticals record when an item first landed, not the
+> current state. docs/PROJECT_ASSESSMENT.md is a historical snapshot, not
+> the sequenced plan.
 
 ## Stage 0 — Reproducible baseline
 
@@ -49,7 +50,7 @@ The detailed sequence, wire contract, security requirements, performance methodo
 - [x] Define a versioned JSON Schema for module manifests (runtime manifest validation remains open).
 - [x] Generated module index (MODULES.md) with build-time freshness gate (issue #17, 2026-12-06).
 - [ ] Record module identity, interface/implementation versions, dependencies, capabilities, maturity, permissions, and resource budgets.
-- [ ] Expose runtime state and health through a read-only diagnostic interface.
+- [x] Expose runtime state and health through a read-only diagnostic interface (`agi status`, `agi doctor`, `agi self`; plain `agi` prints status).
 - [ ] Detect duplicate modules, missing dependencies, incompatible versions, and dependency cycles.
 - [ ] Distinguish discovered, validated, initialized, active, degraded, stopped, and retired states.
 
@@ -57,7 +58,7 @@ The detailed sequence, wire contract, security requirements, performance methodo
 
 - [x] Add checked save/load results for semantic knowledge and persistent memory, including bounded input validation.
 - [x] Add bounded persistent memory retrieval, consolidation, and restart persistence to the interactive prototype.
-- [ ] Standardize error handling across supported modules. *(Partial: agi_status convention defined in docs/ERROR_HANDLING.md, adopted in 27 files; migration is per-module as touched — issue #10.)*
+- [ ] Standardize error handling across supported modules. *(Partial: agi_status convention defined in docs/ERROR_HANDLING.md, adopted in 38 non-test files at `b2fc198` (count not re-measured at `749ea94`); migration is per-module as touched — issue #10.)*
 - [ ] Add structured diagnostics and stable error codes.
 - [ ] Track provenance for persisted facts and derived conclusions.
 - [ ] Represent confidence and uncertainty without confusing them with truth.
@@ -67,9 +68,9 @@ The detailed sequence, wire contract, security requirements, performance methodo
 ## Stage 4 — Cognitive capability integration
 
 - [x] Define and test a provider-neutral callback interface for external language-model adapters (no concrete provider is configured yet).
-- [x] Connect exact-match taught response rules to the interactive language path and verify persistence across restart.
+- [x] Connect exact-match taught response rules to the one-shot language path and verify persistence across restart (taught rules enter PROPOSED-only).
 - [x] Connect cognition-cycle observations to the bounded persistent memory store.
-- [x] First real message path + event-driven reactor loop (2026-12-06, issues #12/#13 — narrow: 5 real handlers, 268 modules still lack real message handlers; the default handler rejects unhandled messages; since Milestone A, PR #113, the sensors→working_memory path runs in production in reactor mode — periodic timer, 1000 ms default, `AGI_SENSOR_INTERVAL_MS` override; since Milestone B, PR #117, typed sensor observations also drive cognition in reactor mode).
+- [x] First real message path + event-driven reactor loop (2026-12-06, issues #12/#13 — narrow at first landing: 5 real handlers; since #245 all 269 registered modules have dedicated fail-closed handlers, though most remain state/validate-only rather than operational (see docs/MODULE_CONTRACT.md and MODULE_MATURITY.md); since Milestone A, PR #113, the sensors→working_memory path runs in production in reactor mode — periodic timer, 1000 ms default, `AGI_SENSOR_INTERVAL_MS` override; since Milestone B, PR #117, typed sensor observations also drive cognition in reactor mode).
 - [ ] Integrate language, memory, attention, planning, learning, and reasoning behind fully tested interfaces.
 - [ ] Keep each capability optional and independently replaceable.
 - [ ] Measure capability-specific performance and limitations.
@@ -79,11 +80,11 @@ The detailed sequence, wire contract, security requirements, performance methodo
 ## Stage 5 — Controlled self-improvement
 
 - [x] Define versioned JSON Schemas for module manifests and experiment records.
-- [ ] Establish stable baselines, held-out tests, and regression suites.
-- [ ] Run candidate experiments in disposable, resource-limited isolation.
-- [ ] Preserve failed and inconclusive results.
-- [ ] Require human review for promotion into trusted runtime.
-- [ ] Add versioned promotion, monitoring, and rollback.
+- [ ] Establish stable baselines, held-out tests, and regression suites. *(Partial: RSI proposal loop with pre-registered bar #260, digest-bound executor with held-out scoring and counted abstention #270; no general evaluation corpus or generalization claim yet.)*
+- [ ] Run candidate experiments in disposable, resource-limited isolation. *(Partial: OS sandbox subprocess isolation #276 — process/resource limits, not a filesystem/network jail; no candidate source build/integration yet.)*
+- [ ] Preserve failed and inconclusive results. *(Partial: append-only RSI consequence ledger #260.)*
+- [ ] Require human review for promotion into trusted runtime. *(Knowledge promotion machinery remains unbuilt pending the owner's free-being ruling; see docs/PROMOTION_EVIDENCE_CONTRACT.md.)*
+- [ ] Add versioned promotion, monitoring, and rollback. *(Partial: bounded in-memory self-modification with snapshot rollback #277 and automatic rollback on verified regression #272; no shipped-code self-modification.)*
 - [ ] Prevent candidates from changing their own permissions, objectives, evaluation criteria, or audit records.
 
 ## Stage 6 — Evaluation and ecosystem readiness

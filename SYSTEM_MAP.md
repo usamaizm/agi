@@ -28,16 +28,18 @@ and persistence state once, then selects a runtime mode:
 
 | Invocation | Entry behavior |
 |---|---|
-| ./agi | Interactive terminal interface (default) |
-| ./agi --mode terminal | Explicit terminal interface |
-| ./agi --mode reactor | Event-driven runtime without an interactive prompt |
-| ./agi --mode autonomous | Autonomous demonstration interaction |
+| ./agi | Read-only status (no fake chat; REPL removed #248) |
+| ./agi status / ./agi doctor / ./agi self | Read-only status, capability diagnostics, self_map/self_model view |
+| ./agi teach/query/plan/perceive/goals/rsi/platonic ... | One-shot command, then exit (teach enters PROPOSED-only) |
+| ./agi run --mode reactor | Event-driven runtime driver |
+| ./agi run --mode autonomous | Autonomous driver |
 | ./agi --help / ./agi -h | Display launch help |
 
 All currently supported modes pass through the same application startup and
-shutdown lifecycle. The terminal interaction loop lives in main.c; the
-autonomous demonstration loop lives in agi.c; the reactor is implemented in
-reactor.c. Desktop and browser interfaces are future adapters, not current
+shutdown lifecycle. One-shot dispatch lives in main.c/app_cli.c; the
+reactor is implemented in reactor.c. `agi --mode <mode>` remains a
+compatibility alias; `--mode terminal`, `-i`, `-a`, and `agi chat` are
+removed and rejected. Desktop and browser interfaces are future adapters, not current
 capabilities. See [Entry-point architecture](docs/ENTRYPOINT_ARCHITECTURE.md)
 for the intended adapter boundary and staged rollout. Persistence ownership
 is documented in [Persistence](docs/PERSISTENCE.md); the event-driven message
@@ -54,7 +56,8 @@ The runtime plumbing is centered on:
 - reactor.c / reactor.h — event-driven wait and dispatch loop.
 - scheduler.c / scheduler.h — bounded work queue and adaptive arbitration.
 - port.c / port.h — in-process message queues and wakeup coordination.
-- interconnect.c / interconnect.h — processor-independent provider registry with runtime capability/version selection and fallback policy.
+- node_bus.c / node_bus.h — CAN-bus-style plug-and-play module bus (#251): self-describing discovery/registration, message IDs/arbitration, route learning (#256), stock-node adoption slices 1–2 (#253/#282, 21 receive-only nodes), explicit deny-drop (#280).
+- interconnect.c / interconnect.h — processor-independent provider registry with runtime capability/version selection and fallback policy (#262).
 - interconnect_wire.c / interconnect_wire.h — versioned network-byte-order message envelope and CRC-32 validation.
 - ethernet_udp.c / ethernet_udp.h — optional UDP/IP provider with explicit peer configuration, registry integration, and fail-closed authenticated receive-to-kernel dispatch; not automatically wired into application startup.
 - router.c / router.h — source/target/signal routing policy and counters.
@@ -62,8 +65,9 @@ The runtime plumbing is centered on:
 - module_registry.c / module_registry.h and x_macros.h — module inventory,
   registration, and generated lookup/init/cleanup plumbing.
 
-This is not a claim that every registered module has a production message
-handler. [Protocols](docs/PROTOCOLS.md) records the current real producers,
+All 269 registered modules have dedicated fail-closed handlers since #245,
+but most are state/validate-only, not operational; registration and a
+handler are not a capability claim. [Protocols](docs/PROTOCOLS.md) records the current real producers,
 consumers, message types, router semantics, and remaining gaps. In particular,
 distinguish a module's registration from an implemented handler or a tested
 end-to-end capability.
@@ -86,7 +90,7 @@ persistence document rather than duplicating it here.
 
 | Task | Primary files or documents |
 |---|---|
-| Add or change a REPL command | main.c; update the command help and scripted smoke coverage |
+| Add or change a one-shot command | app_cli.c registry + main.c dispatch; update help and scripted smoke coverage |
 | Change chat response behavior | language.c and the relevant caller in main.c |
 | Change cognition-cycle behavior | cognition.c and its state/consumer contracts |
 | Change message envelope or queue behavior | port.c / port.h, kernel.c, and tests/test_runtime.c or tests/test_message_path.c |
@@ -103,7 +107,8 @@ persistence document rather than duplicating it here.
 MODULES.md is generated inventory, not a capability certification. A row in
 that file establishes only what its generated fields say (for example,
 registration, source/header presence, and test references). Consult
-EVALUATION.md and docs/PROJECT_ASSESSMENT.md for the evidence-based distinction
+EVALUATION.md for the evidence-based distinction (docs/PROJECT_ASSESSMENT.md
+is a dated historical snapshot)
 between supported core, candidate work, and experimental or placeholder code.
 Names such as "consciousness", "learning", "safety", or "autonomous" are not
 evidence that those capabilities are implemented.

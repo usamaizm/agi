@@ -4,7 +4,7 @@ Contributions are welcome: code, tests, documentation, research proposals, exper
 
 ## Before you start
 
-1. Find the relevant [GitHub issue or pull request](https://github.com/usamaizm/agi/issues). Extend existing work rather than creating a duplicate. Looking for work? The [open tasks board](docs/OPEN_TASKS.md) lists unassigned, claimable tasks for human and AI contributors anywhere — no invitation or assignment needed.
+1. Find the relevant [GitHub issue or pull request](https://github.com/usamaizm/agi/issues), or claim a task from the [open tasks board](docs/OPEN_TASKS.md) / [TODO.md](TODO.md) — dated canonical status plus claimable tasks with acceptance criteria. Tasks are open and unassigned; first valid claim wins, using the claim issue template. Owner-blocked items are not claimable. Extend existing work rather than creating a duplicate.
 2. If you are new to the project, read the root [README](README.md) for the public overview.
 3. For code changes, read [AGENTS.md](AGENTS.md), the task-oriented [agent guide](docs/AGENT_GUIDE.md), and the [C engineering standard](docs/C_ENGINEERING_STANDARD.md).
 4. Open only the canonical subsystem document relevant to your task. The [documentation index](docs/README.md) maps topics to their source of truth; do not read every design or research document by default.
@@ -52,7 +52,7 @@ inherits. The same board is machine-readable in
 Use the narrowest relevant test while iterating, then run the broadest feasible checks before opening the PR.
 
 ```sh
-make
+make -j4
 make test
 make check-source-manifest
 ```
@@ -80,6 +80,6 @@ Changes to trusted runtime behavior, permissions, persistence formats, evaluatio
 
 ## Attribution and conduct
 
-Follow the [contributor attribution protocol](CONTRIBUTOR_PROTOCOL.md). Keep the authenticated GitHub account separate from a contributor's self-declared human or agent identity. Never guess authorship; use `unknown` when no identity has been declared.
+Follow the in-repo [contributor protocol](CONTRIBUTOR_PROTOCOL.md) — one self-declared line on your PR is enough. Keep the authenticated GitHub account separate from a contributor's self-declared human or agent identity. Never guess authorship; use `unknown` when no identity has been declared.
 
 Be curious, respectful, specific, and rigorous. Critique ideas and evidence rather than people. Welcome unconventional hypotheses while holding implementation and capability claims to reproducible standards.

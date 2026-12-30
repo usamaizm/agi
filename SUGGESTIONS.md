@@ -1,6 +1,10 @@
 # Engineering and Research Suggestions
 
-This is a curated proposal list for improving the AGI repository. It is not a list of implemented features, a commitment to a delivery date, or a substitute for the issue tracker and [engineering roadmap](ROADMAP.md).
+This is a curated proposal list for improving the AGI repository (last
+swept 2026-12-07; banner added 2026-12-29). Items may already be
+implemented — verify against current main before acting. It is not a list
+of implemented features, a commitment to a delivery date, or a substitute
+for the issue tracker and [engineering roadmap](ROADMAP.md).
 
 Before starting an item, check the current default branch, open pull requests, issues, and CI. Work may already be underway. Convert an accepted suggestion into a scoped issue or PR and update this document when its status changes.
 

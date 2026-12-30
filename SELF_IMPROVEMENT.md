@@ -1,14 +1,19 @@
 # Controlled self-improvement
 
-> **Status (2026-12-16): bounded recursive proposal/evaluation lifecycle implemented; end-to-end loop remains incomplete.**
-> The proposal module now supports bounded parent/child decomposition, measured
-> candidate-vs-baseline outcomes, rejection of non-improvements, and a distinct
-> approval gate before a proposal can be marked accepted. The caller must
-> authenticate the reviewer; the proposal API itself does not establish identity. Focused tests
-> cover recursion limits and lifecycle transitions. Candidate execution,
-> benchmark harness integration, immutable experiment records, automatic
-> rollback, and runtime promotion are not implemented. The implementation
-> must not be described as autonomous self-modification.
+> **Status (2026-12-29, main `749ea94`): gated RSI substrate implemented;
+> end-to-end self-modification remains incomplete.** Landed: proposal loop
+> with pre-registered immutable bar and append-only consequence ledger
+> (#260), digest-bound executor with held-out scoring and counted
+> abstention (#270), OS sandbox subprocess isolation (#276 — process/
+> resource limits, not a filesystem/network jail), bounded in-memory
+> self-modification with snapshot rollback (#277), automatic rollback on
+> verified regression (#272), and the `agi rsi` record-keeping caller
+> (#275). Not implemented: candidate source build/integration into shipped
+> code, a general evaluation corpus, and knowledge self-promotion —
+> promotion machinery remains unbuilt pending the owner's free-being
+> ruling. This must not be described as autonomous self-modification of
+> the shipped system. See [RSI loop](docs/RSI_LOOP.md) and
+> [RSI game plan](docs/RSI_GAMEPLAN.md).
 
 ## Goal
 

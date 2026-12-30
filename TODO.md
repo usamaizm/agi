@@ -1,74 +1,113 @@
-# TODO — at-a-glance mirror
+# TODO — canonical status and claimable work
 
-**GitHub issues are the source of truth.** This file is a
-readable mirror of the open issues plus the current program;
-if the two disagree, the issues win. Update this file when an
-issue opens, closes, or changes scope — do not track work here
-that has no issue.
+**Last updated:** 2026-12-30
+**Baseline observed:** `main` at `749ea94` (PR #310, learning counter-overflow fix, merged 2026-12-29).
 
-Issue links: https://github.com/usamaizm/agi/issues/<number>
+This file is the dated canonical status snapshot for contributors.
+**GitHub issues are the source of truth for tracked work**; if this file
+and the issue tracker disagree, the tracker wins and this file is stale —
+fix it in the same PR that notices. Whoever changes project status
+updates the date and baseline above in the same change. A snapshot older
+than the current `main` head should be read as history, not status.
 
-## Program (2026-12-06 emergent run + follow-on lanes)
+Issue tracker: https://github.com/usamaizm/agi/issues
 
-- [x] Wire the 6 missing initializers (#10, partial — see below)
-- [x] Generate registry chains from x_macros.h (#16)
-- [x] First real message path: sensors → working_memory (#12, partial)
-- [x] Router in the send path, rules added lazily on link by `fabric_connect` (#12, partial)
-- [x] Reactor loop as default runtime (#13, core done)
-- [x] Plumbing: drop counters, ts_ns, checked allocation,
-      logging wiring, save-on-exit + cleanup chain (#19, partial)
-- [x] Protocols: taxonomy, request/response, pub/sub bridge
-      (docs/PROTOCOLS.md)
-- [x] PHY evaluation (docs/PHY_EVALUATION.md)
-- [x] Legacy/dummy audit pass (report in maintainer workspace;
-      dispositions pending — see below)
-- [x] Flesh-out batch 1: codegen KG ops, sensor accumulators,
-      port_drops_total (#14, partial)
-- [x] Concepts discussion (docs/CONCEPTS.md)
-- [x] Whole-project assessment + roadmap
-      (docs/PROJECT_ASSESSMENT.md)
-- [x] Documentation: MODULES.md (#17), PERSISTENCE.md (#18),
-      header comments on core files (#18, partial), doc sweep
-- [ ] Neutralize fabricated diagnostics (vitals/telemetry/
-      audit/ports/ipc) — PROJECT_ASSESSMENT Lane F (named sites
-      done; `safety_check` wiring remains)
-- [x] Resolve draft PRs #32/#33/#34 — Lane A (#32 and #34 merged;
-      #33's observation-lifecycle content landed via #56)
-- [ ] One brain + cognition upgrade (17 PRs) — Lane B (one brain
-      done via #56; cognition upgrade in progress — see
-      docs/COGNITION_UPGRADE.md)
-- [ ] Close the self-improvement loop: bench harness,
-      experiments/evaluator wiring — Lane C
-- [ ] Flesh-out continuation (162 backlog — Dec 5 figure, never
-      re-audited) — Lane D
-- [ ] Persistence completion — save/load done for all 9 stores
-      (#34 merged); durability gaps remain (see #19) — Lane E
+## Where the project actually is (2026-12-29)
 
-## Open issues
+- **Not an AGI system.** A pure-C11 research prototype: 269 registered
+  modules, all with dedicated fail-closed message handlers (#245); many
+  handlers are still state/validate-only, and a minority of modules are
+  placeholders with no backend. Deepening handlers into real behavior is
+  the largest remaining depth work.
+- **Knowledge through truth:** taught/imported/runtime knowledge enters
+  as PROPOSED only; reasoning consults ACCEPTED knowledge only, so
+  queries abstain rather than assert. Promotion machinery
+  (PROPOSED → ACCEPTED) is **not built**, pending the owner's free-being
+  ruling. Do not build it.
+- **RSI substrate merged, loop not closed:** proposal loop (#260),
+  digest-bound executor with held-out evaluation (#270), OS sandbox
+  subprocess isolation (#276), bounded in-memory self-modification with
+  snapshot rollback (#277), `agi rsi` record-keeping caller (#275).
+  No candidate source builds, no shipped-code self-modification, no
+  knowledge self-promotion.
+- **Nervous system:** CAN-bus-style plug-and-play `node_bus` with one
+  legacy bridge (#251); 21 stock modules adopted as receive-only bus
+  nodes (#253, #282); route learning (#256); explicit deny drops before
+  enqueue (#280); dynamic module loading with versioned ABI (#281 —
+  explicit-path loading, not a sandbox).
+- **Also merged since 2026-12-20:** knowledge base with
+  self_map/self_model/world_model (#261), interconnect discovery (#262),
+  platonic representation (#257), spatial mapping (#273), self-assembly
+  bonds (#274), automatic rollback on verified regression (#272),
+  durable atomic persistence (#278), security hardening (#279),
+  perception sensor conditioning (#283), production callers for
+  `agi self/goals/rsi/platonic` (#275).
+- **Merged 2026-12-29 run (#284–#300):** memory consolidation (#284,
+  no production caller yet), world-model prediction scoring (#285),
+  held-out classifier smoke test (#286), and fail-closed fixes across
+  reasoning/sensors/inference/planning/knowledge/learning
+  (#287, #289–#291, #293–#300; #288 closed superseded by #289).
+- **Evaluation:** infrastructure only (split labels, counted abstention,
+  #242). No adjudicated corpus, no generalization claim.
+- **Milestones A–F:** implementations merged in part; **none accepted by
+  the project owner.** See [docs/MILESTONE_STATUS.md](docs/MILESTONE_STATUS.md).
 
-- [ ] [#10](https://github.com/usamaizm/agi/issues/10) Error-handling tranche 2 — initializers wired; legacy `int` API migration remains (agi_status in 27 files)
-- [ ] [#12](https://github.com/usamaizm/agi/issues/12) Real message flow — 5 real handlers live (working_memory, event_bus, episodic_memory, sensors — Milestone A, PR #113, merged; cognition — Milestone B, PR #117, merged); 268 modules still lack real handlers; the sensors→working_memory path runs in production in reactor mode; the default handler now rejects messages
-- [ ] [#13](https://github.com/usamaizm/agi/issues/13) Event-driven runtime — reactor default; interactive unification done via #56 (one Cognition singleton)
-- [ ] [#14](https://github.com/usamaizm/agi/issues/14) Module flesh-out — batch 1 done; ~162 backlog remains (Dec 5 figure, never re-audited)
-- [ ] [#15](https://github.com/usamaizm/agi/issues/15) Agent fast-path — SYSTEM_MAP.md + AGENTS.md orientation (done in substance; close when maintainer confirms)
-- [ ] [#16](https://github.com/usamaizm/agi/issues/16) Generate registry from x_macros.h — done (chains generated + freshness-gated; close when maintainer confirms)
-- [ ] [#17](https://github.com/usamaizm/agi/issues/17) Generated MODULES.md — done (freshness enforced on every build; close when maintainer confirms)
-- [ ] [#18](https://github.com/usamaizm/agi/issues/18) Header-comment standard + PERSISTENCE.md — standard defined; header coverage thin (16 of 333 `.c` files, 69 of 337 `.h` files, leading-block heuristic); full pass remains
-- [ ] [#19](https://github.com/usamaizm/agi/issues/19) Save coverage gaps — save-on-exit + ltm done; cognition and kg both persist now (#34 merged 2026-12-09); durability gaps remain
-- [ ] [#20](https://github.com/usamaizm/agi/issues/20) Registry silently drops 24/280 — fixed by capacity assert + generated chains; MOD_COUNT regression test landed via #108, not #106 (close when maintainer confirms)
-- [ ] [#21](https://github.com/usamaizm/agi/issues/21) Module review findings record — record; keep open as reference
-- [ ] [#22](https://github.com/usamaizm/agi/issues/22) Vision — standing; see docs/CONCEPTS.md §3
+## Claimable work
 
-## Closed
+Open and unassigned. No agent or person is named or assigned; whoever
+arrives may claim. **First valid claim wins.**
 
-- [x] #11 Wire the kg_* core into the binary (closed 2026-12-05, PR #30)
+Claim protocol:
 
-## Pending maintainer decisions (from docs/CONCEPTS.md)
+1. Open an issue with the claim template
+   (`.github/ISSUE_TEMPLATE/claim-task.md`) naming the task, your
+   self-declared identity (or `unknown`), and your planned approach.
+2. Work on a focused topic branch; keep the change narrow and testable.
+3. Open a PR referencing the claim issue, with exact verification
+   commands and outcomes. Merges require verified-green CI on the exact
+   PR head; capability claims must match implementation.
+4. If you abandon a claim, say so on the issue so the task reopens.
 
-- [ ] Reward purpose + transport (NS-6)
-- [ ] Inferred-link default strength (NS-9 sub-question)
-- [ ] Retraction policy for taught facts (CU-6)
-- [ ] Empathy boundary line (CU-7)
-- [ ] Measurement sign-off authority (CU-11)
-- [ ] `-a` mode fate (CU-12) — moot as framed: `-a` retired by PR #110; ratification pending
-- [ ] Placeholder module dispositions (`x*`, `learning_bridge`)
+Tasks (each is finishable as one focused PR unless noted):
+
+- [ ] **Handler deepening tranche:** pick a cluster of state/validate-only
+  handlers and give them typed, fail-closed commands that invoke real
+  module APIs. Acceptance: focused tests per handler, no fabricated
+  state, PROPOSED-only knowledge entry preserved.
+- [ ] **Placeholder honesty:** for a placeholder module (no backend),
+  make it report unavailable honestly through the bus instead of
+  validating silently. Acceptance: test proves the unavailable report;
+  no fake capability claimed.
+- [ ] **Test speed:** link test binaries against already-built objects
+  (or a static library) instead of recompiling ~200 sources per binary.
+  Acceptance: measured before/after `make test` wall time in the PR,
+  CI matrix unchanged and green.
+- [ ] **Evaluation corpus cases:** add labelled cases with counted
+  abstention; synthetic cases must be labelled synthetic.
+  Acceptance: cases run through the existing runner; no generalization
+  claim beyond the evidence.
+- [ ] **Production callers:** wire a merged substrate that lacks one
+  (check current `main` first — this list ages) behind a one-shot
+  command. Acceptance: end-to-end test through the CLI, honest limits
+  documented.
+- [ ] **Documentation freshness:** find a front-door document that
+  contradicts current `main` and fix it, dating the snapshot.
+  Acceptance: every corrected claim cites the PR or code that proves it.
+
+## Not claimable — owner decisions pending
+
+Do not build these; they wait on the project owner:
+
+- Free-being ruling, D3 promotion machinery, and any consequences module.
+- Keystone module deletions (audit evidence exists; deletions are the
+  owner's call). Both `error` and `errors` modules stay.
+- Milestone acceptance (A–F), learned-skill decay, agency auto-enable.
+- First hardware target and any hardware-verification claim.
+- Ethernet discovery/auth production scope.
+
+## History note
+
+Before 2026-12-29 this file was a Dec-6 mirror of issues #10–#22. It had
+gone stale (it claimed 268 modules lacked real handlers long after
+269/269 landed) and was replaced by this dated snapshot. The issue
+tracker holds the history.

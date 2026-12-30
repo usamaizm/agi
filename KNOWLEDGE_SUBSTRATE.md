@@ -211,7 +211,7 @@ landed the typed assertion API on that core (`kg_assert_add/get/query_all`,
 status transitions, supersession/retraction with history preserved),
 add-time contradiction detection with dispute records, the KG v2 format
 with v1 migration, the `reasoning_consult_query` activation route from
-`cognition_cycle`'s reason step plus the `ask:` REPL command, the
+`cognition_cycle`'s reason step plus the one-shot `agi query` (`ask:`) command, the
 sensor-promotion step (proposed only), the knowledge-change event
 contract, and the semantic-web v2 format with strict load reporting.
 `semantic_memory` currently submits concepts/relations to the canonical
