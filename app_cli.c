@@ -53,6 +53,7 @@ static int parse_run_options(int argc,char *argv[],int first,AppCliRequest *r,FI
  for(int i=first;i<argc;i++){
   const char *v=NULL;
   if(strcmp(argv[i],"--help")==0||strcmp(argv[i],"-h")==0){r->action=APP_CLI_HELP;snprintf(r->help_topic,sizeof(r->help_topic),"%s","run");return 0;}
+  if(strcmp(argv[i],"--verbose")==0||strcmp(argv[i],"-v")==0){if(r->verbose)return fail(err,"Specify --verbose only once.");r->verbose=1;continue;}
   if(strcmp(argv[i],"--mode")==0){if(i+1>=argc)return fail(err,"--mode requires reactor or autonomous.");v=argv[++i];}
   else if(strncmp(argv[i],"--mode=",7)==0)v=argv[i]+7;
   else return fail(err,"Unexpected run option. Use 'agi run --help'.");
@@ -64,9 +65,14 @@ static int parse_run_options(int argc,char *argv[],int first,AppCliRequest *r,FI
     r->action = APP_CLI_RUN;
     return 0;
 }
-int app_cli_parse(int argc,char *argv[],AppCliRequest *r,FILE *err){
+static int parse_inner(int argc,char *argv[],AppCliRequest *r,FILE *err,int allow_verbose){
+ if(allow_verbose&&argc>=2&&argv&&argv[1]&&(strcmp(argv[1],"--verbose")==0||strcmp(argv[1],"-v")==0)){
+  int rc=parse_inner(argc-1,argv+1,r,err,0);
+  if(rc==0)r->verbose=1;
+  return rc;
+ }
  if(!r||argc<1||!argv||!argv[0])return fail(err,"Invalid argument vector.");
- r->action=APP_CLI_STATUS;r->mode=APP_RUNTIME_REACTOR;r->help_topic[0]='\0';r->command[0]='\0';if(argc==1)return 0;
+ r->action=APP_CLI_STATUS;r->mode=APP_RUNTIME_REACTOR;r->verbose=0;r->help_topic[0]='\0';r->command[0]='\0';if(argc==1)return 0;
  if(strcmp(argv[1],"--help")==0||strcmp(argv[1],"-h")==0||strcmp(argv[1],"help")==0){
   if (argc > 4) return fail(err, "Usage: agi help [command [subcommand]].");
         r->action = APP_CLI_HELP;
@@ -114,6 +120,9 @@ int app_cli_parse(int argc,char *argv[],AppCliRequest *r,FILE *err){
  if(strcmp(argv[1],"completion")==0)return fail(err,"Usage: agi completion <bash|zsh|fish>.");
  return fail(err,"Unknown command. Run 'agi help' to see available commands.");
 }
+int app_cli_parse(int argc,char *argv[],AppCliRequest *r,FILE *err){
+ return parse_inner(argc,argv,r,err,1);
+}
 int app_cli_print_completion(FILE *s,const char *shell){
  if(!s||!shell)return -1;
  if(strcmp(shell,"bash")==0)fputs("_agi_complete() {\n  local cur=\"${COMP_WORDS[COMP_CWORD]}\"\n  COMPREPLY=( $(compgen -W 'run help version status doctor teach query plan perceive know stats save load modules models config integrations completion' -- \"$cur\") )\n}\ncomplete -F _agi_complete agi\n",s);
@@ -135,5 +144,5 @@ void app_cli_print_help(FILE *s,const char *exe,const char *topic){
  }
  fprintf(s,"Usage: %s [command]\n       %s run --mode <reactor|autonomous>\n\nPlain %s prints status. Commands:\n",p,p,p);
  for(size_t i=0;i<command_count;i++)fprintf(s,"  %-32s %s\n",command_registry[i].usage+4,command_registry[i].summary);
- fprintf(s,"\n  help [command [subcommand]]  Show command help.\n  --help, -h                    Show this help.\n  --version, -V                 Print the application version.\n\nExamples:\n  %s teach sky = blue\n  %s query sky taught blue\n  %s run --mode reactor\n  %s modules list\n\nThe legacy interactive REPL and -i/-a switches are removed and rejected.\n",p,p,p,p);
+ fprintf(s,"\n  help [command [subcommand]]  Show command help.\n  --help, -h                    Show this help.\n  --version, -V                 Print the application version.\n  --verbose, -v                 Before a command: also print init/shutdown logs (one-shot commands print only their result by default; AGI_VERBOSE=1 does the same).\n\nExamples:\n  %s teach sky = blue\n  %s query sky taught blue\n  %s run --mode reactor\n  %s modules list\n\nThe legacy interactive REPL and -i/-a switches are removed and rejected.\n",p,p,p,p);
 }

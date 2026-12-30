@@ -112,7 +112,7 @@ void brain_run(void* state) {
 void brain_cleanup(void* state) {
     BrainState* b = (BrainState*)state;
     if (b) {
-        printf("[Brain] Global activity: %.2f, Processing power: %.2f\n",
+        printf("[Brain] Global activity: %.2f, Processing power: %.2f (placeholder default, unmeasured)\n",
                b->global_activity, b->processing_power);
     }
 }
