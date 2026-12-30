@@ -118,7 +118,42 @@ static int pipes_padded_field(const char* field, size_t size) {
     return 1;
 }
 
+static int pipes_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(PipesCmdMsg)) return -1;
+    PipesCmdMsg cmd;
+    memcpy(&cmd, msg->data, sizeof(cmd));
+    if (cmd.magic != PIPES_CMD_MAGIC ||
+        !pipes_padded_field(cmd.name, sizeof(cmd.name))) return -1;
+    if (cmd.op == PIPES_CMD_CONNECT) {
+        if (cmd.size != 0) return -1;
+        for (size_t i = 0; i < sizeof(cmd.data); i++)
+            if (cmd.data[i] != '\0') return -1;
+        return pipes_connect(&pipes_state, cmd.name, cmd.source,
+                             cmd.dest);
+    }
+    if (cmd.source != 0 || cmd.dest != 0) return -1;
+    if (cmd.op == PIPES_CMD_SEND) {
+        if (cmd.size < 1 || cmd.size > (int)sizeof(cmd.data))
+            return -1;
+        for (int i = cmd.size; i < (int)sizeof(cmd.data); i++)
+            if (cmd.data[i] != '\0') return -1;
+        return pipes_send(&pipes_state, cmd.name, cmd.data,
+                          cmd.size) == cmd.size ? 0 : -1;
+    }
+    for (size_t i = 0; i < sizeof(cmd.data); i++)
+        if (cmd.data[i] != '\0') return -1;
+    if (cmd.op == PIPES_CMD_DISCONNECT) {
+        if (cmd.size != 0) return -1;
+        return pipes_disconnect(&pipes_state, cmd.name);
+    }
+    if (cmd.op != PIPES_CMD_QUERY_PENDING || cmd.size < 0) return -1;
+    PipeConnection* c = pipes_find(&pipes_state, cmd.name);
+    return c && c->current_size == cmd.size ? 0 : -1;
+}
+
 int pipes_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST)
+        return pipes_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(PipesConnectMsg)) {
         return -1;

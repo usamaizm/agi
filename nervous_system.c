@@ -1,4 +1,5 @@
 #include "nervous_system.h"
+#include "memory_safety.h"
 #include <math.h>
 #include <string.h>
 
@@ -79,8 +80,8 @@ int nervous_system_add_channel(NervousSystemState* ns, const char* source, const
     }
     NervousChannel* ch = &ns->channels[ns->channel_count];
     memset(ch, 0, sizeof(*ch));
-    strcpy(ch->source, source);
-    strcpy(ch->target, target);
+    safe_strcpy(ch->source, source, sizeof(ch->source));
+    safe_strcpy(ch->target, target, sizeof(ch->target));
     ch->type = type;
     ch->intensity = 0.0f;
     ch->enabled = 1;

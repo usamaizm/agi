@@ -1,4 +1,5 @@
 #include "namespace.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static NamespaceState state = {0};
@@ -42,8 +43,8 @@ void namespace_define(NamespaceState* ns, const char* name, const char* parent) 
         return;
     }
     memset(&ns->current, 0, sizeof(ns->current));
-    strcpy(ns->current.name, name);
-    if (parent) strcpy(ns->current.parent, parent);
+    safe_strcpy(ns->current.name, name, sizeof(ns->current.name));
+    if (parent) safe_strcpy(ns->current.parent, parent, sizeof(ns->current.parent));
     ns->initialized = 1;
 }
 
@@ -71,8 +72,8 @@ int namespace_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state.current, 0, sizeof(state.current));
-    strcpy(state.current.name, payload.name);
-    strcpy(state.current.parent, payload.parent);
+    safe_strcpy(state.current.name, payload.name, sizeof(state.current.name));
+    safe_strcpy(state.current.parent, payload.parent, sizeof(state.current.parent));
     state.current.symbol_count = payload.symbol_count;
     state.current.active = payload.active;
     state.initialized = 1;

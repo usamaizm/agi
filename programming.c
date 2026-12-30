@@ -1,4 +1,5 @@
 #include "programming.h"
+#include "memory_safety.h"
 
 #include <math.h>
 #include <string.h>
@@ -72,7 +73,7 @@ int programming_create_program(ProgrammingState* p, const char* name,
     }
     Program* prog = &p->programs[p->program_count];
     memset(prog, 0, sizeof(*prog));
-    strcpy(prog->name, name);
+    safe_strcpy(prog->name, name, sizeof(prog->name));
     prog->language = lang;
     prog->created_at = time(NULL);
     p->active_program = p->program_count;
@@ -93,7 +94,7 @@ int programming_add_code_line(ProgrammingState* p, const char* line) {
     }
     memset(prog->code[prog->code_lines], 0,
            sizeof(prog->code[prog->code_lines]));
-    strcpy(prog->code[prog->code_lines], line);
+    safe_strcpy(prog->code[prog->code_lines], line, sizeof(prog->code[prog->code_lines]));
     prog->code_lines++;
     return prog->code_lines - 1;
 }
@@ -136,7 +137,7 @@ int programming_set_variable(ProgrammingState* p, const char* name,
         if (strcmp(p->variables[i].name, name) == 0) {
             memset(p->variables[i].type, 0,
                    sizeof(p->variables[i].type));
-            strcpy(p->variables[i].type, type);
+            safe_strcpy(p->variables[i].type, type, sizeof(p->variables[i].type));
             p->variables[i].value = value;
             p->variables[i].initialized = true;
             return 0;
@@ -145,8 +146,8 @@ int programming_set_variable(ProgrammingState* p, const char* name,
     if (p->variable_count >= MAX_VARIABLES) return -1;
     Variable* v = &p->variables[p->variable_count];
     memset(v, 0, sizeof(*v));
-    strcpy(v->name, name);
-    strcpy(v->type, type);
+    safe_strcpy(v->name, name, sizeof(v->name));
+    safe_strcpy(v->type, type, sizeof(v->type));
     v->value = value;
     v->initialized = true;
     p->variable_count++;
@@ -184,9 +185,9 @@ int programming_define_function(ProgrammingState* p, const char* name,
     }
     Function* f = &p->functions[p->function_count];
     memset(f, 0, sizeof(*f));
-    strcpy(f->name, name);
+    safe_strcpy(f->name, name, sizeof(f->name));
     for (int i = 0; i < param_count; i++) {
-        strcpy(f->params[i], params[i]);
+        safe_strcpy(f->params[i], params[i], sizeof(f->params[i]));
     }
     f->param_count = param_count;
     f->defined = true;
@@ -194,7 +195,33 @@ int programming_define_function(ProgrammingState* p, const char* name,
     return p->function_count - 1;
 }
 
+
+static int programming_handle_command(const Message* msg) {
+    if (!msg || msg->is_remote || msg->size != sizeof(ProgrammingCmdMsg)) return -1;
+    ProgrammingCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+    ProgrammingState* st = &programming_state;
+    if (p.magic != PROGRAMMING_CMD_MAGIC || !programming_counts_valid(st)) return -1;
+    if (p.op == PROGRAMMING_CMD_CREATE) {
+        if (!programming_field(p.name,sizeof(p.name),0)) return -1;
+        return programming_create_program(st,p.name,(ProgrammingLanguage)p.language) >= 0 ? 0 : -1;
+    }
+    if (p.op == PROGRAMMING_CMD_ADD_LINE) {
+        if (!programming_field(p.text,sizeof(p.text),1) || st->active_program < 0) return -1;
+        return programming_add_code_line(st,p.text) >= 0 ? 0 : -1;
+    }
+    if (p.op == PROGRAMMING_CMD_SET_VARIABLE) {
+        if (!programming_field(p.name,sizeof(p.name),0) || !programming_field(p.type,sizeof(p.type),0)) return -1;
+        return programming_set_variable(st,p.name,p.type,p.value);
+    }
+    if (p.op == PROGRAMMING_CMD_QUERY_VARIABLE) {
+        if (!programming_field(p.name,sizeof(p.name),0)) return -1;
+        return isfinite(programming_get_variable(st,p.name)) ? 0 : -1;
+    }
+    if (p.op == PROGRAMMING_CMD_STOP) return programming_stop_program(st,p.index);
+    return -1;
+}
 int programming_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return programming_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(ProgrammingReportMsg)) {
         return -1;

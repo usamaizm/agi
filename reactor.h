@@ -16,6 +16,11 @@
  *
  * reactor_run(void*) is a module callback that fires due timers when
  * explicitly activated. reactor_loop() is the blocking event loop.
+ * Each iteration's kernel_poll_once() also arbitrates queued node-bus
+ * frames into receiver mailboxes (kernel bus dispatch hook), so bus
+ * traffic — typed TX announcements included — flows through the
+ * reactor/kernel loop itself, not only through the harness pump;
+ * publishing a frame wakes a blocked reactor.
  */
 
 #include "module.h"
@@ -88,6 +93,12 @@ typedef struct {
  * ReactorReportMsg validates the producer-reported
  * totals. Unknown types and malformed payloads reject
  * (-1) with state untouched. */
+#define REACTOR_CMD_MAGIC 0x52435431u
+typedef enum { REACTOR_CMD_NOTE_RESULT=1, REACTOR_CMD_SET_THRESHOLD=2 } ReactorCmdOp;
+typedef struct { uint32_t magic; int32_t op; char name[REACTOR_NAME_MAX]; int32_t result; int32_t threshold; } ReactorCmdMsg;
+/* MSG_REQUEST command payload (handler tranche 1): typed, magic-checked,
+ * fail-closed; invokes the real API, state untouched on reject.
+ * MSG_NOTIFY report-sync above is retained as consistency check. */
 int reactor_handle_message(const Message* msg);
 
 ReactorState* reactor_module_state(void);

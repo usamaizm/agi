@@ -29,7 +29,7 @@ static int sync_parent_dir(const char* path) {
     if (len == 0 || len >= sizeof(dir)) return -1;
     memcpy(dir, path, len + 1);
     char* slash = strrchr(dir, '/');
-    if (!slash) strcpy(dir, ".");
+    if (!slash) safe_strcpy(dir, ".", sizeof(dir));
     else if (slash == dir) slash[1] = '\0';
     else *slash = '\0';
     int fd = open(dir, O_RDONLY);

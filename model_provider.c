@@ -1,4 +1,5 @@
 #include "model_provider.h"
+#include "memory_safety.h"
 
 #include <string.h>
 
@@ -17,7 +18,8 @@ int agi_model_provider_set(const AGIModelProvider* provider) {
         return -1;
     }
 
-    strcpy(active_provider.id, provider->provider_id);
+    safe_strcpy(active_provider.id, provider->provider_id,
+                sizeof(active_provider.id));
     active_provider.generate = provider->generate;
     active_provider.user_data = provider->user_data;
     return 0;

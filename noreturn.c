@@ -1,4 +1,5 @@
 #include "noreturn.h"
+#include "memory_safety.h"
 #include <limits.h>
 #include <string.h>
 
@@ -40,7 +41,7 @@ static void record_reason(NoreturnState* ns,
     }
     ns->called_count++;
     memset(ns->last_reason, 0, sizeof(ns->last_reason));
-    strcpy(ns->last_reason, reason);
+    safe_strcpy(ns->last_reason, reason, sizeof(ns->last_reason));
 }
 
 void noreturn_init(void* state) {
@@ -92,7 +93,8 @@ int noreturn_handle_message(const Message* msg) {
     memcpy(&payload, msg->data, sizeof(payload));
     if (!noreturn_report_valid(&payload)) return -1;
     memset(&noreturn_state, 0, sizeof(noreturn_state));
-    strcpy(noreturn_state.last_reason, payload.last_reason);
+    safe_strcpy(noreturn_state.last_reason, payload.last_reason,
+                sizeof(noreturn_state.last_reason));
     noreturn_state.called_count = payload.called_count;
     return 0;
 }

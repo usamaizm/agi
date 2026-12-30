@@ -1,4 +1,5 @@
 #include "object.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static ObjectState state = {0};
@@ -44,9 +45,9 @@ void object_define(ObjectState* os, int id, const char* name, const char* type, 
     }
     memset(&os->current, 0, sizeof(os->current));
     os->current.id = id;
-    strcpy(os->current.name, name);
-    strcpy(os->current.type, type);
-    strcpy(os->current.owner_module, owner_module);
+    safe_strcpy(os->current.name, name, sizeof(os->current.name));
+    safe_strcpy(os->current.type, type, sizeof(os->current.type));
+    safe_strcpy(os->current.owner_module, owner_module, sizeof(os->current.owner_module));
     os->initialized = 1;
 }
 
@@ -80,9 +81,9 @@ int object_handle_message(const Message* msg) {
     }
     memset(&state.current, 0, sizeof(state.current));
     state.current.id = payload.id;
-    strcpy(state.current.name, payload.name);
-    strcpy(state.current.type, payload.type);
-    strcpy(state.current.owner_module, payload.owner_module);
+    safe_strcpy(state.current.name, payload.name, sizeof(state.current.name));
+    safe_strcpy(state.current.type, payload.type, sizeof(state.current.type));
+    safe_strcpy(state.current.owner_module, payload.owner_module, sizeof(state.current.owner_module));
     state.current.active = payload.active;
     state.initialized = 1;
     return 0;

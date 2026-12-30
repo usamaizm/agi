@@ -1,4 +1,5 @@
 #include "metaprogramming.h"
+#include "memory_safety.h"
 
 #include <float.h>
 #include <limits.h>
@@ -76,7 +77,7 @@ int metapgm_add_rule(MetaProgrammingState* m, const char* name,
     }
     MetaRule* r = &m->rules[m->rule_count];
     memset(r, 0, sizeof(*r));
-    strcpy(r->name, name);
+    safe_strcpy(r->name, name, sizeof(r->name));
     r->type = type;
     r->condition = condition;
     r->strength = strength;

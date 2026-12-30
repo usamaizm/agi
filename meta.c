@@ -72,7 +72,7 @@ static void accumulate_priorities(void) {
     float infer_gain = 0.03f;
     int new_nodes = node_count - ms.nodes_at_last_inference;
     if (new_nodes > 0)
-        infer_gain += new_nodes * 0.08f;
+        infer_gain += (float)new_nodes * 0.08f;
     if (node_count > 5)
         infer_gain += 0.04f;
     ms.inference_priority = fminf(2.0f, ms.inference_priority + infer_gain);
@@ -81,7 +81,7 @@ static void accumulate_priorities(void) {
     if (ms.self_quality < 0.4f && ms.total_interactions > 5)
         evolve_gain += 0.08f;
     int interactions_since_evolve = ms.total_interactions - ms.interactions_at_last_evolve;
-    evolve_gain += interactions_since_evolve * 0.005f;
+    evolve_gain += (float)interactions_since_evolve * 0.005f;
     ms.evolve_priority = fminf(2.0f, ms.evolve_priority + evolve_gain);
 
     float goal_gain = 0.0f;

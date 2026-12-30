@@ -1,4 +1,5 @@
 #include "patch.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static PatchState state = {0};
@@ -51,8 +52,8 @@ void patch_define(PatchState* ps, int id, const char* target_file,
     }
     memset(&ps->current, 0, sizeof(ps->current));
     ps->current.id = id;
-    strcpy(ps->current.target_file, target_file);
-    strcpy(ps->current.summary, summary);
+    safe_strcpy(ps->current.target_file, target_file, sizeof(ps->current.target_file));
+    safe_strcpy(ps->current.summary, summary, sizeof(ps->current.summary));
     ps->initialized = 1;
 }
 
@@ -96,8 +97,8 @@ int patch_handle_message(const Message* msg) {
     }
     memset(&state.current, 0, sizeof(state.current));
     state.current.id = payload.id;
-    strcpy(state.current.target_file, payload.target_file);
-    strcpy(state.current.summary, payload.summary);
+    safe_strcpy(state.current.target_file, payload.target_file, sizeof(state.current.target_file));
+    safe_strcpy(state.current.summary, payload.summary, sizeof(state.current.summary));
     state.current.line_start = payload.line_start;
     state.current.line_end = payload.line_end;
     state.current.applied = payload.applied;

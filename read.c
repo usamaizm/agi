@@ -1,4 +1,5 @@
 #include "read.h"
+#include "memory_safety.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -63,7 +64,7 @@ int read_file(ReadState* r, const char* path) {
     memcpy(r->buffer, buffer, (size_t)size);
     r->buffer[size] = '\0';
     r->bytes_read = (int)size;
-    strcpy(r->path, path);
+    safe_strcpy(r->path, path, sizeof(r->path));
     r->last_read = time(NULL);
     r->read_count++;
     r->total_bytes_read += (size_t)size;
@@ -94,7 +95,9 @@ void read_add_to_history(ReadState* r, const char* path) {
         read_history_index(r, path) >= 0) {
         return;
     }
-    strcpy(r->history[r->history_count++], path);
+    safe_strcpy(r->history[r->history_count], path,
+                sizeof(r->history[0]));
+    r->history_count++;
 }
 
 int read_handle_message(const Message* msg) {
@@ -117,7 +120,7 @@ int read_handle_message(const Message* msg) {
         read_state.history_count >= MAX_READ_HISTORY) {
         return -1;
     }
-    strcpy(read_state.path, payload.path);
+    safe_strcpy(read_state.path, payload.path, sizeof(read_state.path));
     /* Content was not reported; clear it rather than leave
      * a stale buffer claiming to belong to this path. */
     memset(read_state.buffer, 0, sizeof(read_state.buffer));

@@ -4,6 +4,7 @@
  * of truncating into a collision.
  */
 #include "names.h"
+#include "memory_safety.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -35,7 +36,7 @@ int names_add(NamesState* ns, const char* name, int value) {
     }
     NameEntry* entry = &ns->entries[ns->count];
     memset(entry, 0, sizeof(*entry));
-    strcpy(entry->name, name);
+    safe_strcpy(entry->name, name, sizeof(entry->name));
     entry->value = value;
     ns->count++;
     return 0;

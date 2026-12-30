@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "port.h"
+#include <stdint.h>
 #include <time.h>
 
 #define MAX_PIPE_CONNECTIONS 16
@@ -52,6 +53,17 @@ typedef struct {
  * PipesConnectMsg connects the pipe exactly and sends nothing.
  * Unknown types and malformed payloads reject (-1) with state
  * untouched. */
+#define PIPES_CMD_MAGIC 0x50495031u
+typedef enum { PIPES_CMD_CONNECT=1, PIPES_CMD_DISCONNECT=2,
+               PIPES_CMD_SEND=3, PIPES_CMD_QUERY_PENDING=4 } PipesCmdOp;
+typedef struct { uint32_t magic; int32_t op; int32_t source;
+                 int32_t dest; int32_t size; char name[32];
+                 char data[64]; } PipesCmdMsg;
+/* Tranche 9: MSG_REQUEST connect / disconnect / send (1..64
+ * bytes verbatim, padding zero; undelivered bytes reject) /
+ * query-pending (0 iff exactly size bytes wait). No receive
+ * command: bytes are never discarded by message. Remote
+ * rejects. */
 int pipes_handle_message(const Message* msg);
 
 PipesState* pipes_connection_state(void);

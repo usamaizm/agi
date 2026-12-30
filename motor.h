@@ -11,7 +11,7 @@
 typedef struct {
     char description[64];
     float priority;
-    int steps[MAX_PLAN_STEPS]; 
+    int steps[MAX_PLAN_STEPS];
     int step_count;
     int current_step;
 } ActionPlan;
