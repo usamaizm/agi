@@ -26,17 +26,17 @@ make check-self-containment
 python3 build_support/check_markdown_links.py
 ./agi
 ./agi teach sky = blue
-./agi --mode reactor
-./agi --mode autonomous
+./agi run --mode reactor
+./agi run --mode autonomous
 ./agi --help
 make clean
 ~~~
 
 - ./agi prints read-only status by default (no interactive REPL).
-- ./agi teach sky = blue explicitly selects the terminal interface.
-- ./agi run --mode reactor runs the event-driven driver.
-- ./agi --mode autonomous starts the autonomous demonstration interaction.
-- The retired experimental -i and -a switches are rejected; use named --mode values instead.
+- ./agi teach sky = blue runs one command and exits.
+- ./agi run --mode reactor starts the event-driven driver.
+- ./agi run --mode autonomous starts the event-driven driver with autonomous demonstration setup.
+- The retired terminal REPL and experimental -i / -a switches are rejected; select a runtime explicitly with 'agi run --mode reactor' or 'agi run --mode autonomous'.
 - --help lists the supported launch modes. Desktop and browser adapters are not implemented yet; see [Entry-point architecture](ENTRYPOINT_ARCHITECTURE.md).
 - make clean removes the POSIX and Windows executables, declared test binaries, the object/dependency directory, and the state files listed in the Makefile. It is not a general-purpose backup or data migration command.
 
@@ -50,7 +50,7 @@ full list.** Test sources live under `tests/`. Add a test binary to
 coverage boundary to the test source or the relevant subsystem guide.
 
 The suite covers the knowledge graph, runtime ports, kernel, memory, model
-provider, persistence parsing, timers, neuron/synapse primitives, calibration,
+provider, persistence parsing, resource property/link contracts, timers, neuron/synapse primitives, calibration,
 accumulators, code generation, reactor, router, metacognition, sensors,
 message delivery, checked allocation, drive-state lifecycle, scheduler, unavailable integrations,
 diagnostics, research modules, runtime services, evidence decisions,
@@ -75,7 +75,7 @@ The Windows build runs the source/generated-file validator, then uses MSVC objec
 
 ## Continuous integration
 
-The workflow in `.github/workflows/ci.yml` currently defines seven jobs. Its Ubuntu build job also validates all repository-local Markdown link targets and runs POSIX builds with warnings treated as errors (`-Werror`):
+The workflow in `.github/workflows/ci.yml` currently defines eight jobs. Its Ubuntu build job also validates all repository-local Markdown link targets and runs POSIX builds with warnings treated as errors (`-Werror`):
 
 1. **build-and-test (Ubuntu):** validates JSON schemas and representative records, tests the MSVC incremental-build planner, builds the application, exercises one-shot behavior and persistence, runs `make test`, and cleans generated files.
 2. **sanitizers (Ubuntu):** runs the component suite with AddressSanitizer and UndefinedBehaviorSanitizer.
@@ -84,6 +84,7 @@ The workflow in `.github/workflows/ci.yml` currently defines seven jobs. Its Ubu
 5. **focused-message-path (Ubuntu):** builds, runs, and sanitizes the working-memory/episodic message-path integration test.
 6. **evaluation-runner (Ubuntu):** tests the deterministic evaluation runner and its schemas.
 7. **focused-bus-fabric (Ubuntu):** builds, runs, and sanitizes the bus/fabric integration test.
+8. **pqc-openssl-35 (Debian Trixie):** installs and verifies OpenSSL 3.5, then builds and runs the optional PQC QUIC TLS test target.
 
 These jobs establish only their listed checks; they do not prove that every experimental module is behaviorally complete.
 
@@ -92,7 +93,7 @@ A green workflow means these jobs passed for that revision. It does not prove th
 ### Workflow maintenance notes
 
 - **2026-12-09 (PR #108):** `.github/dependabot.yml` added (weekly GitHub Actions updates, at most 5 open PRs); `actions/checkout` bumped v4→v7 and `actions/setup-python` v5→v7 with Python pinned to 3.12 in the build-and-test and evaluation-runner jobs; a top-level `permissions: contents: read` was added to the workflow.
-- **2026-12-09 (PR #110):** the build-and-test job's legacy `./agi -i` / `./agi -a` invocations were replaced with `./agi teach sky = blue` / `./agi --mode autonomous` when those switches were retired.
+- **2026-12-09 (PR #110):** the build-and-test job's legacy `./agi -i` / `./agi -a` invocations were replaced with `./agi teach sky = blue` / `./agi run --mode autonomous` when those switches were retired.
 - These are factual records of changes that landed; separate maintainer ratification of workflow changes is pending.
 
 ## Source and generated-file maintenance
