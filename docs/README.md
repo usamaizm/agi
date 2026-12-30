@@ -6,8 +6,10 @@ The repository has one public entry point ([README](../README.md)) and focused r
 
 | Need | Canonical document |
 |---|---|
+| Measured system state: what works, staged, blocked | [State](STATE.md) |
 | Agent workflow and task-to-file navigation | [Agent guide](AGENT_GUIDE.md) |
 | External agent lane claims and proposals | [Agent onboarding](AGENT_ONBOARDING.md) |
+| Five-minute build/run/teach/query/RSI demo | [Quickstart](QUICKSTART.md) |
 | Open, unassigned, claimable tasks for any contributor | [Open tasks](OPEN_TASKS.md) |
 | Agent discovery surface (llms.txt, open tasks JSON) | [Agent discovery](AGENT_DISCOVERY.md) |
 | Build, run, tests, and CI | [Build and testing](BUILD_AND_TESTING.md) |
@@ -48,6 +50,7 @@ The project identity and four defining properties—self-contained, neutral, sel
 - [Perception sensors](PERCEPTION_SENSORS.md) — conditioning pipeline (finite/range rejection, calibration, median-of-3), per-sensor statistics and health; production sensors path.
 - [OS sandbox](OS_SANDBOX.md) — POSIX subprocess isolation (argv-only, group timeout kill, rlimits, capped output) under the stock policy gate; not a filesystem/network jail, no production caller yet.
 - [Knowledge base](KNOWLEDGE_BASE.md) — unified self_map/self_model/world_model store, PROPOSED-first facts, evidence-gated capabilities; `self` command caller.
+- [AGI module blueprint](AGI_MODULE_BLUEPRINT.md) — truth-first capability module blueprint (#302); proposed design states, not a module-creation backlog or runtime maturity claim.
 - [Memory consolidation](MEMORY_CONSOLIDATION.md) — deterministic episodic-to-semantic consolidation: corroborated clusters become PROPOSED candidates, forgetting leaves tombstones; no production caller yet.
 - [Spatial mapping](SPATIAL_MAPPING.md) — regular 3D grid substrate (Morton keys, log-odds occupancy, unknown ≠ free) plus barycentric/icosahedral/hex layer; no production caller yet.
 - [Self-assembly dynamics](ASSEMBLY.md) — provisional bonds, cooperative tau=2 corroboration, hysteresis, annealing, exact yield; harness caller feeds declared routes and observed exchanges.
@@ -61,6 +64,7 @@ The project identity and four defining properties—self-contained, neutral, sel
 - [Research program](RESEARCH_PROGRAM.md)
 - [Mathematical foundations](MATHEMATICAL_FOUNDATIONS.md)
 - [Evaluation plan](EVALUATION_PLAN.md) — deterministic fixture specification, not an executable benchmark runner.
+- [Local benchmarks](BENCHMARKS.md) — reproducible local timings (clean build, `agi status` process, reasoning-chain fixture, RSI record cycle) with methodology and honest limits; timings only, no capability claim.
 - [Physics evaluation](PHY_EVALUATION.md)
 - [Project assessment](PROJECT_ASSESSMENT.md)
 
@@ -70,6 +74,9 @@ The project identity and four defining properties—self-contained, neutral, sel
 - [Research item template](RESEARCH_ITEM_TEMPLATE.md)
 - [Proposal template](PROPOSAL_TEMPLATE.md)
 - [Documentation audit and maintenance notes](DOCUMENTATION_AUDIT.md)
+- [Finish assessment](FINISH_ASSESSMENT.md) — measurable 12-gate definition of done at `749ea94`, ranked gaps; verdict NOT FINISHED, no completion claim.
+- [Necessary modules](NECESSARY_MODULES.md) — the 64 of 269 modules deemed necessary for full flesh/wire/integrate, tiers, 7-point definition of done, tranche plan; deletions owner-gated.
+- [Complexity-creep cleanup program](CLEANUP_PROGRAM.md) — measured modules/docs/layout/code/integration state at `749ea94`, ranked tranches C0–C9, definition of done, owner-gated deletions; program, not a completion claim.
 - [Repository consolidation audit](REPOSITORY_CONSOLIDATION_AUDIT.md)
 
 ## Documentation ownership

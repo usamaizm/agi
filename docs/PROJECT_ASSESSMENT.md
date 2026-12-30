@@ -7,8 +7,12 @@ reactor loop, plumbing, protocols, PHY evaluation, flesh-out,
 concepts — each build-verified at 0 warnings with `make test`
 green at commit time).
 
-> **Historical snapshot:** this assessment records the repository as it stood
-> on 2026-12-06; it is not a live status page. In particular, subsequent code
+> **Historical snapshot — superseded, do not use as current status or
+> plan.** This assessment records the repository as it stood on
+> 2026-12-06 (corrections through 2026-12-10); it is not a live status
+> page. For current state use EVALUATION.md, docs/PROTOCOLS.md,
+> docs/PERSISTENCE.md, MODULE_MATURITY.md, and ROADMAP.md (re-checked
+> 2026-12-29 at `b2fc198`). In particular, subsequent code
 > changes unified the interactive, `-a`, and `think.c` paths on the single
 > module-owned `Cognition` instance and removed the old double-perception
 > behavior. See [Cognition upgrade](COGNITION_UPGRADE.md) §1 for the current

@@ -1,6 +1,13 @@
 # Self-containment audit
 
-**Audit status: partial; repository-wide compliance is not yet established.**
+> **Dated audit snapshot (2026-12-10 baseline; banner added 2026-12-29).**
+> Findings below describe the tree at audit time. Handler counts and
+> transport claims have since changed (269/269 fail-closed handlers
+> #245, node bus #251, dynamic loading #281); re-verify against current
+> source before repeating any finding as current. The policy itself is
+> [SELF_CONTAINMENT.md](SELF_CONTAINMENT.md).
+
+**Audit status at audit time: partial; repository-wide compliance was not yet established.**
 
 This report records concrete checks and changes from the self-containment review. It deliberately separates verified build properties from code areas that still need a module-by-module review.
 
@@ -24,7 +31,7 @@ The build and test path is defined in the root Makefile. The source manifests an
 
 ## Remaining repository-wide work
 
-This audit is not a blanket approval of all 273 registered modules or all root-level C files. The repository still contains a large experimental surface. Existing project documentation records that 268 of 273 registered modules still use the default message handler; the runtime harness installs real handlers for working_memory, event_bus, episodic_memory, and sensors (Milestone A, PR #113), plus cognition (Milestone B, PR #117). Many modules have no dedicated behavioral test; some historical experimental implementations contain stochastic/demo behavior or placeholder state machines.
+This audit is not a blanket approval of all 273 registered modules or all root-level C files. The repository still contains a large experimental surface. At audit time, project documentation recorded that 268 of 273 registered modules still used the default message handler. *(Superseded: all 269 registered modules have dedicated fail-closed handlers since #245, most state/validate-only.)* Many modules have no dedicated behavioral test; some historical experimental implementations contain stochastic/demo behavior or placeholder state machines.
 
 Every registered module is now explicitly classified in the generated [module maturity inventory](../MODULE_MATURITY.md), with conservative experimental defaults and explicit placeholder labels for known unavailable adapters. That classification is an initial evidence boundary, not a completed behavioral review. Each experimental or placeholder module still needs individual review. Any module that is not genuinely implemented must not be promoted as supported, return fabricated success for an absent integration, or be allowed to masquerade as a production capability. This audit fixes a confirmed family of network-related false-success paths but does not yet resolve every such issue across the repository.
 

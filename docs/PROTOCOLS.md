@@ -129,12 +129,13 @@ notifications; and declares the thirteen current fabric routes (four
 intended nervous-system channels plus the nine implemented message
 paths, including `system -> io` `MSG_NOTIFY` for stdin sensory
 ingress and `io -> cognition` `MSG_OBSERVATION` for typed text
-utterances in interactive modes). Its status snapshot reports successful wiring and
+utterances from one-shot input). Its status snapshot reports successful wiring and
 failures. Calls are idempotent within one process startup.
 
 The harness composes existing services; it is not another message queue or
-scheduler. Most registered modules still have no real message handler, and
-fabric declarations do not mean every producer has migrated to `fabric_send`.
+scheduler. All 269 registered modules have dedicated fail-closed handlers (#245),
+but most are state/validate-only, and fabric declarations do not mean
+every producer has migrated to `fabric_send`.
 The router's current migration behavior still records undeclared/denied sends
 without globally blocking delivery. See the module-maturity and protocol
 limits above.
@@ -502,7 +503,7 @@ truncated). The handler authenticates the `io` producer port,
 dedups by monotonic `seq` (replay/stale rejects, no state change),
 and on acceptance calls `cognition_perceive()` over the exact line
 once; the drain's `cognition_run()` cycles once, as with sensors.
-The REPL scores any pending prediction outcome before posting,
+The one-shot input path scores any pending prediction outcome before posting,
 then neither perceives nor cycles again for that line; if the
 route is unavailable or the handler rejects, it perceives/cycles
 directly and reports the degradation on stderr. Either way a line
@@ -583,7 +584,7 @@ Teach contract (teach/query validation slice): `teach: <condition> =
 stores it in the legacy list, mirrors it into the canonical store as
 a PROPOSED assertion (predicate `taught`, testimonial, source
 `teach`, confidence 0.5), and saves both `knowledge.dat` and
-`knowledge_graph.dat`. The REPL confirms the rule only on success; a
+`knowledge_graph.dat`. The command confirms the rule only on success; a
 failed save is reported as a failure and the fact stays in memory,
 dirty (`save_dirty`), until the next successful save persists it —
 see `docs/PERSISTENCE.md` for the dirty-not-rollback contract. The
@@ -639,8 +640,8 @@ so every conclusion is traceable to its assertions. `cognition_reason`
 is not the knowledge reasoning path. Verified conclusions are
 imported into cognition as hypotheses with the conclusion's certainty
 and the reasoning hypothesis's support/contradiction counts. The
-user-facing query path is the `ask: <subject> <predicate> <object>`
-REPL command, which queues a query for the next reason step; `recall`
+user-facing query path is the one-shot `agi query <subject> <predicate> <object>`
+command (dispatch form `ask:`), which queues a query for the next reason step; `recall`
 stays for episodes + verbatim memory.
 
 `reasoning_consult_chain` extends the consult to multi-hop chains
@@ -737,7 +738,7 @@ itself (NS-6) is still recorded as decided by #107 and still
 awaits the project owner's confirmation.
 
 The outcome router (`cognition_process_outcome`, `cognition.c`)
-runs in the terminal REPL between `cognition_perceive` and
+runs in the one-shot input path between `cognition_perceive` and
 `cognition_cycle`. Reactor mode scores too (D5 entry, PR #171):
 `cognition_perceive_observation` scores the pending prediction
 against the typed observation before perceiving it — exact
@@ -796,7 +797,7 @@ by `learning_rate * (1 - proficiency)` per scored success
 counts as learned above 0.8, and decays 0.01 per `learning_run` tick when
 unpracticed, floored at 0.1. `learning_run` runs once per 10
 cognition cycles. Skills improve only via scored successes;
-unscored cycles never move them. The `skill: <name>` REPL command
+unscored cycles never move them. The one-shot `skill: <name>` dispatch form
 acquires a named skill.
 
 Persistence (DQ4, proposed): `learning.dat` v1
@@ -819,7 +820,7 @@ table is transient. The cognition snapshot is v2
 counters sit right after `prediction_accuracy`; v1 files still
 load, with the counters at 0. The calibration ledger has a
 default path (`calibration.dat`), set at startup in `init.c`
-and loaded once per process; the interactive `load` command does
+and loaded once per process; the one-shot `load` command does
 not re-load it (append-only; a second load would duplicate
 records). Retraction and forgetting are human-only in this
 milestone (CU-6, still awaiting the project owner's
@@ -851,7 +852,7 @@ or deadline expiry fails the step; cancellation invalidates the offer. The
 bridge disables automatic retries because callbacks may have side effects.
 It does not grant action permissions, route callbacks through the
 ActionGateway, persist plans, or provide parallel execution. Its
-production caller is the REPL (`plan <word>` / `plan status` /
+production caller is the one-shot CLI (`agi plan <word>` / `plan status` /
 `plan cancel`, #241), offer-only: steps are presented, never
 executed or advanced there. See `docs/PLANNING_EXECUTION.md` for
 the contract and explicit limitations.

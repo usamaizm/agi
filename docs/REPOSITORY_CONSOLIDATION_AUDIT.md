@@ -2,6 +2,9 @@
 
 **Audit baseline:** `main` at `d24f26abfb32623cce292dc45774c8352ce1f644` (2026-12-09)  
 **Status:** Phase 0 standards and migration plan; source relocation has not begun.
+*(Banner note 2026-12-29 at `b2fc198`: still accurate — sources remain
+root-level; inventory counts below are the 2026-12-09 baseline, not
+current counts. Any layout change remains owner-gated and incremental.)*
 
 This document records the initial repository-wide inventory, defines preservation guarantees, and sets engineering gates for a safe, incremental reorganization. The maintainer has authorized future relocation of modules into appropriate folders, but has explicitly prohibited deleting modules at this stage. This PR itself remains a planning and standards change: it does not move source files, remove modules, or change runtime behavior.
 

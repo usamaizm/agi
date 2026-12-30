@@ -46,12 +46,12 @@ Implementation and executable tests outrank aspirational documentation. When the
 | Cognition research/design | [COGNITION_UPGRADE.md](COGNITION_UPGRADE.md) only for the relevant section | linked research sources only when required |
 | Documentation-only change | target document and its inbound links | index pages only if navigation changes |
 
-Generated MODULES.md and SYSTEM_MAP.md are navigation aids, not implementation truth. Avoid loading the complete generated module list for a single-module task.
+Generated MODULES.md/MODULE_MATURITY.md and the hand-maintained SYSTEM_MAP.md are navigation aids, not implementation truth. Avoid loading the complete generated module list for a single-module task.
 
 ## 5. Repository-specific traps
 
 - Module registration is generated and spans source manifests, X-macros, registry declarations, and generated chains. Follow MODULE_CONTRACT.md; do not guess the steps or hand-edit generated chains.
-- The default message handler rejects unhandled messages. A successful send is not proof that a receiver processed the message. See PROTOCOLS.md.
+- All 269 registered modules have dedicated fail-closed handlers, but most are state/validate-only; a successful send is not proof of operational behavior. See PROTOCOLS.md and MODULE_MATURITY.md.
 - Singleton accessors and similarly named singular/plural modules may refer to different state or roles. Search callers before assuming ownership.
 - A registered or compiled module may still be experimental, optional, or a placeholder. Check the maturity inventory and behavior tests.
 - Persistence differs by execution mode and store. Verify PERSISTENCE.md before changing save/load behavior.
@@ -62,7 +62,7 @@ These are pointers, not a substitute for inspecting the current branch. Remove o
 
 Run the narrowest relevant test first. Then run repository checks appropriate to the change:
 
-- POSIX build and full suite: make && make test
+- POSIX build and full suite: make -j4 && make test (note: `make clean` also deletes persisted state files at this baseline)
 - Windows build: build.bat
 - Generated-file/source-manifest checks: included in the Makefile targets.
 
