@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Incremental MSVC build planner and driver for the application target.
 
-The Windows build uses the canonical sources.txt manifest. Header dependency
-tracking is deliberately conservative: any root-level .h or .inc change
-rebuilds every application translation unit. Source-only changes rebuild only
-their corresponding object files.
+The canonical manifest stores repository-relative POSIX paths. Object paths
+preserve those directories so same-basename translation units cannot collide.
+Any application header/include under the root or src/ conservatively rebuilds
+all application translation units.
 """
 from pathlib import Path
 import json
@@ -12,21 +12,22 @@ import shutil
 import subprocess
 import sys
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from source_manifest import (application_headers, discover_application_sources,
+                             source_names as validate_source_names)
+
 ROOT = Path(__file__).resolve().parent.parent
 BUILD_SCRIPT = Path(__file__).resolve()
 OBJECT_DIR = ROOT / "build" / "obj"
 TARGET = ROOT / "agi.exe"
-FLAGS = ["/nologo", "/std:c11", "/experimental:c11atomics", "/O2", "/D_CRT_SECURE_NO_WARNINGS", "/W3"]
+FLAGS = ["/nologo", "/std:c11", "/experimental:c11atomics", "/O2",
+         "/D_CRT_SECURE_NO_WARNINGS", "/W3"]
 
 
 def source_names(root=ROOT):
-    names = (root / "build_support" / "sources.txt").read_text(encoding="utf-8").splitlines()
-    if any(not name.endswith(".c") or Path(name).name != name or "/" in name or "\\" in name
-           for name in names):
-        raise ValueError("sources.txt entries must be root-level .c filenames")
-    if len(names) != len(set(names)):
-        raise ValueError("sources.txt contains duplicate source entries")
-    actual = sorted(path.name for path in root.glob("*.c"))
+    manifest = root / "build_support" / "sources.txt"
+    names = validate_source_names(root, manifest.read_text(encoding="utf-8").splitlines())
+    actual = discover_application_sources(root)
     if sorted(names) != actual:
         missing = sorted(set(actual) - set(names))
         stale = sorted(set(names) - set(actual))
@@ -34,9 +35,15 @@ def source_names(root=ROOT):
     return names
 
 
+def object_path(object_dir, source_name):
+    return object_dir / Path(source_name).with_suffix(".obj")
+
+
 def header_snapshot(root):
-    headers = sorted(list(root.glob("*.h")) + list(root.glob("*.inc")))
-    return {path.name: path.stat().st_mtime_ns for path in headers}
+    return {
+        path.relative_to(root).as_posix(): path.stat().st_mtime_ns
+        for path in application_headers(root)
+    }
 
 
 def write_header_snapshot(root, object_dir):
@@ -58,14 +65,16 @@ def plan_build(root, names, object_dir, target, manifest, shared_inputs):
         previous_headers = None
     headers_changed = previous_headers != header_snapshot(root)
 
-    expected_objects = {Path(name).with_suffix(".obj").name for name in names}
-    stale_objects = [path for path in object_dir.glob("*.obj")
-                     if path.name not in expected_objects]
+    expected_objects = {Path(name).with_suffix(".obj").as_posix() for name in names}
+    stale_objects = [
+        path for path in object_dir.rglob("*.obj")
+        if path.relative_to(object_dir).as_posix() not in expected_objects
+    ]
     sources_to_compile = []
 
     for name in names:
         source = root / name
-        obj = object_dir / Path(name).with_suffix(".obj").name
+        obj = object_path(object_dir, name)
         if not obj.exists():
             sources_to_compile.append(name)
             continue
@@ -78,9 +87,8 @@ def plan_build(root, names, object_dir, target, manifest, shared_inputs):
     link_needed = (not target.exists() or bool(sources_to_compile) or bool(stale_objects)
                    or (target.exists() and manifest.stat().st_mtime_ns > target.stat().st_mtime_ns))
     if target.exists() and any(
-        (object_dir / Path(name).with_suffix(".obj").name).exists()
-        and (object_dir / Path(name).with_suffix(".obj").name).stat().st_mtime_ns
-            > target.stat().st_mtime_ns
+        object_path(object_dir, name).exists()
+        and object_path(object_dir, name).stat().st_mtime_ns > target.stat().st_mtime_ns
         for name in names
     ):
         link_needed = True
@@ -108,7 +116,8 @@ def build(root=ROOT):
 
     for name in compile_names:
         source = root / name
-        obj = object_dir / Path(name).with_suffix(".obj").name
+        obj = object_path(object_dir, name)
+        obj.parent.mkdir(parents=True, exist_ok=True)
         print(f"Compiling {name}")
         subprocess.run(
             [compiler, *FLAGS, "/c", str(source), f"/Fo{obj}"],
@@ -117,8 +126,7 @@ def build(root=ROOT):
         )
 
     if link_needed:
-        objects = [str((object_dir / Path(name).with_suffix(".obj").name).relative_to(root))
-                   for name in names]
+        objects = [str(object_path(object_dir, name).relative_to(root)) for name in names]
         print("Linking agi.exe")
         subprocess.run([linker, "/nologo", f"/OUT:{target}", *objects, "ws2_32.lib"],
                        cwd=root, check=True)

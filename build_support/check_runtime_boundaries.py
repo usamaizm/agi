@@ -2,6 +2,10 @@
 """Enforce that retired unconnected modules stay outside the runtime registry."""
 from pathlib import Path
 import re
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from source_manifest import application_headers, discover_application_sources
 
 ROOT = Path(__file__).resolve().parent.parent
 ARCHIVED = {
@@ -53,7 +57,8 @@ def check():
     ports = (ROOT / "module_registry.h").read_text(encoding="utf-8")
     chains = (ROOT / "module_registry_chains.inc").read_text(encoding="utf-8")
     manifest = (ROOT / "build_support" / "sources.txt").read_text(encoding="utf-8").splitlines()
-    root_sources = list(ROOT.glob("*.c")) + list(ROOT.glob("*.h"))
+    root_sources = ([ROOT / name for name in discover_application_sources(ROOT)]
+                    + [header for header in application_headers(ROOT) if header.suffix == ".h"])
     archive = ROOT / "research" / "legacy_unconnected_modules"
 
     for name, policy in ARCHIVED.items():
@@ -71,8 +76,10 @@ def check():
             errors.append(f"{name} must not have an active module port")
         if re.search(r'"' + re.escape(name) + r'"', chains):
             errors.append(f"{name} must not appear in generated runtime dispatch")
-        if f"{name}.c" in manifest:
+        if any(Path(source).name == f"{name}.c" for source in manifest):
             errors.append(f"{name}.c must not be compiled into the application")
+        if any(header.name == f"{name}.h" for header in application_headers(ROOT)):
+            errors.append(f"{name}.h must remain outside application header roots")
         active = policy["active"]
         if active and not re.search(
             r"MODULE_ENTRY\(\s*" + active.upper() + r"\s*,", registry
@@ -85,9 +92,9 @@ def check():
     for path in root_sources:
         source = path.read_text(encoding="utf-8", errors="replace")
         if symbol_pattern.search(source):
-            errors.append(f"{path.name} still depends on an archived module API")
+            errors.append(f"{path.relative_to(ROOT).as_posix()} still depends on an archived module API")
         if re.search(r'^\s*#include\s+"core\.h"', source, re.MULTILINE):
-            errors.append(f"{path.name} still includes the archived core.h header")
+            errors.append(f"{path.relative_to(ROOT).as_posix()} still includes the archived core.h header")
     return errors
 
 

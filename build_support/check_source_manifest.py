@@ -18,17 +18,18 @@ import gen_modules_md
 import gen_module_maturity
 import gen_sources_mk
 import check_runtime_boundaries
+from source_manifest import discover_application_sources, source_names
 
 root = Path(__file__).resolve().parent.parent
 support = root / "build_support"
 manifest_sources = (support / "sources.txt").read_text(encoding="utf-8").splitlines()
-actual_sources = sorted(path.name for path in root.glob("*.c"))
+actual_sources = discover_application_sources(root)
 
 errors = []
-if any(not name.endswith(".c") or Path(name).name != name for name in manifest_sources):
-    errors.append("Source manifest entries must be root-level .c filenames.")
-if len(manifest_sources) != len(set(manifest_sources)):
-    errors.append("Duplicate source entries in canonical source manifest.")
+try:
+    manifest_sources = source_names(root, manifest_sources)
+except ValueError as error:
+    errors.append(f"Invalid canonical source manifest: {error}")
 if sorted(manifest_sources) != actual_sources:
     missing = sorted(set(actual_sources) - set(manifest_sources))
     stale = sorted(set(manifest_sources) - set(actual_sources))
@@ -61,4 +62,4 @@ if errors:
         print(error, file=sys.stderr)
     sys.exit(1)
 
-print(f"Canonical source manifest valid: {len(actual_sources)} root-level C files.")
+print(f"Canonical source manifest valid: {len(actual_sources)} application C files.")

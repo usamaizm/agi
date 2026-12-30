@@ -220,6 +220,7 @@ test: check-source-manifest check-self-containment $(TEST_BINS) $(TEST_SMOKE_BIN
 		./$$test_bin; \
 	done
 	python3 tests/test_ethernet_udp_process.py
+	python3 build_support/test_source_manifest.py
 
 
 tests/test_recursive_self_improvement: tests/test_recursive_self_improvement.c self_improvement.c self_improvement_proposal.h module.c module.h context.c context.h
