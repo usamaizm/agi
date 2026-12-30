@@ -62,6 +62,12 @@ typedef struct {
  * ModulesReportMsg validates the producer-reported
  * totals. Unknown types and malformed payloads reject
  * (-1) with state untouched. */
+#define MODULES_CMD_MAGIC 0x4d4f4431u
+typedef enum { MODULES_CMD_REGISTER=1, MODULES_CMD_UNREGISTER=2 } ModulesCmdOp;
+typedef struct { uint32_t magic; int32_t op; char name[32]; int32_t priority; } ModulesCmdMsg;
+/* MSG_REQUEST command payload (handler tranche 1): typed, magic-checked,
+ * fail-closed; invokes the real API, state untouched on reject.
+ * MSG_NOTIFY report-sync above is retained as consistency check. */
 int modules_handle_message(const Message* msg);
 
 ModulesState* modules_module_state(void);

@@ -2,7 +2,10 @@
  * reactor.c — supervision and the blocking event loop.
  *
  * reactor_loop() blocks on the port fabric until work or a timer
- * deadline exists; reactor_run() fires due timers when explicitly
+ * deadline exists (a queued bus frame is work: kernel_poll_once
+ * arbitrates it into receiver mailboxes each causal round, and
+ * publishing wakes the wait); reactor_run() fires due timers when
+ * explicitly
  * activated. A restart hook lets the reactor restart a module
  * after consecutive handler failures. See docs/NERVOUS_SYSTEM.md.
  */
@@ -149,6 +152,14 @@ const SupervisedModule* reactor_supervision_for(const char* module_name) {
 }
 
 int reactor_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST && msg->size == sizeof(ReactorCmdMsg)) {
+        ReactorCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+        if (p.magic != REACTOR_CMD_MAGIC) return -1;
+    if (!memchr(p.name,0,sizeof p.name)||!p.name[0]) return -1;
+    if (p.op==REACTOR_CMD_NOTE_RESULT) { reactor_note_handler_result(p.name,p.result); return reactor_supervision_for(p.name)?0:-1; }
+    if (p.op==REACTOR_CMD_SET_THRESHOLD) { if(p.threshold<0) return -1; reactor_set_failure_threshold(p.name,p.threshold); const SupervisedModule* e=reactor_supervision_for(p.name); return e&&e->failure_threshold==p.threshold?0:-1; }
+    return -1;
+    }
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(ReactorReportMsg)) {
         return -1;

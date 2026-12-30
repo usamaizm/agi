@@ -1,4 +1,5 @@
 #include "neural.h"
+#include "memory_safety.h"
 
 #include <math.h>
 #include <string.h>
@@ -58,7 +59,7 @@ int neural_add_node(NeuralState* ns, const char* name, float bias) {
     }
     NeuralNode* node = &ns->nodes[ns->node_count];
     memset(node, 0, sizeof(*node));
-    strcpy(node->name, name);
+    safe_strcpy(node->name, name, sizeof(node->name));
     node->activation = 0.0f;
     node->bias = bias;
     node->active = 1;

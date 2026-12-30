@@ -1,4 +1,6 @@
 #include "metacognition.h"
+#include "protocols.h"
+#include "memory_safety.h"
 #include "calibration.h"
 #include "clock.h"
 #include <math.h>
@@ -55,7 +57,7 @@ void metacognition_observe_prediction(long prediction_id, float confidence, cons
         p->prediction_id = prediction_id;
         p->confidence = confidence;
         if (source_module) {
-            strcpy(p->source, source_module);
+            safe_strcpy(p->source, source_module, sizeof(p->source));
         } else {
             p->source[0] = '\0';
         }
@@ -144,7 +146,7 @@ void metacognition_record_impasse(const char* raw_input) {
         return;
     }
     state.impasse_count++;
-    strcpy(state.last_impasse_input, raw_input);
+    safe_strcpy(state.last_impasse_input, raw_input, sizeof(state.last_impasse_input));
 }
 
 int metacognition_impasse_count(void) {
@@ -159,11 +161,81 @@ void metacognition_record_conflict(const char* subject, const char* predicate) {
         return;
     }
     state.conflict_count++;
-    strcpy(state.last_conflict_subject, subject);
-    strcpy(state.last_conflict_predicate, predicate);
+    safe_strcpy(state.last_conflict_subject, subject, sizeof(state.last_conflict_subject));
+    safe_strcpy(state.last_conflict_predicate, predicate, sizeof(state.last_conflict_predicate));
+}
+
+
+/* Tranche 2 command helpers: padded fixed-size strings must be
+ * NUL-terminated with zero padding (goal-handler precedent), and
+ * replies ride MSG_RESPONSE echoing the correlation id. */
+static int cmd_str_valid(const char* s, size_t cap, int allow_empty) {
+    const char* end = (const char*)memchr(s, 0, cap);
+    if (!end || (!allow_empty && end == s)) return 0;
+    for (const char* p = end + 1; p < s + cap; ++p)
+        if (*p != 0) return 0;
+    return 1;
+}
+
+static void metacognition_cmd_reply(const Message* msg, const MetacognitionCommandReplyMsg* reply) {
+    if (msg->from_port >= 0) {
+        int self = port_find(get_port_manager(), "metacognition");
+        proto_respond(self, msg, reply, sizeof(*reply));
+    }
+}
+
+static int metacognition_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(MetacognitionCommandMsg))
+        return -1;
+    MetacognitionCommandMsg cmd;
+    memcpy(&cmd, msg->data, sizeof(cmd));
+    if (!cmd_str_valid(cmd.source, sizeof(cmd.source), 1)) return -1;
+    MetacognitionCommandReplyMsg reply;
+    memset(&reply, 0, sizeof(reply));
+    reply.command = cmd.command;
+    int rc = -1;
+    switch ((MetacognitionCommand)cmd.command) {
+        case METACOGNITION_COMMAND_OBSERVE_PREDICTION:
+            if (cmd.correct != 0 || !isfinite(cmd.confidence) ||
+                cmd.confidence < 0.0f || cmd.confidence > 1.0f ||
+                metacognition_prediction_open(cmd.prediction_id))
+                return -1;
+            metacognition_observe_prediction(cmd.prediction_id,
+                                             cmd.confidence, cmd.source);
+            rc = metacognition_prediction_open(cmd.prediction_id) ? 0 : -1;
+            reply.result = rc == 0 ? 1 : 0;
+            break;
+        case METACOGNITION_COMMAND_OBSERVE_OUTCOME:
+            if (cmd.source[0] || cmd.confidence != 0.0f ||
+                (cmd.correct != 0 && cmd.correct != 1)) return -1;
+            reply.result =
+                metacognition_prediction_open(cmd.prediction_id) ? 1 : 0;
+            metacognition_observe_outcome(cmd.prediction_id, cmd.correct);
+            rc = 0; /* orphan outcomes are counted, not fabricated */
+            break;
+        case METACOGNITION_COMMAND_SHOULD_ABSTAIN: {
+            if (cmd.correct != 0 || cmd.prediction_id != 0 ||
+                !isfinite(cmd.confidence) || cmd.confidence < 0.0f ||
+                cmd.confidence > 1.0f) return -1;
+            char reason[64] = {0};
+            int abstain = metacognition_should_abstain(
+                cmd.source[0] ? cmd.source : NULL, cmd.confidence,
+                reason, sizeof(reason)) ? 1 : 0;
+            reply.result = abstain;
+            safe_strcpy(reply.text, reason, sizeof(reply.text));
+            rc = 0;
+            break;
+        }
+        default:
+            return -1;
+    }
+    reply.value = state.open_count;
+    metacognition_cmd_reply(msg, &reply);
+    return rc;
 }
 
 int metacognition_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return metacognition_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(MetacognitionReportMsg)) {
         return -1;

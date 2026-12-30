@@ -50,6 +50,11 @@ typedef struct {
  * NotesAppendMsg appends the producer-reported note
  * exactly. Unknown types and malformed payloads reject
  * (-1) with state untouched. */
+#define NOTES_CMD_MAGIC 0x4e4f5431u
+typedef enum { NOTES_CMD_ADD=1, NOTES_CMD_TAG=2, NOTES_CMD_LATEST=3 } NotesCmdOp;
+typedef struct { uint32_t magic; int32_t op; float importance; char text[192]; } NotesCmdMsg;
+/* MSG_REQUEST (handler tranche 4): ADD/TAG invoke real APIs (verified
+ * by observable state); LATEST 0 only when a note exists. */
 int notes_handle_message(const Message* msg);
 
 NotesState* notes_module_state(void);

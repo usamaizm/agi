@@ -1,4 +1,5 @@
 #include "mutation.h"
+#include "memory_safety.h"
 
 #include <math.h>
 #include <string.h>
@@ -66,9 +67,9 @@ void mutation_define(MutationState* ms, int id, const char* target,
     }
     memset(&ms->current, 0, sizeof(ms->current));
     ms->current.id = id;
-    strcpy(ms->current.target, target);
-    strcpy(ms->current.operation, operation);
-    strcpy(ms->current.rationale, rationale);
+    safe_strcpy(ms->current.target, target, sizeof(ms->current.target));
+    safe_strcpy(ms->current.operation, operation, sizeof(ms->current.operation));
+    safe_strcpy(ms->current.rationale, rationale, sizeof(ms->current.rationale));
     ms->current.risk = -1.0f;
     ms->current.approved = 0;
     ms->initialized = 1;
@@ -130,9 +131,9 @@ int mutation_handle_message(const Message* msg) {
     }
     memset(&state.current, 0, sizeof(state.current));
     state.current.id = payload.id;
-    strcpy(state.current.target, payload.target);
-    strcpy(state.current.operation, payload.operation);
-    strcpy(state.current.rationale, payload.rationale);
+    safe_strcpy(state.current.target, payload.target, sizeof(state.current.target));
+    safe_strcpy(state.current.operation, payload.operation, sizeof(state.current.operation));
+    safe_strcpy(state.current.rationale, payload.rationale, sizeof(state.current.rationale));
     state.current.risk = payload.risk;
     state.current.approved = 0;
     state.initialized = 1;

@@ -17,8 +17,8 @@ typedef struct {
 typedef struct {
     Object objects[MAX_OBJECTS];
     int count;
-    Tensor3D object_tensor;  
-    Tensor4D object_space;  
+    Tensor3D object_tensor;
+    Tensor4D object_space;
 } ObjectLibrary;
 
 void object_library_init(void);

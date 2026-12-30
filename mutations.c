@@ -1,4 +1,5 @@
 #include "mutations.h"
+#include "memory_safety.h"
 
 #include <math.h>
 #include <string.h>
@@ -180,9 +181,9 @@ int mutations_handle_message(const Message* msg) {
         &state.entries[state.mutation_count];
     memset(entry, 0, sizeof(*entry));
     entry->id = payload.id;
-    strcpy(entry->target, payload.target);
-    strcpy(entry->operation, payload.operation);
-    strcpy(entry->rationale, payload.rationale);
+    safe_strcpy(entry->target, payload.target, sizeof(entry->target));
+    safe_strcpy(entry->operation, payload.operation, sizeof(entry->operation));
+    safe_strcpy(entry->rationale, payload.rationale, sizeof(entry->rationale));
     entry->risk = payload.risk;
     entry->approved = 0;
     state.mutation_count++;

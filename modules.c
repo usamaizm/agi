@@ -191,6 +191,14 @@ void modules_register_all(void) {
 }
 
 int modules_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST && msg->size == sizeof(ModulesCmdMsg)) {
+        ModulesCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+        if (p.magic != MODULES_CMD_MAGIC) return -1;
+    if (!memchr(p.name,0,sizeof p.name)||!p.name[0]) return -1;
+    if (p.op==MODULES_CMD_REGISTER) return modules_register(&modules_state,p.name,p.priority);
+    if (p.op==MODULES_CMD_UNREGISTER) return modules_unregister(&modules_state,p.name);
+    return -1;
+    }
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(ModulesReportMsg)) {
         return -1;

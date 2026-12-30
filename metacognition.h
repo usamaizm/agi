@@ -110,6 +110,30 @@ typedef struct {
  * (-1) with state untouched. */
 int metacognition_handle_message(const Message* msg);
 
+/* Handler deepening tranche 2: MSG_REQUEST command envelope.
+ * OBSERVE_PREDICTION/OBSERVE_OUTCOME record through the explicit
+ * metacognition paths (an outcome for an unknown id is counted
+ * orphan, never fabricated into calibration); SHOULD_ABSTAIN
+ * replies result=1/0 with the reason text. Remote-origin
+ * commands reject; MSG_NOTIFY report-sync retained. */
+typedef enum { METACOGNITION_COMMAND_OBSERVE_PREDICTION = 1,
+               METACOGNITION_COMMAND_OBSERVE_OUTCOME,
+               METACOGNITION_COMMAND_SHOULD_ABSTAIN } MetacognitionCommand;
+typedef struct {
+    int command;
+    int correct;       /* OBSERVE_OUTCOME: 0/1 */
+    int64_t prediction_id;
+    float confidence;  /* prediction / abstain query, [0,1] */
+    char source[METACOGNITION_SOURCE_MAX];
+} MetacognitionCommandMsg;
+typedef struct {
+    int command;
+    int result;        /* SHOULD_ABSTAIN: 1 = abstain, 0 = proceed */
+    int64_t value;     /* open_count after the command */
+    float value_f;
+    char text[64];     /* abstention reason, empty otherwise */
+} MetacognitionCommandReplyMsg;
+
 MetacognitionState* metacognition_module_state(void);
 Module* metacognition_module(void);
 

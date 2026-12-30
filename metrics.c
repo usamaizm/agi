@@ -3,6 +3,7 @@
  * Duplicates reject; nothing is silently replaced.
  */
 #include "metrics.h"
+#include "memory_safety.h"
 #include <math.h>
 #include <string.h>
 
@@ -43,7 +44,8 @@ int metrics_add(MetricsState* ms, const MetricDescriptor* descriptor) {
     }
     int index = ms->metric_count;
     memset(&ms->entries[index], 0, sizeof(ms->entries[index]));
-    strcpy(ms->entries[index].name, descriptor->name);
+    safe_strcpy(ms->entries[index].name, descriptor->name,
+                sizeof(ms->entries[index].name));
     ms->entries[index].value = descriptor->value;
     ms->entries[index].weight = descriptor->weight;
     ms->metric_count++;
@@ -88,7 +90,7 @@ int metrics_handle_message(const Message* msg) {
     }
     MetricDescriptor descriptor;
     memset(&descriptor, 0, sizeof(descriptor));
-    strcpy(descriptor.name, payload.name);
+    safe_strcpy(descriptor.name, payload.name, sizeof(descriptor.name));
     descriptor.value = payload.value;
     descriptor.weight = payload.weight;
     return metrics_add(&state, &descriptor) >= 0 ? 0 : -1;

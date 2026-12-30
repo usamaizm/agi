@@ -1,4 +1,6 @@
 #include "notes.h"
+#include "protocols.h"  /* ProtoReplyMsg correlated replies */
+#include "memory_safety.h"
 
 #include <math.h>
 #include <string.h>
@@ -39,7 +41,7 @@ static int notes_append(NotesState* n, const char* content,
     }
     Note* note = &n->notes[n->note_count];
     memset(note, 0, sizeof(*note));
-    strcpy(note->content, content);
+    safe_strcpy(note->content, content, sizeof(note->content));
     note->timestamp = timestamp;
     note->importance = importance;
     n->note_count++;
@@ -74,10 +76,42 @@ void notes_tag(NotesState* n, const char* tag) {
     for (int i = 0; i < note->tag_count; i++) {
         if (strcmp(note->tags[i], tag) == 0) return;
     }
-    strcpy(note->tags[note->tag_count++], tag);
+    safe_strcpy(note->tags[note->tag_count], tag,
+                sizeof(note->tags[note->tag_count]));
+    note->tag_count++;
 }
 
 int notes_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) {
+        if (msg->size != sizeof(NotesCmdMsg)) return -1;
+        NotesCmdMsg cmd; memcpy(&cmd, msg->data, sizeof(cmd));
+        if (cmd.magic != NOTES_CMD_MAGIC || msg->is_remote) return -1;
+        int result = -1; const char* text = NULL;
+        if (cmd.op == NOTES_CMD_ADD) {
+            if (notes_padded_field(cmd.text, sizeof(cmd.text)) &&
+                notes_valid_importance(cmd.importance)) {
+                int before = notes_state.note_count;
+                notes_add(&notes_state, cmd.text, cmd.importance);
+                result = notes_state.note_count == before + 1 ? 0 : -1;
+                if (result == 0) text = cmd.text;
+            }
+        } else if (cmd.op == NOTES_CMD_TAG) {
+            if (notes_padded_field(cmd.text, sizeof(cmd.text)) &&
+                strlen(cmd.text) < 32 && notes_state.note_count > 0) {
+                Note* note = &notes_state.notes[notes_state.note_count - 1];
+                int before = note->tag_count;
+                notes_tag(&notes_state, cmd.text);
+                result = note->tag_count == before + 1 ? 0 : -1;
+                if (result == 0) text = cmd.text;
+            }
+        } else if (cmd.op == NOTES_CMD_LATEST) {
+            text = notes_get_latest(&notes_state);
+            result = text ? 0 : -1;
+        }
+        proto_reply_module("notes", msg, cmd.op, result,
+                           notes_state.note_count, 0, text);
+        return result;
+    }
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(NotesAppendMsg)) {
         return -1;

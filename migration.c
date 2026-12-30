@@ -1,4 +1,5 @@
 #include "migration.h"
+#include "protocols.h"
 #include "knowledge.h"
 #include "memory.h"
 #include "memory_safety.h"
@@ -35,7 +36,78 @@ void migration_cleanup(void* state_ptr) {
     migration_init(state_ptr);
 }
 
+
+/* Tranche 2 command helpers: padded fixed-size strings must be
+ * NUL-terminated with zero padding (goal-handler precedent), and
+ * replies ride MSG_RESPONSE echoing the correlation id. */
+static int cmd_str_valid(const char* s, size_t cap, int allow_empty) {
+    const char* end = (const char*)memchr(s, 0, cap);
+    if (!end || (!allow_empty && end == s)) return 0;
+    for (const char* p = end + 1; p < s + cap; ++p)
+        if (*p != 0) return 0;
+    return 1;
+}
+
+static void migration_cmd_reply(const Message* msg, const MigrationCommandReplyMsg* reply) {
+    if (msg->from_port >= 0) {
+        int self = port_find(get_port_manager(), "migration");
+        proto_respond(self, msg, reply, sizeof(*reply));
+    }
+}
+
+static int migration_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(MigrationCommandMsg))
+        return -1;
+    MigrationCommandMsg cmd;
+    memcpy(&cmd, msg->data, sizeof(cmd));
+    if (!cmd_str_valid(cmd.subject, sizeof(cmd.subject), 0) ||
+        !cmd_str_valid(cmd.predicate, sizeof(cmd.predicate), 0) ||
+        !cmd_str_valid(cmd.object, sizeof(cmd.object), 0)) return -1;
+    Assertion assertion;
+    if (migration_kg_triple_to_assertion(cmd.subject, cmd.predicate,
+                                         cmd.object, &assertion) != 0)
+        return -1;
+    /* Legacy imports enter PROPOSED only, whatever the payload says. */
+    assertion.status = ASSERT_PROPOSED;
+    MigrationCommandReplyMsg reply;
+    memset(&reply, 0, sizeof(reply));
+    reply.command = cmd.command;
+    reply.result = (int)assertion.status;
+    reply.value = -1;
+    if (cmd.command == MIGRATION_COMMAND_AUDIT_TRIPLE) {
+        migration_cmd_reply(msg, &reply);
+        return 0;
+    }
+    if (cmd.command != MIGRATION_COMMAND_IMPORT_TRIPLE) return -1;
+    Assertion found[1];
+    int existing = kg_assert_query_all(cmd.subject, cmd.predicate,
+                                       cmd.object, -1, found, 1);
+    if (existing < 0) return -1;
+    state.last_import.total = 1;
+    state.last_import.imported = 0;
+    state.last_import.skipped = 0;
+    state.last_import.malformed = 0;
+    state.import_runs++;
+    if (existing == 1) { /* duplicate: skipped, never re-imported */
+        state.last_import.skipped = 1;
+        reply.result = 0;
+        reply.value = (int64_t)found[0].id;
+        migration_cmd_reply(msg, &reply);
+        return 0;
+    }
+    int64_t id = kg_assert_add(&assertion);
+    if (id <= 0) return -1;
+    state.last_import.imported = 1;
+    Assertion stored;
+    if (kg_assert_get((uint64_t)id, &stored) != 0) return -1;
+    reply.result = (int)stored.status;
+    reply.value = id;
+    migration_cmd_reply(msg, &reply);
+    return 0;
+}
+
 int migration_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return migration_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(MigrationReportMsg)) {
         return -1;
@@ -82,13 +154,13 @@ int migration_kg_triple_to_assertion(const char* subject, const char* predicate,
     if (strlen(subject) >= sizeof(out->subject) ||
         strlen(predicate) >= sizeof(out->predicate) ||
         strlen(object) >= sizeof(out->object)) return -1;
-    strcpy(out->subject, subject);
-    strcpy(out->predicate, predicate);
-    strcpy(out->object, object);
+    safe_strcpy(out->subject, subject, sizeof(out->subject));
+    safe_strcpy(out->predicate, predicate, sizeof(out->predicate));
+    safe_strcpy(out->object, object, sizeof(out->object));
     out->category = ASSERT_TESTIMONIAL;
     out->source_type = SRC_LEGACY;
-    strcpy(out->source_id, "legacy");
-    strcpy(out->method, "legacy-import");
+    safe_strcpy(out->source_id, "legacy", sizeof(out->source_id));
+    safe_strcpy(out->method, "legacy-import", sizeof(out->method));
     out->episode_id = -1;
     out->confidence = 0.5f;
     /* Owner decision 2026-12-10: all legacy imports enter as PROPOSED,
@@ -119,13 +191,13 @@ static int migration_taught_assertion(const char* condition, const char* result,
     if (condition[0] == '\0' || result[0] == '\0' ||
         strlen(condition) >= sizeof(out->subject) ||
         strlen(result) >= sizeof(out->object)) return -1;
-    strcpy(out->subject, condition);
-    strcpy(out->predicate, "taught");
-    strcpy(out->object, result);
+    safe_strcpy(out->subject, condition, sizeof(out->subject));
+    safe_strcpy(out->predicate, "taught", sizeof(out->predicate));
+    safe_strcpy(out->object, result, sizeof(out->object));
     out->category = ASSERT_TESTIMONIAL;
     out->source_type = SRC_USER_TEACH;
-    strcpy(out->source_id, "teach");
-    strcpy(out->method, "teach");
+    safe_strcpy(out->source_id, "teach", sizeof(out->source_id));
+    safe_strcpy(out->method, "teach", sizeof(out->method));
     out->episode_id = -1;
     out->confidence = 0.5f;
     out->status = ASSERT_PROPOSED;

@@ -1,4 +1,5 @@
 #include "parameter.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static ParameterState state = {0};
@@ -42,8 +43,8 @@ void parameter_define(ParameterState* ps, const char* name, const char* type_nam
         return;
     }
     memset(&ps->current, 0, sizeof(ps->current));
-    strcpy(ps->current.name, name);
-    strcpy(ps->current.type_name, type_name);
+    safe_strcpy(ps->current.name, name, sizeof(ps->current.name));
+    safe_strcpy(ps->current.type_name, type_name, sizeof(ps->current.type_name));
     ps->current.position = position;
     ps->initialized = 1;
 }
@@ -76,8 +77,8 @@ int parameter_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state.current, 0, sizeof(state.current));
-    strcpy(state.current.name, payload.name);
-    strcpy(state.current.type_name, payload.type_name);
+    safe_strcpy(state.current.name, payload.name, sizeof(state.current.name));
+    safe_strcpy(state.current.type_name, payload.type_name, sizeof(state.current.type_name));
     state.current.position = payload.position;
     state.current.required = payload.required;
     state.initialized = 1;

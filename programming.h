@@ -111,6 +111,11 @@ typedef struct {
  * ProgrammingReportMsg appends the producer-reported
  * program exactly. Unknown types and malformed payloads
  * reject (-1) with state untouched. */
+
+#define PROGRAMMING_CMD_MAGIC 0x50523131u
+typedef enum { PROGRAMMING_CMD_CREATE=1, PROGRAMMING_CMD_ADD_LINE=2, PROGRAMMING_CMD_SET_VARIABLE=3, PROGRAMMING_CMD_QUERY_VARIABLE=4, PROGRAMMING_CMD_STOP=5 } ProgrammingCmdOp;
+typedef struct { uint32_t magic; int32_t op; int32_t language; int32_t index; char name[32]; char text[64]; char type[16]; float value; } ProgrammingCmdMsg;
+/* Tranche 7: MSG_REQUEST create/add-line/set/query variable/stop. No compile/run claim. */
 int programming_handle_message(const Message* msg);
 
 ProgrammingState* programming_module_state(void);

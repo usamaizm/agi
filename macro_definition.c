@@ -1,4 +1,5 @@
 #include "macro_definition.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static MacroDefinitionState state = {0};
@@ -50,8 +51,8 @@ void macro_definition_define(MacroDefinitionState* md, const char* name, const c
         return;
     }
     memset(&md->current, 0, sizeof(md->current));
-    strcpy(md->current.name, name);
-    strcpy(md->current.value, value);
+    safe_strcpy(md->current.name, name, sizeof(md->current.name));
+    safe_strcpy(md->current.value, value, sizeof(md->current.value));
     md->initialized = 1;
 }
 
@@ -85,8 +86,8 @@ int macro_definition_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state.current, 0, sizeof(state.current));
-    strcpy(state.current.name, payload.name);
-    strcpy(state.current.value, payload.value);
+    safe_strcpy(state.current.name, payload.name, sizeof(state.current.name));
+    safe_strcpy(state.current.value, payload.value, sizeof(state.current.value));
     state.current.function_like = payload.function_like;
     state.current.parameter_count = payload.parameter_count;
     state.initialized = 1;

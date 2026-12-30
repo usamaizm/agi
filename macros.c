@@ -1,4 +1,5 @@
 #include "macros.h"
+#include "memory_safety.h"
 #include <limits.h>
 #include <string.h>
 
@@ -98,7 +99,7 @@ void macros_expand_all(MacrosState* ms, const char* input, char* out, int max_ou
     }
     result[used] = '\0';
     if (used >= (size_t)max_out) return;
-    strcpy(out, result);
+    safe_strcpy(out, result, (size_t)max_out);
     for (int i = 0; i < ms->count; i++) {
         int room = INT_MAX - ms->table[i].expansion_count;
         ms->table[i].expansion_count +=
@@ -126,9 +127,9 @@ int macros_handle_message(const Message* msg) {
     }
     MacroState* entry = &macros_state.table[macros_state.count];
     memset(entry, 0, sizeof(*entry));
-    strcpy(entry->name, payload.name);
-    strcpy(entry->params, payload.params);
-    strcpy(entry->body, payload.body);
+    safe_strcpy(entry->name, payload.name, sizeof(entry->name));
+    safe_strcpy(entry->params, payload.params, sizeof(entry->params));
+    safe_strcpy(entry->body, payload.body, sizeof(entry->body));
     entry->expansion_count = payload.expansion_count;
     entry->is_defined = 1;
     macros_state.count++;

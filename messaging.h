@@ -43,6 +43,25 @@ typedef struct {
  * handler registers nothing itself. */
 int messaging_handle_message(const Message* msg);
 
+/* Handler tranche 8: typed MSG_REQUEST commands. DISPATCH sends
+ * an empty payload to the handler already registered for dst;
+ * BROADCAST sends to every registered handler and abstains (-1)
+ * when the table is empty; QUERY_REGISTERED returns 0 only when
+ * dst is registered. Registration itself never happens by
+ * message (a function pointer cannot cross the wire). */
+#define MESSAGING_CMD_MAGIC 0x4d534731u /* "MSG1" */
+typedef enum {
+    MESSAGING_CMD_DISPATCH = 1,
+    MESSAGING_CMD_BROADCAST,
+    MESSAGING_CMD_QUERY_REGISTERED
+} MessagingCmdOp;
+typedef struct {
+    uint32_t magic;
+    int32_t op;            /* MessagingCmdOp */
+    char dst[32];          /* zero-padded; empty only for BROADCAST */
+    int32_t type;          /* MessageType range, not MSG_NONE */
+} MessagingCmdMsg;
+
 MessagingState* messaging_module_state(void);
 Module* messaging_module(void);
 

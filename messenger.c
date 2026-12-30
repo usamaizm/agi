@@ -52,7 +52,7 @@ int messenger_receive(MessengerState* ms, const char* dst, int* out_type, void* 
             if (out_type) *out_type = ms->message_log[i].type;
             if (out_data && out_size && max_size > 0) {
                 int copy_size = max_size < (int)sizeof(int) ? max_size : (int)sizeof(int);
-                memcpy(out_data, &ms->message_log[i].type, copy_size);
+                memcpy(out_data, &ms->message_log[i].type, (size_t)copy_size);
                 *out_size = copy_size;
             }
             return 0;

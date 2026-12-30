@@ -102,6 +102,30 @@ typedef struct {
  * (-1) with state untouched. */
 int migration_handle_message(const Message* msg);
 
+/* Handler deepening tranche 2: MSG_REQUEST command envelope.
+ * IMPORT_TRIPLE converts one legacy triple through
+ * migration_kg_triple_to_assertion and stores it PROPOSED only
+ * (exact duplicate counts skipped, never re-imported or
+ * promoted); AUDIT_TRIPLE converts without touching the store.
+ * No file path is accepted by message: file import/audit stay
+ * explicit user-invoked actions. Remote-origin commands reject;
+ * MSG_NOTIFY report-sync retained. */
+typedef enum { MIGRATION_COMMAND_IMPORT_TRIPLE = 1,
+               MIGRATION_COMMAND_AUDIT_TRIPLE } MigrationCommand;
+typedef struct {
+    int command;
+    char subject[64];
+    char predicate[32];
+    char object[64];
+} MigrationCommandMsg;
+typedef struct {
+    int command;
+    int result;        /* assertion status (PROPOSED), 0 = skipped */
+    int64_t value;     /* assertion id, -1 = none/skipped */
+    float value_f;
+    char text[64];
+} MigrationCommandReplyMsg;
+
 MigrationState* migration_module_state(void);
 Module* migration_module(void);
 

@@ -3,6 +3,7 @@
  * Non-finite values and negative weights are not evidence.
  */
 #include "metric.h"
+#include "memory_safety.h"
 #include <math.h>
 #include <string.h>
 
@@ -29,7 +30,7 @@ void metric_define(MetricState* ms, const char* name, float value, float weight)
         return;
     }
     memset(&ms->current, 0, sizeof(ms->current));
-    strcpy(ms->current.name, name);
+    safe_strcpy(ms->current.name, name, sizeof(ms->current.name));
     ms->current.value = value;
     ms->current.weight = weight;
     ms->initialized = 1;
