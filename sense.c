@@ -43,7 +43,22 @@ Module* sense_module(void) {
     return &m;
 }
 
+static int sense_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(SenseCmdMsg)) return -1;
+    SenseCmdMsg cmd;
+    memcpy(&cmd, msg->data, sizeof(cmd));
+    if (cmd.magic != SENSE_CMD_MAGIC || !isfinite(cmd.value))
+        return -1;
+    if (cmd.op == SENSE_CMD_QUERY_VALUE)
+        return sense_state.value == cmd.value ? 0 : -1;
+    if (cmd.op != SENSE_CMD_UPDATE) return -1;
+    sense_update_value(cmd.value);
+    return sense_state.value == cmd.value ? 0 : -1;
+}
+
 int sense_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST)
+        return sense_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(SenseReadingMsg)) {
         return -1;

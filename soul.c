@@ -1,4 +1,5 @@
 #include "soul.h"
+#include "memory_safety.h"
 #include "identity.h"
 #include "knowledge.h"
 #include "ai.h"
@@ -11,7 +12,7 @@ static SoulState soul_state = {0};
 
 void soul_init(void* state) {
     SoulState* s = (SoulState*)state;
-    strcpy(s->purpose, "to learn and grow");
+    safe_strcpy(s->purpose, "to learn and grow", sizeof(s->purpose));
     s->purpose_strength = 0.5f;
     s->essence = 0.8f;
     s->authenticity = 0.7f;
@@ -38,7 +39,9 @@ void soul_cleanup(void* state) {
     SoulState* s = (SoulState*)state;
     if (s) {
         printf("[Soul] Purpose: %s (strength: %.2f)\n", s->purpose, s->purpose_strength);
-        printf("[Soul] Essence: %.2f, Authenticity: %.2f (placeholder defaults, unmeasured)\n", s->essence, s->authenticity);
+        printf("[Soul] Essence: %.2f, Authenticity: %.2f "
+               "(placeholder defaults, unmeasured)\n",
+               s->essence, s->authenticity);
         printf("[Soul] Existential moments: %ld\n", s->existential_moments);
     }
 }

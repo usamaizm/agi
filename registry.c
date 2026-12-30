@@ -89,7 +89,27 @@ int registry_count(RegistryState* r) {
     return r ? r->entry_count : -1;
 }
 
+
+static int registry_handle_command(const Message* msg) {
+    if (!msg || msg->is_remote || msg->size != sizeof(RegistryCmdMsg)) return -1;
+    RegistryCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != REGISTRY_CMD_MAGIC || !registry_padded(p.name, sizeof(p.name))) return -1;
+    if (p.op == REGISTRY_CMD_REGISTER) {
+        if (!registry_padded(p.owner, sizeof(p.owner)) || (p.enabled != 0 && p.enabled != 1)) return -1;
+        for (int i=0;i<state.entry_count;i++) if (!strcmp(state.entries[i].name,p.name)) return -1;
+        if (registry_register(&state, p.name, p.owner, p.value) < 0) return -1;
+        return registry_set_enabled(&state, p.name, p.enabled);
+    }
+    if (p.op == REGISTRY_CMD_SET_ENABLED) {
+        if ((p.enabled != 0 && p.enabled != 1) || !registry_lookup(&state, p.name)) return -1;
+        return registry_set_enabled(&state, p.name, p.enabled);
+    }
+    if (p.op == REGISTRY_CMD_QUERY) return registry_has(&state, p.name) ? 0 : -1;
+    return -1;
+}
+
 int registry_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return registry_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(RegistryReportMsg)) {
         return -1;

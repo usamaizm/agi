@@ -14,6 +14,8 @@ typedef struct {
  bool started; int last_error;
 } RuntimeComponent;
 typedef struct { RuntimeComponent components[RUNTIME_ORCHESTRATOR_MAX]; size_t count; RuntimeStatus status; size_t failed_index; } RuntimeOrchestrator;
+/* Any callback may be NULL (lifecycle-only or step-only
+ * components); at least one must be present. */
 void runtime_orchestrator_init(RuntimeOrchestrator *runtime);
 int runtime_orchestrator_register(RuntimeOrchestrator *runtime,const char *name,void *context,RuntimeStartFn start,RuntimeStepFn step,RuntimeStopFn stop);
 int runtime_orchestrator_start(RuntimeOrchestrator *runtime);

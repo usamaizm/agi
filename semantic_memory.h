@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "port.h"
+#include <stdint.h>
 
 #define SEMANTIC_MEMORY_MAX_CONCEPTS 128
 #define SEMANTIC_MEMORY_MAX_RELATIONS 128
@@ -54,6 +55,12 @@ typedef struct {
  * accepted. Any other type/size, malformed text field,
  * non-finite or out-of-range confidence, or a full cache is
  * rejected (-1) with state untouched. */
+#define SEMANTIC_MEMORY_CMD_MAGIC 0x53454d31u
+typedef enum { SEMANTIC_MEMORY_CMD_ADD_RELATION=1, SEMANTIC_MEMORY_CMD_FIND_CONCEPT=2 } SemanticMemoryCmdOp;
+typedef struct { uint32_t magic; int32_t op; char from[48]; char relation[32]; char to[48]; float strength; } SemanticMemoryCmdMsg;
+/* MSG_REQUEST (handler tranche 4): ADD_RELATION writes PROPOSED-only via
+ * semantic_memory_add_relation; FIND_CONCEPT returns 0 only if found.
+ * Fail-closed, state untouched on reject. */
 int semantic_memory_handle_message(const Message* msg);
 
 #endif

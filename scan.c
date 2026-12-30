@@ -1,4 +1,5 @@
 #include "scan.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static ScanState scan_state = {0};
@@ -45,7 +46,7 @@ int scan_add_target(ScanState* ss, const char* label) {
     }
     ScanResult* r = &ss->results[ss->result_count];
     memset(r, 0, sizeof(*r));
-    strcpy(r->label, label);
+    safe_strcpy(r->label, label, sizeof(r->label));
     return ss->result_count++;
 }
 
@@ -100,7 +101,7 @@ int scan_handle_message(const Message* msg) {
     }
     ScanResult* r = &scan_state.results[scan_state.result_count];
     memset(r, 0, sizeof(*r));
-    strcpy(r->label, payload.label);
+    safe_strcpy(r->label, payload.label, sizeof(r->label));
     r->confidence = payload.confidence;
     r->found = payload.found;
     r->scan_time = (time_t)payload.scan_time;

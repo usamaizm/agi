@@ -1,4 +1,5 @@
 #include "semantic_memory.h"
+#include "protocols.h"  /* ProtoReplyMsg correlated replies */
 #include "knowledge_graph.h"
 #include <math.h>
 #include <string.h>
@@ -210,6 +211,30 @@ static int semantic_memory_text_field(const char* field, size_t size) {
 }
 
 int semantic_memory_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) {
+        if (msg->size != sizeof(SemanticMemoryCmdMsg)) return -1;
+        SemanticMemoryCmdMsg cmd; memcpy(&cmd, msg->data, sizeof(cmd));
+        if (cmd.magic != SEMANTIC_MEMORY_CMD_MAGIC || msg->is_remote) return -1;
+        int result = -1; const char* text = NULL;
+        if (cmd.op == SEMANTIC_MEMORY_CMD_ADD_RELATION) {
+            if (semantic_memory_text_field(cmd.from,sizeof(cmd.from)) &&
+                semantic_memory_text_field(cmd.relation,sizeof(cmd.relation)) &&
+                semantic_memory_text_field(cmd.to,sizeof(cmd.to)) &&
+                isfinite(cmd.strength) && cmd.strength >= 0.0f && cmd.strength <= 1.0f) {
+                result = semantic_memory_add_relation(&state, cmd.from, cmd.relation, cmd.to, cmd.strength) < 0 ? -1 : 0;
+                if (result == 0) text = cmd.to;
+            }
+        } else if (cmd.op == SEMANTIC_MEMORY_CMD_FIND_CONCEPT) {
+            if (semantic_memory_text_field(cmd.from,sizeof(cmd.from))) {
+                const SemanticConcept* found = semantic_memory_find_concept(&state, cmd.from);
+                result = found ? 0 : -1;
+                if (found) text = found->concept;
+            }
+        }
+        proto_reply_module("semantic_memory", msg, cmd.op, result, 0,
+                           result == 0 ? cmd.strength : 0, text);
+        return result;
+    }
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(SemanticConceptMsg)) {
         return -1;

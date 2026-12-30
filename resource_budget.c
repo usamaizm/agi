@@ -1,4 +1,5 @@
 #include "resource_budget.h"
+#include "memory_safety.h"
 
 #include <limits.h>
 #include <stddef.h>
@@ -69,7 +70,8 @@ int resource_budget_set(ResourceBudgetState* rb,
         }
         entry = &rb->entries[rb->entry_count];
         memset(entry, 0, sizeof(*entry));
-        strcpy(entry->module_name, module_name);
+        safe_strcpy(entry->module_name, module_name,
+                    sizeof(entry->module_name));
         rb->entry_count++;
     }
     entry->tick_budget = ticks;

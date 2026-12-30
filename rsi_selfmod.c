@@ -1,4 +1,5 @@
 #include "rsi_selfmod.h"
+#include "memory_safety.h"
 
 #include <string.h>
 
@@ -55,7 +56,7 @@ int rsi_selfmod_add_slot(RsiSelfMod* self, const char* name,
     if (find_slot(self, name)) return -1;
     slot = &self->slots[self->slot_count++];
     memset(slot, 0, sizeof(*slot));
-    strcpy(slot->name, name);
+    safe_strcpy(slot->name, name, sizeof(slot->name));
     slot->value = value;
     slot->is_protected = is_protected ? 1 : 0;
     return 0;

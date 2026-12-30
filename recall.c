@@ -1,4 +1,6 @@
 #include "recall.h"
+#include "protocols.h"  /* ProtoReplyMsg correlated replies */
+#include <limits.h>
 #include <string.h>
 #include <time.h>
 
@@ -63,6 +65,25 @@ Module* recall_module(void) {
 }
 
 int recall_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) {
+        if (msg->size != sizeof(RecallCmdMsg)) return -1;
+        RecallCmdMsg cmd; memcpy(&cmd, msg->data, sizeof(cmd));
+        if (cmd.magic != RECALL_CMD_MAGIC || msg->is_remote) return -1;
+        int result = -1; double value_f = 0;
+        if (cmd.op == RECALL_CMD_LOG) {
+            if ((cmd.success == 0 || cmd.success == 1) &&
+                recall_state.memory_count < INT_MAX) {
+                recall_log_attempt(&recall_state, cmd.success);
+                result = 0;
+            }
+        } else if (cmd.op == RECALL_CMD_ACCURACY) {
+            result = recall_state.memory_count > 0 ? 0 : -1;
+            if (result == 0) value_f = recall_get_accuracy(&recall_state);
+        }
+        proto_reply_module("recall", msg, cmd.op, result,
+                           recall_state.memory_count, value_f, NULL);
+        return result;
+    }
     if (!msg || msg->type != MSG_NOTIFY) return -1;
     int success;
     if (msg->size == sizeof("success") &&

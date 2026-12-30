@@ -1,4 +1,5 @@
 #include "rsi_loop.h"
+#include "memory_safety.h"
 
 #include <math.h>
 #include <string.h>
@@ -78,8 +79,9 @@ int rsi_loop_propose(RsiLoop* loop, int parent_id, const char* target,
     p->id = loop->next_id;
     p->parent_id = parent_id;
     p->depth = depth;
-    strcpy(p->target, target);
-    strcpy(p->candidate_digest, candidate_digest);
+    safe_strcpy(p->target, target, sizeof(p->target));
+    safe_strcpy(p->candidate_digest, candidate_digest,
+                sizeof(p->candidate_digest));
     p->bar = *bar;
     p->stage = RSI_STAGE_PROPOSED;
     /* Record creation in the ledger (PROPOSED -> PROPOSED) so the

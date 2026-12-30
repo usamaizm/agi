@@ -42,8 +42,13 @@ void safety_enforce_cognition(SafetyState* s, Cognition* cog);
  * NUL-terminated action text asks safety_check; 0 means allowed,
  * -1 means blocked or malformed (fail-closed). A blocked action
  * records a violation, as safety_check already does; the handler
- * changes no policy, cap, or permission. Any other type or
- * malformed text is rejected (-1) with state untouched. */
+ * changes no policy, cap, or permission. A well-formed query is
+ * answered with a SafetyCommandReplyMsg MSG_RESPONSE echoing
+ * the request's correlation id (allowed 1/0, violations after
+ * the check), whether allowed or blocked. Any other type or
+ * malformed text is rejected (-1) with state untouched and no
+ * reply. */
+typedef struct { int allowed; int violations; } SafetyCommandReplyMsg;
 int safety_handle_message(const Message* msg);
 
 SafetyState* safety_module_state(void);

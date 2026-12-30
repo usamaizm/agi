@@ -19,9 +19,8 @@ static void trim_lower(char* out, const char* in, int max) {
 }
 
 void reflexes_init(void) {
-    pool = NULL;
-    count = 0;
-    cap = 0;
+    /* Re-initializing must not leak the previous pool. */
+    reflexes_clear();
     reflexes_add("hello", "Hello! How are you?", 0);
     reflexes_add("hi", "Hi there!", 0);
     reflexes_add("hey", "Hey! What's up?", 0);
@@ -34,7 +33,9 @@ void reflexes_init(void) {
 }
 
 void reflexes_add(const char* pattern, const char* response, int is_exact) {
-    if (!pattern || !response) return;
+    if (!pattern || !response || !pattern[0] || !response[0]) return;
+    if (strlen(pattern) >= MAX_REFLEX_PATTERN ||
+        strlen(response) >= MAX_REFLEX_RESPONSE) return;
     if (count >= cap) {
         int new_cap = cap ? cap * 2 : 16;
         reflex* np = (reflex*)realloc(pool, (size_t)new_cap * sizeof(reflex));
@@ -62,7 +63,17 @@ int reflexes_fire(const char* input, char* output, int max_output) {
         if (pool[i].is_exact) {
             match = (strcmp(low_in, low_pat) == 0);
         } else {
-            match = (strstr(low_in, low_pat) != NULL);
+            /* Substring patterns match on word boundaries only, so
+             * "hi" does not fire inside "this". */
+            size_t pat_len = strlen(low_pat);
+            for (const char* hit = strstr(low_in, low_pat); hit;
+                 hit = strstr(hit + 1, low_pat)) {
+                int before_ok = hit == low_in ||
+                    !isalnum((unsigned char)hit[-1]);
+                int after_ok = hit[pat_len] == '\0' ||
+                    !isalnum((unsigned char)hit[pat_len]);
+                if (before_ok && after_ok) { match = 1; break; }
+            }
         }
 
         if (match) {
@@ -76,8 +87,9 @@ int reflexes_fire(const char* input, char* output, int max_output) {
 
 int reflexes_learn(const char* pattern, const char* response) {
     if (!pattern || !response) return -1;
+    int before = count;
     reflexes_add(pattern, response, 0);
-    return count;
+    return count > before ? count : -1;
 }
 
 int reflexes_count(void) {

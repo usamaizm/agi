@@ -197,6 +197,20 @@ void router_clear(RouterState* r) {
 }
 
 int router_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST && msg->size == sizeof(RouterCmdMsg)) {
+        RouterCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+        if (p.magic != ROUTER_CMD_MAGIC) return -1;
+    if (p.op==ROUTER_CMD_ALLOW) {
+        if (!memchr(p.source,0,sizeof p.source)||!memchr(p.target,0,sizeof p.target)||!memchr(p.signal_type,0,sizeof p.signal_type)||(p.allowed!=0&&p.allowed!=1)||(p.advisory_only!=0&&p.advisory_only!=1)) return -1;
+        return router_allow(&state,p.source,p.target,p.signal_type,p.allowed,p.advisory_only)>=0?0:-1;
+    }
+    if (p.op==ROUTER_CMD_SIGNAL) {
+        if (!memchr(p.source,0,sizeof p.source)||!memchr(p.target,0,sizeof p.target)||!isfinite(p.priority)) return -1;
+        return router_add_signal(&state,p.source,p.target,p.priority)>=0?0:-1;
+    }
+    if (p.op==ROUTER_CMD_RUN) { long before=state.routed_count; router_run(&state); return state.routed_count>before?0:-1; }
+    return -1;
+    }
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(RouterReportMsg)) {
         return -1;

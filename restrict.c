@@ -1,4 +1,5 @@
 #include "restrict.h"
+#include "memory_safety.h"
 
 #include <math.h>
 #include <string.h>
@@ -59,7 +60,8 @@ int restrict_add(RestrictState* rs, const char* rule, float severity) {
     }
     int i = rs->active_restrictions;
     memset(&rs->restrictions[i], 0, sizeof(rs->restrictions[i]));
-    strcpy(rs->restrictions[i].rule, rule);
+    safe_strcpy(rs->restrictions[i].rule, rule,
+                sizeof(rs->restrictions[i].rule));
     rs->restrictions[i].severity = severity;
     rs->active_restrictions++;
     return i;

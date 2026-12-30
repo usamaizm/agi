@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "port.h"
+#include <stdint.h>
 
 #define SELF_IMPROVEMENT_MAX_PROPOSALS 64
 #define SELF_IMPROVEMENT_MAX_DEPTH 8
@@ -85,6 +86,11 @@ typedef struct {
  * SelfImprovementProposalReportMsg appends the
  * producer-reported pending proposal. Unknown types and
  * malformed payloads reject (-1) with state untouched. */
+
+#define SELF_IMPROVEMENT_CMD_MAGIC 0x53493131u
+typedef enum { SELF_IMPROVEMENT_CMD_ADD=1, SELF_IMPROVEMENT_CMD_BEGIN=2, SELF_IMPROVEMENT_CMD_RECORD_RESULT=3, SELF_IMPROVEMENT_CMD_QUERY=4 } SelfImprovementCmdOp;
+typedef struct { uint32_t magic; int32_t op; int32_t id; char target_module[32]; char change_type[32]; char rationale[64]; float expected_gain; float risk; float baseline_score; float candidate_score; float minimum_gain; } SelfImprovementCmdMsg;
+/* Tranche 7: MSG_REQUEST add/begin/record-result/query. No promotion/approval by message. */
 int self_improvement_proposal_handle_message(const Message* msg);
 
 SelfImprovementProposalState* self_improvement_proposal_module_state(void);

@@ -1,4 +1,5 @@
 #include "return_value.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static ReturnValueState state = {0};
@@ -44,8 +45,8 @@ void return_value_define(ReturnValueState* rs, const char* type_name, const char
         return;
     }
     memset(&rs->current, 0, sizeof(rs->current));
-    strcpy(rs->current.type_name, type_name);
-    strcpy(rs->current.meaning, meaning);
+    safe_strcpy(rs->current.type_name, type_name, sizeof(rs->current.type_name));
+    safe_strcpy(rs->current.meaning, meaning, sizeof(rs->current.meaning));
     rs->initialized = 1;
 }
 
@@ -82,8 +83,8 @@ int return_value_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state.current, 0, sizeof(state.current));
-    strcpy(state.current.type_name, payload.type_name);
-    strcpy(state.current.meaning, payload.meaning);
+    safe_strcpy(state.current.type_name, payload.type_name, sizeof(state.current.type_name));
+    safe_strcpy(state.current.meaning, payload.meaning, sizeof(state.current.meaning));
     state.current.nullable = payload.nullable;
     state.current.error_code = payload.error_code;
     state.initialized = 1;

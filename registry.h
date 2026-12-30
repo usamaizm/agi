@@ -65,6 +65,10 @@ typedef struct {
  * RegistryReportMsg appends the producer-reported entry
  * exactly. Unknown types and malformed payloads reject (-1)
  * with state untouched. */
+#define REGISTRY_CMD_MAGIC 0x52454731u
+typedef enum { REGISTRY_CMD_REGISTER=1, REGISTRY_CMD_SET_ENABLED=2, REGISTRY_CMD_QUERY=3 } RegistryCmdOp;
+typedef struct { uint32_t magic; int32_t op; char name[48]; char owner[32]; int32_t value; int32_t enabled; } RegistryCmdMsg;
+/* Tranche 6: MSG_REQUEST register/set-enabled/query; QUERY 0 only present+enabled. */
 int registry_handle_message(const Message* msg);
 
 RegistryState* registry_module_state(void);

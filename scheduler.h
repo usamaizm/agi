@@ -115,6 +115,12 @@ typedef struct {
  * SchedulerReportMsg validates the producer-reported
  * totals. Unknown types and malformed payloads reject
  * (-1) with state untouched. */
+#define SCHEDULER_CMD_MAGIC 0x53434831u
+typedef enum { SCHEDULER_CMD_REGISTER=1, SCHEDULER_CMD_SUBMIT=2, SCHEDULER_CMD_NEXT=3, SCHEDULER_CMD_CANCEL=4 } SchedulerCmdOp;
+typedef struct { uint32_t magic; int32_t op; char name[SCHEDULER_NAME_MAX]; uint64_t work_id; uint64_t now_ms; int32_t priority; float urgency; float importance; float novelty; float estimated_cost_ms; } SchedulerCmdMsg;
+/* MSG_REQUEST command payload (handler tranche 1): typed, magic-checked,
+ * fail-closed; invokes the real API, state untouched on reject.
+ * MSG_NOTIFY report-sync above is retained as consistency check. */
 int scheduler_handle_message(const Message* msg);
 
 SchedulerState* scheduler_module_state(void);

@@ -179,6 +179,22 @@ void scheduler_report_outcome(SchedulerState* s, const char* name, int succeeded
 }
 
 int scheduler_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST && msg->size == sizeof(SchedulerCmdMsg)) {
+        SchedulerCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+        if (p.magic != SCHEDULER_CMD_MAGIC) return -1;
+    if (p.op==SCHEDULER_CMD_REGISTER) {
+        if (!memchr(p.name,0,sizeof p.name)) return -1;
+        return scheduler_register_capability(&state,p.name,p.priority);
+    }
+    if (p.op==SCHEDULER_CMD_SUBMIT) {
+        if (!memchr(p.name,0,sizeof p.name)||!p.work_id||!isfinite(p.urgency)||!isfinite(p.importance)||!isfinite(p.novelty)||!isfinite(p.estimated_cost_ms)||p.estimated_cost_ms<0) return -1;
+        SchedulerWork w; memset(&w,0,sizeof w); w.id=p.work_id; memcpy(w.capability,p.name,sizeof w.capability); w.priority=p.priority; w.urgency=p.urgency; w.importance=p.importance; w.novelty=p.novelty; w.estimated_cost_ms=p.estimated_cost_ms; w.enqueued_ms=p.now_ms;
+        return scheduler_submit_work(&state,&w);
+    }
+    if (p.op==SCHEDULER_CMD_NEXT) { SchedulerWork sel; return scheduler_next_work(&state,p.now_ms,&sel)==1?0:-1; }
+    if (p.op==SCHEDULER_CMD_CANCEL) return scheduler_cancel_work(&state,p.work_id);
+    return -1;
+    }
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(SchedulerReportMsg)) {
         return -1;

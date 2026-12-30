@@ -1,4 +1,5 @@
 #include "self_improvement_proposal.h"
+#include "memory_safety.h"
 #include "module.h"
 #include <math.h>
 #include <string.h>
@@ -61,9 +62,9 @@ static int add_proposal(SelfImprovementProposalState* sp, int parent_id,
     p->id = sp->next_id++;
     p->parent_id = parent_id;
     p->depth = depth;
-    strcpy(p->target_module, target_module);
-    strcpy(p->change_type, change_type);
-    strcpy(p->rationale, rationale);
+    safe_strcpy(p->target_module, target_module, sizeof(p->target_module));
+    safe_strcpy(p->change_type, change_type, sizeof(p->change_type));
+    safe_strcpy(p->rationale, rationale, sizeof(p->rationale));
     p->expected_gain = expected_gain;
     p->risk = risk;
     p->baseline_score = -1.0f;
@@ -103,7 +104,8 @@ int self_improvement_proposal_add_child(SelfImprovementProposalState* sp, int pa
     return add_proposal(sp, parent_id, target_module, change_type, rationale, expected_gain, risk);
 }
 
-const SelfImprovementProposal* self_improvement_proposal_get(const SelfImprovementProposalState* sp, int id) {
+const SelfImprovementProposal* self_improvement_proposal_get(const SelfImprovementProposalState* sp,
+    int id) {
     if (!sp || id <= 0 || sp->proposal_count < 0 ||
         sp->proposal_count > SELF_IMPROVEMENT_MAX_PROPOSALS) return NULL;
     for (int i = 0; i < sp->proposal_count; i++) {
@@ -142,7 +144,8 @@ int self_improvement_proposal_request_promotion(SelfImprovementProposalState* sp
     return 0;
 }
 
-int self_improvement_proposal_approve(SelfImprovementProposalState* sp, int id, int approval_granted) {
+int self_improvement_proposal_approve(SelfImprovementProposalState* sp, int id,
+    int approval_granted) {
     SelfImprovementProposal* p = find_proposal(sp, id);
     if (!p || p->status != SELF_IMPROVEMENT_PROMOTION_PENDING || approval_granted != 1) return -1;
     p->status = SELF_IMPROVEMENT_ACCEPTED;
@@ -166,7 +169,8 @@ int self_improvement_proposal_set_status(SelfImprovementProposalState* sp, int i
 }
 
 const SelfImprovementProposal* self_improvement_proposal_latest(SelfImprovementProposalState* sp) {
-    if (!sp || sp->proposal_count <= 0 || sp->proposal_count > SELF_IMPROVEMENT_MAX_PROPOSALS) return NULL;
+    if (!sp || sp->proposal_count <= 0
+        || sp->proposal_count > SELF_IMPROVEMENT_MAX_PROPOSALS) return NULL;
     return &sp->proposals[sp->proposal_count - 1];
 }
 
@@ -188,7 +192,29 @@ int self_improvement_proposal_descendant_count(const SelfImprovementProposalStat
     return count_children_recursive(sp, id, 0);
 }
 
+
+static int self_improvement_handle_command(const Message* msg) {
+    if (!msg || msg->is_remote || msg->size != sizeof(SelfImprovementCmdMsg)) return -1;
+    SelfImprovementCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != SELF_IMPROVEMENT_CMD_MAGIC) return -1;
+    if (p.op == SELF_IMPROVEMENT_CMD_ADD) {
+        if (!valid_field(p.target_module,sizeof(p.target_module),0) || !valid_field(p.change_type,
+            sizeof(p.change_type),0) || !valid_field(p.rationale,sizeof(p.rationale),0)) return -1;
+        return self_improvement_proposal_add(&state,p.target_module,p.change_type,
+            p.rationale,p.expected_gain,p.risk) > 0 ? 0 : -1;
+    }
+    if (p.op == SELF_IMPROVEMENT_CMD_BEGIN) return self_improvement_proposal_begin(&state,p.id);
+    if (p.op == SELF_IMPROVEMENT_CMD_RECORD_RESULT) {
+        int r = self_improvement_proposal_record_result(&state,p.id,p.baseline_score,
+            p.candidate_score,p.minimum_gain);
+        return r >= 0 ? 0 : -1; /* validated or rejected both recorded exactly */
+    }
+    if (p.op == SELF_IMPROVEMENT_CMD_QUERY) return self_improvement_proposal_get(&state,
+        p.id) ? 0 : -1;
+    return -1;
+}
 int self_improvement_proposal_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return self_improvement_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(SelfImprovementProposalReportMsg)) {
         return -1;
@@ -249,7 +275,8 @@ SelfImprovementProposalState* self_improvement_proposal_module_state(void) {
 Module* self_improvement_proposal_module(void) {
     static Module m = {0};
     if (!m.name[0]) {
-        module_create(&m, "self_improvement_proposal", &state, self_improvement_proposal_init, self_improvement_proposal_run, self_improvement_proposal_cleanup);
+        module_create(&m, "self_improvement_proposal", &state, self_improvement_proposal_init,
+            self_improvement_proposal_run, self_improvement_proposal_cleanup);
     }
     return &m;
 }
