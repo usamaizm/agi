@@ -55,6 +55,24 @@ typedef struct {
  * (-1) with state untouched. */
 int clock_handle_message(const Message* msg);
 
+/* Handler tranche 8: typed MSG_REQUEST commands. SAMPLE records
+ * the monotonic now into last_now_ms exactly; QUERY_MONOTONIC
+ * returns 0 only when the backend is monotonic (abstains -1 on
+ * the wall-clock fallback); QUERY_ELAPSED samples and returns 0
+ * only once init_ms is set and now >= init_ms. The direct-call
+ * API remains the time source; nothing is fabricated. */
+#define CLOCK_CMD_MAGIC 0x434c4b31u /* "CLK1" */
+typedef enum {
+    CLOCK_CMD_SAMPLE = 1,
+    CLOCK_CMD_QUERY_MONOTONIC,
+    CLOCK_CMD_QUERY_ELAPSED
+} ClockCmdOp;
+typedef struct {
+    uint32_t magic;
+    int32_t op;            /* ClockCmdOp */
+    int32_t reserved;      /* must be 0 */
+} ClockCmdMsg;
+
 ClockState* clock_module_state(void);
 Module* clock_module(void);
 

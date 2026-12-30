@@ -1,4 +1,5 @@
 #include "contract.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static ContractState state = {0};
@@ -45,10 +46,10 @@ void contract_define(ContractState* cs, const char* name, const char* input, con
         return;
     }
     memset(&cs->current, 0, sizeof(cs->current));
-    strcpy(cs->current.name, name);
-    strcpy(cs->current.input, input);
-    strcpy(cs->current.output, output);
-    strcpy(cs->current.failure_mode, failure_mode);
+    safe_strcpy(cs->current.name, name, sizeof(cs->current.name));
+    safe_strcpy(cs->current.input, input, sizeof(cs->current.input));
+    safe_strcpy(cs->current.output, output, sizeof(cs->current.output));
+    safe_strcpy(cs->current.failure_mode, failure_mode, sizeof(cs->current.failure_mode));
     cs->initialized = 1;
 }
 
@@ -81,10 +82,10 @@ int contract_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state.current, 0, sizeof(state.current));
-    strcpy(state.current.name, payload.name);
-    strcpy(state.current.input, payload.input);
-    strcpy(state.current.output, payload.output);
-    strcpy(state.current.failure_mode, payload.failure_mode);
+    safe_strcpy(state.current.name, payload.name, sizeof(state.current.name));
+    safe_strcpy(state.current.input, payload.input, sizeof(state.current.input));
+    safe_strcpy(state.current.output, payload.output, sizeof(state.current.output));
+    safe_strcpy(state.current.failure_mode, payload.failure_mode, sizeof(state.current.failure_mode));
     state.current.enforced = payload.enforced;
     state.initialized = 1;
     return 0;

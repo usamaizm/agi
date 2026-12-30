@@ -80,6 +80,28 @@ typedef struct {
  * (-1) with state untouched. */
 int calibration_handle_message(const Message* msg);
 
+/* Handler deepening tranche 2: MSG_REQUEST command envelope.
+ * RECORD ingests one scored outcome through calibration_record;
+ * QUERY_BRIER replies with the measured Brier score (-1 when no
+ * records) and record count, overall or per source. Remote-origin
+ * commands reject; MSG_NOTIFY report-sync retained. */
+typedef enum { CALIBRATION_COMMAND_RECORD = 1,
+               CALIBRATION_COMMAND_QUERY_BRIER } CalibrationCommand;
+typedef struct {
+    int command;
+    int outcome;       /* RECORD: 0/1 */
+    int64_t prediction_id;
+    float confidence;  /* RECORD: [0,1] */
+    char source[CALIBRATION_SOURCE_MAX];
+} CalibrationCommandMsg;
+typedef struct {
+    int command;
+    int result;        /* 1 = records present, 0 = none */
+    int64_t value;     /* record count (per source when named) */
+    float value_f;     /* Brier score, -1 when none */
+    char text[64];
+} CalibrationCommandReplyMsg;
+
 CalibrationState* calibration_module_state(void);
 Module* calibration_module(void);
 

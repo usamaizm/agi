@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "port.h"
+#include <stdint.h>
 #include <time.h>
 
 #define MAX_ATTENTION_ITEMS 16
@@ -67,6 +68,28 @@ typedef struct {
  * item table with a new target is rejected (-1) with state
  * untouched. */
 int attention_handle_message(const Message* msg);
+
+/* Handler tranche 8: typed MSG_REQUEST commands invoking the real
+ * attention APIs. Remote-origin, bad magic/op, malformed text, and
+ * non-finite/out-of-range values reject (-1) state untouched.
+ * SHIFT requires an already-tracked target (no creation by shift);
+ * TOP_DOWN requires a tracked target containing the goal;
+ * SELECT_NEXT abstains (-1) when nothing is tracked. */
+#define ATTENTION_CMD_MAGIC 0x41545431u /* "ATT1" */
+typedef enum {
+    ATTENTION_CMD_SHIFT = 1,
+    ATTENTION_CMD_TOP_DOWN,
+    ATTENTION_CMD_BOTTOM_UP,
+    ATTENTION_CMD_DEGRADE,
+    ATTENTION_CMD_SELECT_NEXT
+} AttentionCmdOp;
+typedef struct {
+    uint32_t magic;
+    int32_t op;            /* AttentionCmdOp */
+    char target[48];       /* zero-padded; empty only for DEGRADE/SELECT_NEXT */
+    float value;           /* strength/novelty/amount, finite 0..1 */
+    float urgency;         /* BOTTOM_UP only, finite 0..1; else 0 */
+} AttentionCmdMsg;
 
 AttentionState* attention_module_state(void);
 Module* attention_module(void);

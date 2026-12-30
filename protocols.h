@@ -56,4 +56,43 @@ static inline int proto_respond(int from_port, const Message* request,
     return result;
 }
 
+/* Shared reply frame for typed command handlers (sensors, agency,
+ * body/memory tranches): one MSG_RESPONSE per well-formed local
+ * MSG_REQUEST, user_data echoing the request correlation id.
+ * result mirrors the handler return (0 ok, -1 rejected/abstained);
+ * value_i/value_f/text carry the op's primary observable (count,
+ * score, latest text) when one exists, else zero/empty — an
+ * abstention never fabricates a value. Malformed or remote-origin
+ * requests get no reply at all (fail closed, nothing to correlate). */
+#define PROTO_REPLY_MAGIC UINT32_C(0x52504C59) /* "RPLY" */
+typedef struct {
+    uint32_t magic;   /* PROTO_REPLY_MAGIC */
+    int32_t op;       /* echoed command op */
+    int32_t result;   /* handler result: 0 or -1 */
+    int64_t value_i;  /* primary integer observable, else 0 */
+    double value_f;   /* primary float observable, else 0 */
+    char text[64];    /* primary text observable, else empty */
+} ProtoReplyMsg;
+
+static inline int proto_reply_module(const char* module, const Message* request,
+                                     int32_t op, int32_t result,
+                                     int64_t value_i, double value_f,
+                                     const char* text) {
+    if (!module || !request || request->from_port < 0) return -1;
+    ProtoReplyMsg reply;
+    memset(&reply, 0, sizeof(reply));
+    reply.magic = PROTO_REPLY_MAGIC;
+    reply.op = op;
+    reply.result = result;
+    reply.value_i = value_i;
+    reply.value_f = value_f;
+    if (text) {
+        size_t n = strlen(text);
+        if (n >= sizeof(reply.text)) n = sizeof(reply.text) - 1;
+        memcpy(reply.text, text, n);
+    }
+    int self = port_find(get_port_manager(), module);
+    return proto_respond(self, request, &reply, sizeof(reply));
+}
+
 #endif

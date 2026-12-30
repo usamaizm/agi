@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "port.h"
+#include <stdint.h>
 #include <time.h>
 
 #define COUNTER_FACTUAL_MAX_SCENARIOS 16
@@ -77,6 +78,11 @@ typedef struct {
  * CounterFactualReportMsg appends the producer-reported
  * scenario exactly. Unknown types and malformed payloads
  * reject (-1) with state untouched. */
+
+#define COUNTER_FACTUAL_CMD_MAGIC 0x43463131u
+typedef enum { COUNTER_FACTUAL_CMD_GENERATE=1, COUNTER_FACTUAL_CMD_MARK_USEFUL=2, COUNTER_FACTUAL_CMD_QUERY_BEST=3 } CounterFactualCmdOp;
+typedef struct { uint32_t magic; int32_t op; int32_t index; char antecedent[64]; char actual[64]; char imagined[64]; } CounterFactualCmdMsg;
+/* Tranche 7: MSG_REQUEST generate/mark-useful/query-best. Duplicate antecedent rejects. */
 int counter_factual_handle_message(const Message* msg);
 
 CounterFactualState* counter_factual_module_state(void);

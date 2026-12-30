@@ -1,4 +1,5 @@
 #include "adapt.h"
+#include "memory_safety.h"
 
 #include <math.h>
 #include <string.h>
@@ -64,7 +65,7 @@ void adapt_record(AdaptState* a, const char* parameter,
     }
     Adaptation* ad = &a->adaptations[a->adaptation_count];
     memset(ad, 0, sizeof(*ad));
-    strcpy(ad->parameter, parameter);
+    safe_strcpy(ad->parameter, parameter, sizeof(ad->parameter));
     ad->old_value = old_val;
     ad->new_value = new_val;
     ad->improvement = improvement;

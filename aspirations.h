@@ -41,6 +41,11 @@ typedef struct {
  * AspirationsReportMsg records the producer-reported
  * totals exactly. Unknown types and malformed payloads
  * reject (-1) with state untouched. */
+#define ASPIRATIONS_CMD_MAGIC 0x41535031u
+typedef enum { ASPIRATIONS_CMD_ADD=1 } AspirationsCmdOp;
+typedef struct { uint32_t magic; int32_t op; char goal[64]; } AspirationsCmdMsg;
+/* Tranche 5: MSG_REQUEST add records one aspiration exactly; hope is
+ * not raised by fiat. Remote/bad magic reject. */
 int aspirations_handle_message(const Message* msg);
 
 AspirationsState* aspirations_module_state(void);

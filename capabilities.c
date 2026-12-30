@@ -59,7 +59,27 @@ int capabilities_count(CapabilitiesState* c) {
     return c ? registry_count(&c->registry) : -1;
 }
 
+
+static int capabilities_handle_command(const Message* msg) {
+    if (!msg || msg->is_remote || msg->size != sizeof(CapabilitiesCmdMsg)) return -1;
+    CapabilitiesCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != CAPABILITIES_CMD_MAGIC || !capabilities_padded(p.name, sizeof(p.name))) return -1;
+    if (p.op == CAPABILITIES_CMD_REGISTER) {
+        if (!capabilities_padded(p.module_name, sizeof(p.module_name)) || p.risk_level < 0 ||
+            (p.enabled != 0 && p.enabled != 1) || registry_lookup(&state.registry, p.name)) return -1;
+        if (capabilities_register(&state, p.module_name, p.name, p.risk_level) < 0) return -1;
+        return capabilities_set_enabled(&state, p.name, p.enabled);
+    }
+    if (p.op == CAPABILITIES_CMD_SET_ENABLED) {
+        if ((p.enabled != 0 && p.enabled != 1) || !registry_lookup(&state.registry, p.name)) return -1;
+        return capabilities_set_enabled(&state, p.name, p.enabled);
+    }
+    if (p.op == CAPABILITIES_CMD_QUERY) return capabilities_has(&state, p.name) ? 0 : -1;
+    return -1;
+}
+
 int capabilities_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return capabilities_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(CapabilitiesReportMsg)) {
         return -1;

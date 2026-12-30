@@ -1,4 +1,5 @@
 #include "case_range.h"
+#include "memory_safety.h"
 #include <limits.h>
 #include <string.h>
 
@@ -44,7 +45,7 @@ const char* case_range_classify(CaseRangeState* crs, int value) {
     }
     crs->last_input = value;
     memset(crs->last_category, 0, sizeof(crs->last_category));
-    strcpy(crs->last_category, cat);
+    safe_strcpy(crs->last_category, cat, sizeof(crs->last_category));
     return cat;
 }
 

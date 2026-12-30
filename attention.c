@@ -268,7 +268,67 @@ static int attention_text_field(const char* field, size_t size,
     return 1;
 }
 
+static int attention_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(AttentionCmdMsg)) return -1;
+    AttentionCmdMsg p;
+    memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != ATTENTION_CMD_MAGIC ||
+        !isfinite(p.value) || p.value < 0.0f || p.value > 1.0f ||
+        !isfinite(p.urgency) || p.urgency < 0.0f || p.urgency > 1.0f) {
+        return -1;
+    }
+    AttentionState* a = &attention_state;
+    if (a->item_count < 0 || a->item_count > MAX_ATTENTION_ITEMS) return -1;
+    switch (p.op) {
+    case ATTENTION_CMD_SHIFT: {
+        if (p.urgency != 0.0f ||
+            !attention_text_field(p.target, sizeof(p.target), 0)) return -1;
+        for (int i = 0; i < a->item_count; i++) {
+            if (strcmp(a->items[i].target, p.target) == 0)
+                return attention_shift(a, p.target);
+        }
+        return -1; /* shift never creates a target */
+    }
+    case ATTENTION_CMD_TOP_DOWN: {
+        if (p.urgency != 0.0f ||
+            !attention_text_field(p.target, sizeof(p.target), 0)) return -1;
+        int tracked = 0;
+        for (int i = 0; i < a->item_count; i++) {
+            if (strstr(a->items[i].target, p.target)) tracked = 1;
+        }
+        if (!tracked) return -1;
+        attention_top_down(a, p.target, p.value);
+        return 0;
+    }
+    case ATTENTION_CMD_BOTTOM_UP: {
+        if (!attention_text_field(p.target, sizeof(p.target), 0)) return -1;
+        int before = a->item_count;
+        int known = 0;
+        for (int i = 0; i < a->item_count; i++) {
+            if (strcmp(a->items[i].target, p.target) == 0) known = 1;
+        }
+        if (!known && before >= MAX_ATTENTION_ITEMS) return -1;
+        attention_bottom_up(a, p.target, p.value, p.urgency);
+        return (known || a->item_count == before + 1) ? 0 : -1;
+    }
+    case ATTENTION_CMD_DEGRADE:
+        if (p.urgency != 0.0f ||
+            !attention_text_field(p.target, sizeof(p.target), 1) ||
+            p.target[0] != '\0') return -1;
+        attention_degrade(a, p.value);
+        return 0;
+    case ATTENTION_CMD_SELECT_NEXT:
+        if (p.value != 0.0f || p.urgency != 0.0f ||
+            !attention_text_field(p.target, sizeof(p.target), 1) ||
+            p.target[0] != '\0' || a->item_count == 0) return -1;
+        return attention_select_next(a) >= 0 ? 0 : -1;
+    default:
+        return -1;
+    }
+}
+
 int attention_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return attention_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(AttentionFocusMsg)) {
         return -1;

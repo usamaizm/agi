@@ -1,4 +1,5 @@
 #include "cognitive_tests.h"
+#include "memory_safety.h"
 #include "attention.h"
 #include "working_memory.h"
 #include "episodic_memory.h"
@@ -495,7 +496,7 @@ static int test_prediction_outcome_scoring(void) {
     cognition_init(NULL);
     if (cognition_get_accuracy(&c) >= 0.0f) return 1;
 
-    strcpy(c.last_prediction, "If rain then wet");
+    safe_strcpy(c.last_prediction, "If rain then wet", sizeof(c.last_prediction));
     c.prediction_pending = true;
     cognition_record_prediction_outcome(&c, "If rain then wet", true);
     if (c.prediction_pending || c.predictions_scored != 1 ||
@@ -505,7 +506,7 @@ static int test_prediction_outcome_scoring(void) {
     cognition_record_prediction_outcome(&c, "If rain then wet", true);
     if (c.predictions_scored != 1) return 3;
 
-    strcpy(c.last_prediction, "If snow then cold");
+    safe_strcpy(c.last_prediction, "If snow then cold", sizeof(c.last_prediction));
     c.prediction_pending = true;
     cognition_record_prediction_outcome(&c, "If snow then cold", false);
     if (c.prediction_pending || c.predictions_scored != 2 ||
@@ -522,13 +523,13 @@ static int test_cognition_evidence_and_prediction_flow(void) {
     cognition_init(&c);
 
     c.relation_count = 1;
-    strcpy(c.relations[0].from, "rain");
-    strcpy(c.relations[0].to, "wet");
-    strcpy(c.relations[0].type, "causal");
+    safe_strcpy(c.relations[0].from, "rain", sizeof(c.relations[0].from));
+    safe_strcpy(c.relations[0].to, "wet", sizeof(c.relations[0].to));
+    safe_strcpy(c.relations[0].type, "causal", sizeof(c.relations[0].type));
     c.relations[0].strength = 0.5f;
     c.relations[0].observed = 4;
     c.hypo_count = 1;
-    strcpy(c.hypotheses[0].hypothesis, "rain causes wet");
+    safe_strcpy(c.hypotheses[0].hypothesis, "rain causes wet", sizeof(c.hypotheses[0].hypothesis));
     c.hypotheses[0].confidence = 0.5f;
     c.hypotheses[0].supporting = 1;
     c.last_observation[0] = '\0';
@@ -537,7 +538,7 @@ static int test_cognition_evidence_and_prediction_flow(void) {
     if (c.relations[0].strength != 0.5f ||
         c.hypotheses[0].confidence != 0.5f) return 1;
 
-    strcpy(c.last_observation, "rain was observed");
+    safe_strcpy(c.last_observation, "rain was observed", sizeof(c.last_observation));
     cognition_act(&c);
     if (!c.prediction_pending ||
         strcmp(c.last_prediction, "If rain then wet") != 0) return 2;
@@ -547,13 +548,13 @@ static int test_cognition_evidence_and_prediction_flow(void) {
     if (c.prediction_pending || cognition_get_accuracy(&c) != 0.0f) return 4;
 
     c.relation_count = 2;
-    strcpy(c.relations[0].from, "rain");
-    strcpy(c.relations[0].to, "wet");
-    strcpy(c.relations[0].type, "causal");
+    safe_strcpy(c.relations[0].from, "rain", sizeof(c.relations[0].from));
+    safe_strcpy(c.relations[0].to, "wet", sizeof(c.relations[0].to));
+    safe_strcpy(c.relations[0].type, "causal", sizeof(c.relations[0].type));
     c.relations[0].strength = 0.5f;
-    strcpy(c.relations[1].from, "wet");
-    strcpy(c.relations[1].to, "slippery");
-    strcpy(c.relations[1].type, "causal");
+    safe_strcpy(c.relations[1].from, "wet", sizeof(c.relations[1].from));
+    safe_strcpy(c.relations[1].to, "slippery", sizeof(c.relations[1].to));
+    safe_strcpy(c.relations[1].type, "causal", sizeof(c.relations[1].type));
     c.relations[1].strength = 0.5f;
     cognition_reason(&c);
     if (c.relation_count != 3 ||

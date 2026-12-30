@@ -98,6 +98,12 @@ typedef struct {
  * AccumulatorsReportMsg validates the producer-reported
  * totals. Unknown types and malformed payloads reject
  * (-1) with state untouched. */
+#define ACCUMULATORS_CMD_MAGIC 0x41434331u
+typedef enum { ACCUMULATORS_CMD_CREATE=1, ACCUMULATORS_CMD_ADD=2 } AccumulatorsCmdOp;
+typedef struct { uint32_t magic; int32_t op; char name[ACCUMULATOR_NAME_MAX]; float setpoint; float leak_per_ms; float min; float max; float delta; } AccumulatorsCmdMsg;
+/* MSG_REQUEST command payload (handler tranche 1): typed, magic-checked,
+ * fail-closed; invokes the real API, state untouched on reject.
+ * MSG_NOTIFY report-sync above is retained as consistency check. */
 int accumulators_handle_message(const Message* msg);
 
 AccumulatorsState* accumulators_module_state(void);

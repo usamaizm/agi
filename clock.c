@@ -86,7 +86,31 @@ int clock_is_monotonic(void) {
 #endif
 }
 
+static int clock_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(ClockCmdMsg)) return -1;
+    ClockCmdMsg p;
+    memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != CLOCK_CMD_MAGIC || p.reserved != 0) return -1;
+    switch (p.op) {
+    case CLOCK_CMD_SAMPLE:
+        state.last_now_ms = clock_now_ms();
+        return 0;
+    case CLOCK_CMD_QUERY_MONOTONIC:
+        return clock_is_monotonic() ? 0 : -1;
+    case CLOCK_CMD_QUERY_ELAPSED: {
+        if (state.init_ms == 0) return -1; /* never initialized */
+        int64_t now = clock_now_ms();
+        if (now < state.init_ms) return -1;
+        state.last_now_ms = now;
+        return 0;
+    }
+    default:
+        return -1;
+    }
+}
+
 int clock_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return clock_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(ClockSampleMsg)) {
         return -1;

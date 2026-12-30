@@ -1,9 +1,12 @@
 #include "brain.h"
+#include "protocols.h"  /* ProtoReplyMsg correlated replies */
 #include "ai.h"
 #include "knowledge.h"
 #include "reasoning.h"
+#include "memory_safety.h"
 #include <stdio.h>
 #include <stdlib.h>
+#include <math.h>
 #include <string.h>
 #include <time.h>
 
@@ -17,38 +20,38 @@ void brain_init(void* state) {
     b->processing_power = 0.5f;
     b->last_thought = time(NULL);
 
-    
-    strcpy(b->regions[0].name, "perception");
+
+    safe_strcpy(b->regions[0].name, "perception", sizeof(b->regions[0].name));
     b->regions[0].activity = 0.5f;
     b->regions[0].threshold = 0.3f;
 
-    strcpy(b->regions[1].name, "memory");
+    safe_strcpy(b->regions[1].name, "memory", sizeof(b->regions[1].name));
     b->regions[1].activity = 0.6f;
     b->regions[1].threshold = 0.4f;
 
-    strcpy(b->regions[2].name, "cognition");
+    safe_strcpy(b->regions[2].name, "cognition", sizeof(b->regions[2].name));
     b->regions[2].activity = 0.5f;
     b->regions[2].threshold = 0.5f;
 
-    strcpy(b->regions[3].name, "learning");
+    safe_strcpy(b->regions[3].name, "learning", sizeof(b->regions[3].name));
     b->regions[3].activity = 0.5f;
     b->regions[3].threshold = 0.4f;
 
-    strcpy(b->regions[4].name, "attention");
+    safe_strcpy(b->regions[4].name, "attention", sizeof(b->regions[4].name));
     b->regions[4].activity = 0.5f;
     b->regions[4].threshold = 0.6f;
 
-    strcpy(b->regions[5].name, "planning");
+    safe_strcpy(b->regions[5].name, "planning", sizeof(b->regions[5].name));
     b->regions[5].activity = 0.4f;
     b->regions[5].threshold = 0.5f;
 
-    
-    brain_connect(b, 0, 1, 0.8f);  
-    brain_connect(b, 1, 2, 0.7f);  
-    brain_connect(b, 2, 3, 0.6f);  
-    brain_connect(b, 2, 5, 0.7f);  
-    brain_connect(b, 4, 2, 0.8f);  
-    brain_connect(b, 3, 1, 0.5f);  
+
+    brain_connect(b, 0, 1, 0.8f);
+    brain_connect(b, 1, 2, 0.7f);
+    brain_connect(b, 2, 3, 0.6f);
+    brain_connect(b, 2, 5, 0.7f);
+    brain_connect(b, 4, 2, 0.8f);
+    brain_connect(b, 3, 1, 0.5f);
 }
 
 void brain_activate_region(BrainState* b, const char* name) {
@@ -106,13 +109,14 @@ void brain_run(void* state) {
     }
     float total = 0.0f;
     for (int i = 0; i < n; i++) total += b->regions[i].activity;
-    b->global_activity = total / n;
+    b->global_activity = total / (float)n;
 }
 
 void brain_cleanup(void* state) {
     BrainState* b = (BrainState*)state;
     if (b) {
-        printf("[Brain] Global activity: %.2f, Processing power: %.2f (placeholder default, unmeasured)\n",
+        printf("[Brain] Global activity: %.2f, Processing power: %.2f "
+               "(placeholder default, unmeasured)\n",
                b->global_activity, b->processing_power);
     }
 }
@@ -129,6 +133,47 @@ Module* brain_module(void) {
     return &m;
 }
 int brain_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) {
+        if (msg->size != sizeof(BrainCmdMsg)) return -1;
+        BrainCmdMsg cmd; memcpy(&cmd, msg->data, sizeof(cmd));
+        if (cmd.magic != BRAIN_CMD_MAGIC || msg->is_remote) return -1;
+        int n = brain_state.region_count;
+        int result = -1; const char* text = NULL;
+        if (n >= 0 && n <= MAX_BRAIN_REGIONS) {
+            if (cmd.op == BRAIN_CMD_ACTIVATE) {
+                const char* nul = memchr(cmd.name, '\0', sizeof(cmd.name));
+                int padded = nul && nul != cmd.name;
+                if (padded) {
+                    for (const char* p = nul + 1; p < cmd.name + sizeof(cmd.name); p++)
+                        if (*p != '\0') padded = 0;
+                }
+                if (padded) {
+                    for (int i = 0; i < n; i++) {
+                        if (strcmp(brain_state.regions[i].name, cmd.name) == 0) {
+                            brain_activate_region(&brain_state, cmd.name);
+                            result = 0; text = cmd.name; break;
+                        }
+                    }
+                }
+            } else if (cmd.op == BRAIN_CMD_CONNECT) {
+                if (cmd.from >= 0 && cmd.from < n && cmd.to >= 0 && cmd.to < n &&
+                    cmd.from != cmd.to && isfinite(cmd.strength) &&
+                    cmd.strength >= 0.0f && cmd.strength <= 1.0f &&
+                    brain_state.connection_count < MAX_BRAIN_CONNECTIONS) {
+                    int before = brain_state.connection_count;
+                    brain_connect(&brain_state, cmd.from, cmd.to, cmd.strength);
+                    result = brain_state.connection_count == before + 1 ? 0 : -1;
+                }
+            } else if (cmd.op == BRAIN_CMD_ACTIVE) {
+                const char* active = brain_get_active_region(&brain_state);
+                result = (active && active[0] != '\0') ? 0 : -1;
+                if (result == 0) text = active;
+            }
+        }
+        proto_reply_module("brain", msg, cmd.op, result,
+                           brain_state.connection_count, 0, text);
+        return result;
+    }
     if (!msg || msg->type != MSG_NOTIFY || msg->size < 2 ||
         msg->size > 32) {
         return -1;

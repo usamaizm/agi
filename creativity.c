@@ -1,4 +1,5 @@
 #include "creativity.h"
+#include "memory_safety.h"
 
 #include <math.h>
 #include <string.h>
@@ -60,7 +61,7 @@ int creativity_add_idea(CreativityState* c, const char* idea) {
     }
     Idea* entry = &c->ideas[c->idea_count];
     memset(entry, 0, sizeof(*entry));
-    strcpy(entry->idea, idea);
+    safe_strcpy(entry->idea, idea, sizeof(entry->idea));
     entry->quality = -1.0f; /* unreported */
     entry->novelty = -1.0f; /* unreported */
     entry->developed = 0;
@@ -87,8 +88,8 @@ int creativity_associate(CreativityState* c, const char* from,
     }
     Association* entry = &c->associations[c->association_count];
     memset(entry, 0, sizeof(*entry));
-    strcpy(entry->from, from);
-    strcpy(entry->to, to);
+    safe_strcpy(entry->from, from, sizeof(entry->from));
+    safe_strcpy(entry->to, to, sizeof(entry->to));
     entry->strength = strength;
     c->association_count++;
     return 0;

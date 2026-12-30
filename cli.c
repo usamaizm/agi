@@ -1,4 +1,5 @@
 #include "cli.h"
+#include "memory_safety.h"
 
 #include <string.h>
 #include <time.h>
@@ -54,7 +55,7 @@ int cli_register_option(CLIState* c, const char* option,
         if (strcmp(c->options[i].option, option) == 0) {
             if (c->options[i].callback) return -1;
             /* Complete a reported-only option exactly. */
-            strcpy(c->options[i].description, desc);
+            safe_strcpy(c->options[i].description, desc, sizeof(c->options[i].description));
             c->options[i].callback = callback;
             return 0;
         }
@@ -62,8 +63,8 @@ int cli_register_option(CLIState* c, const char* option,
     if (c->option_count >= MAX_CLI_OPTIONS) return -1;
     CLIOption* entry = &c->options[c->option_count];
     memset(entry, 0, sizeof(*entry));
-    strcpy(entry->option, option);
-    strcpy(entry->description, desc);
+    safe_strcpy(entry->option, option, sizeof(entry->option));
+    safe_strcpy(entry->description, desc, sizeof(entry->description));
     entry->callback = callback;
     c->option_count++;
     return 0;
@@ -111,7 +112,7 @@ void cli_set_context(CLIState* c, const char* context) {
         strlen(context) >= sizeof(c->current_context)) {
         return;
     }
-    strcpy(c->current_context, context);
+    safe_strcpy(c->current_context, context, sizeof(c->current_context));
 }
 
 int cli_handle_message(const Message* msg) {

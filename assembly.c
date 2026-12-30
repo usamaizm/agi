@@ -1,4 +1,5 @@
 #include "assembly.h"
+#include "memory_safety.h"
 
 #include <string.h>
 
@@ -119,8 +120,8 @@ static void dissolve_at(Assembly* assembly, size_t i,
         rec = &assembly->dissolutions[ASSEMBLY_MAX_BONDS - 1];
     }
     memset(rec, 0, sizeof(*rec));
-    strcpy(rec->a, assembly->bonds[i].a);
-    strcpy(rec->b, assembly->bonds[i].b);
+    safe_strcpy(rec->a, assembly->bonds[i].a, sizeof(rec->a));
+    safe_strcpy(rec->b, assembly->bonds[i].b, sizeof(rec->b));
     rec->reason = reason;
     rec->tick = tick;
     if (reason == ASSEMBLY_DISSOLVE_FAILURE)
@@ -178,7 +179,7 @@ int assembly_add_node(Assembly* assembly, const char* name, bool seed) {
     if (assembly->node_count >= ASSEMBLY_MAX_NODES) return ASSEMBLY_ERR_FULL;
     AssemblyNode* node = &assembly->nodes[assembly->node_count++];
     memset(node, 0, sizeof(*node));
-    strcpy(node->name, name);
+    safe_strcpy(node->name, name, sizeof(node->name));
     node->seed = seed;
     return ASSEMBLY_OK;
 }
@@ -205,8 +206,8 @@ int assembly_propose(Assembly* assembly, const char* a, const char* b,
     canonical(a, b, &lo, &hi);
     AssemblyBond* bond = &assembly->bonds[assembly->bond_count++];
     memset(bond, 0, sizeof(*bond));
-    strcpy(bond->a, lo);
-    strcpy(bond->b, hi);
+    safe_strcpy(bond->a, lo, sizeof(bond->a));
+    safe_strcpy(bond->b, hi, sizeof(bond->b));
     bond->strength = STRENGTH_FORM +
                      ((na->seed || nb->seed) ? STRENGTH_SEED_BONUS : 0);
     bond->state = ASSEMBLY_BOND_PROVISIONAL;
