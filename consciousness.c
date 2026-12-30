@@ -1,4 +1,5 @@
 #include "consciousness.h"
+#include "memory_safety.h"
 #include <string.h>
 #include <time.h>
 
@@ -7,16 +8,16 @@ void consciousness_init(void* state) {
     c->level = 1;
     c->metacognition = 0.3f;
     c->self_reflection = 0.4f;
-    strcpy(c->subject_self, "I exist");
+    safe_strcpy(c->subject_self, "I exist", sizeof(c->subject_self));
     c->focus_index = 0;
     c->last_conscious_thought = time(NULL);
     c->thought_depth = 0;
-    
+
     for (int i = 0; i < MAX_AWARENESS; i++) {
         c->current_focus[i].focus[0] = '\0';
         c->current_focus[i].attention = 0.0f;
     }
-    
+
     consciousness_notice(c, "existence");
     consciousness_notice(c, "thinking");
 }
@@ -35,14 +36,14 @@ void consciousness_cleanup(void* state) {
 
 void consciousness_notice(ConsciousnessState* c, const char* stimulus) {
     if (!c || !stimulus) return;
-    
+
     for (int i = 0; i < c->focus_index; i++) {
         if (strcmp(c->current_focus[i].focus, stimulus) == 0) {
             c->current_focus[i].attention = 1.0f;
             return;
         }
     }
-    
+
     if (c->focus_index < MAX_AWARENESS - 1) {
         size_t slen = strnlen(stimulus, 63);
         memcpy(c->current_focus[c->focus_index].focus, stimulus, slen);
@@ -70,17 +71,17 @@ void consciousness_reflect(ConsciousnessState* c, const char* thought) {
 
 const char* consciousness_current_focus(ConsciousnessState* c) {
     if (!c || c->focus_index == 0) return NULL;
-    
+
     int best_idx = 0;
     float best_att = 0.0f;
-    
+
     for (int i = 0; i < c->focus_index; i++) {
         if (c->current_focus[i].attention > best_att) {
             best_att = c->current_focus[i].attention;
             best_idx = i;
         }
     }
-    
+
     return c->current_focus[best_idx].focus;
 }
 

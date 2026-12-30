@@ -142,8 +142,8 @@ float curiosity_ucb_value(curiosity_state* cs, int index) {
     if (!cs || index < 0 || index >= cs->known_count) return 0.0f;
     CuriosityOption* opt = &cs->known[index];
     if (opt->times_selected == 0) return 1.0e10f;
-    float exploitation = opt->times_selected > 0 ? opt->total_reward / opt->times_selected : 0;
-    float exploration = cs->ucb_c_parameter * sqrtf(logf((float)cs->total_exploration_steps + 1) / opt->times_selected);
+    float exploitation = opt->times_selected > 0 ? opt->total_reward / (float)opt->times_selected : 0;
+    float exploration = cs->ucb_c_parameter * sqrtf(logf((float)cs->total_exploration_steps + 1) / (float)opt->times_selected);
     return exploitation + exploration;
 }
 

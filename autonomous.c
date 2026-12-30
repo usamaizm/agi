@@ -1,4 +1,5 @@
 #include "autonomous.h"
+#include "protocols.h"  /* ProtoReplyMsg correlated replies */
 #include "cognition.h"
 #include "memory_safety.h"
 
@@ -61,7 +62,8 @@ int autonomous_add_file(AutonomousState* as,
     for (int i = 0; i < as->file_count; i++) {
         if (strcmp(as->filenames[i], filename) == 0) return -1;
     }
-    strcpy(as->filenames[as->file_count], filename);
+    safe_strcpy(as->filenames[as->file_count], filename,
+                sizeof(as->filenames[as->file_count]));
     return as->file_count++;
 }
 
@@ -108,7 +110,24 @@ void autonomous_stop(AutonomousState* as) {
     if (as) as->running = 0;
 }
 
+static int autonomous_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(AutonomousCmdMsg)) return -1;
+    AutonomousCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != AUTONOMOUS_CMD_MAGIC) return -1;
+    int result = -1; const char* text = NULL;
+    if (p.op == AUTONOMOUS_CMD_ADD_FILE) {
+        if (memchr(p.filename,0,sizeof p.filename) && p.filename[0]) {
+            result = autonomous_add_file(&auto_state, p.filename) >= 0 ? 0 : -1;
+            if (result == 0) text = p.filename;
+        }
+    } else if (p.op == AUTONOMOUS_CMD_STOP) {
+        autonomous_stop(&auto_state); result = 0;
+    }
+    proto_reply_module("autonomous", msg, p.op, result, 0, 0, text);
+    return result;
+}
 int autonomous_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return autonomous_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(AutonomousReportMsg)) {
         return -1;
@@ -141,12 +160,14 @@ int autonomous_handle_message(const Message* msg) {
         }
         memset(auto_state.filenames[auto_state.file_count], 0,
                AUTO_MAX_LINE);
-        strcpy(auto_state.filenames[auto_state.file_count],
-               payload.filename);
+        safe_strcpy(auto_state.filenames[auto_state.file_count],
+                    payload.filename,
+                    sizeof(auto_state.filenames[0]));
         auto_state.file_count++;
     }
     memset(auto_state.source_dir, 0, sizeof(auto_state.source_dir));
-    strcpy(auto_state.source_dir, payload.source_dir);
+    safe_strcpy(auto_state.source_dir, payload.source_dir,
+                sizeof(auto_state.source_dir));
     auto_state.current_file = payload.current_file;
     auto_state.cycle_count = payload.cycle_count;
     auto_state.total_lines_read = payload.total_lines_read;

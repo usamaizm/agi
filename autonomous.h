@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "port.h"
+#include <stdint.h>
 
 #define AUTO_MAX_FILES 64
 #define AUTO_MAX_LINE 256
@@ -55,6 +56,11 @@ typedef struct {
  * AutonomousReportMsg appends the producer-reported
  * filename exactly. Unknown types and malformed payloads
  * reject (-1) with state untouched. */
+#define AUTONOMOUS_CMD_MAGIC 0x41555431u
+typedef enum { AUTONOMOUS_CMD_ADD_FILE=1, AUTONOMOUS_CMD_STOP=2 } AutonomousCmdOp;
+typedef struct { uint32_t magic; int32_t op; char filename[96]; } AutonomousCmdMsg;
+/* Tranche 5: MSG_REQUEST add-file/stop only. Nothing is started or read
+ * by message; explicit autonomous_init/run remain the start path. */
 int autonomous_handle_message(const Message* msg);
 
 AutonomousState* autonomous_module_state(void);

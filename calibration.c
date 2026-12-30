@@ -1,4 +1,6 @@
 #include "calibration.h"
+#include "protocols.h"
+#include "memory_safety.h"
 #include "clock.h"
 #include <math.h>
 #include <stdio.h>
@@ -39,7 +41,7 @@ static agi_status append_record(long prediction_id, float confidence, int outcom
     pending.prediction_id = prediction_id;
     pending.confidence = confidence;
     pending.outcome = outcome;
-    strcpy(pending.source, source_module);
+    safe_strcpy(pending.source, source_module, sizeof(pending.source));
     pending.recorded_ms = clock_now_ms();
 
     if (persist && state.persist_path[0] != '\0') {
@@ -82,7 +84,7 @@ float calibration_brier_for(const char* source_module) {
         sum += d * d;
         n++;
     }
-    return n == 0 ? -1.0f : (float)(sum / n);
+    return n == 0 ? -1.0f : (float)(sum / (double)n);
 }
 
 int calibration_reliability(float* bins_out, int bin_count) {
@@ -97,7 +99,7 @@ int calibration_reliability(float* bins_out, int bin_count) {
             sum += state.records[i].outcome;
             n++;
         }
-        bins_out[b] = n == 0 ? -1.0f : (float)(sum / n);
+        bins_out[b] = n == 0 ? -1.0f : (float)(sum / (double)n);
     }
     return bin_count;
 }
@@ -153,7 +155,59 @@ agi_status calibration_load(void) {
     return result;
 }
 
+
+/* Tranche 2 command helpers: padded fixed-size strings must be
+ * NUL-terminated with zero padding (goal-handler precedent), and
+ * replies ride MSG_RESPONSE echoing the correlation id. */
+static int cmd_str_valid(const char* s, size_t cap, int allow_empty) {
+    const char* end = (const char*)memchr(s, 0, cap);
+    if (!end || (!allow_empty && end == s)) return 0;
+    for (const char* p = end + 1; p < s + cap; ++p)
+        if (*p != 0) return 0;
+    return 1;
+}
+
+static void calibration_cmd_reply(const Message* msg, const CalibrationCommandReplyMsg* reply) {
+    if (msg->from_port >= 0) {
+        int self = port_find(get_port_manager(), "calibration");
+        proto_respond(self, msg, reply, sizeof(*reply));
+    }
+}
+
+static int calibration_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(CalibrationCommandMsg))
+        return -1;
+    CalibrationCommandMsg cmd;
+    memcpy(&cmd, msg->data, sizeof(cmd));
+    if (!cmd_str_valid(cmd.source, sizeof(cmd.source), 1)) return -1;
+    CalibrationCommandReplyMsg reply;
+    memset(&reply, 0, sizeof(reply));
+    reply.command = cmd.command;
+    int rc = -1;
+    if (cmd.command == CALIBRATION_COMMAND_RECORD) {
+        if ((cmd.outcome != 0 && cmd.outcome != 1) ||
+            !isfinite(cmd.confidence) || cmd.confidence < 0.0f ||
+            cmd.confidence > 1.0f) return -1;
+        rc = calibration_record(cmd.prediction_id, cmd.confidence,
+                                cmd.outcome, cmd.source) == AGI_OK ? 0 : -1;
+    } else if (cmd.command == CALIBRATION_COMMAND_QUERY_BRIER) {
+        if (cmd.outcome != 0 || cmd.prediction_id != 0 ||
+            cmd.confidence != 0.0f) return -1;
+        rc = 0;
+    } else {
+        return -1;
+    }
+    reply.value = cmd.source[0] ? calibration_count_for(cmd.source)
+                                 : calibration_count();
+    reply.value_f = cmd.source[0] ? calibration_brier_for(cmd.source)
+                                   : calibration_brier();
+    reply.result = reply.value > 0 ? 1 : 0;
+    calibration_cmd_reply(msg, &reply);
+    return rc;
+}
+
 int calibration_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return calibration_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(CalibrationReportMsg)) {
         return -1;

@@ -8,10 +8,10 @@
 
 
 typedef struct {
-    float focus[4];      
-    float alertness;       
+    float focus[4];
+    float alertness;
     struct {
-        int modality;   
+        int modality;
         float value;
         time_t ts;
     } senses[32];

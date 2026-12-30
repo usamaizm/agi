@@ -38,9 +38,9 @@ void bitfield_set_flags(BitFieldState* bs, int a, int b, int c) {
           (c == 0 || c == 1))) {
         return;
     }
-    bs->bf.flag_a = (unsigned int)a;
-    bs->bf.flag_b = (unsigned int)b;
-    bs->bf.flag_c = (unsigned int)c;
+    bs->bf.flag_a = (unsigned int)a & 1u;
+    bs->bf.flag_b = (unsigned int)b & 1u;
+    bs->bf.flag_c = (unsigned int)c & 1u;
 }
 
 int bitfield_get_flags(BitFieldState* bs) {
@@ -51,7 +51,7 @@ int bitfield_get_flags(BitFieldState* bs) {
 
 int bitfield_set_count(BitFieldState* bs, unsigned int count) {
     if (!bs || count > 31) return -1;
-    bs->bf.count = count;
+    bs->bf.count = count & 31u;
     return 0;
 }
 
@@ -68,11 +68,11 @@ int bitfield_handle_message(const Message* msg) {
     memcpy(&payload, msg->data, sizeof(payload));
     if (!bitfield_report_valid(&payload)) return -1;
     memset(&state, 0, sizeof(state));
-    state.bf.flag_a = (unsigned int)payload.flag_a;
-    state.bf.flag_b = (unsigned int)payload.flag_b;
-    state.bf.flag_c = (unsigned int)payload.flag_c;
-    state.bf.count = payload.count;
-    state.bf.id = payload.id;
+    state.bf.flag_a = (unsigned int)payload.flag_a & 1u;
+    state.bf.flag_b = (unsigned int)payload.flag_b & 1u;
+    state.bf.flag_c = (unsigned int)payload.flag_c & 1u;
+    state.bf.count = payload.count & 31u;
+    state.bf.id = payload.id & 255u;
     bitfield_derive(&state);
     return 0;
 }

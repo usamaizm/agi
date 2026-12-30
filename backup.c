@@ -1,4 +1,5 @@
 #include "backup.h"
+#include "memory_safety.h"
 
 #include <inttypes.h>
 #include <limits.h>
@@ -73,7 +74,8 @@ int backup_handle_message(const Message* msg) {
         (payload.backup_count == 0 && payload.last_backup != 0)) {
         return -1;
     }
-    strcpy(backup_state.current_version, payload.current_version);
+    safe_strcpy(backup_state.current_version, payload.current_version,
+                sizeof(backup_state.current_version));
     backup_state.backup_count = (int)payload.backup_count;
     backup_state.backup_interval = (int)payload.backup_interval;
     backup_state.restore_enabled = (int)payload.restore_enabled;

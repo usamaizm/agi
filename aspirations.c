@@ -1,4 +1,5 @@
 #include "aspirations.h"
+#include "protocols.h"  /* ProtoReplyMsg correlated replies */
 
 #include <limits.h>
 #include <math.h>
@@ -44,7 +45,23 @@ float aspirations_get_fulfillment(AspirationsState* a) {
     return -1.0f; /* unreported: no completion data */
 }
 
+static int aspirations_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(AspirationsCmdMsg)) return -1;
+    AspirationsCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != ASPIRATIONS_CMD_MAGIC) return -1;
+    AspirationsState* a = aspirations_module_state();
+    int result = -1;
+    if (p.op == ASPIRATIONS_CMD_ADD && memchr(p.goal,0,sizeof p.goal) && p.goal[0]) {
+        int before = a->aspiration_count;
+        aspirations_add(a, p.goal);
+        result = a->aspiration_count == before + 1 ? 0 : -1;
+    }
+    proto_reply_module("aspirations", msg, p.op, result,
+                       a->aspiration_count, 0, result == 0 ? p.goal : NULL);
+    return result;
+}
 int aspirations_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return aspirations_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(AspirationsReportMsg)) {
         return -1;

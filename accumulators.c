@@ -211,6 +211,14 @@ void accumulators_run(void* state_ptr) {
 }
 
 int accumulators_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST && msg->size == sizeof(AccumulatorsCmdMsg)) {
+        AccumulatorsCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+        if (p.magic != ACCUMULATORS_CMD_MAGIC) return -1;
+    if (!memchr(p.name,0,sizeof p.name)||!p.name[0]) return -1;
+    if (p.op==ACCUMULATORS_CMD_CREATE) return accumulator_create(p.name,p.setpoint,p.leak_per_ms,p.min,p.max)==AGI_OK?0:-1;
+    if (p.op==ACCUMULATORS_CMD_ADD) { if(!accumulator_find(p.name)||!isfinite(p.delta)) return -1; accumulator_add(p.name,p.delta); return 0; }
+    return -1;
+    }
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(AccumulatorsReportMsg)) {
         return -1;

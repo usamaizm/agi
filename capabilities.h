@@ -56,6 +56,11 @@ typedef struct {
  * CapabilitiesReportMsg appends the producer-reported entry
  * exactly. Unknown types and malformed payloads reject (-1)
  * with state untouched. */
+#define CAPABILITIES_CMD_MAGIC 0x43415031u
+typedef enum { CAPABILITIES_CMD_REGISTER=1, CAPABILITIES_CMD_SET_ENABLED=2, CAPABILITIES_CMD_QUERY=3 } CapabilitiesCmdOp;
+typedef struct { uint32_t magic; int32_t op; char name[48]; char module_name[32]; int32_t risk_level; int32_t enabled; } CapabilitiesCmdMsg;
+/* Tranche 6: MSG_REQUEST register/set-enabled/query invoking real APIs.
+ * QUERY returns 0 only when present and enabled. Remote/bad reject. */
 int capabilities_handle_message(const Message* msg);
 
 CapabilitiesState* capabilities_module_state(void);

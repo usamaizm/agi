@@ -1,4 +1,5 @@
 #include "calendar.h"
+#include "memory_safety.h"
 #include <string.h>
 #include <stdio.h>
 #include <time.h>
@@ -64,7 +65,7 @@ static int append_event(CalendarState* cs, const char* desc,
     e->date.day = day;
     e->date.hour = hour;
     e->date.minute = minute;
-    strcpy(e->description, desc);
+    safe_strcpy(e->description, desc, sizeof(e->description));
     e->priority = priority;
     e->completed = 0;
     cs->event_count++;

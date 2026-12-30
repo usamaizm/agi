@@ -1,4 +1,5 @@
 #include "container.h"
+#include "memory_safety.h"
 
 #include <limits.h>
 #include <stdint.h>
@@ -55,7 +56,7 @@ int container_create(ContainerState* cs, const char* name,
     }
     free(cs->c.data);
     memset(&cs->c, 0, sizeof(cs->c));
-    strcpy(cs->c.name, name);
+    safe_strcpy(cs->c.name, name, sizeof(cs->c.name));
     cs->c.data = data;
     cs->c.capacity = initial_capacity;
     cs->c.count = 0;

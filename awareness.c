@@ -37,7 +37,7 @@ void awareness_run(void* state) {
         counts[modality_index]++;
     }
     for (int i = 0; i < 4; i++) {
-        a->focus[i] = (counts[i] > 0) ? (sum[i] / counts[i]) : 0.0f;
+        a->focus[i] = (counts[i] > 0) ? (sum[i] / (float)counts[i]) : 0.0f;
     }
 }
 
@@ -53,9 +53,9 @@ void awareness_feed_sense(int modality, float value) {
     if (modality < 0) return;
     if (modality > 3) modality = 3;
     if (aw_state.sense_count >= (int)(sizeof(aw_state.senses)/sizeof(aw_state.senses[0]))) {
-        
-        
-        memmove(aw_state.senses, aw_state.senses + 1, sizeof(aw_state.senses[0]) * (aw_state.sense_count - 1));
+
+
+        memmove(aw_state.senses, aw_state.senses + 1, sizeof(aw_state.senses[0]) * (size_t)(aw_state.sense_count - 1));
         aw_state.sense_count = (aw_state.sense_count - 1 > 0) ? aw_state.sense_count - 1 : 0;
     }
     int idx = aw_state.sense_count < 32 ? aw_state.sense_count : 31;

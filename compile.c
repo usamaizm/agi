@@ -1,4 +1,5 @@
 #include "compile.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static CompileState state = {0};
@@ -34,7 +35,7 @@ void compile_feed(CompileState* cs, const char* source) {
         return;
     }
     memset(cs, 0, sizeof(*cs));
-    strcpy(cs->source_text, source);
+    safe_strcpy(cs->source_text, source, sizeof(cs->source_text));
 }
 
 void compile_execute(CompileState* cs) {
@@ -71,8 +72,9 @@ int compile_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state, 0, sizeof(state));
-    strcpy(state.source_text, payload.source_text);
-    strcpy(state.error_msg, payload.error_msg);
+    safe_strcpy(state.source_text, payload.source_text,
+                sizeof(state.source_text));
+    safe_strcpy(state.error_msg, payload.error_msg, sizeof(state.error_msg));
     state.compiled = payload.compiled;
     state.error_count = payload.error_count;
     state.output_size = payload.output_size;

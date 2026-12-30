@@ -1,4 +1,5 @@
 #include "command.h"
+#include "memory_safety.h"
 
 #include <string.h>
 
@@ -52,7 +53,8 @@ int command_register(CommandState* c, const char* name,
         if (strcmp(c->commands[i].name, name) == 0) {
             if (c->commands[i].execute) return -1;
             /* Complete a reported-only command exactly. */
-            strcpy(c->commands[i].syntax, syntax);
+            safe_strcpy(c->commands[i].syntax, syntax,
+                        sizeof(c->commands[i].syntax));
             c->commands[i].module_target = module_target;
             c->commands[i].execute = execute;
             return 0;
@@ -61,8 +63,8 @@ int command_register(CommandState* c, const char* name,
     if (c->command_count >= MAX_COMMANDS) return -1;
     Command* entry = &c->commands[c->command_count];
     memset(entry, 0, sizeof(*entry));
-    strcpy(entry->name, name);
-    strcpy(entry->syntax, syntax);
+    safe_strcpy(entry->name, name, sizeof(entry->name));
+    safe_strcpy(entry->syntax, syntax, sizeof(entry->syntax));
     entry->module_target = module_target;
     entry->execute = execute;
     c->command_count++;

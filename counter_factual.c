@@ -1,4 +1,5 @@
 #include "counter_factual.h"
+#include "memory_safety.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -72,9 +73,9 @@ int counter_factual_generate(CounterFactualState* cs, const char* antecedent, co
 
     CounterFactual* cf = &cs->scenarios[cs->scenario_count];
     memset(cf, 0, sizeof(*cf));
-    strcpy(cf->antecedent, antecedent);
-    strcpy(cf->actual, actual);
-    strcpy(cf->imagined, imagined);
+    safe_strcpy(cf->antecedent, antecedent, sizeof(cf->antecedent));
+    safe_strcpy(cf->actual, actual, sizeof(cf->actual));
+    safe_strcpy(cf->imagined, imagined, sizeof(cf->imagined));
     cf->confidence = -1.0f;
     cf->utility = -1.0f;
     cf->generated = time(NULL);
@@ -166,7 +167,25 @@ void counter_factual_imagine_alternatives(CounterFactualState* cs, const char* s
     counter_factual_generate(cs, antecedent, actual, imagined);
 }
 
+
+static int counter_factual_handle_command(const Message* msg) {
+    if (!msg || msg->is_remote || msg->size != sizeof(CounterFactualCmdMsg)) return -1;
+    CounterFactualCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != COUNTER_FACTUAL_CMD_MAGIC || !cf_counts_valid(&cf_state)) return -1;
+    if (p.op == COUNTER_FACTUAL_CMD_GENERATE) {
+        if (!cf_field(p.antecedent,sizeof(p.antecedent),0) || !cf_field(p.actual,sizeof(p.actual),0) || !cf_field(p.imagined,sizeof(p.imagined),0)) return -1;
+        for (int i=0;i<cf_state.scenario_count;i++) if (!strcmp(cf_state.scenarios[i].antecedent,p.antecedent)) return -1;
+        return counter_factual_generate(&cf_state,p.antecedent,p.actual,p.imagined) >= 0 ? 0 : -1;
+    }
+    if (p.op == COUNTER_FACTUAL_CMD_MARK_USEFUL) {
+        if (p.index < 0 || p.index >= cf_state.scenario_count) return -1;
+        counter_factual_mark_useful(&cf_state,p.index); return 0;
+    }
+    if (p.op == COUNTER_FACTUAL_CMD_QUERY_BEST) return counter_factual_get_best(&cf_state) ? 0 : -1;
+    return -1;
+}
 int counter_factual_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return counter_factual_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(CounterFactualReportMsg)) {
         return -1;

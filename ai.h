@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "port.h"
+#include <stdint.h>
 #include <time.h>
 
 #define MAX_INPUTS 8
@@ -114,6 +115,15 @@ typedef struct {
  * AIReportMsg appends the producer-reported concept.
  * Unknown types and malformed payloads reject (-1) with
  * state untouched. */
+#define AI_CMD_MAGIC 0x41494331u
+typedef enum { AI_CMD_REMEMBER=1, AI_CMD_RECALL=2,
+               AI_CMD_ADD_CONCEPT=3, AI_CMD_USE_CONCEPT=4 } AiCmdOp;
+typedef struct { uint32_t magic; int32_t op; char key[64];
+                 char value[128]; } AiCmdMsg;
+/* Tranche 9: MSG_REQUEST remember / recall (0 iff found) /
+ * add-concept / use-concept (existing only; unknown rejects
+ * instead of silently adding). Value must be zero except for
+ * REMEMBER. Nothing trains or self-improves. Remote rejects. */
 int ai_handle_message(const Message* msg);
 
 AIState* ai_module_state(void);

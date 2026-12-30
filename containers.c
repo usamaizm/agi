@@ -1,4 +1,5 @@
 #include "containers.h"
+#include "memory_safety.h"
 
 #include <stdint.h>
 #include <stdlib.h>
@@ -69,7 +70,7 @@ int containers_add(ContainersState* cs, const char* name,
     }
     Container* c = &cs->containers[cs->count];
     memset(c, 0, sizeof(*c));
-    strcpy(c->name, name);
+    safe_strcpy(c->name, name, sizeof(c->name));
     c->data = data;
     c->capacity = initial_capacity;
     c->count = 0;

@@ -1,4 +1,5 @@
 #include "compiler.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static CompilerState state = {0};
@@ -75,8 +76,10 @@ int compiler_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state, 0, sizeof(state));
-    strcpy(state.target_format, payload.target_format);
-    strcpy(state.compiler_version, payload.compiler_version);
+    safe_strcpy(state.target_format, payload.target_format,
+                sizeof(state.target_format));
+    safe_strcpy(state.compiler_version, payload.compiler_version,
+                sizeof(state.compiler_version));
     state.optimization_level = payload.optimization_level;
     state.pass_count = payload.pass_count;
     state.passes_completed = payload.passes_completed;

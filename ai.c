@@ -1,4 +1,5 @@
 #include "ai.h"
+#include "memory_safety.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -157,7 +158,8 @@ void ai_observe(AIState* ai, const char* observation) {
         return;
     }
     memset(&obs_buffer[obs_head], 0, sizeof(obs_buffer[obs_head]));
-    strcpy(obs_buffer[obs_head].observation, observation);
+    safe_strcpy(obs_buffer[obs_head].observation, observation,
+                sizeof(obs_buffer[obs_head].observation));
     obs_buffer[obs_head].timestamp = time(NULL);
     size_t len = strlen(observation);
     for (size_t i = 0; i < 8 && i < len; i++) {
@@ -185,13 +187,13 @@ void ai_form_hypothesis(AIState* ai, const char* new_obs) {
     char tokens[4][32] = {{0}};
     int tcount = 0;
     char buf[128];
-    strcpy(buf, new_obs);
+    safe_strcpy(buf, new_obs, sizeof(buf));
     char* tok = strtok(buf, " ");
     while (tok) {
         /* Extra or oversize tokens reject instead of
          * truncating or silently dropping. */
         if (tcount >= 4 || strlen(tok) >= sizeof(tokens[0])) return;
-        strcpy(tokens[tcount], tok);
+        safe_strcpy(tokens[tcount], tok, sizeof(tokens[tcount]));
         tcount++;
         tok = strtok(NULL, " ");
     }
@@ -220,14 +222,16 @@ void ai_form_hypothesis(AIState* ai, const char* new_obs) {
     }
     memset(&associations[assoc_count], 0,
            sizeof(associations[assoc_count]));
-    strcpy(associations[assoc_count].antecedent, tokens[0]);
-    strcpy(associations[assoc_count].consequent, tokens[1]);
+    safe_strcpy(associations[assoc_count].antecedent, tokens[0],
+                sizeof(associations[assoc_count].antecedent));
+    safe_strcpy(associations[assoc_count].consequent, tokens[1],
+                sizeof(associations[assoc_count].consequent));
     associations[assoc_count].probability = 0.5f;
     associations[assoc_count].count = 1;
     assoc_count++;
 
     memset(&hypotheses[hyp_count], 0, sizeof(hypotheses[hyp_count]));
-    strcpy(hypotheses[hyp_count].pattern, pattern);
+    safe_strcpy(hypotheses[hyp_count].pattern, pattern, sizeof(hypotheses[hyp_count].pattern));
     hypotheses[hyp_count].confidence = 0.3f;
     hypotheses[hyp_count].support = pcount;
     hypotheses[hyp_count].created = time(NULL);
@@ -286,7 +290,8 @@ void ai_verify_hypothesis(AIState* ai, const char* antecedent,
                 associations[i].count = 1;
                 memset(associations[i].consequent, 0,
                        sizeof(associations[i].consequent));
-                strcpy(associations[i].consequent, consequent);
+                safe_strcpy(associations[i].consequent, consequent,
+                            sizeof(associations[i].consequent));
             }
             return;
         }
@@ -369,7 +374,8 @@ int ai_learn_auto_recurse(AIState* ai) {
                         sizeof(hypotheses[0].pattern)) {
                     memset(&hypotheses[hyp_count], 0,
                            sizeof(hypotheses[hyp_count]));
-                    strcpy(hypotheses[hyp_count].pattern, transit);
+                    safe_strcpy(hypotheses[hyp_count].pattern, transit,
+                                sizeof(hypotheses[hyp_count].pattern));
                     hypotheses[hyp_count].confidence =
                         associations[i].probability *
                         associations[j].probability;
@@ -581,7 +587,7 @@ void ai_remember(AIState* ai, const char* key, const char* value) {
         if (strcmp(ai->memories[i].key, key) == 0) {
             memset(ai->memories[i].value, 0,
                    sizeof(ai->memories[i].value));
-            strcpy(ai->memories[i].value, value);
+            safe_strcpy(ai->memories[i].value, value, sizeof(ai->memories[i].value));
             ai->memories[i].strength = 1.0f;
             return;
         }
@@ -589,8 +595,10 @@ void ai_remember(AIState* ai, const char* key, const char* value) {
     if (ai->memory_count >= MAX_MEMORY) return;
     memset(&ai->memories[ai->memory_count], 0,
            sizeof(ai->memories[ai->memory_count]));
-    strcpy(ai->memories[ai->memory_count].key, key);
-    strcpy(ai->memories[ai->memory_count].value, value);
+    safe_strcpy(ai->memories[ai->memory_count].key, key,
+                sizeof(ai->memories[ai->memory_count].key));
+    safe_strcpy(ai->memories[ai->memory_count].value, value,
+                sizeof(ai->memories[ai->memory_count].value));
     ai->memories[ai->memory_count].strength = 1.0f;
     ai->memory_count++;
 }
@@ -608,7 +616,7 @@ const char* ai_recall(AIState* ai, const char* key) {
                      sizeof(ai->memories[i].value), 0)) {
             best_strength = ai->memories[i].strength;
             memset(best_value, 0, sizeof(best_value));
-            strcpy(best_value, ai->memories[i].value);
+            safe_strcpy(best_value, ai->memories[i].value, sizeof(best_value));
         }
     }
     return best_value[0] ? best_value : NULL;
@@ -628,7 +636,8 @@ void ai_add_concept(AIState* ai, const char* concept) {
     if (ai->concept_count >= MAX_CONCEPTS) return;
     memset(&ai->concepts[ai->concept_count], 0,
            sizeof(ai->concepts[ai->concept_count]));
-    strcpy(ai->concepts[ai->concept_count].concept, concept);
+    safe_strcpy(ai->concepts[ai->concept_count].concept, concept,
+                sizeof(ai->concepts[ai->concept_count].concept));
     ai->concepts[ai->concept_count].strength = 1.0f;
     ai->concepts[ai->concept_count].usage_count = 0;
     ai->concepts[ai->concept_count].last_used = time(NULL);
@@ -712,8 +721,8 @@ void ai_self_improve(AIState* ai) {
         }
         memset(&ai->improvements[ai->improvement_count], 0,
                sizeof(ai->improvements[ai->improvement_count]));
-        strcpy(ai->improvements[ai->improvement_count].improvement,
-               imp);
+        safe_strcpy(ai->improvements[ai->improvement_count].improvement, imp,
+                    sizeof(ai->improvements[ai->improvement_count].improvement));
         ai->improvements[ai->improvement_count].impact =
             1.0f - ai->total_error;
         ai->improvements[ai->improvement_count].timestamp =
@@ -728,7 +737,45 @@ void ai_self_improve(AIState* ai) {
     }
 }
 
+static int ai_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(AiCmdMsg)) return -1;
+    AiCmdMsg cmd;
+    memcpy(&cmd, msg->data, sizeof(cmd));
+    if (cmd.magic != AI_CMD_MAGIC ||
+        !ai_field(cmd.key, sizeof(cmd.key), 0) ||
+        !ai_counts_valid(&ai_state)) return -1;
+    if (cmd.op == AI_CMD_REMEMBER) {
+        if (!ai_field(cmd.value, sizeof(cmd.value), 0)) return -1;
+        int before = ai_state.memory_count;
+        ai_remember(&ai_state, cmd.key, cmd.value);
+        const char* got = ai_recall(&ai_state, cmd.key);
+        return got && strcmp(got, cmd.value) == 0 &&
+               ai_state.memory_count >= before ? 0 : -1;
+    }
+    if (!ai_field(cmd.value, sizeof(cmd.value), 1) ||
+        cmd.value[0] != '\0') return -1;
+    if (cmd.op == AI_CMD_RECALL)
+        return ai_recall(&ai_state, cmd.key) ? 0 : -1;
+    int idx = -1;
+    for (int i = 0; i < ai_state.concept_count; i++)
+        if (strcmp(ai_state.concepts[i].concept, cmd.key) == 0) idx = i;
+    if (cmd.op == AI_CMD_ADD_CONCEPT) {
+        if (idx >= 0 || ai_state.concept_count >= MAX_CONCEPTS)
+            return -1;
+        ai_add_concept(&ai_state, cmd.key);
+        return ai_state.concept_count > 0 &&
+               strcmp(ai_state.concepts[ai_state.concept_count - 1]
+                          .concept, cmd.key) == 0 ? 0 : -1;
+    }
+    if (cmd.op != AI_CMD_USE_CONCEPT || idx < 0) return -1;
+    int before = ai_state.concepts[idx].usage_count;
+    ai_use_concept(&ai_state, cmd.key);
+    return ai_state.concepts[idx].usage_count == before + 1 ? 0 : -1;
+}
+
 int ai_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST)
+        return ai_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(AIReportMsg)) {
         return -1;
@@ -769,8 +816,8 @@ int ai_handle_message(const Message* msg) {
         }
         memset(&ai_state.concepts[ai_state.concept_count], 0,
                sizeof(ai_state.concepts[ai_state.concept_count]));
-        strcpy(ai_state.concepts[ai_state.concept_count].concept,
-               payload.concept);
+        safe_strcpy(ai_state.concepts[ai_state.concept_count].concept, payload.concept,
+                    sizeof(ai_state.concepts[ai_state.concept_count].concept));
         ai_state.concepts[ai_state.concept_count].strength =
             payload.strength;
         ai_state.concepts[ai_state.concept_count].usage_count =
