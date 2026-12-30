@@ -84,6 +84,7 @@ ethics.c
 evaluator.c
 event_bus.c
 evolve.c
+evidence_ledger.c
 experiments.c
 fabric.c
 faith.c
