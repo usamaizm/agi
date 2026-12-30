@@ -68,6 +68,12 @@ typedef struct {
  * on append and a full table rejects without eviction.
  * Unknown types and malformed payloads reject (-1) with state
  * untouched. */
+#define HISTORY_CMD_MAGIC 0x48495331u
+typedef enum { HISTORY_CMD_RECORD=1, HISTORY_CMD_SEARCH=2, HISTORY_CMD_SIGNIFICANCE=3 } HistoryCmdOp;
+typedef struct { uint32_t magic; int32_t op; int32_t type; float value; int32_t source_module; char text[HISTORY_TEXT_MAX]; } HistoryCmdMsg;
+/* MSG_REQUEST (handler tranche 4): RECORD appends via history_record
+ * path; SEARCH 0 only on a match; SIGNIFICANCE 0 only when learned/
+ * improvement events exist. Fail-closed. */
 int history_handle_message(const Message* msg);
 
 HistoryState* history_module_state(void);

@@ -4,6 +4,7 @@
  * shadowing an earlier entry.
  */
 #include "identifications.h"
+#include "memory_safety.h"
 #include "id.h"
 #include <string.h>
 
@@ -118,11 +119,11 @@ int identifications_handle_message(const Message* msg) {
     IdentificationState* entry = &state.entries[state.count];
     memset(entry, 0, sizeof(*entry));
     entry->id = payload.id;
-    strcpy(entry->name, payload.name);
+    safe_strcpy(entry->name, payload.name, sizeof(entry->name));
     entry->type = payload.type;
     entry->created_at = (time_t)payload.created_at;
     entry->verified_flag = 0;
-    strcpy(entry->metadata, payload.metadata);
+    safe_strcpy(entry->metadata, payload.metadata, sizeof(entry->metadata));
     state.count++;
     state.last_lookup = payload.id;
     return 0;

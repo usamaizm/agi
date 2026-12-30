@@ -46,6 +46,16 @@ typedef struct {
  * IdentificationMsg records the identification exactly and
  * unverified. Unknown types and malformed payloads reject (-1)
  * with state untouched. */
+#define IDENTIFICATION_CMD_MAGIC 0x49444631u
+typedef enum { IDENTIFICATION_CMD_CREATE=1,
+               IDENTIFICATION_CMD_QUERY_NAME=2,
+               IDENTIFICATION_CMD_QUERY_VERIFIED=3 } IdentificationCmdOp;
+typedef struct { uint32_t magic; int32_t op; int32_t id;
+                 int32_t type; char name[64]; } IdentificationCmdMsg;
+/* Tranche 9: MSG_REQUEST create (recorded unverified; identity
+ * is not trust) / query-name (0 iff exact) / query-verified
+ * (0 iff verified). No verify command exists by message.
+ * Remote rejects. */
 int identification_handle_message(const Message* msg);
 
 IdentificationState* identification_module_state(void);

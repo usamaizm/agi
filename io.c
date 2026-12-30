@@ -1,4 +1,5 @@
 #include "io.h"
+#include "protocols.h"
 #include <stdio.h>
 #include <string.h>
 
@@ -98,6 +99,14 @@ int io_handle_message(const Message* msg) {
     if (msg->type == MSG_REQUEST &&
         io_text_payload(msg, OUTPUT_BUFFER_SIZE)) {
         io_write(&io_state, msg->data);
+        if (msg->from_port >= 0) {
+            IoCommandReplyMsg reply;
+            memset(&reply, 0, sizeof(reply));
+            reply.result = 0;
+            reply.queued_bytes = (int)strlen(io_state.output);
+            int self = port_find(get_port_manager(), "io");
+            proto_respond(self, msg, &reply, sizeof(reply));
+        }
         return 0;
     }
     return -1;

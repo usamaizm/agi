@@ -49,6 +49,13 @@ typedef struct {
  * IdentityReportMsg appends the producer-reported entry.
  * Unknown types and malformed payloads reject (-1) with
  * state untouched. */
+#define IDENTITY_CMD_MAGIC 0x49444531u
+typedef enum { IDENTITY_CMD_REFLECT=1, IDENTITY_CMD_ADD_ENTRY=2,
+               IDENTITY_CMD_QUERY_ENTRY=3 } IdentityCmdOp;
+typedef struct { uint32_t magic; int32_t op; char entry[64]; } IdentityCmdMsg;
+/* Tranche 9: MSG_REQUEST reflect / add-entry (duplicate or full
+ * rejects; awareness untouched) / query-entry (0 iff present).
+ * REFLECT entry must be all zero. Remote rejects. */
 int identity_handle_message(const Message* msg);
 
 Module* identity_module(void);

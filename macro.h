@@ -48,6 +48,11 @@ typedef struct {
  * MacroReportMsg records the producer-reported descriptor
  * exactly and expands nothing. Unknown types and malformed
  * payloads reject (-1) with state untouched. */
+
+#define MACRO_CMD_MAGIC 0x4d413131u
+typedef enum { MACRO_CMD_DEFINE=1, MACRO_CMD_EXPAND=2, MACRO_CMD_UNDEF=3, MACRO_CMD_QUERY=4 } MacroCmdOp;
+typedef struct { uint32_t magic; int32_t op; char name[48]; char params[64]; char body[128]; } MacroCmdMsg;
+/* Tranche 7: MSG_REQUEST define/expand(counted)/undef/query. */
 int macro_handle_message(const Message* msg);
 
 MacroState* macro_module_state(void);

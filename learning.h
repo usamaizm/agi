@@ -177,6 +177,26 @@ typedef struct {
  * state untouched. */
 int learning_handle_message(const Message* msg);
 
+/* Handler deepening tranche 2: MSG_REQUEST command envelope.
+ * ACQUIRE/PRACTICE invoke the explicit skill paths (practice is
+ * recorded, never treated as mastery evidence); QUERY_SKILL
+ * replies with measured proficiency and usage count. No command
+ * records a scored outcome or marks a skill learned.
+ * Remote-origin commands reject; MSG_NOTIFY report-sync retained. */
+typedef enum { LEARNING_COMMAND_ACQUIRE_SKILL = 1, LEARNING_COMMAND_PRACTICE_SKILL,
+               LEARNING_COMMAND_QUERY_SKILL } LearningCommand;
+typedef struct {
+    int command;
+    char name[24];
+} LearningCommandMsg;
+typedef struct {
+    int command;
+    int result;        /* 1 = skill present, 0 = absent */
+    int64_t value;     /* usage_count */
+    float value_f;     /* proficiency */
+    char text[64];
+} LearningCommandReplyMsg;
+
 LearningState* learning_module_state(void);
 Module* learning_module(void);
 

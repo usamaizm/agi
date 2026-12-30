@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "port.h"
+#include <stdint.h>
 #include <time.h>
 
 #define MAX_LOCALES 32
@@ -83,6 +84,29 @@ const char* localization_get_currency_symbol(const char* currency_code);
  * reject (-1) with state untouched. No strings are loaded and
  * no confidence is invented. */
 int localization_handle_message(const Message* msg);
+
+/* Handler tranche 8: typed MSG_REQUEST commands. SET_LOCALE and
+ * LOAD_STRINGS require an already-registered locale code;
+ * ADD_STRING records a producer key/value exactly (duplicate key
+ * updates, as the API does); QUERY_STRING returns 0 only when
+ * the key is actually present (the API's key-fallback is not
+ * evidence); QUERY_ACTIVE returns 0 only when code is active.
+ * No locale is invented and no confidence is reported. */
+#define LOCALIZATION_CMD_MAGIC 0x4c4f4331u /* "LOC1" */
+typedef enum {
+    LOCALIZATION_CMD_SET_LOCALE = 1,
+    LOCALIZATION_CMD_LOAD_STRINGS,
+    LOCALIZATION_CMD_ADD_STRING,
+    LOCALIZATION_CMD_QUERY_STRING,
+    LOCALIZATION_CMD_QUERY_ACTIVE
+} LocalizationCmdOp;
+typedef struct {
+    uint32_t magic;
+    int32_t op;                    /* LocalizationCmdOp */
+    char code[MAX_LOCALE_CODE];    /* zero-padded; empty for string ops */
+    char key[48];                  /* zero-padded; empty for locale ops */
+    char value[128];               /* zero-padded; ADD_STRING only */
+} LocalizationCmdMsg;
 
 LocalizationState* localization_module_state(void);
 Module* localization_module(void);

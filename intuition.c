@@ -44,8 +44,8 @@ int intuition_evaluate(IntuitionState* i) {
         total_alignment += i->intuitions[j].alignment;
     }
 
-    
-    i->trust_level = 0.8f * i->trust_level + 0.2f * ((float)high_confidence / i->intuition_count);
+
+    i->trust_level = 0.8f * i->trust_level + 0.2f * ((float)high_confidence / (float)i->intuition_count);
 
     return high_confidence;
 }

@@ -5,6 +5,7 @@
  * something was actually recorded.
  */
 #include "identification.h"
+#include "memory_safety.h"
 #include <string.h>
 #include <time.h>
 
@@ -32,7 +33,7 @@ void identification_create(IdentificationState* ids, int id,
     }
     memset(ids, 0, sizeof(IdentificationState));
     ids->id = id;
-    strcpy(ids->name, name);
+    safe_strcpy(ids->name, name, sizeof(ids->name));
     ids->type = type;
     ids->created_at = time(NULL);
     ids->verified_flag = 0;
@@ -69,7 +70,36 @@ static int identification_padded_field(const char* field, size_t size,
     return 1;
 }
 
+static int identification_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(IdentificationCmdMsg))
+        return -1;
+    IdentificationCmdMsg cmd;
+    memcpy(&cmd, msg->data, sizeof(cmd));
+    if (cmd.magic != IDENTIFICATION_CMD_MAGIC) return -1;
+    if (cmd.op == IDENTIFICATION_CMD_QUERY_VERIFIED) {
+        if (cmd.id != 0 || cmd.type != 0 || cmd.name[0] != '\0')
+            return -1;
+        for (size_t i = 0; i < sizeof(cmd.name); i++)
+            if (cmd.name[i] != '\0') return -1;
+        return identification_is_verified(&state) ? 0 : -1;
+    }
+    if (!identification_padded_field(cmd.name, sizeof(cmd.name), 1))
+        return -1;
+    if (cmd.op == IDENTIFICATION_CMD_QUERY_NAME) {
+        if (cmd.id != 0 || cmd.type != 0) return -1;
+        return state.id > 0 && strcmp(state.name, cmd.name) == 0
+                   ? 0 : -1;
+    }
+    if (cmd.op != IDENTIFICATION_CMD_CREATE || cmd.id < 1 ||
+        cmd.type < 0) return -1;
+    identification_create(&state, cmd.id, cmd.name, cmd.type);
+    return state.id == cmd.id && state.verified_flag == 0 &&
+           strcmp(state.name, cmd.name) == 0 ? 0 : -1;
+}
+
 int identification_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST)
+        return identification_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(IdentificationMsg)) {
         return -1;
@@ -86,11 +116,11 @@ int identification_handle_message(const Message* msg) {
     }
     memset(&state, 0, sizeof(state));
     state.id = payload.id;
-    strcpy(state.name, payload.name);
+    safe_strcpy(state.name, payload.name, sizeof(state.name));
     state.type = payload.type;
     state.created_at = (time_t)payload.created_at;
     state.verified_flag = 0;
-    strcpy(state.metadata, payload.metadata);
+    safe_strcpy(state.metadata, payload.metadata, sizeof(state.metadata));
     return 0;
 }
 

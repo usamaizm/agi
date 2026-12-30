@@ -254,9 +254,16 @@ const char* language_generate(LanguageState* lang) {
     if (!lang || lang->token_count == 0) return NULL;
     lang->sentence[0] = '\0';
     for (int i = 0; i < lang->token_count && i < 10; i++) {
-        if (strlen(lang->sentence) + strlen(lang->tokens[i]) + 2 > MAX_SENTENCE_LEN) break;
-        if (i > 0) strcat(lang->sentence, " ");
-        strcat(lang->sentence, lang->tokens[i]);
+        size_t sentence_len = strnlen(lang->sentence, MAX_SENTENCE_LEN);
+        size_t token_len = strnlen(lang->tokens[i],
+                                   sizeof(lang->tokens[i]));
+        if (sentence_len >= MAX_SENTENCE_LEN ||
+            token_len >= sizeof(lang->tokens[i]) ||
+            sentence_len + token_len + 2 > MAX_SENTENCE_LEN) break;
+        if (i > 0) safe_strcat(lang->sentence, " ",
+                               sizeof(lang->sentence));
+        safe_strcat(lang->sentence, lang->tokens[i],
+                    sizeof(lang->sentence));
     }
     return lang->sentence;
 }

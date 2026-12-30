@@ -1,4 +1,6 @@
 #include "history.h"
+#include "protocols.h"  /* ProtoReplyMsg correlated replies */
+#include "memory_safety.h"
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
@@ -27,7 +29,7 @@ static int append_event(HistoryState* h, time_t timestamp, EventType type,
     memset(evt, 0, sizeof(*evt));
     evt->timestamp = timestamp;
     evt->type = type;
-    strcpy(evt->description, description);
+    safe_strcpy(evt->description, description, sizeof(evt->description));
     evt->value = value;
     evt->source_module = module_id;
     h->event_count++;
@@ -110,7 +112,41 @@ void history_cleanup(void* state) {
     }
 }
 
+static int history_cmd_text(const char* field) {
+    const char* nul = memchr(field, '\0', HISTORY_TEXT_MAX);
+    if (!nul || nul == field) return 0;
+    for (const char* p = nul + 1; p < field + HISTORY_TEXT_MAX; p++)
+        if (*p != '\0') return 0;
+    return 1;
+}
 int history_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) {
+        if (msg->size != sizeof(HistoryCmdMsg)) return -1;
+        HistoryCmdMsg cmd; memcpy(&cmd, msg->data, sizeof(cmd));
+        if (cmd.magic != HISTORY_CMD_MAGIC || msg->is_remote) return -1;
+        int result = -1; const char* text = NULL;
+        if (history_cmd_text(cmd.text)) {
+            if (cmd.op == HISTORY_CMD_RECORD) {
+                result = append_event(&history_state, time(NULL), (EventType)cmd.type,
+                                      cmd.text, cmd.value, cmd.source_module);
+                if (result == 0) text = cmd.text;
+            } else if (cmd.op == HISTORY_CMD_SEARCH) {
+                for (int i = 0; i < history_state.event_count; i++)
+                    if (strstr(history_state.events[i].description, cmd.text)) {
+                        result = 0; text = history_state.events[i].description; break;
+                    }
+            } else if (cmd.op == HISTORY_CMD_SIGNIFICANCE) {
+                for (int i = 0; i < history_state.event_count; i++)
+                    if (history_state.events[i].type == EVENT_LEARNED ||
+                        history_state.events[i].type == EVENT_IMPROVEMENT) {
+                        result = 0; text = history_state.events[i].description; break;
+                    }
+            }
+        }
+        proto_reply_module("history", msg, cmd.op, result,
+                           history_state.event_count, 0, text);
+        return result;
+    }
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(HistoryEventMsg)) {
         return -1;

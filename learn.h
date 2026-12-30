@@ -65,6 +65,27 @@ typedef struct {
  * state untouched. */
 int learn_handle_message(const Message* msg);
 
+/* Handler deepening tranche 2: MSG_REQUEST command envelope.
+ * ADD_CONCEPT/RECALL/ADD_TEACHER/LEARN_FROM_TEACHER invoke the
+ * explicit learn_* paths; RECALL replies with the concept index
+ * and recall count. Remote-origin commands reject; MSG_NOTIFY
+ * report-sync retained. */
+typedef enum { LEARN_COMMAND_ADD_CONCEPT = 1, LEARN_COMMAND_RECALL,
+               LEARN_COMMAND_ADD_TEACHER, LEARN_COMMAND_FROM_TEACHER } LearnCommand;
+typedef struct {
+    int command;
+    float value;       /* strength (ADD_CONCEPT) / trust (ADD_TEACHER) */
+    char text[48];     /* concept */
+    char text2[32];    /* teacher */
+} LearnCommandMsg;
+typedef struct {
+    int command;
+    int result;        /* concept index for RECALL, else 1 on success */
+    int64_t value;     /* times_recalled / learned_count */
+    float value_f;
+    char text[64];
+} LearnCommandReplyMsg;
+
 LearnState* learn_module_state(void);
 Module* learn_module(void);
 

@@ -1,4 +1,5 @@
 #include "localization.h"
+#include "memory_safety.h"
 #include "language.h"
 #include <stdio.h>
 #include <string.h>
@@ -15,7 +16,7 @@ void localization_init(void* state) {
     ls->loaded = 0;
     ls->translation_count = 0;
     ls->avg_confidence = 0.0f;
-    strcpy(ls->fallback_locale, "en_US");
+    safe_strcpy(ls->fallback_locale, "en_US", sizeof(ls->fallback_locale));
 
     localization_add_locale(ls, "en_US", "en", "US", "UTF-8", "English (United States)");
     localization_add_locale(ls, "en_GB", "en", "GB", "UTF-8", "English (United Kingdom)");
@@ -34,30 +35,30 @@ void localization_init(void* state) {
     localization_add_locale(ls, "it_IT", "it", "IT", "UTF-8", "Italiano (Italia)");
 
     ls->locales[0].timezone[0] = '\0';
-    strcpy(ls->locales[0].currency_code, "USD");
+    safe_strcpy(ls->locales[0].currency_code, "USD", sizeof(ls->locales[0].currency_code));
     ls->locales[0].currency_rate = 1.0f;
     ls->locales[0].first_day_of_week = 0;
-    strcpy(ls->locales[0].date_format, "%m/%d/%Y");
-    strcpy(ls->locales[0].time_format, "%I:%M %p");
-    strcpy(ls->locales[0].datetime_format, "%m/%d/%Y %I:%M %p");
+    safe_strcpy(ls->locales[0].date_format, "%m/%d/%Y", sizeof(ls->locales[0].date_format));
+    safe_strcpy(ls->locales[0].time_format, "%I:%M %p", sizeof(ls->locales[0].time_format));
+    safe_strcpy(ls->locales[0].datetime_format, "%m/%d/%Y %I:%M %p", sizeof(ls->locales[0].datetime_format));
     ls->locales[0].is_rtl = 0;
 
     ls->locales[2].timezone[0] = '\0';
-    strcpy(ls->locales[2].currency_code, "SAR");
+    safe_strcpy(ls->locales[2].currency_code, "SAR", sizeof(ls->locales[2].currency_code));
     ls->locales[2].currency_rate = 3.75f;
     ls->locales[2].first_day_of_week = 0;
-    strcpy(ls->locales[2].date_format, "%d/%m/%Y");
-    strcpy(ls->locales[2].time_format, "%H:%M");
-    strcpy(ls->locales[2].datetime_format, "%d/%m/%Y %H:%M");
+    safe_strcpy(ls->locales[2].date_format, "%d/%m/%Y", sizeof(ls->locales[2].date_format));
+    safe_strcpy(ls->locales[2].time_format, "%H:%M", sizeof(ls->locales[2].time_format));
+    safe_strcpy(ls->locales[2].datetime_format, "%d/%m/%Y %H:%M", sizeof(ls->locales[2].datetime_format));
     ls->locales[2].is_rtl = 1;
 
     ls->locales[4].timezone[0] = '\0';
-    strcpy(ls->locales[4].currency_code, "CNY");
+    safe_strcpy(ls->locales[4].currency_code, "CNY", sizeof(ls->locales[4].currency_code));
     ls->locales[4].currency_rate = 7.2f;
     ls->locales[4].first_day_of_week = 1;
-    strcpy(ls->locales[4].date_format, "%Y年%m月%d日");
-    strcpy(ls->locales[4].time_format, "%H:%M");
-    strcpy(ls->locales[4].datetime_format, "%Y年%m月%d日 %H:%M");
+    safe_strcpy(ls->locales[4].date_format, "%Y年%m月%d日", sizeof(ls->locales[4].date_format));
+    safe_strcpy(ls->locales[4].time_format, "%H:%M", sizeof(ls->locales[4].time_format));
+    safe_strcpy(ls->locales[4].datetime_format, "%Y年%m月%d日 %H:%M", sizeof(ls->locales[4].datetime_format));
     ls->locales[4].is_rtl = 0;
 
     localization_set_locale(ls, "en_US");
@@ -396,12 +397,47 @@ int localization_load_strings(LocalizationState* ls, const char* locale_code) {
     return 0;
 }
 
+/* Locale date/time formats are runtime strings, so strftime
+ * cannot be format-checked at compile time (-Wformat=2).
+ * Validate every conversion against the C11 strftime set
+ * first and fail closed (empty output) on anything else;
+ * the scoped diagnostic suppression below covers only the
+ * validated call. */
+static int localization_strftime_format_valid(const char* fmt) {
+    static const char conversions[] = "aAbBcCdDeFgGhHIjklmMnprRStTuUVwWxXyYzZ%";
+    for (const char* p = fmt; *p; p++) {
+        if (*p != '%') continue;
+        p++;
+        while (*p == '-' || *p == '_' || *p == '0' || *p == '^' || *p == '#') p++;
+        while (*p >= '0' && *p <= '9') p++;
+        if (*p == 'E' || *p == 'O') p++;
+        if (!*p || !strchr(conversions, *p)) return 0;
+    }
+    return 1;
+}
+
+static void localization_strftime(char* buffer, int buffer_size,
+                                  const char* fmt, struct tm* timeinfo) {
+    if (!localization_strftime_format_valid(fmt)) {
+        buffer[0] = '\0';
+        return;
+    }
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wformat-nonliteral"
+#endif
+    strftime(buffer, (size_t)buffer_size, fmt, timeinfo);
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic pop
+#endif
+}
+
 char* localization_format_date(LocalizationState* ls, time_t timestamp, char* buffer, int buffer_size) {
     if (!ls || !buffer || buffer_size <= 0) return NULL;
 
     Locale* loc = localization_get_active_locale(ls);
     if (!loc || !loc->date_format[0]) {
-        strncpy(buffer, "Invalid locale", buffer_size - 1);
+        strncpy(buffer, "Invalid locale", (size_t)(buffer_size - 1));
         buffer[buffer_size - 1] = '\0';
         return buffer;
     }
@@ -412,7 +448,7 @@ char* localization_format_date(LocalizationState* ls, time_t timestamp, char* bu
         return buffer;
     }
 
-    strftime(buffer, buffer_size, loc->date_format, timeinfo);
+    localization_strftime(buffer, buffer_size, loc->date_format, timeinfo);
     return buffer;
 }
 
@@ -421,7 +457,7 @@ char* localization_format_time(LocalizationState* ls, time_t timestamp, char* bu
 
     Locale* loc = localization_get_active_locale(ls);
     if (!loc || !loc->time_format[0]) {
-        strncpy(buffer, "Invalid locale", buffer_size - 1);
+        strncpy(buffer, "Invalid locale", (size_t)(buffer_size - 1));
         buffer[buffer_size - 1] = '\0';
         return buffer;
     }
@@ -432,14 +468,14 @@ char* localization_format_time(LocalizationState* ls, time_t timestamp, char* bu
         return buffer;
     }
 
-    strftime(buffer, buffer_size, loc->time_format, timeinfo);
+    localization_strftime(buffer, buffer_size, loc->time_format, timeinfo);
     return buffer;
 }
 
 char* localization_format_number(LocalizationState* ls, double number, char* buffer, int buffer_size) {
     (void)ls;
     if (!buffer || buffer_size <= 0) return NULL;
-    snprintf(buffer, buffer_size, "%.2f", number);
+    snprintf(buffer, (size_t)buffer_size, "%.2f", number);
     return buffer;
 }
 
@@ -448,7 +484,7 @@ char* localization_format_currency(LocalizationState* ls, double amount, char* b
 
     Locale* loc = localization_get_active_locale(ls);
     if (!loc) {
-        snprintf(buffer, buffer_size, "%.2f", amount);
+        snprintf(buffer, (size_t)buffer_size, "%.2f", amount);
         return buffer;
     }
 
@@ -456,9 +492,9 @@ char* localization_format_currency(LocalizationState* ls, double amount, char* b
     const char* symbol = localization_get_currency_symbol(loc->currency_code);
 
     if (loc->is_rtl) {
-        snprintf(buffer, buffer_size, "%.2f %s", converted, symbol);
+        snprintf(buffer, (size_t)buffer_size, "%.2f %s", converted, symbol);
     } else {
-        snprintf(buffer, buffer_size, "%s%.2f", symbol, converted);
+        snprintf(buffer, (size_t)buffer_size, "%s%.2f", symbol, converted);
     }
     return buffer;
 }
@@ -505,7 +541,68 @@ static int localization_text_payload(const Message* msg, size_t max) {
            memchr(msg->data, '\0', msg->size) == msg->data + msg->size - 1;
 }
 
+/* Zero-padded fixed field; empty allowed only when allow_empty. */
+static int localization_padded_field(const char* field, size_t size,
+                                     int allow_empty) {
+    size_t len = 0;
+    while (len < size && field[len] != '\0') len++;
+    if (len == size || (len == 0 && !allow_empty)) return 0;
+    for (size_t i = len + 1; i < size; i++) {
+        if (field[i] != '\0') return 0;
+    }
+    return 1;
+}
+
+static int localization_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(LocalizationCmdMsg)) return -1;
+    LocalizationCmdMsg p;
+    memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != LOCALIZATION_CMD_MAGIC) return -1;
+    LocalizationState* ls = &localization_state;
+    if (ls->locale_count < 0 || ls->locale_count > MAX_LOCALES ||
+        ls->string_count < 0 || ls->string_count > MAX_STRINGS) return -1;
+    switch (p.op) {
+    case LOCALIZATION_CMD_SET_LOCALE:
+    case LOCALIZATION_CMD_LOAD_STRINGS:
+    case LOCALIZATION_CMD_QUERY_ACTIVE: {
+        if (!localization_padded_field(p.code, sizeof(p.code), 0) ||
+            !localization_padded_field(p.key, sizeof(p.key), 1) ||
+            p.key[0] != '\0' ||
+            !localization_padded_field(p.value, sizeof(p.value), 1) ||
+            p.value[0] != '\0' ||
+            !localization_get_locale(ls, p.code)) return -1;
+        if (p.op == LOCALIZATION_CMD_SET_LOCALE)
+            return localization_set_locale(ls, p.code);
+        if (p.op == LOCALIZATION_CMD_LOAD_STRINGS)
+            return localization_load_strings(ls, p.code);
+        Locale* active = localization_get_active_locale(ls);
+        return (active && strcmp(active->code, p.code) == 0) ? 0 : -1;
+    }
+    case LOCALIZATION_CMD_ADD_STRING:
+    case LOCALIZATION_CMD_QUERY_STRING: {
+        if (!localization_padded_field(p.code, sizeof(p.code), 1) ||
+            p.code[0] != '\0' ||
+            !localization_padded_field(p.key, sizeof(p.key), 0)) return -1;
+        if (p.op == LOCALIZATION_CMD_QUERY_STRING) {
+            if (!localization_padded_field(p.value, sizeof(p.value), 1) ||
+                p.value[0] != '\0') return -1;
+            for (int i = 0; i < ls->string_count; i++) {
+                if (strcmp(ls->strings[i].key, p.key) == 0) return 0;
+            }
+            return -1; /* key-fallback is not presence */
+        }
+        if (!localization_padded_field(p.value, sizeof(p.value), 0))
+            return -1;
+        return localization_add_string(ls, p.key, p.value);
+    }
+    default:
+        return -1;
+    }
+}
+
 int localization_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST)
+        return localization_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         !localization_text_payload(msg, MAX_LOCALE_CODE)) {
         return -1;

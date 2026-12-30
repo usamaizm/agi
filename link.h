@@ -61,6 +61,18 @@ typedef struct {
  * LinkReportMsg records the producer-reported totals
  * exactly. Unknown types and malformed payloads reject (-1)
  * with state untouched. */
+#define LINK_CMD_MAGIC 0x4C4E4B31u
+#define LINK_CMD_POOL_NODES 16
+typedef enum { LINK_CMD_ALLOC=1, LINK_CMD_INSERT_AFTER=2,
+               LINK_CMD_INSERT_BEFORE=3, LINK_CMD_REMOVE=4,
+               LINK_CMD_QUERY_COUNT=5 } LinkCmdOp;
+typedef struct { uint32_t magic; int32_t op; int32_t node;
+                 int32_t anchor; int32_t expected; } LinkCmdMsg;
+/* Tranche 9: MSG_REQUEST operations on a module-owned pool of
+ * 16 nodes (ids 1..16): alloc / insert-after / insert-before /
+ * remove / query-count (0 iff node_count is expected). Mutating
+ * ops reject when the recorded totals disagree with the pool
+ * (e.g. after report-sync overwrote them). Remote rejects. */
 int link_handle_message(const Message* msg);
 
 LinkState* link_module_state(void);
