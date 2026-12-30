@@ -246,8 +246,8 @@ tests/test_semantic_web: tests/test_semantic_web.c semantic_web.c semantic_web.h
 tests/test_inference: tests/test_inference.c inference.c inference.h semantic_web.c semantic_web.h knowledge_graph.c knowledge_graph.h
 	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_inference.c inference.c semantic_web.c knowledge_graph.c -o $@ $(LDLIBS)
 
-tests/test_semantic_memory_cache: tests/test_semantic_memory_cache.c semantic_memory.c semantic_memory.h knowledge_graph.c knowledge_graph.h module.h context.h
-	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_semantic_memory_cache.c semantic_memory.c knowledge_graph.c -o $@ $(LDLIBS)
+tests/test_semantic_memory_cache: tests/test_semantic_memory_cache.c semantic_memory.c semantic_memory.h knowledge_graph.c knowledge_graph.h module.h context.h port.c port.h clock.c clock.h
+	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_semantic_memory_cache.c semantic_memory.c knowledge_graph.c port.c clock.c -o $@ $(LDLIBS)
 
 tests/test_semantic_negation: tests/test_semantic_negation.c semantic.c semantic.h semantic_web.c semantic_web.h knowledge_graph.c knowledge_graph.h ecc.c ecc.h memory_safety.h
 	$(CC) $(CPPFLAGS) -DKG_CORE_ONLY $(CFLAGS) tests/test_semantic_negation.c semantic.c semantic_web.c ecc.c knowledge_graph.c -o $@ $(LDLIBS)
@@ -490,8 +490,8 @@ tests/test_reasoning: tests/test_reasoning.c reasoning.c reasoning.h knowledge_g
 tests/test_attention: tests/test_attention.c attention.c attention.h module.c context.c module.h context.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_attention.c attention.c module.c context.c -o $@ $(LDLIBS)
 
-tests/test_safety: tests/test_safety.c safety.c safety.h module.h cognition.h
-	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_safety.c safety.c -o $@ $(LDLIBS)
+tests/test_safety: tests/test_safety.c safety.c safety.h module.h cognition.h port.c port.h clock.c clock.h
+	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_safety.c safety.c port.c clock.c -o $@ $(LDLIBS)
 
 tests/test_state_manager: tests/test_state_manager.c state_manager.c state_manager.h cognition_persistence.h learning.h learning_persistence.h curiosity.h metacognition.h
 	$(CC) $(CPPFLAGS) $(CFLAGS) tests/test_state_manager.c state_manager.c -o $@ $(LDLIBS)
