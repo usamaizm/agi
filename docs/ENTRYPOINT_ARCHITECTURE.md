@@ -27,6 +27,7 @@ subcommands; the driver runs only via explicit `run --mode`.
 | `agi status` / `agi doctor` | Read-only status and capability diagnostics |
 | `agi modules list` | List module identifiers compiled into this build |
 | `agi modules count` | Print the count of compiled module identifiers |
+| `agi modules command <module> [--timeout-ms <ms>] <payload...>` | Send one `MSG_REQUEST`, await the correlated reply; abstain (exit 3) on timeout |
 | `agi models list` | Report the active provider; no model catalog exists yet |
 | `agi config show` | Show supported launch configuration |
 | `agi config validate` | Validate supported environment configuration (same checks as `doctor`) |
