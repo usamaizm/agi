@@ -218,7 +218,7 @@ Which task families enter the bench harness first, what counts
 as "learning", and who may sign off a capability claim.
 Position: the bench harness is the gating item for the whole
 self-improvement loop (see §3); until it exists, capability
-claims stay at ASSESSMENT.md's evidence vocabulary.
+claims stay at docs/history/ASSESSMENT.md's evidence vocabulary.
 **Usama's call** (sign-off authority), harness design open for
 agents.
 

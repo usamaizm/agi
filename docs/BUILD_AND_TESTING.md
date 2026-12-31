@@ -16,13 +16,18 @@ From the repository root:
 make -j4
 ~~~
 
-The default target runs `build_support/check_source_manifest.py`, which validates the canonical source list and generated artifacts (registry chains, module index, module maturity inventory, and derived Makefile source list), plus `build_support/check_self_containment.py`, which guards known unsupported integrations against regressing to fabricated success or simulated activity. The default POSIX compiler flags include `-Werror`: warnings in application or test code fail the build. The build compiles each C translation unit into `build/obj/` and links those objects into `agi`. Compiler-generated `.d` files track included headers, so changing one source or one of its included headers rebuilds only affected objects. The first build compiles all listed sources; later builds reuse unchanged objects.
+The default target runs `build_support/check_source_manifest.py`, which validates the canonical source list and generated artifacts (registry chains, module index, module maturity inventory, and derived Makefile source list), plus `build_support/check_self_containment.py`, which guards known unsupported integrations against regressing to fabricated success or simulated activity, and `build_support/check_no_strcpy.py`, a ratchet gate that keeps plain `strcpy` out of migrated production files (per-file ceilings for the sites still baselined from earlier migration tranches; use `safe_strcpy(dest, src, sizeof(dest))`), plus `build_support/check_no_unbounded_string.py`, which bans unbounded `strcat`/`sprintf`/`vsprintf`/`gets` calls and the remaining-space misuse of `safe_strcat` (its size argument is the total destination size). The default POSIX compiler flags include `-Werror`: warnings in application or test code fail the build. The build compiles each C translation unit into `build/obj/` and links those objects into `agi`. Compiler-generated `.d` files track included headers, so changing one source or one of its included headers rebuilds only affected objects. The first build compiles all listed sources; later builds reuse unchanged objects.
 
 Useful commands:
 
 ~~~sh
 make test
 make check-self-containment
+make check-no-strcpy
+make check-no-unbounded-string
+make check-format-hygiene
+make check-docs-freshness
+make check-test-bins
 python3 build_support/check_markdown_links.py
 ./agi
 ./agi teach sky = blue
@@ -38,9 +43,18 @@ make clean   # WARNING: also deletes persisted state files (see below)
 - ./agi run --mode autonomous starts the event-driven driver with autonomous demonstration setup.
 - The retired terminal REPL and experimental -i / -a switches are rejected; select a runtime explicitly with 'agi run --mode reactor' or 'agi run --mode autonomous'.
 - --help lists the supported launch modes. Desktop and browser adapters are not implemented yet; see [Entry-point architecture](ENTRYPOINT_ARCHITECTURE.md).
-- make clean removes the POSIX and Windows executables, declared test binaries, the object/dependency directory, **and the persisted state files listed in the Makefile target**. There is no make clean-state target at this baseline; back up state first if you intend to keep it. See [Persistence](PERSISTENCE.md).
+- make clean removes the POSIX and Windows executables, declared test binaries, and the object/dependency directory; it preserves persistent application state. make clean-state deletes persisted state files explicitly.
 
 ## Test suite
+
+`make check-docs-freshness` (also a `make test` prerequisite) gates the
+canonical documentation surface: [milestone status](MILESTONE_STATUS.md)
+must be dated and name its observed `main` baseline, handler/module count
+claims in the canonical docs must agree with each other and with the
+`x_macros.h` registry, generated `MODULES.md`/`MODULE_MATURITY.md` must
+match their generators (never hand-edit them), and repository-local
+Markdown links must resolve. It catches count/date/link/generated drift;
+it does not prove prose claims true.
 
 `make test` builds and runs the C test binaries in the Makefile's
 `TEST_BINS` variable, followed by `TEST_SMOKE_BIN`. **The Makefile is the

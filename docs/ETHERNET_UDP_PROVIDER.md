@@ -14,6 +14,18 @@ The UDP implementation remains useful for codec and socket-loopback tests. It is
 - Explicit peer-to-host/port mapping and synchronous receive callbacks.
 - Loopback codec/socket tests and an independent-process sender/receiver test.
 
+## Production caller
+
+`agi doctor` is the production caller for this substrate. It initializes
+only the transport record, queries `agi_udp_transport_status()`, and
+requires `agi_udp_transport_require_authenticated()` before it would ever
+report the transport available. Plain UDP fails that auth gate
+(`AGI_ERR_STATE`), so doctor reports
+`NOT AVAILABLE: Ethernet UDP transport ...` and starts no socket, sends
+no datagram, and receives nothing. `module_server` registration state is
+reported on the adjacent doctor line; runtime registration itself runs
+once through `module_server_register_all()` from `init.c`.
+
 ## Security boundary
 
 - `agi_udp_transport_register_provider()` always returns `AGI_ERR_STATE`. Plain UDP is never advertised to the runtime interconnect registry.
