@@ -14,6 +14,9 @@
 #include "hearing.h"
 #include "speech.h"
 #include "motor.h"
+#include "sockets.h"
+#include "ip.h"
+#include "placeholder_capability.h"
 
 #include <assert.h>
 #include <stdio.h>
@@ -119,6 +122,59 @@ int main(void) {
     motor_init(&motor);
     motor_run(&motor);
     assert(motor.plan_count == 0);
+
+    /* Placeholder capability reporting: all 18 placeholder modules
+     * report unavailable with a reason, and the probe agrees with
+     * the operation APIs probed above. */
+    assert(placeholder_capability_count() == 18);
+    const char* expected[] = {
+        "hearing", "http", "https", "i2p", "internet", "ip", "ipv4",
+        "ipv6", "motor", "network", "networks", "p2p", "server",
+        "socket", "sockets", "speech", "tcp", "vision"
+    };
+    for (size_t i = 0; i < placeholder_capability_count(); ++i) {
+        const PlaceholderCapability* entry = placeholder_capability_at(i);
+        assert(entry != NULL);
+        assert(strcmp(entry->module, expected[i]) == 0);
+        assert(entry->capability[0] != '\0');
+        assert(entry->reason[0] != '\0');
+        assert(entry->local_scope[0] != '\0');
+        assert(entry->unsupported_status == -2 ||
+               entry->unsupported_status == 0);
+        assert(placeholder_capability_find(entry->module) == entry);
+        assert(placeholder_capability_unavailable(entry->module) == 1);
+        if (i > 0) {
+            const PlaceholderCapability* prev =
+                placeholder_capability_at(i - 1);
+            assert(strcmp(prev->module, entry->module) < 0);
+        }
+    }
+    assert(placeholder_capability_at(18) == NULL);
+    assert(placeholder_capability_find(NULL) == NULL);
+    assert(placeholder_capability_find("") == NULL);
+    assert(placeholder_capability_find("cognition") == NULL);
+    assert(placeholder_capability_unavailable("cognition") == 0);
+    assert(placeholder_capability_unavailable(NULL) == 0);
+
+    /* Probe/handler agreement for the modules whose operation
+     * status is recorded as -2 but not probed above, and honest
+     * bookkeeping-only behaviour for the status-0 modules. */
+    SocketsState managed;
+    sockets_init(&managed);
+    assert(sockets_create(&managed, SOCKET_DOMAIN_INET,
+                          SOCKET_TYPE_STREAM) ==
+           placeholder_capability_find("sockets")->unsupported_status);
+    assert(sockets_shutdown(&managed, 1, 0) == SOCKET_ERR_UNSUPPORTED);
+    assert(placeholder_capability_find("http")->unsupported_status ==
+           HTTP_ERR_UNSUPPORTED);
+    assert(placeholder_capability_find("vision")->unsupported_status ==
+           VISION_ERR_UNSUPPORTED);
+    assert(placeholder_capability_find("hearing")->unsupported_status ==
+           HEARING_ERR_UNSUPPORTED);
+    assert(placeholder_capability_find("ip")->unsupported_status == 0);
+    assert(placeholder_capability_find("motor")->unsupported_status == 0);
+    assert(placeholder_capability_find("speech")->unsupported_status == 0);
+    assert(speech_is_speaking(&speech) == 0);
 
     puts("unsupported integrations fail explicitly; no simulated success");
     return 0;
