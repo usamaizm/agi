@@ -82,6 +82,9 @@ int state_manager_load(AGIState *state, StatePersistenceReport *report) {
     } else if (knowledge_status < 0) {
         failures |= STATE_STORE_KNOWLEDGE;
         if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
+    } else if (state->knowledge->load_status != 0) {
+        failures |= STATE_STORE_KNOWLEDGE;
+        if (report) report->failed_mask |= STATE_STORE_KNOWLEDGE;
     } else if (report) {
         report->loaded_mask |= STATE_STORE_KNOWLEDGE;
     }
@@ -190,20 +193,20 @@ int state_manager_reload(AGIState *state, StatePersistenceReport *report) {
         if (knowledge_load_merge(state->knowledge) >= 0) {
             if (report) {
                 report->loaded_mask |= STATE_STORE_KNOWLEDGE;
-                report->missing_mask &= ~STATE_STORE_KNOWLEDGE;
+                report->missing_mask &= ~(uint32_t)STATE_STORE_KNOWLEDGE;
             }
         } else {
             if (report) {
-                report->loaded_mask &= ~STATE_STORE_KNOWLEDGE;
-                report->missing_mask &= ~STATE_STORE_KNOWLEDGE;
+                report->loaded_mask &= ~(uint32_t)STATE_STORE_KNOWLEDGE;
+                report->missing_mask &= ~(uint32_t)STATE_STORE_KNOWLEDGE;
                 report->failed_mask |= STATE_STORE_KNOWLEDGE;
             }
             result = -1;
         }
     } else if (knowledge_status < 0) {
         if (report) {
-            report->loaded_mask &= ~STATE_STORE_KNOWLEDGE;
-            report->missing_mask &= ~STATE_STORE_KNOWLEDGE;
+            report->loaded_mask &= ~(uint32_t)STATE_STORE_KNOWLEDGE;
+            report->missing_mask &= ~(uint32_t)STATE_STORE_KNOWLEDGE;
             report->failed_mask |= STATE_STORE_KNOWLEDGE;
         }
         result = -1;
@@ -211,12 +214,12 @@ int state_manager_reload(AGIState *state, StatePersistenceReport *report) {
     if (knowledge_graph_reload() == 0) {
         int graph_status = knowledge_graph_load_status();
         if (report) {
-            report->failed_mask &= ~STATE_STORE_KNOWLEDGE_GRAPH;
+            report->failed_mask &= ~(uint32_t)STATE_STORE_KNOWLEDGE_GRAPH;
             if (graph_status > 0) {
                 report->loaded_mask |= STATE_STORE_KNOWLEDGE_GRAPH;
-                report->missing_mask &= ~STATE_STORE_KNOWLEDGE_GRAPH;
+                report->missing_mask &= ~(uint32_t)STATE_STORE_KNOWLEDGE_GRAPH;
             } else if (graph_status == 0) {
-                report->loaded_mask &= ~STATE_STORE_KNOWLEDGE_GRAPH;
+                report->loaded_mask &= ~(uint32_t)STATE_STORE_KNOWLEDGE_GRAPH;
                 report->missing_mask |= STATE_STORE_KNOWLEDGE_GRAPH;
             } else {
                 report->failed_mask |= STATE_STORE_KNOWLEDGE_GRAPH;
@@ -236,9 +239,9 @@ int state_manager_reload(AGIState *state, StatePersistenceReport *report) {
             if (report) {
                 if (ltm_file_status > 0) {
                     report->loaded_mask |= STATE_STORE_LTM;
-                    report->missing_mask &= ~STATE_STORE_LTM;
+                    report->missing_mask &= ~(uint32_t)STATE_STORE_LTM;
                 } else if (ltm_file_status == 0) {
-                    report->loaded_mask &= ~STATE_STORE_LTM;
+                    report->loaded_mask &= ~(uint32_t)STATE_STORE_LTM;
                     report->missing_mask |= STATE_STORE_LTM;
                 } else {
                     report->failed_mask |= STATE_STORE_LTM;

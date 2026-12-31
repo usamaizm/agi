@@ -15,6 +15,8 @@ state.kb
 *.kb
 ltm.dat
 knowledge.dat
+knowledge_base.dat
+knowledge_base.dat.tmp
 semantic_web.dat
 agi_log.txt
 *.log
@@ -41,3 +43,9 @@ __pycache__/
 .idea/
 Thumbs.db
 Desktop.ini
+
+agi_plan.dat
+
+# Persisted runtime state (root only; tests/fixtures/*.dat stays tracked)
+/*.dat
+benchmarks/bench_local

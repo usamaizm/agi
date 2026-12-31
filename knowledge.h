@@ -70,7 +70,7 @@ typedef struct {
     KnowledgeAssociation associations[MAX_ASSOCIATIONS];
     float curiosity;
     time_t last_learned_time;
-    
+
     int category_count;
     KnowledgeCategory categories[MAX_CATEGORIES];
     int inference_count;
@@ -84,6 +84,9 @@ typedef struct {
      * confirmation, and the fact is never silently dropped (dirty,
      * not rollback — see docs/PERSISTENCE.md). */
     int save_dirty;
+    /* Startup knowledge.dat load result; coordinator checks file presence
+     * to distinguish first-run absence from a malformed snapshot. */
+    int load_status;
 } KnowledgeState;
 
 void knowledge_init(void* state);
@@ -186,6 +189,26 @@ typedef struct {
  * Unknown types and malformed payloads reject (-1) with
  * state untouched. */
 int knowledge_handle_message(const Message* msg);
+
+/* Handler deepening tranche 2: MSG_REQUEST command envelope.
+ * TEACH runs the public knowledge_teach path (rule stored and
+ * mirrored into the canonical store as PROPOSED only; no message
+ * accepts or promotes knowledge). QUERY answers exact-fact
+ * presence in the legacy store. Reply result carries the
+ * KnowledgeTeachStatus for TEACH, 1/0 found for QUERY.
+ * Remote-origin commands reject; MSG_NOTIFY report-sync retained. */
+typedef enum { KNOWLEDGE_COMMAND_TEACH = 1, KNOWLEDGE_COMMAND_QUERY } KnowledgeCommand;
+typedef struct {
+    int command;
+    char fact[MAX_FACT_LEN];
+} KnowledgeCommandMsg;
+typedef struct {
+    int command;
+    int result;
+    int64_t value;     /* fact_count after the command */
+    float value_f;
+    char text[64];
+} KnowledgeCommandReplyMsg;
 
 KnowledgeState* knowledge_module_state(void);
 Module* knowledge_module(void);

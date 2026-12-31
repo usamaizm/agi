@@ -115,15 +115,25 @@ int kg_save(const char *filename); /* 0 on success, -1 on failure */
  * 0 on success, -1 on invalid input/allocation failure/cap reached. */
 int kg_add(const char *subject, const char *predicate, const char *object);
 /* Return a heap copy of the first matching object, or NULL; caller frees it.
- * Status-blind: matches retracted assertions too (legacy semantics). */
+ * Status-blind: matches retracted assertions too (legacy semantics).
+ * Deprecated for truth-bearing reads: a hit here is not knowledge.
+ * Use kg_query_status with ASSERT_ACCEPTED for that. */
 char *kg_query(const char *subject, const char *predicate, const char *object); /* caller owns and must free the result */
+/* Status-aware kg_query: status_filter -1 = any non-retracted,
+ * otherwise an exact AssertionStatus (ASSERT_RETRACTED = retracted
+ * only), mirroring kg_assert_query_all. NULL subject or an invalid
+ * filter returns NULL. Caller owns and must free the result. */
+char *kg_query_status(const char *subject, const char *predicate,
+                      const char *object, int status_filter);
 /* Free every assertion and dispute and reset the in-memory store. */
 void kg_cleanup(void);
 
 /* Propose an assertion. Returns the new id (>0) or -1 on invalid input or
  * when the 4096 cap is reached. The id is monotonic and never reused.
- * in->status is honored when valid, otherwise the assertion starts
- * PROPOSED. created_at/updated_at default to now when zero. On a
+ * in->status is IGNORED: the store always enters the assertion as
+ * PROPOSED (truth hardening 2026-12-29; only the v2 loader restores
+ * an already-ACCEPTED record). created_at/updated_at default to now
+ * when zero. On a
  * functional or polarity conflict the new assertion is still stored
  * (PROPOSED), both assertions are marked DISPUTED, a dispute record is
  * created, and CONFLICT_IDENTIFIED is published. */
@@ -138,7 +148,10 @@ int kg_assert_query_all(const char* subject, const char* predicate,
                         const char* object, int status_filter,
                         Assertion* out, int max_out);
 /* Lifecycle transitions. Each records updated_at. Returns 0 / -1.
- * set_status to RETRACTED requires a non-empty reason (like retract).
+ * set_status to ACCEPTED always fails (-1): no basis-recording
+ * promotion path has been ruled on yet (free-being gate), so
+ * promotion is fail-closed rather than basis-free. set_status to
+ * RETRACTED requires a non-empty reason (like retract).
  * A transition to RETRACTED fires the retraction hook (if set). */
 int kg_assert_set_status(uint64_t id, AssertionStatus status, const char* reason);
 int kg_assert_retract(uint64_t id, const char* reason);
@@ -188,6 +201,32 @@ typedef struct {
  * totals. Unknown types and malformed payloads reject (-1)
  * with the store untouched. */
 int knowledge_graph_handle_message(const Message* msg);
+
+/* Handler deepening tranche 2: MSG_REQUEST command envelope.
+ * ADD_PROPOSED stores one triple as PROPOSED only -- there is no
+ * accept/promote command, and promotion stays gated on the
+ * free-being ruling. QUERY matches subject (required) with empty
+ * predicate/object as wildcards and an exact status_filter
+ * (-1 = any non-retracted, otherwise an AssertionStatus); the
+ * reply reports the first match's id/status/object and the match
+ * count, so a PROPOSED hit is never presented as ACCEPTED.
+ * Remote-origin commands reject. MSG_NOTIFY report-sync above is
+ * retained as a consistency check. */
+typedef enum { KG_COMMAND_ADD_PROPOSED = 1, KG_COMMAND_QUERY } KgCommand;
+typedef struct {
+    int command;
+    int status_filter; /* QUERY only; must be 0 for ADD_PROPOSED */
+    char subject[64];
+    char predicate[32];
+    char object[64];
+} KgCommandMsg;
+typedef struct {
+    int command;
+    int result;        /* assertion status of first match, 0 = none */
+    int64_t id;        /* first match id, -1 = none */
+    int64_t count;     /* matches (capped at the reply scan bound) */
+    char object[64];   /* first match object, empty = none */
+} KgCommandReplyMsg;
 
 #ifndef KG_CORE_ONLY
 

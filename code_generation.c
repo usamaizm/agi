@@ -1,4 +1,6 @@
 #include "code_generation.h"
+#include "protocols.h"
+#include "memory_safety.h"
 #include "accumulators.h"
 #include "arch.h"
 #include "knowledge_graph.h"
@@ -29,7 +31,7 @@ void codegen_program_init(CodegenProgram* p, const char* experiment_id) {
     memset(p, 0, sizeof(*p));
     if (experiment_id &&
         strlen(experiment_id) < sizeof(p->experiment_id)) {
-        strcpy(p->experiment_id, experiment_id);
+        safe_strcpy(p->experiment_id, experiment_id, sizeof(p->experiment_id));
     }
     /* Oversize id stays empty: refused at interpret time
      * instead of truncating into another experiment. */
@@ -251,14 +253,27 @@ agi_status codegen_interpret(const CodegenProgram* p, const CodegenInputs* in,
             case CG_OP_KG_QUERY: {
                 /* strings[arg] = "subject|predicate|object"; empty
                  * predicate/object are wildcards, subject is
-                 * required (kg_query requires it). Pushes 1.0 when
-                 * a matching triple exists, else 0.0. */
+                 * required. Truth hardening: only an ACCEPTED match
+                 * pushes 1.0 (true). A PROPOSED/DISPUTED-only match
+                 * is unknown, not true and not false: the program
+                 * abstains with AGI_ERR_NOT_FOUND. No match, or a
+                 * retracted-only match, pushes 0.0. */
                 char s[CODEGEN_STRING_MAX], pred[CODEGEN_STRING_MAX], o[CODEGEN_STRING_MAX];
                 if (parse_triple(p->strings[instr.arg], s, pred, o, sizeof(s)) != 0 ||
                     s[0] == '\0') {
                     return AGI_REPORT(AGI_ERR_INVALID, "codegen_interpret: bad KG_QUERY triple spec");
                 }
-                char* hit = kg_query(s, pred[0] ? pred : NULL, o[0] ? o : NULL);
+                char* hit = kg_query_status(s, pred[0] ? pred : NULL,
+                                            o[0] ? o : NULL, ASSERT_ACCEPTED);
+                if (!hit) {
+                    char* candidate = kg_query_status(
+                        s, pred[0] ? pred : NULL, o[0] ? o : NULL, -1);
+                    if (candidate) {
+                        free(candidate);
+                        return AGI_REPORT(AGI_ERR_NOT_FOUND,
+                            "codegen_interpret: KG_QUERY match is not ACCEPTED; abstaining");
+                    }
+                }
                 float exists = hit ? 1.0f : 0.0f;
                 free(hit);
                 st = stack_push(stack, &sp, exists);
@@ -292,7 +307,399 @@ agi_status codegen_interpret(const CodegenProgram* p, const CodegenInputs* in,
     return AGI_OK;   /* fell off the end: implicit halt */
 }
 
+
+/* Tranche 2 command helpers: padded fixed-size strings must be
+ * NUL-terminated with zero padding (goal-handler precedent), and
+ * replies ride MSG_RESPONSE echoing the correlation id. */
+static int cmd_str_valid(const char* s, size_t cap, int allow_empty) {
+    const char* end = (const char*)memchr(s, 0, cap);
+    if (!end || (!allow_empty && end == s)) return 0;
+    for (const char* p = end + 1; p < s + cap; ++p)
+        if (*p != 0) return 0;
+    return 1;
+}
+
+static void code_generation_cmd_reply(const Message* msg, const CodegenCommandReplyMsg* reply) {
+    if (msg->from_port >= 0) {
+        int self = port_find(get_port_manager(), "code_generation");
+        proto_respond(self, msg, reply, sizeof(*reply));
+    }
+}
+
+static int code_generation_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(CodegenCommandMsg))
+        return -1;
+    CodegenCommandMsg cmd;
+    memcpy(&cmd, msg->data, sizeof(cmd));
+    if (!cmd_str_valid(cmd.experiment_id, sizeof(cmd.experiment_id), 0) ||
+        cmd.code_len < 1 || cmd.code_len > CODEGEN_COMMAND_MAX_CODE ||
+        cmd.const_count < 0 || cmd.const_count > CODEGEN_COMMAND_MAX_VALUES ||
+        cmd.input_count < 0 || cmd.input_count > CODEGEN_COMMAND_MAX_VALUES)
+        return -1;
+    for (int i = cmd.code_len; i < CODEGEN_COMMAND_MAX_CODE; i++)
+        if (cmd.ops[i] != 0 || cmd.args[i] != 0) return -1;
+    for (int i = cmd.const_count; i < CODEGEN_COMMAND_MAX_VALUES; i++)
+        if (cmd.constants[i] != 0.0f) return -1;
+    for (int i = cmd.input_count; i < CODEGEN_COMMAND_MAX_VALUES; i++)
+        if (cmd.inputs[i] != 0.0f) return -1;
+
+    CodegenProgram program;
+    codegen_program_init(&program, cmd.experiment_id);
+    program.code_len = cmd.code_len;
+    program.const_count = cmd.const_count;
+    for (int i = 0; i < cmd.code_len; i++) {
+        program.code[i].op = (CodegenOp)cmd.ops[i];
+        program.code[i].arg = cmd.args[i];
+    }
+    for (int i = 0; i < cmd.const_count; i++)
+        program.constants[i] = cmd.constants[i];
+
+    CodegenCommandReplyMsg reply;
+    memset(&reply, 0, sizeof(reply));
+    reply.command = cmd.command;
+    int rc = -1;
+    if (cmd.command == CODEGEN_COMMAND_VALIDATE) {
+        if (cmd.step_budget != 0 || cmd.input_count != 0) return -1;
+        rc = codegen_validate(&program) == AGI_OK ? 0 : -1;
+    } else if (cmd.command == CODEGEN_COMMAND_INTERPRET) {
+        if (cmd.step_budget <= 0 || cmd.step_budget > 100000) return -1;
+        CodegenInputs in;
+        CodegenOutputs out;
+        memset(&in, 0, sizeof(in));
+        memset(&out, 0, sizeof(out));
+        in.count = cmd.input_count;
+        for (int i = 0; i < cmd.input_count; i++) in.values[i] = cmd.inputs[i];
+        rc = codegen_interpret(&program, &in, &out,
+                               cmd.step_budget) == AGI_OK ? 0 : -1;
+        reply.result = out.count;
+        reply.value_f = out.count > 0 ? out.values[0] : 0.0f;
+    } else {
+        return -1;
+    }
+    reply.value = state.steps_executed;
+    code_generation_cmd_reply(msg, &reply);
+    return rc;
+}
+
+static int program_counts_valid(const CodegenProgram* p) {
+    return p->code_len >= 0 && p->code_len <= CODEGEN_MAX_CODE &&
+           p->const_count >= 0 && p->const_count <= CODEGEN_MAX_CONSTANTS &&
+           p->string_count >= 0 && p->string_count <= CODEGEN_MAX_STRINGS;
+}
+
+agi_status codegen_program_add_constant(CodegenProgram* p, float value,
+                                        int* index_out) {
+    if (!p || !isfinite(value) || !program_counts_valid(p)) {
+        return AGI_REPORT(AGI_ERR_INVALID,
+                          "codegen_program_add_constant: bad argument");
+    }
+    uint32_t bits;
+    memcpy(&bits, &value, sizeof(bits));
+    for (int i = 0; i < p->const_count; i++) {
+        uint32_t existing;
+        memcpy(&existing, &p->constants[i], sizeof(existing));
+        if (existing == bits) {
+            if (index_out) *index_out = i;
+            return AGI_OK;
+        }
+    }
+    if (p->const_count >= CODEGEN_MAX_CONSTANTS) {
+        return AGI_REPORT(AGI_ERR_FULL,
+                          "codegen_program_add_constant: constant table full");
+    }
+    p->constants[p->const_count] = value;
+    if (index_out) *index_out = p->const_count;
+    p->const_count++;
+    return AGI_OK;
+}
+
+agi_status codegen_program_add_string(CodegenProgram* p, const char* value,
+                                      int* index_out) {
+    if (!p || !value || strlen(value) >= CODEGEN_STRING_MAX ||
+        !program_counts_valid(p)) {
+        return AGI_REPORT(AGI_ERR_INVALID,
+                          "codegen_program_add_string: bad argument");
+    }
+    for (int i = 0; i < p->string_count; i++) {
+        if (strcmp(p->strings[i], value) == 0) {
+            if (index_out) *index_out = i;
+            return AGI_OK;
+        }
+    }
+    if (p->string_count >= CODEGEN_MAX_STRINGS) {
+        return AGI_REPORT(AGI_ERR_FULL,
+                          "codegen_program_add_string: string table full");
+    }
+    safe_strcpy(p->strings[p->string_count], value, sizeof(p->strings[p->string_count]));
+    if (index_out) *index_out = p->string_count;
+    p->string_count++;
+    return AGI_OK;
+}
+
+agi_status codegen_program_append(CodegenProgram* p, CodegenOp op, int arg) {
+    if (!p || !program_counts_valid(p)) {
+        return AGI_REPORT(AGI_ERR_INVALID,
+                          "codegen_program_append: bad program");
+    }
+    int ok;
+    switch (op) {
+        case CG_OP_PUSH_CONST:
+            ok = arg >= 0 && arg < p->const_count;
+            break;
+        case CG_OP_LOAD_INPUT:
+            ok = arg >= 0 && arg < CODEGEN_MAX_INPUTS;
+            break;
+        case CG_OP_JMP:
+        case CG_OP_JZ:
+            /* A target may name a future instruction; validate() is
+             * the final authority once building is done. */
+            ok = arg >= 0 && arg < CODEGEN_MAX_CODE;
+            break;
+        case CG_OP_ACC_READ:
+        case CG_OP_KG_QUERY:
+        case CG_OP_KG_ASSERT:
+            ok = arg >= 0 && arg < p->string_count;
+            break;
+        case CG_OP_NOP:
+        case CG_OP_ADD:
+        case CG_OP_SUB:
+        case CG_OP_MUL:
+        case CG_OP_DIV:
+        case CG_OP_NEG:
+        case CG_OP_CMP_LT:
+        case CG_OP_EMIT:
+        case CG_OP_HALT:
+            ok = arg == 0;
+            break;
+        default:
+            ok = 0;
+            break;
+    }
+    if (!ok) {
+        return AGI_REPORT(AGI_ERR_INVALID,
+                          "codegen_program_append: bad op or argument");
+    }
+    if (p->code_len >= CODEGEN_MAX_CODE) {
+        return AGI_REPORT(AGI_ERR_FULL,
+                          "codegen_program_append: code table full");
+    }
+    p->code[p->code_len].op = op;
+    p->code[p->code_len].arg = arg;
+    p->code_len++;
+    return AGI_OK;
+}
+
+/* One search token: a terminal or an arithmetic op, with the stack
+ * shape it needs and produces. */
+typedef struct {
+    CodegenOp op;
+    int arg;
+    int required;   /* minimum stack depth before the token */
+    int delta;      /* net stack-depth change */
+} CodegenSearchToken;
+
+static int search_shape_valid(const CodegenSearchToken* tokens,
+                              const int* indices, int len) {
+    int depth = 0;
+    for (int i = 0; i < len; i++) {
+        const CodegenSearchToken* t = &tokens[indices[i]];
+        if (depth < t->required) return 0;
+        depth += t->delta;
+        if (depth < 0 || depth > CODEGEN_STACK_MAX) return 0;
+    }
+    return depth == 1;
+}
+
+/* Evaluate one stack-valid candidate on one example. Returns 1 and
+ * sets *result_out on success; 0 on division by zero or a non-finite
+ * intermediate (a failed candidate, not a failed search). */
+static int search_eval(const CodegenSearchToken* tokens, const int* indices,
+                       int len, const CodegenSearchConfig* config,
+                       const CodegenExample* example, float* result_out) {
+    float stack[CODEGEN_STACK_MAX];
+    int sp = 0;
+    for (int i = 0; i < len; i++) {
+        const CodegenSearchToken* t = &tokens[indices[i]];
+        float a, b;
+        switch (t->op) {
+            case CG_OP_LOAD_INPUT:
+                stack[sp++] = example->inputs.values[t->arg];
+                break;
+            case CG_OP_PUSH_CONST:
+                stack[sp++] = config->constants[t->arg];
+                break;
+            case CG_OP_NEG:
+                stack[sp - 1] = -stack[sp - 1];
+                break;
+            default:   /* binary arithmetic ops */
+                b = stack[--sp];
+                a = stack[--sp];
+                if (t->op == CG_OP_ADD) a = a + b;
+                else if (t->op == CG_OP_SUB) a = a - b;
+                else if (t->op == CG_OP_MUL) a = a * b;
+                else if (t->op == CG_OP_DIV) {
+                    if (b == 0.0f) return 0;
+                    a = a / b;
+                } else {   /* CG_OP_CMP_LT */
+                    a = (a < b) ? 1.0f : 0.0f;
+                }
+                if (!isfinite(a)) return 0;
+                stack[sp++] = a;
+                break;
+        }
+    }
+    if (sp != 1) return 0;
+    *result_out = stack[0];
+    return 1;
+}
+
+agi_status codegen_search_arithmetic(const char* experiment_id,
+                                     const CodegenExample* examples,
+                                     int example_count,
+                                     const CodegenSearchConfig* config,
+                                     CodegenProgram* out,
+                                     CodegenSearchStats* stats) {
+    if (!experiment_id || experiment_id[0] == '\0' ||
+        strlen(experiment_id) >= CODEGEN_EXPERIMENT_ID_MAX ||
+        !examples || example_count < 1 ||
+        example_count > CODEGEN_SEARCH_MAX_EXAMPLES ||
+        !config || !out ||
+        config->input_count < 1 ||
+        config->input_count > CODEGEN_MAX_INPUTS ||
+        config->const_count < 0 ||
+        config->const_count > CODEGEN_MAX_CONSTANTS ||
+        (config->const_count > 0 && !config->constants) ||
+        config->max_body_len < 1 ||
+        config->max_body_len > CODEGEN_SEARCH_MAX_BODY ||
+        config->max_candidates < 1 ||
+        config->max_candidates > CODEGEN_SEARCH_MAX_CANDIDATES ||
+        !isfinite(config->tolerance) || config->tolerance < 0.0f ||
+        config->op_mask == 0 ||
+        (config->op_mask & ~(uint32_t)CODEGEN_SEARCH_ALL_OPS) != 0) {
+        return AGI_REPORT(AGI_ERR_INVALID,
+                          "codegen_search_arithmetic: bad argument");
+    }
+    for (int i = 0; i < config->const_count; i++) {
+        if (!isfinite(config->constants[i])) {
+            return AGI_REPORT(AGI_ERR_INVALID,
+                              "codegen_search_arithmetic: non-finite constant");
+        }
+    }
+    for (int i = 0; i < example_count; i++) {
+        if (examples[i].inputs.count != config->input_count ||
+            !isfinite(examples[i].expected)) {
+            return AGI_REPORT(AGI_ERR_INVALID,
+                              "codegen_search_arithmetic: bad example");
+        }
+        for (int j = 0; j < config->input_count; j++) {
+            if (!isfinite(examples[i].inputs.values[j])) {
+                return AGI_REPORT(AGI_ERR_INVALID,
+                                  "codegen_search_arithmetic: non-finite input");
+            }
+        }
+    }
+
+    /* Token order is the enumeration order: inputs, constants, ops. */
+    CodegenSearchToken tokens[CODEGEN_MAX_INPUTS + CODEGEN_MAX_CONSTANTS + 6];
+    int token_count = 0;
+    for (int i = 0; i < config->input_count; i++) {
+        tokens[token_count++] = (CodegenSearchToken){CG_OP_LOAD_INPUT, i, 0, 1};
+    }
+    for (int i = 0; i < config->const_count; i++) {
+        tokens[token_count++] = (CodegenSearchToken){CG_OP_PUSH_CONST, i, 0, 1};
+    }
+    static const struct {
+        uint32_t mask;
+        CodegenOp op;
+        int required;
+        int delta;
+    } search_ops[] = {
+        {CODEGEN_SEARCH_ADD,    CG_OP_ADD,    2, -1},
+        {CODEGEN_SEARCH_SUB,    CG_OP_SUB,    2, -1},
+        {CODEGEN_SEARCH_MUL,    CG_OP_MUL,    2, -1},
+        {CODEGEN_SEARCH_DIV,    CG_OP_DIV,    2, -1},
+        {CODEGEN_SEARCH_NEG,    CG_OP_NEG,    1,  0},
+        {CODEGEN_SEARCH_CMP_LT, CG_OP_CMP_LT, 2, -1},
+    };
+    for (size_t i = 0; i < sizeof(search_ops) / sizeof(search_ops[0]); i++) {
+        if (config->op_mask & search_ops[i].mask) {
+            tokens[token_count++] = (CodegenSearchToken){
+                search_ops[i].op, 0, search_ops[i].required,
+                search_ops[i].delta};
+        }
+    }
+
+    CodegenSearchStats local = {0};
+    int indices[CODEGEN_SEARCH_MAX_BODY];
+    for (int len = 1; len <= config->max_body_len; len++) {
+        for (int i = 0; i < len; i++) indices[i] = 0;
+        for (;;) {
+            if (local.candidates_examined >= config->max_candidates) {
+                local.budget_exhausted = 1;
+                if (stats) *stats = local;
+                return AGI_ERR_NOT_FOUND;
+            }
+            local.candidates_examined++;
+            if (search_shape_valid(tokens, indices, len)) {
+                local.candidates_evaluated++;
+                int fits = 1;
+                for (int e = 0; e < example_count; e++) {
+                    float result;
+                    local.examples_evaluated++;
+                    if (!search_eval(tokens, indices, len, config,
+                                     &examples[e], &result) ||
+                        fabsf(result - examples[e].expected) >
+                            config->tolerance) {
+                        fits = 0;
+                        break;
+                    }
+                }
+                if (fits) {
+                    CodegenProgram tmp;
+                    codegen_program_init(&tmp, experiment_id);
+                    for (int i = 0; i < len; i++) {
+                        const CodegenSearchToken* t = &tokens[indices[i]];
+                        agi_status st;
+                        if (t->op == CG_OP_PUSH_CONST) {
+                            int const_index = -1;
+                            st = codegen_program_add_constant(
+                                &tmp, config->constants[t->arg], &const_index);
+                            if (st == AGI_OK) {
+                                st = codegen_program_append(
+                                    &tmp, CG_OP_PUSH_CONST, const_index);
+                            }
+                        } else {
+                            st = codegen_program_append(&tmp, t->op, t->arg);
+                        }
+                        if (st != AGI_OK) return AGI_ERR_STATE;
+                    }
+                    if (codegen_program_append(&tmp, CG_OP_EMIT, 0) != AGI_OK ||
+                        codegen_program_append(&tmp, CG_OP_HALT, 0) != AGI_OK) {
+                        return AGI_ERR_STATE;
+                    }
+                    local.found_body_len = len;
+                    *out = tmp;
+                    if (stats) *stats = local;
+                    return AGI_OK;
+                }
+            }
+            /* Odometer increment, rightmost token fastest. */
+            int pos = len - 1;
+            while (pos >= 0) {
+                indices[pos]++;
+                if (indices[pos] < token_count) break;
+                indices[pos] = 0;
+                pos--;
+            }
+            if (pos < 0) break;
+        }
+    }
+    if (stats) *stats = local;
+    return AGI_ERR_NOT_FOUND;
+}
+
 int code_generation_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return code_generation_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(CodeGenerationReportMsg)) {
         return -1;

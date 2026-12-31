@@ -1,7 +1,17 @@
 #include "knowledge_base.h"
 
+#include <errno.h>
+#include <limits.h>
 #include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#ifndef _WIN32
+#include <fcntl.h>
+#include <unistd.h>
+#else
+#include <io.h>
+#endif
 
 static int valid_text(const char* s, size_t max) {
     if (!s || !s[0]) return 0;
@@ -274,4 +284,356 @@ size_t kb_world_count_status(const KnowledgeBase* kb, KbFactStatus status) {
     for (size_t i = 0; i < kb->fact_count; i++)
         if (kb->facts[i].status == status) n++;
     return n;
+}
+
+/* ---- world_model persistence (see knowledge_base.h) ----
+ * Format v1, escaped TSV, one fact per line:
+ *   # AGI-KB 1
+ *   <next_fact_id>\t<fact_count>
+ *   <id>\t<status>\t<basis>\t<confidence>\t<has_spatial>\t
+ *     <cell0>\t<cell1>\t<cell2>\t<valid_from>\t<valid_until>\t
+ *     <subject>\t<predicate>\t<object>\t<source>
+ *   # END\t<fact_count>\t<fnv1a64-hex of every preceding byte>
+ * Text fields escape backslash, tab, LF, and CR; any other control
+ * character rejects on both save and load. */
+
+#define KB_LINE_MAX 1024
+
+static uint64_t kb_fnv1a(uint64_t hash, const char* data, size_t len) {
+    for (size_t i = 0; i < len; i++) {
+        hash ^= (uint64_t)(unsigned char)data[i];
+        hash *= UINT64_C(1099511628211);
+    }
+    return hash;
+}
+
+static int kb_text_persistable(const char* s) {
+    if (!valid_text(s, KB_NAME_MAX)) return 0;
+    for (const unsigned char* p = (const unsigned char*)s; *p; p++)
+        if (*p < 0x20 && *p != '\t' && *p != '\n' && *p != '\r') return 0;
+    return 1;
+}
+
+static int kb_fact_consistent(const KbFact* f) {
+    if (f->id == 0) return 0;
+    if (f->status < KB_FACT_PROPOSED || f->status > KB_FACT_RETRACTED) return 0;
+    if (f->basis < KB_BASIS_NONE || f->basis > KB_BASIS_MEASUREMENT) return 0;
+    if (f->status == KB_FACT_ACCEPTED && f->basis == KB_BASIS_NONE) return 0;
+    if (f->status == KB_FACT_PROPOSED && f->basis != KB_BASIS_NONE) return 0;
+    if (!isfinite(f->confidence) || f->confidence < 0.0 || f->confidence > 1.0)
+        return 0;
+    if (f->has_spatial != 0 && f->has_spatial != 1) return 0;
+    if (f->valid_from < 0 || f->valid_until < 0) return 0;
+    if (f->valid_until != 0 && f->valid_from != 0 &&
+        f->valid_until < f->valid_from) return 0;
+    return kb_text_persistable(f->subject) &&
+           kb_text_persistable(f->predicate) &&
+           kb_text_persistable(f->object) &&
+           kb_text_persistable(f->source);
+}
+
+/* Whole-store invariants the file must also satisfy: strictly
+ * increasing ids, no duplicate live triple, next_fact_id ahead of
+ * every id (0 only as the UINT32_MAX-exhausted sentinel). */
+static int kb_world_consistent(const KnowledgeBase* kb) {
+    if (kb->fact_count > KB_MAX_FACTS) return 0;
+    uint32_t max_id = 0;
+    for (size_t i = 0; i < kb->fact_count; i++) {
+        const KbFact* f = &kb->facts[i];
+        if (!kb_fact_consistent(f)) return 0;
+        if (f->id <= max_id) return 0;
+        max_id = f->id;
+        if (f->status == KB_FACT_RETRACTED) continue;
+        for (size_t j = 0; j < i; j++) {
+            const KbFact* g = &kb->facts[j];
+            if (g->status != KB_FACT_RETRACTED &&
+                strcmp(g->subject, f->subject) == 0 &&
+                strcmp(g->predicate, f->predicate) == 0 &&
+                strcmp(g->object, f->object) == 0)
+                return 0;
+        }
+    }
+    if (kb->next_fact_id == 0) return max_id == UINT32_MAX;
+    return kb->next_fact_id > max_id;
+}
+
+static int kb_escape(char* dst, size_t cap, const char* src) {
+    size_t used = 0;
+    for (const char* p = src; *p; p++) {
+        const char* esc = NULL;
+        if (*p == '\\') esc = "\\\\";
+        else if (*p == '\t') esc = "\\t";
+        else if (*p == '\n') esc = "\\n";
+        else if (*p == '\r') esc = "\\r";
+        size_t need = esc ? 2 : 1;
+        if (used + need >= cap) return -1;
+        if (esc) { dst[used++] = esc[0]; dst[used++] = esc[1]; }
+        else dst[used++] = *p;
+    }
+    dst[used] = '\0';
+    return 0;
+}
+
+static int kb_unescape(char* dst, size_t cap, const char* src) {
+    size_t used = 0;
+    for (const char* p = src; *p; p++) {
+        char c = *p;
+        if (c == '\\') {
+            p++;
+            if (*p == '\\') c = '\\';
+            else if (*p == 't') c = '\t';
+            else if (*p == 'n') c = '\n';
+            else if (*p == 'r') c = '\r';
+            else return -1;
+        } else if ((unsigned char)c < 0x20) {
+            return -1;
+        }
+        if (used + 1 >= cap) return -1;
+        dst[used++] = c;
+    }
+    dst[used] = '\0';
+    return used > 0 ? 0 : -1;
+}
+
+static int kb_write_line(FILE* f, uint64_t* hash, const char* line) {
+    size_t len = strlen(line);
+    if (fwrite(line, 1, len, f) != len) return -1;
+    *hash = kb_fnv1a(*hash, line, len);
+    return 0;
+}
+
+static int kb_sync_parent_dir(const char* path) {
+#ifdef _WIN32
+    (void)path;
+    return 0; /* no directory-fsync equivalent; rename is the commit */
+#else
+    char dir[512];
+    size_t len = strlen(path);
+    if (len == 0 || len >= sizeof(dir)) return -1;
+    memcpy(dir, path, len + 1);
+    char* slash = strrchr(dir, '/');
+    if (!slash) memcpy(dir, ".", 2);
+    else if (slash == dir) slash[1] = '\0';
+    else *slash = '\0';
+    int fd = open(dir, O_RDONLY);
+    if (fd < 0) return -1;
+    int rc = fsync(fd) == 0 ? 0 : -1;
+    if (close(fd) != 0) rc = -1;
+    return rc;
+#endif
+}
+
+int kb_world_save(const KnowledgeBase* kb, const char* path) {
+    if (!kb || !path || !path[0]) return -1;
+    if (!kb_world_consistent(kb)) return -1;
+    size_t len = strlen(path);
+    char* tmp = malloc(len + 5);
+    if (!tmp) return -1;
+    memcpy(tmp, path, len);
+    memcpy(tmp + len, ".tmp", 5);
+    int rc = -1;
+    FILE* f = fopen(tmp, "w");
+    if (f) {
+        uint64_t hash = UINT64_C(1469598103934665603);
+        char line[KB_LINE_MAX];
+        int ok = kb_write_line(f, &hash, "# AGI-KB 1\n") == 0;
+        if (ok) {
+            snprintf(line, sizeof(line), "%lu\t%zu\n",
+                     (unsigned long)kb->next_fact_id, kb->fact_count);
+            ok = kb_write_line(f, &hash, line) == 0;
+        }
+        for (size_t i = 0; ok && i < kb->fact_count; i++) {
+            const KbFact* fact = &kb->facts[i];
+            char subject[KB_NAME_MAX * 2], predicate[KB_NAME_MAX * 2];
+            char object[KB_NAME_MAX * 2], source[KB_NAME_MAX * 2];
+            ok = kb_escape(subject, sizeof(subject), fact->subject) == 0 &&
+                 kb_escape(predicate, sizeof(predicate), fact->predicate) == 0 &&
+                 kb_escape(object, sizeof(object), fact->object) == 0 &&
+                 kb_escape(source, sizeof(source), fact->source) == 0;
+            if (!ok) break;
+            int n = snprintf(line, sizeof(line),
+                             "%lu\t%d\t%d\t%.17g\t%d\t%ld\t%ld\t%ld\t"
+                             "%lld\t%lld\t%s\t%s\t%s\t%s\n",
+                             (unsigned long)fact->id, (int)fact->status,
+                             (int)fact->basis, fact->confidence,
+                             fact->has_spatial,
+                             (long)fact->cell[0], (long)fact->cell[1],
+                             (long)fact->cell[2],
+                             (long long)fact->valid_from,
+                             (long long)fact->valid_until,
+                             subject, predicate, object, source);
+            ok = n > 0 && (size_t)n < sizeof(line) &&
+                 kb_write_line(f, &hash, line) == 0;
+        }
+        if (ok) {
+            snprintf(line, sizeof(line), "# END\t%zu\t%016llx\n",
+                     kb->fact_count, (unsigned long long)hash);
+            ok = fwrite(line, 1, strlen(line), f) == strlen(line);
+        }
+        if (ok && fflush(f) != 0) ok = 0;
+#ifdef _WIN32
+        if (ok && _commit(_fileno(f)) != 0) ok = 0;
+#else
+        if (ok && fsync(fileno(f)) != 0) ok = 0;
+#endif
+        if (fclose(f) != 0) ok = 0;
+        if (ok && rename(tmp, path) == 0 && kb_sync_parent_dir(path) == 0)
+            rc = 0;
+        if (rc != 0) remove(tmp);
+    }
+    free(tmp);
+    return rc;
+}
+
+/* Strict whole-field integer: optional '-', digits only, in range. */
+static int kb_parse_i64(const char* s, int64_t lo, int64_t hi, int64_t* out) {
+    if (!s || !s[0]) return -1;
+    errno = 0;
+    char* end = NULL;
+    long long v = strtoll(s, &end, 10);
+    if (errno != 0 || !end || *end != '\0' || end == s) return -1;
+    if (v < (long long)lo || v > (long long)hi) return -1;
+    *out = (int64_t)v;
+    return 0;
+}
+
+static int kb_parse_confidence(const char* s, double* out) {
+    if (!s || !s[0]) return -1;
+    errno = 0;
+    char* end = NULL;
+    double v = strtod(s, &end);
+    if (errno != 0 || !end || *end != '\0' || end == s) return -1;
+    if (!isfinite(v) || v < 0.0 || v > 1.0) return -1;
+    *out = v;
+    return 0;
+}
+
+/* Read one '\n'-terminated line; -1 on EOF, overlong, or missing
+ * terminator (truncation). Hashes the raw bytes when hash != NULL. */
+static int kb_read_line(FILE* f, char* line, size_t cap, uint64_t* hash) {
+    if (!fgets(line, (int)cap, f)) return -1;
+    size_t len = strlen(line);
+    if (len == 0 || line[len - 1] != '\n') return -1;
+    if (hash) *hash = kb_fnv1a(*hash, line, len);
+    line[len - 1] = '\0';
+    if (len >= 2 && line[len - 2] == '\r') return -1;
+    return 0;
+}
+
+/* Split into exactly want tab-separated fields, in place. */
+static int kb_split(char* line, char** fields, int want) {
+    int n = 0;
+    char* p = line;
+    for (;;) {
+        if (n >= want) return -1;
+        fields[n++] = p;
+        char* tab = strchr(p, '\t');
+        if (!tab) break;
+        *tab = '\0';
+        p = tab + 1;
+    }
+    return n == want ? 0 : -1;
+}
+
+int kb_world_load(KnowledgeBase* kb, const char* path) {
+    if (!kb || !path || !path[0]) return -1;
+    FILE* f = fopen(path, "r");
+    if (!f) return errno == ENOENT ? 0 : -1;
+    KnowledgeBase* cand = malloc(sizeof(*cand));
+    if (!cand) { fclose(f); return -1; }
+    *cand = *kb; /* preserve self_map/self_model; replace facts only */
+    memset(cand->facts, 0, sizeof(cand->facts));
+    cand->fact_count = 0;
+    cand->next_fact_id = 1;
+
+    uint64_t hash = UINT64_C(1469598103934665603);
+    char line[KB_LINE_MAX];
+    int ok = kb_read_line(f, line, sizeof(line), &hash) == 0 &&
+             strcmp(line, "# AGI-KB 1") == 0;
+    int64_t next_id = 0, count = 0;
+    if (ok) {
+        char* fields[2];
+        ok = kb_read_line(f, line, sizeof(line), &hash) == 0 &&
+             kb_split(line, fields, 2) == 0 &&
+             kb_parse_i64(fields[0], 0, (int64_t)UINT32_MAX, &next_id) == 0 &&
+             kb_parse_i64(fields[1], 0, KB_MAX_FACTS, &count) == 0;
+    }
+    for (int64_t i = 0; ok && i < count; i++) {
+        char* fields[14];
+        int64_t id = 0, status = 0, basis = 0, spatial = 0;
+        int64_t cell[3] = {0, 0, 0}, valid_from = 0, valid_until = 0;
+        double confidence = 0;
+        ok = kb_read_line(f, line, sizeof(line), &hash) == 0 &&
+             kb_split(line, fields, 14) == 0 &&
+             kb_parse_i64(fields[0], 1, (int64_t)UINT32_MAX, &id) == 0 &&
+             kb_parse_i64(fields[1], KB_FACT_PROPOSED, KB_FACT_RETRACTED,
+                          &status) == 0 &&
+             kb_parse_i64(fields[2], KB_BASIS_NONE, KB_BASIS_MEASUREMENT,
+                          &basis) == 0 &&
+             kb_parse_confidence(fields[3], &confidence) == 0 &&
+             kb_parse_i64(fields[4], 0, 1, &spatial) == 0 &&
+             kb_parse_i64(fields[5], INT32_MIN, INT32_MAX, &cell[0]) == 0 &&
+             kb_parse_i64(fields[6], INT32_MIN, INT32_MAX, &cell[1]) == 0 &&
+             kb_parse_i64(fields[7], INT32_MIN, INT32_MAX, &cell[2]) == 0 &&
+             kb_parse_i64(fields[8], 0, INT64_MAX, &valid_from) == 0 &&
+             kb_parse_i64(fields[9], 0, INT64_MAX, &valid_until) == 0;
+        if (!ok) break;
+        /* Stored record must itself be consistent before the
+         * import downgrade below. */
+        if ((status == KB_FACT_ACCEPTED && basis == KB_BASIS_NONE) ||
+            (status == KB_FACT_PROPOSED && basis != KB_BASIS_NONE)) {
+            ok = 0;
+            break;
+        }
+        KbFact* fact = &cand->facts[cand->fact_count];
+        memset(fact, 0, sizeof(*fact));
+        fact->id = (uint32_t)id;
+        /* Import discipline: ACCEPTED loads as PROPOSED, basis
+         * cleared; RETRACTED stays retracted with its basis kept
+         * as history. The file alone never promotes. */
+        if (status == KB_FACT_RETRACTED) {
+            fact->status = KB_FACT_RETRACTED;
+            fact->basis = (KbBasis)basis;
+        } else {
+            fact->status = KB_FACT_PROPOSED;
+            fact->basis = KB_BASIS_NONE;
+        }
+        fact->confidence = confidence;
+        fact->has_spatial = (int)spatial;
+        for (int a = 0; a < 3; a++) fact->cell[a] = (int32_t)cell[a];
+        fact->valid_from = valid_from;
+        fact->valid_until = valid_until;
+        ok = kb_unescape(fact->subject, KB_NAME_MAX, fields[10]) == 0 &&
+             kb_unescape(fact->predicate, KB_NAME_MAX, fields[11]) == 0 &&
+             kb_unescape(fact->object, KB_NAME_MAX, fields[12]) == 0 &&
+             kb_unescape(fact->source, KB_NAME_MAX, fields[13]) == 0;
+        if (ok) cand->fact_count++;
+    }
+    if (ok) {
+        cand->next_fact_id = (uint32_t)next_id;
+        ok = kb_world_consistent(cand);
+    }
+    if (ok) {
+        char* fields[3];
+        int64_t end_count = 0;
+        ok = kb_read_line(f, line, sizeof(line), NULL) == 0 &&
+             kb_split(line, fields, 3) == 0 &&
+             strcmp(fields[0], "# END") == 0 &&
+             kb_parse_i64(fields[1], 0, KB_MAX_FACTS, &end_count) == 0 &&
+             end_count == count;
+        if (ok) {
+            char expect[17];
+            snprintf(expect, sizeof(expect), "%016llx",
+                     (unsigned long long)hash);
+            ok = strcmp(fields[2], expect) == 0;
+        }
+        /* No trailing data after the end marker. */
+        if (ok && fgetc(f) != EOF) ok = 0;
+        if (ok && ferror(f)) ok = 0;
+    }
+    fclose(f);
+    if (!ok) { free(cand); return -1; }
+    *kb = *cand;
+    free(cand);
+    return 1;
 }

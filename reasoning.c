@@ -1,4 +1,5 @@
 #include "reasoning.h"
+#include "memory_safety.h"
 #include "knowledge_graph.h"
 #include <stdio.h>
 #include <string.h>
@@ -27,7 +28,7 @@ void reasoning_infer(ReasoningState* r, const char* premise, const char* conclus
         strlen(conclusion) >= sizeof(r->inferences[0].conclusion) ||
         !isfinite(confidence) || r->inference_count < 0 ||
         r->inference_count >= MAX_INFERENCES) return;
-    
+
     strncpy(r->inferences[r->inference_count].premise, premise, 63);
     r->inferences[r->inference_count].premise[63] = '\0';
     strncpy(r->inferences[r->inference_count].conclusion, conclusion, 63);
@@ -200,7 +201,7 @@ void reasoning_cleanup(void* state) {
     printf("[Reasoning] Total reasonings: %d, Success rate: %.2f%%\n",
            r->total_reasonings,
            r->total_reasonings > 0
-               ? (r->successful_reasonings * 100.0f / r->total_reasonings) : 0.0f);
+               ? ((float)r->successful_reasonings * 100.0f / (float)r->total_reasonings) : 0.0f);
     if (r->strategy_count > 0 && r->strategy_count <= MAX_STRATEGIES &&
         r->active_strategy >= 0 && r->active_strategy < r->strategy_count) {
         printf("[Reasoning] Active strategy: %s (eff: %.2f)\n",
@@ -562,7 +563,7 @@ int reasoning_consult_chain(ReasoningState* r, const char* subject,
     uint64_t via_id[CHAIN_MAX_NODES];
     float via_conf[CHAIN_MAX_NODES];
     int node_count = 1;
-    strcpy(names[0], subject);
+    safe_strcpy(names[0], subject, sizeof(names[0]));
     parent[0] = -1;
     depth[0] = 0;
     int found_at = -1;
@@ -595,7 +596,7 @@ int reasoning_consult_chain(ReasoningState* r, const char* subject,
             if (seen) continue;
             if (node_count >= CHAIN_MAX_NODES) continue;
             int idx = node_count++;
-            strcpy(names[idx], edges[i].object);
+            safe_strcpy(names[idx], edges[i].object, sizeof(names[idx]));
             parent[idx] = head;
             depth[idx] = depth[head] + 1;
             via_id[idx] = edges[i].id;
@@ -633,7 +634,8 @@ int reasoning_consult_chain(ReasoningState* r, const char* subject,
     out->abstained = 0;
     out->hop_count = hops;
     out->strength = strength;
-    for (int h = 0; h <= hops; ++h) strcpy(out->nodes[h], names[path[h]]);
+    for (int h = 0; h <= hops; ++h) safe_strcpy(out->nodes[h], names[path[h]],
+                sizeof(out->nodes[h]));
     out->verified = (reasoning_verify_hypothesis(r, hyp) == 0) ? 1 : 0;
     if (out->verified) {
         if (reasoning_deduct(r, hyp) == 0)
