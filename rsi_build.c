@@ -3,11 +3,14 @@
 #include "os_sandbox.h"
 #include "sha256.h"
 
-#include <fcntl.h>
 #include <stdio.h>
 #include <string.h>
+
+#if !defined(_WIN32)
+#include <fcntl.h>
 #include <sys/stat.h>
 #include <unistd.h>
+#endif
 
 static void to_hex(const unsigned char digest[SHA256_DIGEST_LEN],
                    char out_hex[RSI_BUILD_DIGEST_HEX_LEN]) {
@@ -31,6 +34,22 @@ int rsi_build_digest_hex(const unsigned char* source, size_t source_len,
     to_hex(digest, out_hex);
     return 0;
 }
+
+#if defined(_WIN32)
+
+/* os_sandbox is unavailable on Windows, so the candidate build
+ * fails closed before writing anything, as rsi_build.h states.
+ * The digest API above stays portable. */
+int rsi_build_candidate(const RsiBuildRequest* request, char* out,
+                        long out_cap, RsiBuildResult* result) {
+    (void)request;
+    if (!result) return -1;
+    memset(result, 0, sizeof(*result));
+    if (out && out_cap > 0) out[0] = '\0';
+    return -1;
+}
+
+#else
 
 static int valid_hex_digest(const char* s) {
     size_t i;
@@ -214,3 +233,5 @@ int rsi_build_candidate(const RsiBuildRequest* request, char* out,
     }
     return 0;
 }
+
+#endif /* !_WIN32 */
