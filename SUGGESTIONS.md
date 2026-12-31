@@ -126,7 +126,7 @@ Use this when adding a new suggestion:
 ## Relationship to existing planning documents
 
 - [ROADMAP.md](ROADMAP.md) owns staged milestones and release criteria.
-- [AGI_FIX_SUGGESTIONS.md](AGI_FIX_SUGGESTIONS.md) is a legacy suggestion list; use this file for new, prioritized proposals and avoid duplicating stale entries.
+- [docs/history/AGI_FIX_SUGGESTIONS.md](docs/history/AGI_FIX_SUGGESTIONS.md) is a legacy suggestion list; use this file for new, prioritized proposals and avoid duplicating stale entries.
 - [EVALUATION.md](EVALUATION.md) defines evidence and capability boundaries.
 - [DISCUSSION.md](DISCUSSION.md) describes how proposals are challenged and decisions recorded.
 - [CHAT.md](CHAT.md) describes how conversational work is summarized and handed off.
