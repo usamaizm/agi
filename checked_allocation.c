@@ -15,11 +15,21 @@ typedef struct {
 } CheckedAllocationHeader;
 
 /* Header padded to max alignment so the payload keeps the
- * alignment xmalloc would have given it. */
+ * alignment xmalloc would have given it. MSVC in C mode does
+ * not provide max_align_t, so spell the alignment out with
+ * fundamental types and pad the block to a 16-byte multiple:
+ * the payload then stays 16-byte aligned wherever xmalloc
+ * returns 16-byte aligned storage. */
 typedef union {
     CheckedAllocationHeader header;
-    max_align_t alignment;
+    long double alignment_ld;
+    void* alignment_ptr;
+    uint64_t alignment_u64;
+    char padding[64];
 } CheckedAllocationBlock;
+
+_Static_assert(sizeof(CheckedAllocationBlock) % 16 == 0,
+               "allocation header block must keep payload alignment");
 
 static CheckedAllocationState allocation_state = {0};
 
