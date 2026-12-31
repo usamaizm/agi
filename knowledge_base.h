@@ -19,8 +19,11 @@
  * This complements, and does not replace, knowledge_graph (the
  * canonical assertion store) and the world_model stock module:
  * it is the unified query layer the three domains share, beside
- * node_bus, not a registered stock module. Production caller:
- * production_callers (`self` command). Fail-closed: invalid, duplicate, oversize, or inconsistent
+ * node_bus, not a registered stock module. Production callers:
+ * production_callers (`self` command) and the harness, which
+ * populates self_map/self_model from measured wiring during
+ * harness_connect (world_model starts empty). Fail-closed:
+ * invalid, duplicate, oversize, or inconsistent
  * input rejects with the store untouched; nothing is truncated,
  * guessed, or silently promoted.
  */
@@ -159,5 +162,30 @@ int kb_world_query_box(const KnowledgeBase* kb, const int32_t lo[3],
 int kb_world_query_at(const KnowledgeBase* kb, int64_t t, int status,
                       uint32_t* out_ids, size_t cap);
 size_t kb_world_count_status(const KnowledgeBase* kb, KbFactStatus status);
+
+/* ---- world_model persistence ----
+ * Durable across invocations: kb_world_save writes the world facts
+ * (only that domain — self_map/self_model are rebuilt from measured
+ * wiring each invocation and are never restored from disk, so a
+ * stale file cannot claim presence or VERIFIED capability) to
+ * "<path>.tmp", fsyncs, renames over <path>, and fsyncs the parent
+ * directory (POSIX). A failed save leaves the previous file intact.
+ * Returns 0 on success, -1 on invalid state or I/O failure.
+ *
+ * kb_world_load is an import, and imports enter PROPOSED: a fact
+ * stored ACCEPTED loads as PROPOSED with basis NONE and must be
+ * re-promoted in-process with a recorded basis — editing the file
+ * cannot promote knowledge. RETRACTED facts stay retracted (a load
+ * never resurrects them). Fact ids and next_fact_id are preserved,
+ * so ids are never reused across invocations. Loading replaces
+ * only the world facts; self_map/self_model in *kb are preserved.
+ * The whole file is validated (header, counts, strict fields,
+ * duplicate/ordering rules, FNV-1a checksum, end marker) into a
+ * candidate first: a malformed file leaves *kb untouched.
+ * Returns 1 loaded, 0 file missing (*kb untouched), -1 malformed
+ * or I/O error (*kb untouched). */
+#define KB_WORLD_DEFAULT_PATH "knowledge_base.dat"
+int kb_world_save(const KnowledgeBase* kb, const char* path);
+int kb_world_load(KnowledgeBase* kb, const char* path);
 
 #endif

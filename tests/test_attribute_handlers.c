@@ -196,7 +196,12 @@ static void test_format(void) {
     long_fmt[1] = 's';
     memset(long_fmt + 2, 'a', sizeof(long_fmt) - 3);
     long_fmt[sizeof(long_fmt) - 1] = '\0';
+    /* Intentionally non-literal: exercises last_fmt
+     * handling for a runtime format string. */
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wformat-nonliteral"
     assert(format_log(fs, long_fmt, "") == 197);
+#pragma GCC diagnostic pop
     assert(fs->last_fmt[0] == '\0');
 #endif
     format_init(NULL);

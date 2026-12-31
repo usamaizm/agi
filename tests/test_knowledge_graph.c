@@ -191,7 +191,9 @@ int main(void) {
     assert(strcmp(qgot.retraction_reason, "superseded") == 0);
     assert(kg_assert_get((uint64_t)birch_new, &qgot) == 0);
     assert(qgot.supersedes_id == birch_tree);
-    assert(qgot.status == ASSERT_ACCEPTED);
+    /* Truth hardening: the runtime-added replacement entered PROPOSED
+     * even though mk_a.status said ACCEPTED. */
+    assert(qgot.status == ASSERT_PROPOSED);
 
     /* v2 header handling: save writes "# AGI-KG 2", reload is identical. */
     char v2_path[] = "/tmp/agi-kg-v2-check-XXXXXX";

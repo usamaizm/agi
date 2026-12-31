@@ -2,11 +2,21 @@
 #define PLANNING_H
 
 #include <stdbool.h>
+#include <stdint.h>
+#include "port.h"
 
 #define MAX_PLAN_STEPS 8
 #ifndef MAX_PLANS
 #define MAX_PLANS 16
 #endif
+#define PLANNING_CMD_MAGIC 0x504c4e31u
+typedef enum { PLANNING_CMD_CREATE=1, PLANNING_CMD_NEXT=2, PLANNING_CMD_RESULT=3, PLANNING_CMD_CANCEL=4 } PlanningCmdOp;
+typedef struct { uint32_t magic; int32_t op; int32_t plan_idx; int32_t succeeded; unsigned long long offer_token; char target_word[48]; } PlanningCmdMsg;
+/* Handler tranche 5: typed MSG_REQUEST commands invoking real planning APIs.
+ * Remote-origin, bad magic/op, unterminated target reject fail-closed.
+ * NEXT offers a step (issues token, observable via planning_offer_token);
+ * RESULT requires the outstanding token exactly. */
+int planning_handle_message(const Message* msg);
 
 typedef enum {
     PLAN_ACTIVE = 0,

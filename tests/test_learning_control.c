@@ -136,10 +136,10 @@ int main(void) {
         float input[8] = {0};
         input[0] = (i % 2) ? 0.75f : 0.25f;
         input[1] = (float)(i % 4) / 3.0f;
-        float probability = 0.0f;
-        assert(learning_pattern_predict(&heldout, 0, input, &probability) == 0);
+        float heldout_probability = 0.0f;
+        assert(learning_pattern_predict(&heldout, 0, input, &heldout_probability) == 0);
         int target = input[0] >= 0.5f;
-        if ((probability >= 0.5f) == target) baseline_correct++;
+        if ((heldout_probability >= 0.5f) == target) baseline_correct++;
     }
     assert(baseline_correct == 10);
 
@@ -156,10 +156,10 @@ int main(void) {
         float input[8] = {0};
         input[0] = (i % 2) ? 0.75f : 0.25f;
         input[1] = (float)(i % 4) / 3.0f;
-        float probability = 0.0f;
-        assert(learning_pattern_predict(&heldout, 0, input, &probability) == 0);
+        float heldout_probability = 0.0f;
+        assert(learning_pattern_predict(&heldout, 0, input, &heldout_probability) == 0);
         int target = input[0] >= 0.5f;
-        if ((probability >= 0.5f) == target) heldout_correct++;
+        if ((heldout_probability >= 0.5f) == target) heldout_correct++;
     }
     assert(heldout_correct == 20);
     printf("linear classifier smoke evaluation: baseline %d/20, held-out %d/20\n",

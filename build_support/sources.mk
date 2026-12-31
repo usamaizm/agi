@@ -30,6 +30,8 @@ AGI_SOURCES := \
     calibration.c \
     capabilities.c \
     case_range.c \
+    causal_discovery.c \
+    chain_search.c \
     circuit_breaker.c \
     clamp.c \
     cleanup.c \
@@ -37,6 +39,7 @@ AGI_SOURCES := \
     clock.c \
     code_generation.c \
     cognition.c \
+    cognition_focus.c \
     cognition_persistence.c \
     cognitive_tests.c \
     command.c \
@@ -100,8 +103,8 @@ AGI_SOURCES := \
     function.c \
     functions.c \
     goal.c \
-    goal_view.c \
     goal_record.c \
+    goal_view.c \
     gut.c \
     harness.c \
     header_file.c \
@@ -131,8 +134,8 @@ AGI_SOURCES := \
     int.c \
     integer.c \
     interconnect.c \
-    interconnect_wire.c \
     interconnect_bus.c \
+    interconnect_wire.c \
     internet.c \
     intuition.c \
     invariant.c \
@@ -224,8 +227,8 @@ AGI_SOURCES := \
     pipeline.c \
     pipelines.c \
     pipes.c \
-    planning.c \
     plan_persistence.c \
+    planning.c \
     planning_executor.c \
     platonic.c \
     port.c \
@@ -253,8 +256,8 @@ AGI_SOURCES := \
     review.c \
     reviews.c \
     router.c \
-    rsi_loop.c \
     rsi_exec.c \
+    rsi_loop.c \
     rsi_selfmod.c \
     run.c \
     running.c \
@@ -323,6 +326,7 @@ AGI_SOURCES := \
     translate.c \
     translation_unit.c \
     translation_units.c \
+    ttc.c \
     tui.c \
     type.c \
     types.c \

@@ -10,6 +10,7 @@
  * repository root; its tests/.* temp files are removed at the end.
  */
 #include "migration.h"
+#include "tests/kg_seed_accepted.h"
 #include "knowledge.h"
 #include "knowledge_graph.h"
 #include "memory.h"
@@ -213,7 +214,7 @@ int main(void) {
     promoted.status = ASSERT_ACCEPTED;
     promoted.supersedes_id = -1;
     promoted.retracts_id = -1;
-    assert(kg_assert_add(&promoted) > 0);
+    assert(kg_seed_accepted(&promoted) > 0);
     assert(language_taught_rule_lookup("hello", output, sizeof(output)) == 1);
     assert(strcmp(output, "promoted hi") == 0);
     /* And a PROPOSED taught rule is still found when no ACCEPTED twin

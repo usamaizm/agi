@@ -5,6 +5,7 @@
 #include "harness.h"
 #include "cognition.h"
 #include "knowledge_graph.h"
+#include "tests/kg_seed_accepted.h"
 #include "observation.h"
 #include "attention.h"
 #include "working_memory.h"
@@ -724,7 +725,7 @@ int main(void) {
             a.status = ASSERT_ACCEPTED;
             a.supersedes_id = -1;
             a.retracts_id = -1;
-            assert(kg_assert_add(&a) > 0);
+            assert(kg_seed_accepted(&a) > 0);
         }
         cognition_init(c);
         long attempts0 = cognition_chain_consult_attempts();

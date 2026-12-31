@@ -1,4 +1,5 @@
 #include "knowledge.h"
+#include "protocols.h"
 #include "language.h"
 #include "knowledge_graph.h"
 #include "memory_safety.h"
@@ -174,7 +175,11 @@ int knowledge_load_merge(KnowledgeState* k) {
     if (!knowledge_fact_count_valid(k)) return -1;
     KnowledgeState candidate;
     memset(&candidate, 0, sizeof(candidate));
-    if (knowledge_load_file(KNOWLEDGE_FILE, &candidate) != 0) return -1;
+    if (knowledge_load_file(KNOWLEDGE_FILE, &candidate) != 0) {
+        k->load_status = -1;
+        return -1;
+    }
+    k->load_status = 0;
     int merged = 0;
     for (int i = 0; i < candidate.fact_count; ++i) {
         int present = 0;
@@ -253,7 +258,8 @@ void knowledge_learn_pattern(KnowledgeState* k, const char* text) {
     }
     if (k->pattern_count >= MAX_PATTERNS) return;
 
-    safe_strcpy(k->patterns[k->pattern_count].pattern, word, sizeof(k->patterns[k->pattern_count].pattern));
+    safe_strcpy(k->patterns[k->pattern_count].pattern, word,
+                sizeof(k->patterns[k->pattern_count].pattern));
     k->patterns[k->pattern_count].count = 1;
     k->patterns[k->pattern_count].last_match = time(NULL);
     k->pattern_count++;
@@ -277,9 +283,11 @@ void knowledge_associate(KnowledgeState* k, const char* from, const char* to) {
     }
 
     if (k->association_count >= MAX_ASSOCIATIONS) return;
-    
-    safe_strcpy(k->associations[k->association_count].from, from, sizeof(k->associations[k->association_count].from));
-    safe_strcpy(k->associations[k->association_count].to, to, sizeof(k->associations[k->association_count].to));
+
+    safe_strcpy(k->associations[k->association_count].from, from,
+                sizeof(k->associations[k->association_count].from));
+    safe_strcpy(k->associations[k->association_count].to, to,
+                sizeof(k->associations[k->association_count].to));
     k->associations[k->association_count].strength = 1.0f;
     k->associations[k->association_count].usage_count = 1;
     k->association_count++;
@@ -288,11 +296,11 @@ void knowledge_associate(KnowledgeState* k, const char* from, const char* to) {
 const char* knowledge_recall_associated(KnowledgeState* k, const char* key) {
     if (!k || !key || !key[0] || k->association_count < 0 ||
         k->association_count > MAX_ASSOCIATIONS) return NULL;
-    
+
     static char result[64] = {0};
     float best_strength = 0.0f;
     result[0] = '\0';
-    
+
     for (int i = 0; i < k->association_count; i++) {
         if (strstr(k->associations[i].from, key) || strcmp(k->associations[i].from, key) == 0) {
             if (k->associations[i].strength > best_strength) {
@@ -301,7 +309,7 @@ const char* knowledge_recall_associated(KnowledgeState* k, const char* key) {
             }
         }
     }
-    
+
     return result[0] ? result : NULL;
 }
 
@@ -335,12 +343,12 @@ void knowledge_init(void* state) {
     k->inference_count = 0;
     k->meta_learning_rate = 0.5f;
     k->successful_inferences = 0;
-    knowledge_load(k);
+    k->load_status = knowledge_load(k);
     if (k->fact_count == 0) {
         knowledge_add(k, "i_exist", -1);
         knowledge_add(k, "i_can_learn", -1);
         knowledge_add(k, "knowledge_is_power", -1);
-        
+
         knowledge_add(k, "water_is_wet", -1);
         knowledge_add(k, "fire_is_hot", -1);
         knowledge_add(k, "cold_is_opposite_of_hot", -1);
@@ -413,13 +421,13 @@ static int knowledge_mirror_teach_fact(const char* fact) {
     Assertion existing[4];
     if (kg_assert_query_all(condition, "taught", result, -1,
                             existing, 4) > 0) return 0;
-    strcpy(in.subject, condition);
-    strcpy(in.predicate, "taught");
-    strcpy(in.object, result);
+    safe_strcpy(in.subject, condition, sizeof(in.subject));
+    safe_strcpy(in.predicate, "taught", sizeof(in.predicate));
+    safe_strcpy(in.object, result, sizeof(in.object));
     in.category = ASSERT_TESTIMONIAL;
     in.source_type = SRC_USER_TEACH;
-    strcpy(in.source_id, "teach");
-    strcpy(in.method, "teach");
+    safe_strcpy(in.source_id, "teach", sizeof(in.source_id));
+    safe_strcpy(in.method, "teach", sizeof(in.method));
     in.episode_id = -1;
     in.confidence = 0.5f;
     in.status = ASSERT_PROPOSED;
@@ -544,7 +552,7 @@ void knowledge_categorize(KnowledgeState* k, const char* fact, const char* categ
         !fact[0] || !category[0] ||
         strlen(category) >= sizeof(k->categories[0].category) ||
         k->category_count < 0 || k->category_count > MAX_CATEGORIES) return;
-    
+
     int cat_idx = -1;
     for (int i = 0; i < k->category_count; i++) {
         if (strcmp(k->categories[i].category, category) == 0) {
@@ -552,14 +560,15 @@ void knowledge_categorize(KnowledgeState* k, const char* fact, const char* categ
             break;
         }
     }
-    
+
     if (cat_idx == -1 && k->category_count < MAX_CATEGORIES) {
         cat_idx = k->category_count;
-        safe_strcpy(k->categories[cat_idx].category, category, sizeof(k->categories[cat_idx].category));
+        safe_strcpy(k->categories[cat_idx].category, category,
+                    sizeof(k->categories[cat_idx].category));
         k->categories[cat_idx].count = 0;
         k->category_count++;
     }
-    
+
     if (cat_idx >= 0) {
         if (k->categories[cat_idx].count < 0 ||
             k->categories[cat_idx].count > 32) return;
@@ -570,7 +579,7 @@ void knowledge_categorize(KnowledgeState* k, const char* fact, const char* categ
                 break;
             }
         }
-        
+
         if (fact_idx >= 0 && k->categories[cat_idx].count < 32) {
             for (int i = 0; i < k->categories[cat_idx].count; i++) {
                 if (k->categories[cat_idx].fact_indices[i] == fact_idx) return;
@@ -611,16 +620,16 @@ int knowledge_infer(KnowledgeState* k) {
         k->association_count > MAX_ASSOCIATIONS ||
         k->inference_count < 0 ||
         k->inference_count > MAX_INFERENCES) return 0;
-    
+
     int new_inferences = 0;
-    
+
     for (int i = 0; i < k->association_count; i++) {
         for (int j = 0; j < k->association_count; j++) {
             if (i == j) continue;
             if (strcmp(k->associations[i].to, k->associations[j].from) == 0) {
-                if (k->associations[i].strength > INFERENCE_THRESHOLD && 
+                if (k->associations[i].strength > INFERENCE_THRESHOLD &&
                     k->associations[j].strength > INFERENCE_THRESHOLD) {
-                    
+
                     int inferred = 0;
                     for (int m = 0; m < k->inference_count; m++) {
                         if (strcmp(k->inferences[m].from, k->associations[i].from) == 0 &&
@@ -629,7 +638,7 @@ int knowledge_infer(KnowledgeState* k) {
                             break;
                         }
                     }
-                    
+
                     if (!inferred && k->inference_count < MAX_INFERENCES) {
                         strncpy(k->inferences[k->inference_count].from, k->associations[i].from, 63);
                         k->inferences[k->inference_count].from[63] = '\0';
@@ -645,18 +654,67 @@ int knowledge_infer(KnowledgeState* k) {
             }
         }
     }
-    
+
     if (new_inferences > 0) {
         if (k->successful_inferences <= INT_MAX - new_inferences)
             k->successful_inferences += new_inferences;
         if (isfinite(k->meta_learning_rate))
-            k->meta_learning_rate += 0.01f * new_inferences;
+            k->meta_learning_rate += 0.01f * (float)new_inferences;
     }
-    
+
     return new_inferences;
 }
 
+
+/* Tranche 2 command helpers: padded fixed-size strings must be
+ * NUL-terminated with zero padding (goal-handler precedent), and
+ * replies ride MSG_RESPONSE echoing the correlation id. */
+static int cmd_str_valid(const char* s, size_t cap, int allow_empty) {
+    const char* end = (const char*)memchr(s, 0, cap);
+    if (!end || (!allow_empty && end == s)) return 0;
+    for (const char* p = end + 1; p < s + cap; ++p)
+        if (*p != 0) return 0;
+    return 1;
+}
+
+static void knowledge_cmd_reply(const Message* msg,
+                                const KnowledgeCommandReplyMsg* reply) {
+    if (msg->from_port >= 0) {
+        int self = port_find(get_port_manager(), "knowledge");
+        proto_respond(self, msg, reply, sizeof(*reply));
+    }
+}
+
+static int knowledge_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(KnowledgeCommandMsg))
+        return -1;
+    KnowledgeCommandMsg cmd;
+    memcpy(&cmd, msg->data, sizeof(cmd));
+    if (!cmd_str_valid(cmd.fact, sizeof(cmd.fact), 0)) return -1;
+    KnowledgeState* k = knowledge_module_state();
+    KnowledgeCommandReplyMsg reply;
+    memset(&reply, 0, sizeof(reply));
+    reply.command = cmd.command;
+    if (cmd.command == KNOWLEDGE_COMMAND_TEACH) {
+        int status = knowledge_teach(k, cmd.fact);
+        reply.result = status;
+        reply.value = knowledge_count(k);
+        knowledge_cmd_reply(msg, &reply);
+        return (status == KNOWLEDGE_TEACH_OK ||
+                status == KNOWLEDGE_TEACH_DUPLICATE) ? 0 : -1;
+    }
+    if (cmd.command == KNOWLEDGE_COMMAND_QUERY) {
+        int found = knowledge_query(k, cmd.fact) ? 1 : 0;
+        reply.result = found;
+        reply.value = knowledge_count(k);
+        knowledge_cmd_reply(msg, &reply);
+        return found ? 0 : -1;
+    }
+    return -1;
+}
+
 int knowledge_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return knowledge_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(KnowledgeReportMsg)) {
         return -1;

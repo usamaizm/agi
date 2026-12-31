@@ -26,6 +26,10 @@
  * leaving suites_registered unset and retryable. */
 int cognitive_tests_register_all(void) { return -1; }
 
+static Message request(const void* payload, size_t size) {
+    Message msg; memset(&msg,0,sizeof msg); msg.type=MSG_REQUEST; msg.size=size;
+        memcpy(msg.data,payload,size); return msg;
+}
 static Message notify(const void* payload, size_t size) {
     Message msg;
     memset(&msg, 0, sizeof(msg));
@@ -416,6 +420,70 @@ static void test_tests(void) {
     assert(t->capability_test_count == 0 && t->passed == 0);
 }
 
+/* Handler tranche 1: MSG_REQUEST commands invoke real APIs. */
+static void test_commands(void) {
+    RouterState* r=router_module_state(); router_init(r);
+    RouterCmdMsg rc; memset(&rc,0,sizeof rc); rc.magic=ROUTER_CMD_MAGIC; rc.op=ROUTER_CMD_ALLOW;
+    strcpy(rc.source,"a"); strcpy(rc.target,"b"); strcpy(rc.signal_type,"notify"); rc.allowed=1;
+    Message m=request(&rc,sizeof rc); assert(router_handle_message(&m)==0 && r->rule_count==1);
+    rc.op=ROUTER_CMD_SIGNAL; rc.priority=1.0f; m=request(&rc,sizeof rc);
+    assert(router_handle_message(&m)==0 && r->signal_count==1);
+    rc.op=ROUTER_CMD_RUN; m=request(&rc,sizeof rc);
+    assert(router_handle_message(&m)==0 && r->routed_count==1 && strcmp(r->current_target,"b")==0);
+    rc.magic=0; m=request(&rc,sizeof rc); assert(router_handle_message(&m)==-1);
+
+    SchedulerState* sc=scheduler_module_state(); scheduler_init(sc);
+    SchedulerCmdMsg sm; memset(&sm,0,sizeof sm); sm.magic=SCHEDULER_CMD_MAGIC;
+        sm.op=SCHEDULER_CMD_REGISTER;
+    strcpy(sm.name,"cap"); m=request(&sm,sizeof sm);
+        assert(scheduler_handle_message(&m)==0 && sc->capability_count==1);
+    sm.op=SCHEDULER_CMD_SUBMIT; sm.work_id=7; sm.urgency=0.5f; m=request(&sm,sizeof sm);
+    assert(scheduler_handle_message(&m)==0 && sc->pending_count==1);
+    sm.op=SCHEDULER_CMD_NEXT; sm.now_ms=1000; m=request(&sm,sizeof sm);
+    assert(scheduler_handle_message(&m)==0 && sc->last_selected_id==7 && sc->pending_count==0);
+    sm.op=SCHEDULER_CMD_CANCEL; m=request(&sm,sizeof sm); assert(scheduler_handle_message(&m)==-1);
+
+    ReactorState* re=reactor_module_state(); reactor_init(re);
+    ReactorCmdMsg rm; memset(&rm,0,sizeof rm); rm.magic=REACTOR_CMD_MAGIC;
+        rm.op=REACTOR_CMD_SET_THRESHOLD;
+    strcpy(rm.name,"mod1"); rm.threshold=2; m=request(&rm,sizeof rm);
+    assert(reactor_handle_message(&m)==0 && reactor_supervision_for("mod1")->failure_threshold==2);
+    rm.op=REACTOR_CMD_NOTE_RESULT; rm.result=-1; m=request(&rm,sizeof rm);
+    assert(reactor_handle_message(&m)==0
+        && reactor_supervision_for("mod1")->consecutive_failures==1);
+
+    ModulesState* mo=modules_module_state(); modules_init(mo);
+    ModulesCmdMsg mm; memset(&mm,0,sizeof mm); mm.magic=MODULES_CMD_MAGIC;
+        mm.op=MODULES_CMD_REGISTER;
+    strcpy(mm.name,"newmod"); mm.priority=3; m=request(&mm,sizeof mm);
+    assert(modules_handle_message(&m)==0 && mo->module_count>=1);
+    mm.op=MODULES_CMD_UNREGISTER; m=request(&mm,sizeof mm);
+    assert(modules_handle_message(&m)==0);
+    m=request(&mm,sizeof mm); assert(modules_handle_message(&m)==-1);
+
+    XMacrosState* x=x_macros_module_state(); x_macros_init(x);
+    XMacrosCmdMsg xm; memset(&xm,0,sizeof xm); xm.magic=X_MACROS_CMD_MAGIC;
+        xm.op=X_MACROS_CMD_GENERATE;
+    m=request(&xm,sizeof xm);
+        assert(x_macros_handle_message(&m)==0 && x->list_generated==1 && x->last_list[0]);
+
+    TestsState* t=tests_module_state(); tests_init(t);
+    TestsCmdMsg tm; memset(&tm,0,sizeof tm); tm.magic=TESTS_CMD_MAGIC; tm.op=TESTS_CMD_REGISTER;
+    strcpy(tm.module_name,"router"); strcpy(tm.capability,"route"); m=request(&tm,sizeof tm);
+    assert(tests_handle_message(&m)==0 && t->capability_test_count==1);
+    tm.op=TESTS_CMD_RECORD; tm.passed=1; m=request(&tm,sizeof tm);
+    assert(tests_handle_message(&m)==0 && t->passed==1 && tests_capability_score(t)==1);
+
+    AccumulatorsState* a=accumulators_module_state(); accumulators_init(a);
+    AccumulatorsCmdMsg am; memset(&am,0,sizeof am); am.magic=ACCUMULATORS_CMD_MAGIC;
+        am.op=ACCUMULATORS_CMD_CREATE;
+    strcpy(am.name,"energy"); am.setpoint=0.5f; am.min=0.0f; am.max=1.0f; m=request(&am,sizeof am);
+    assert(accumulators_handle_message(&m)==0 && accumulator_find("energy"));
+    am.op=ACCUMULATORS_CMD_ADD; am.delta=0.25f; m=request(&am,sizeof am);
+    assert(accumulators_handle_message(&m)==0 && accumulator_get("energy")>0.7f);
+    strcpy(am.name,"nope"); m=request(&am,sizeof am); assert(accumulators_handle_message(&m)==-1);
+}
+
 int main(void) {
     test_scheduler();
     test_router();
@@ -424,6 +492,7 @@ int main(void) {
     test_modules();
     test_x_macros();
     test_tests();
+    test_commands();
     printf("test_kernel_handlers: OK\n");
     return 0;
 }

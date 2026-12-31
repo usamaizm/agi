@@ -1,10 +1,12 @@
 #include "planning.h"
+#include "protocols.h"  /* ProtoReplyMsg correlated replies */
 #include "semantic_web.h"
 #include "memory_safety.h"
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
 #include <limits.h>
+#include <stdint.h>
 
 static planning_state state;
 
@@ -181,4 +183,39 @@ void planning_tick(void) {
             }
         }
     }
+}
+
+int planning_handle_message(const Message* msg) {
+    if (!msg || msg->type != MSG_REQUEST || msg->is_remote ||
+        msg->size != sizeof(PlanningCmdMsg)) return -1;
+    PlanningCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != PLANNING_CMD_MAGIC) return -1;
+    int result = -1; int64_t value_i = 0; const char* text = NULL;
+    char out[128] = {0};
+    switch ((PlanningCmdOp)p.op) {
+        case PLANNING_CMD_CREATE:
+            if (memchr(p.target_word,0,sizeof p.target_word) && p.target_word[0]) {
+                int idx = planning_create(p.target_word);
+                result = idx >= 0 ? 0 : -1; value_i = idx >= 0 ? idx : 0;
+                text = result == 0 ? p.target_word : NULL;
+            }
+            break;
+        case PLANNING_CMD_NEXT: {
+            int idx = planning_next_action(out, sizeof(out));
+            result = idx >= 0 ? 0 : -1; value_i = idx >= 0 ? idx : 0;
+            text = result == 0 ? out : NULL;
+            break;
+        }
+        case PLANNING_CMD_RESULT:
+            if (p.succeeded == 0 || p.succeeded == 1)
+                result = planning_mark_step_result(p.plan_idx, p.offer_token, p.succeeded != 0);
+            value_i = p.plan_idx;
+            break;
+        case PLANNING_CMD_CANCEL:
+            result = planning_cancel(p.plan_idx); value_i = p.plan_idx;
+            break;
+        default: break;
+    }
+    proto_reply_module("planning", msg, p.op, result, value_i, 0, text);
+    return result;
 }

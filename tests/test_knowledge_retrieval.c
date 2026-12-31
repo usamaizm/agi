@@ -19,6 +19,7 @@
  * first-k fractions below are diagnostics, not retrieval precision/recall.
  */
 #include "knowledge_graph.h"
+#include "tests/kg_seed_accepted.h"
 #include "memory.h"
 #include "reasoning.h"
 
@@ -55,8 +56,20 @@ static Assertion mk(const char *s, const char *p, const char *o,
     return a;
 }
 
-static int64_t add(Assertion a) {
+/* Conflicting twins enter as PROPOSED candidates so add-time dispute
+ * detection demotes the seeded ACCEPTED side too. */
+static int64_t add_proposed(Assertion a) {
+    a.status = ASSERT_PROPOSED;
     int64_t id = kg_assert_add(&a);
+    assert(id > 0);
+    return id;
+}
+
+static int64_t add(Assertion a) {
+    /* ACCEPTED fixtures seed through the v2 loader (truth hardening:
+     * runtime adds always enter PROPOSED). */
+    int64_t id = (a.status == ASSERT_ACCEPTED) ? kg_seed_accepted(&a)
+                                               : kg_assert_add(&a);
     assert(id > 0);
     return id;
 }
@@ -103,7 +116,7 @@ static void build_fixture(void) {
         (uint64_t)add(mk("oak", "causes", "shade", ASSERT_INTERPRETIVE,
                          SRC_TEXT_PARSE, 0.85f));
     /* Planted pair 1 (functional is_a): tree vs shrub. */
-    id_oak_shrub = add(mk("oak", "is_a", "shrub", ASSERT_FORMAL,
+    id_oak_shrub = add_proposed(mk("oak", "is_a", "shrub", ASSERT_FORMAL,
                           SRC_TEXT_PARSE, 0.7f));
     /* oak is_a tree is now DISPUTED, so drop it from the expected set. */
     oak_expected_n = 0;
@@ -150,7 +163,7 @@ static void build_fixture(void) {
         (uint64_t)add(mk("water", "property", "cold", ASSERT_EMPIRICAL,
                          SRC_TEXT_PARSE, 0.6f));
     /* Planted pair 2 (functional is_a): liquid vs solid. */
-    id_water_solid = add(mk("water", "is_a", "solid", ASSERT_FORMAL,
+    id_water_solid = add_proposed(mk("water", "is_a", "solid", ASSERT_FORMAL,
                             SRC_TEXT_PARSE, 0.6f));
     water_expected_n = 0;
     n = kg_assert_query_all("water", NULL, NULL, ASSERT_ACCEPTED, out, 16);
@@ -177,7 +190,7 @@ static void build_fixture(void) {
         (uint64_t)add(mk("iron", "related", "steel", ASSERT_INTERPRETIVE,
                          SRC_TEXT_PARSE, 0.8f));
     /* Planted pair 3 (polarity): affirmed + NOT twin. */
-    id_iron_notmag = add(mk("iron", "NOT property", "magnetic",
+    id_iron_notmag = add_proposed(mk("iron", "NOT property", "magnetic",
                             ASSERT_EMPIRICAL, SRC_TEXT_PARSE, 0.85f));
     iron_expected_n = 0;
     n = kg_assert_query_all("iron", NULL, NULL, ASSERT_ACCEPTED, out, 16);
@@ -189,7 +202,7 @@ static void build_fixture(void) {
                              SRC_TEXT_PARSE, 0.95f));
     add(mk("whale", "property", "warm-blooded", ASSERT_EMPIRICAL,
            SRC_TEXT_PARSE, 0.9f));
-    id_whale_fish = add(mk("whale", "is_a", "fish", ASSERT_FORMAL,
+    id_whale_fish = add_proposed(mk("whale", "is_a", "fish", ASSERT_FORMAL,
                            SRC_TEXT_PARSE, 0.6f));
     add(mk("whale", "related", "ocean", ASSERT_INTERPRETIVE,
            SRC_TEXT_PARSE, 0.8f));
@@ -198,7 +211,7 @@ static void build_fixture(void) {
      * the affirmation still verifies (contradiction < 0.2). */
     id_rain_causes = add(mk("rain", "causes", "wet-ground",
                             ASSERT_INTERPRETIVE, SRC_TEXT_PARSE, 0.9f));
-    id_rain_notcauses = add(mk("rain", "NOT causes", "wet-ground",
+    id_rain_notcauses = add_proposed(mk("rain", "NOT causes", "wet-ground",
                                ASSERT_INTERPRETIVE, SRC_TEXT_PARSE, 0.1f));
     add(mk("rain", "related", "cloud", ASSERT_INTERPRETIVE,
            SRC_TEXT_PARSE, 0.85f));

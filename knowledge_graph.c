@@ -1,6 +1,10 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "knowledge_graph.h"
+#ifndef KG_CORE_ONLY
+#include "protocols.h"
+#endif
+#include "memory_safety.h"
 
 #include <errno.h>
 #include <stdint.h>
@@ -198,9 +202,10 @@ static int field_fits(const char *value, size_t field_size) {
     return strnlen(value, field_size) < field_size;
 }
 
-/* Validate a caller-supplied assertion (design §3.1 + §5). The status
- * field is deliberately NOT validated here: an invalid status degrades
- * to PROPOSED in kg_assert_add instead of rejecting the write. */
+/* Validate a caller-supplied assertion (design §3.1 + §5). An
+ * out-of-range status is rejected (#295); a valid submitted status is
+ * ignored by kg_assert_add, which always stores PROPOSED (truth
+ * hardening, 2026-12-29). */
 static int assertion_input_valid(const Assertion *in) {
     if (!in) return 0;
     if (strnlen(in->subject, sizeof(in->subject)) == 0 ||
@@ -275,7 +280,15 @@ int64_t kg_assert_add(const Assertion *in) {
     time_t now = time(NULL);
     if (a.created_at == 0) a.created_at = now;
     if (a.updated_at == 0) a.updated_at = a.created_at;
-    AssertionStatus submitted_status = a.status;
+    /* Truth hardening (Usama, 2026-12-29: "AGI gains its knowledge
+     * through truth"): the store, not caller discipline, enforces
+     * PROPOSED entry. A caller-supplied status -- ACCEPTED included --
+     * is ignored; assertion enters as a candidate, never as knowledge.
+     * The only path that restores ACCEPTED is the internal v2 loader
+     * (parse_v2_record appends directly), i.e. a current-format record
+     * that was already accepted when written. Conflict detection below
+     * may still mark the new assertion DISPUTED. */
+    a.status = ASSERT_PROPOSED;
 
     if (append_assertion(&a) != 0) return -1;
     size_t self = assertion_count - 1;
@@ -324,7 +337,7 @@ int64_t kg_assert_add(const Assertion *in) {
         }
     }
 
-    kg_publish_knowledge_event(a.id, kg_status_operation(submitted_status));
+    kg_publish_knowledge_event(a.id, kg_status_operation(ASSERT_PROPOSED));
     if (conflict) kg_publish_knowledge_event(a.id, "CONFLICT_IDENTIFIED");
     return (int64_t)a.id;
 }
@@ -364,6 +377,13 @@ int kg_assert_query_all(const char *subject, const char *predicate,
 
 int kg_assert_set_status(uint64_t id, AssertionStatus status, const char *reason) {
     if (status < ASSERT_PROPOSED || status > ASSERT_RETRACTED) return -1;
+    /* Truth hardening: no basis-recording promotion path has been
+     * ruled on yet (free-being gate), and Assertion cannot record a
+     * basis, so promotion to ACCEPTED is fail-closed here rather
+     * than representable without one. This removes a bypass; it
+     * builds no promotion machinery. Demotion, dispute, retraction
+     * and supersession are unchanged. */
+    if (status == ASSERT_ACCEPTED) return -1;
     Assertion *a = find_assertion(id);
     if (!a) return -1;
     if (status == ASSERT_RETRACTED && (!reason || reason[0] == '\0')) return -1;
@@ -434,7 +454,108 @@ int kg_dispute_get(int index, Dispute *out) {
     return 0;
 }
 
+
+/* Tranche 2 command helpers: padded fixed-size strings must be
+ * NUL-terminated with zero padding (goal-handler precedent), and
+ * replies ride MSG_RESPONSE echoing the correlation id. */
+static int cmd_str_valid(const char* s, size_t cap, int allow_empty) {
+    const char* end = (const char*)memchr(s, 0, cap);
+    if (!end || (!allow_empty && end == s)) return 0;
+    for (const char* p = end + 1; p < s + cap; ++p)
+        if (*p != 0) return 0;
+    return 1;
+}
+
+static void kg_cmd_reply(const Message* msg, const KgCommandReplyMsg* reply) {
+#ifndef KG_CORE_ONLY
+    if (msg->from_port >= 0) {
+        int self = port_find(get_port_manager(), "knowledge_graph");
+        proto_respond(self, msg, reply, sizeof(*reply));
+    }
+#else
+    (void)msg; (void)reply; /* core-only builds have no port fabric */
+#endif
+}
+
+static int kg_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(KgCommandMsg)) return -1;
+    KgCommandMsg cmd;
+    memcpy(&cmd, msg->data, sizeof(cmd));
+    if (!cmd_str_valid(cmd.subject, sizeof(cmd.subject), 0) ||
+        !cmd_str_valid(cmd.predicate, sizeof(cmd.predicate), 1) ||
+        !cmd_str_valid(cmd.object, sizeof(cmd.object), 1)) return -1;
+
+    if (cmd.command == KG_COMMAND_ADD_PROPOSED) {
+        if (cmd.status_filter != 0 || !cmd.predicate[0] || !cmd.object[0])
+            return -1;
+        Assertion found[1];
+        int existing = kg_assert_query_all(cmd.subject, cmd.predicate,
+                                           cmd.object, -1, found, 1);
+        if (existing < 0) return -1;
+        KgCommandReplyMsg reply;
+        memset(&reply, 0, sizeof(reply));
+        reply.command = cmd.command;
+        if (existing == 1) { /* exact duplicate: report, never re-add */
+            reply.result = (int)found[0].status;
+            reply.id = (int64_t)found[0].id;
+            reply.count = 1;
+            safe_strcpy(reply.object, found[0].object, sizeof(reply.object));
+            kg_cmd_reply(msg, &reply);
+            return 0;
+        }
+        Assertion in;
+        memset(&in, 0, sizeof(in));
+        safe_strcpy(in.subject, cmd.subject, sizeof(in.subject));
+        safe_strcpy(in.predicate, cmd.predicate, sizeof(in.predicate));
+        safe_strcpy(in.object, cmd.object, sizeof(in.object));
+        in.category = ASSERT_TESTIMONIAL;
+        in.source_type = SRC_USER_TEACH;
+        safe_strcpy(in.source_id, "bus-command", sizeof(in.source_id));
+        safe_strcpy(in.method, "bus-teach", sizeof(in.method));
+        in.episode_id = -1;
+        in.confidence = 0.5f;
+        /* PROPOSED only: no message accepts or promotes knowledge;
+         * promotion stays gated on the free-being ruling. */
+        in.status = ASSERT_PROPOSED;
+        in.supersedes_id = -1;
+        in.retracts_id = -1;
+        int64_t id = kg_assert_add(&in);
+        if (id <= 0) return -1;
+        Assertion stored;
+        if (kg_assert_get((uint64_t)id, &stored) != 0) return -1;
+        reply.result = (int)stored.status; /* PROPOSED, or DISPUTED on conflict */
+        reply.id = id;
+        reply.count = 1;
+        safe_strcpy(reply.object, stored.object, sizeof(reply.object));
+        kg_cmd_reply(msg, &reply);
+        return 0;
+    }
+
+    if (cmd.command == KG_COMMAND_QUERY) {
+        if (cmd.status_filter != -1 &&
+            (cmd.status_filter < ASSERT_PROPOSED ||
+             cmd.status_filter > ASSERT_RETRACTED)) return -1;
+        Assertion found[16];
+        int n = kg_assert_query_all(cmd.subject,
+                                    cmd.predicate[0] ? cmd.predicate : NULL,
+                                    cmd.object[0] ? cmd.object : NULL,
+                                    cmd.status_filter, found, 16);
+        if (n < 0) return -1;
+        KgCommandReplyMsg reply;
+        memset(&reply, 0, sizeof(reply));
+        reply.command = cmd.command;
+        reply.count = n;
+        reply.id = n > 0 ? (int64_t)found[0].id : -1;
+        reply.result = n > 0 ? (int)found[0].status : 0;
+        if (n > 0) safe_strcpy(reply.object, found[0].object, sizeof(reply.object));
+        kg_cmd_reply(msg, &reply);
+        return n > 0 ? 0 : -1;
+    }
+    return -1;
+}
+
 int knowledge_graph_handle_message(const Message *msg) {
+    if (msg && msg->type == MSG_REQUEST) return kg_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(KnowledgeGraphReportMsg)) {
         return -1;
@@ -472,13 +593,13 @@ int kg_add(const char *subject, const char *predicate, const char *object) {
     if (strlen(subject) >= sizeof(in.subject) ||
         strlen(predicate) >= sizeof(in.predicate) ||
         strlen(object) >= sizeof(in.object)) return -1;
-    strcpy(in.subject, subject);
-    strcpy(in.predicate, predicate);
-    strcpy(in.object, object);
+    safe_strcpy(in.subject, subject, sizeof(in.subject));
+    safe_strcpy(in.predicate, predicate, sizeof(in.predicate));
+    safe_strcpy(in.object, object, sizeof(in.object));
     in.category = ASSERT_TESTIMONIAL;
     in.source_type = SRC_LEGACY;
-    strcpy(in.source_id, "legacy");
-    strcpy(in.method, "legacy");
+    safe_strcpy(in.source_id, "legacy", sizeof(in.source_id));
+    safe_strcpy(in.method, "legacy", sizeof(in.method));
     in.episode_id = -1;
     in.confidence = 0.5f;
     /* Owner decision 2026-12-10: the live triple API follows the
@@ -501,6 +622,27 @@ char *kg_query(const char *subject, const char *predicate, const char *object) {
             (!object || strcmp(item->object, object) == 0)) {
             return copy_string(item->object);
         }
+    }
+    return NULL;
+}
+
+char *kg_query_status(const char *subject, const char *predicate,
+                      const char *object, int status_filter) {
+    if (!assertions || !subject) return NULL;
+    if (status_filter != -1 &&
+        (status_filter < ASSERT_PROPOSED || status_filter > ASSERT_RETRACTED))
+        return NULL;
+    for (size_t i = 0; i < assertion_count; ++i) {
+        const Assertion *item = &assertions[i];
+        if (strcmp(item->subject, subject) != 0) continue;
+        if (predicate && strcmp(item->predicate, predicate) != 0) continue;
+        if (object && strcmp(item->object, object) != 0) continue;
+        if (status_filter == -1) {
+            if (item->status == ASSERT_RETRACTED) continue;
+        } else if ((int)item->status != status_filter) {
+            continue;
+        }
+        return copy_string(item->object);
     }
     return NULL;
 }
@@ -593,13 +735,13 @@ static int legacy_triple_to_assertion(const char *subject,
     if (strlen(subject) >= sizeof(out->subject) ||
         strlen(predicate) >= sizeof(out->predicate) ||
         strlen(object) >= sizeof(out->object)) return -1;
-    strcpy(out->subject, subject);
-    strcpy(out->predicate, predicate);
-    strcpy(out->object, object);
+    safe_strcpy(out->subject, subject, sizeof(out->subject));
+    safe_strcpy(out->predicate, predicate, sizeof(out->predicate));
+    safe_strcpy(out->object, object, sizeof(out->object));
     out->category = ASSERT_TESTIMONIAL;
     out->source_type = SRC_LEGACY;
-    strcpy(out->source_id, "legacy");
-    strcpy(out->method, "legacy-import");
+    safe_strcpy(out->source_id, "legacy", sizeof(out->source_id));
+    safe_strcpy(out->method, "legacy-import", sizeof(out->method));
     out->episode_id = -1;
     out->confidence = 0.5f;
     /* Owner decision 2026-12-10: all legacy imports enter as PROPOSED,
@@ -716,13 +858,13 @@ static int parse_v2_record(char *line) {
     if (!field_fits(f[16], sizeof(a.derivation_method))) return -1;
     if (!field_fits(f[17], sizeof(a.retraction_reason))) return -1;
     a.id = id;
-    strcpy(a.subject, f[1]);
-    strcpy(a.predicate, f[2]);
-    strcpy(a.object, f[3]);
+    safe_strcpy(a.subject, f[1], sizeof(a.subject));
+    safe_strcpy(a.predicate, f[2], sizeof(a.predicate));
+    safe_strcpy(a.object, f[3], sizeof(a.object));
     a.category = (AssertionCategory)category;
     a.source_type = (AssertionSourceType)source_type;
-    strcpy(a.source_id, f[6]);
-    strcpy(a.method, f[7]);
+    safe_strcpy(a.source_id, f[6], sizeof(a.source_id));
+    safe_strcpy(a.method, f[7], sizeof(a.method));
     a.episode_id = episode_id;
     a.confidence = confidence;
     a.status = (AssertionStatus)status;
@@ -732,8 +874,8 @@ static int parse_v2_record(char *line) {
     a.retracts_id = retracts_id;
     memcpy(a.premise_ids, premise_ids, sizeof(a.premise_ids));
     a.premise_count = premise_count;
-    strcpy(a.derivation_method, f[16]);
-    strcpy(a.retraction_reason, f[17]);
+    safe_strcpy(a.derivation_method, f[16], sizeof(a.derivation_method));
+    safe_strcpy(a.retraction_reason, f[17], sizeof(a.retraction_reason));
     if (assertion_count >= (size_t)KG_MAX_ASSERTIONS) return -1;
     return append_assertion(&a);
 }
