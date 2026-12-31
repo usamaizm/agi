@@ -87,7 +87,7 @@ run_step() {
 }
 
 run_step "Status: what is compiled in" \
-    "Compiled module IDs: 269" status
+    "Compiled module IDs: 281" status
 
 run_step "Doctor: supported vs unavailable, stated plainly" \
     "[Doctor] NOT AVAILABLE: desktop and browser adapters are not implemented." \
