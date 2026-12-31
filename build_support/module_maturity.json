@@ -50,6 +50,14 @@
       "status": "supported",
       "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
     },
+    "active_learning": {
+      "status": "supported",
+      "rationale": "Has a focused automated test (tests/test_active_learning.c) for acquisition ranking, counted abstention, Bayes outcome updates, and PROPOSED/DISPUTED-only seeding. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "experiment_runner": {
+      "status": "supported",
+      "rationale": "Has a focused automated test (tests/test_active_learning.c) for the pre-registered bounded lifecycle, Wilson-interval verdicts, counted inconclusive abstention, and PROPOSED-only result assertions. This status is limited to the tested component contract, not a claim of general capability."
+    },
     "accumulators": {
       "status": "supported",
       "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
@@ -149,6 +157,14 @@
     "io": {
       "status": "optional integration",
       "rationale": "Local console adapter using standard input/output; optional and not a hosted service."
+    },
+    "homeostasis_regulation": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
+    },
+    "watchdog_monitor": {
+      "status": "supported",
+      "rationale": "Has a focused automated test or is exercised by the supported interactive smoke test. This status is limited to the tested component contract, not a claim of general capability."
     }
   }
 }
