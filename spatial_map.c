@@ -403,6 +403,300 @@ int spatial_map_face_neighbors(int face, int out[3]) {
     return SPATIAL_OK;
 }
 
+/* ---- Geodesic refinement ---- */
+
+static bool geo_cell_valid(SpatialGeoCell cell) {
+    if (cell.face >= SPATIAL_ICO_FACES ||
+        cell.level > SPATIAL_GEO_MAX_LEVEL)
+        return false;
+    uint32_t limit = 1u << (2 * cell.level); /* 4^level, level <= 12 */
+    return cell.path < limit;
+}
+
+static void cross3(const double a[3], const double b[3], double out[3]) {
+    out[0] = a[1] * b[2] - a[2] * b[1];
+    out[1] = a[2] * b[0] - a[0] * b[2];
+    out[2] = a[0] * b[1] - a[1] * b[0];
+}
+
+/* Spherical midpoint: normalized sum; corners are never antipodal
+ * inside one face, so this cannot degenerate. */
+static int geo_midpoint(const double a[3], const double b[3],
+                        double out[3]) {
+    double sum[3] = {a[0] + b[0], a[1] + b[1], a[2] + b[2]};
+    return normalize3(sum, out);
+}
+
+static int geo_subdivide(const double tri[3][3], int child,
+                         double out[3][3]) {
+    double mab[3], mbc[3], mca[3];
+    int rc = geo_midpoint(tri[0], tri[1], mab);
+    if (rc != SPATIAL_OK) return rc;
+    rc = geo_midpoint(tri[1], tri[2], mbc);
+    if (rc != SPATIAL_OK) return rc;
+    rc = geo_midpoint(tri[2], tri[0], mca);
+    if (rc != SPATIAL_OK) return rc;
+    const double* pick[4][3] = {{tri[0], mab, mca},
+                                {mab, tri[1], mbc},
+                                {mca, mbc, tri[2]},
+                                {mab, mbc, mca}};
+    double result[3][3];
+    for (int i = 0; i < 3; i++)
+        memcpy(result[i], pick[child][i], sizeof(result[i]));
+    memcpy(out, result, sizeof(result));
+    return SPATIAL_OK;
+}
+
+int spatial_map_geo_cell_count(int level, uint64_t* out) {
+    if (!out || level < 0 || level > SPATIAL_GEO_MAX_LEVEL)
+        return SPATIAL_ERR_INVALID;
+    *out = (uint64_t)SPATIAL_ICO_FACES << (2 * level);
+    return SPATIAL_OK;
+}
+
+int spatial_map_geo_corners(SpatialGeoCell cell, double corners[3][3]) {
+    if (!corners || !geo_cell_valid(cell)) return SPATIAL_ERR_INVALID;
+    double v[12][3];
+    ico_vertices(v);
+    double tri[3][3];
+    for (int i = 0; i < 3; i++) {
+        int rc = normalize3(v[ico_faces[cell.face][i]], tri[i]);
+        if (rc != SPATIAL_OK) return rc;
+    }
+    for (int depth = 0; depth < cell.level; depth++) {
+        int shift = 2 * (cell.level - 1 - depth);
+        int child = (int)((cell.path >> shift) & 3u);
+        double next[3][3];
+        int rc = geo_subdivide((const double (*)[3])tri, child, next);
+        if (rc != SPATIAL_OK) return rc;
+        memcpy(tri, next, sizeof(tri));
+    }
+    memcpy(corners, tri, sizeof(tri));
+    return SPATIAL_OK;
+}
+
+int spatial_map_geo_center(SpatialGeoCell cell, double dir_out[3]) {
+    if (!dir_out) return SPATIAL_ERR_INVALID;
+    double corners[3][3];
+    int rc = spatial_map_geo_corners(cell, corners);
+    if (rc != SPATIAL_OK) return rc;
+    double sum[3] = {0, 0, 0};
+    for (int i = 0; i < 3; i++)
+        for (int k = 0; k < 3; k++) sum[k] += corners[i][k];
+    return normalize3(sum, dir_out);
+}
+
+/* Cone barycentric weights of unit d w.r.t. triangle corners:
+ * d = sum lambda_i corner_i with lambda_i >= 0 iff d is in the
+ * closed spherical triangle. Solved via the tet solver at origin. */
+static int geo_cone_lambda(const double tri[3][3], const double d[3],
+                           double lambda[3]) {
+    double tet[4][3] = {{0, 0, 0}, {0, 0, 0}, {0, 0, 0}, {0, 0, 0}};
+    for (int i = 0; i < 3; i++) memcpy(tet[i + 1], tri[i], sizeof(tet[i]));
+    double lam4[4];
+    int rc = spatial_map_barycentric4((const double (*)[3])tet, d, lam4);
+    if (rc != SPATIAL_OK) return rc;
+    lambda[0] = lam4[1];
+    lambda[1] = lam4[2];
+    lambda[2] = lam4[3];
+    return SPATIAL_OK;
+}
+
+int spatial_map_geo_locate(const double dir[3], int level,
+                           SpatialGeoCell* out) {
+    if (!out || level < 0 || level > SPATIAL_GEO_MAX_LEVEL)
+        return SPATIAL_ERR_INVALID;
+    double d[3];
+    int rc = normalize3(dir, d);
+    if (rc != SPATIAL_OK) return rc;
+    int face;
+    rc = spatial_map_dir_to_face(d, &face);
+    if (rc != SPATIAL_OK) return rc;
+    SpatialGeoCell cell = {(uint8_t)face, 0, 0};
+    for (int depth = 0; depth < level; depth++) {
+        double tri[3][3];
+        rc = spatial_map_geo_corners(cell, tri);
+        if (rc != SPATIAL_OK) return rc;
+        double lambda[3];
+        rc = geo_cone_lambda((const double (*)[3])tri, d, lambda);
+        if (rc != SPATIAL_OK) return rc;
+        double sum = lambda[0] + lambda[1] + lambda[2];
+        if (!(sum > 0.0) || !isfinite(sum)) return SPATIAL_ERR_DEGENERATE;
+        /* Corner child i iff lambda_i >= half the total: the
+         * midpoint planes are exactly those half-weight planes.
+         * Ties take the lowest corner child, then central. */
+        int child = 3;
+        for (int i = 0; i < 3; i++) {
+            if (lambda[i] >= 0.5 * sum) {
+                child = i;
+                break;
+            }
+        }
+        cell.path = (cell.path << 2) | (uint32_t)child;
+        cell.level++;
+    }
+    *out = cell;
+    return SPATIAL_OK;
+}
+
+int spatial_map_geo_contains(SpatialGeoCell cell, const double dir[3],
+                             bool* out) {
+    if (!out || !geo_cell_valid(cell)) return SPATIAL_ERR_INVALID;
+    double d[3];
+    int rc = normalize3(dir, d);
+    if (rc != SPATIAL_OK) return rc;
+    double tri[3][3];
+    rc = spatial_map_geo_corners(cell, tri);
+    if (rc != SPATIAL_OK) return rc;
+    double lambda[3];
+    rc = geo_cone_lambda((const double (*)[3])tri, d, lambda);
+    if (rc != SPATIAL_OK) return rc;
+    double sum = lambda[0] + lambda[1] + lambda[2];
+    if (!(sum > 0.0) || !isfinite(sum)) return SPATIAL_ERR_DEGENERATE;
+    const double eps = 1e-9 * sum;
+    *out = lambda[0] >= -eps && lambda[1] >= -eps && lambda[2] >= -eps;
+    return SPATIAL_OK;
+}
+
+int spatial_map_geo_angular_radius(SpatialGeoCell cell, double* radians) {
+    if (!radians) return SPATIAL_ERR_INVALID;
+    double center[3], corners[3][3];
+    int rc = spatial_map_geo_center(cell, center);
+    if (rc != SPATIAL_OK) return rc;
+    rc = spatial_map_geo_corners(cell, corners);
+    if (rc != SPATIAL_OK) return rc;
+    double worst = 0.0;
+    for (int i = 0; i < 3; i++) {
+        double d;
+        rc = spatial_map_angular_distance(center, corners[i], &d);
+        if (rc != SPATIAL_OK) return rc;
+        if (d > worst) worst = d;
+    }
+    *radians = worst;
+    return SPATIAL_OK;
+}
+
+int spatial_map_geo_area(SpatialGeoCell cell, double* steradians) {
+    if (!steradians) return SPATIAL_ERR_INVALID;
+    double c[3][3];
+    int rc = spatial_map_geo_corners(cell, c);
+    if (rc != SPATIAL_OK) return rc;
+    /* Spherical excess via the solid-angle formula
+     * tan(E/2) = |a.(b x c)| / (1 + a.b + b.c + c.a). */
+    double bc[3];
+    cross3(c[1], c[2], bc);
+    double num = fabs(dot3(c[0], bc));
+    double den = 1.0 + dot3(c[0], c[1]) + dot3(c[1], c[2]) +
+                 dot3(c[2], c[0]);
+    if (!(den > 0.0) || !isfinite(num)) return SPATIAL_ERR_DEGENERATE;
+    *steradians = 2.0 * atan2(num, den);
+    return SPATIAL_OK;
+}
+
+int spatial_map_geo_parent(SpatialGeoCell cell, SpatialGeoCell* out) {
+    if (!out || !geo_cell_valid(cell) || cell.level == 0)
+        return SPATIAL_ERR_INVALID;
+    SpatialGeoCell parent = cell;
+    parent.level--;
+    parent.path >>= 2;
+    *out = parent;
+    return SPATIAL_OK;
+}
+
+int spatial_map_geo_child(SpatialGeoCell cell, int child,
+                          SpatialGeoCell* out) {
+    if (!out || !geo_cell_valid(cell) || child < 0 || child > 3 ||
+        cell.level >= SPATIAL_GEO_MAX_LEVEL)
+        return SPATIAL_ERR_INVALID;
+    SpatialGeoCell result = cell;
+    result.level++;
+    result.path = (cell.path << 2) | (uint32_t)child;
+    *out = result;
+    return SPATIAL_OK;
+}
+
+int spatial_map_geo_ancestor(SpatialGeoCell cell, int level,
+                             SpatialGeoCell* out) {
+    if (!out || !geo_cell_valid(cell) || level < 0 || level > cell.level)
+        return SPATIAL_ERR_INVALID;
+    SpatialGeoCell result = cell;
+    result.path >>= 2 * (cell.level - level);
+    result.level = (uint8_t)level;
+    *out = result;
+    return SPATIAL_OK;
+}
+
+bool spatial_map_geo_is_ancestor(SpatialGeoCell ancestor,
+                                 SpatialGeoCell cell) {
+    if (!geo_cell_valid(ancestor) || !geo_cell_valid(cell))
+        return false;
+    if (ancestor.face != cell.face || ancestor.level > cell.level)
+        return false;
+    return (cell.path >> (2 * (cell.level - ancestor.level))) ==
+           ancestor.path;
+}
+
+bool spatial_map_geo_equal(SpatialGeoCell a, SpatialGeoCell b) {
+    return a.face == b.face && a.level == b.level && a.path == b.path;
+}
+
+int spatial_map_geo_neighbor(SpatialGeoCell cell, int edge,
+                             SpatialGeoCell* out) {
+    if (!out || !geo_cell_valid(cell) || edge < 0 || edge > 2)
+        return SPATIAL_ERR_INVALID;
+    double tri[3][3];
+    int rc = spatial_map_geo_corners(cell, tri);
+    if (rc != SPATIAL_OK) return rc;
+    const double* a = tri[edge];           /* opposite corner */
+    const double* u = tri[(edge + 1) % 3]; /* edge endpoints */
+    const double* v = tri[(edge + 2) % 3];
+    double mid[3];
+    rc = geo_midpoint(u, v, mid);
+    if (rc != SPATIAL_OK) return rc;
+    /* Step from the edge midpoint away from the opposite corner,
+     * a quarter of the corner-to-midpoint angular distance: far
+     * enough to clear the edge, near enough to stay inside the
+     * cell sharing it. Then locate at the same level. */
+    double away[3];
+    double am = dot3(a, mid);
+    for (int i = 0; i < 3; i++) away[i] = am * mid[i] - a[i];
+    double tangent[3];
+    rc = normalize3(away, tangent);
+    if (rc != SPATIAL_OK) return rc;
+    double span;
+    rc = spatial_map_angular_distance(a, mid, &span);
+    if (rc != SPATIAL_OK) return rc;
+    double step = 0.25 * span;
+    double probe[3];
+    for (int i = 0; i < 3; i++)
+        probe[i] = cos(step) * mid[i] + sin(step) * tangent[i];
+    SpatialGeoCell neighbor;
+    rc = spatial_map_geo_locate(probe, cell.level, &neighbor);
+    if (rc != SPATIAL_OK) return rc;
+    if (spatial_map_geo_equal(neighbor, cell))
+        return SPATIAL_ERR_DEGENERATE; /* probe failed to cross */
+    *out = neighbor;
+    return SPATIAL_OK;
+}
+
+int spatial_map_geo_encode(SpatialGeoCell cell, uint64_t* out) {
+    if (!out || !geo_cell_valid(cell)) return SPATIAL_ERR_INVALID;
+    *out = ((uint64_t)cell.level << 29) | ((uint64_t)cell.face << 24) |
+           (uint64_t)cell.path;
+    return SPATIAL_OK;
+}
+
+int spatial_map_geo_decode(uint64_t key, SpatialGeoCell* out) {
+    if (!out || (key >> 33) != 0) return SPATIAL_ERR_INVALID;
+    SpatialGeoCell cell;
+    cell.level = (uint8_t)((key >> 29) & 0xfu);
+    cell.face = (uint8_t)((key >> 24) & 0x1fu);
+    cell.path = (uint32_t)(key & 0xffffffu);
+    if (!geo_cell_valid(cell)) return SPATIAL_ERR_INVALID;
+    *out = cell;
+    return SPATIAL_OK;
+}
+
 /* ---- Spherical ---- */
 
 int spatial_map_angular_distance(const double a[3], const double b[3],

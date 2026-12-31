@@ -5,6 +5,7 @@
 #include "module_registry.h"
 #include "memory_safety.h"
 #include "attention.h"
+#include "cognition_focus.h"
 #include "working_memory.h"
 #include "semantic_web.h"
 #include "episodic_memory.h"
@@ -24,7 +25,10 @@
 #include "learning_bridge.h"
 #include "metacognition.h"
 #include "reasoning.h"
+#include "semantic_tx_conclusion.h"
 #include "knowledge_graph.h"
+#include "ttc.h"
+#include "causal_discovery.h"
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -284,14 +288,51 @@ void cognition_process_with_attention(Cognition* c, const char* input) {
     }
 }
 
+static CognitionFocusWorkspace cognition_focus_ws;
+static int cognition_focus_ready;
+
+int cognition_focus_count(void) {
+    return cognition_focus_ready ? cognition_focus_workspace_count(&cognition_focus_ws) : 0;
+}
+
+const char* cognition_focus_name(int index) {
+    if (!cognition_focus_ready) return NULL;
+    const CognitionFocusEntry* e = cognition_focus_at(&cognition_focus_ws, index);
+    return e ? e->name : NULL;
+}
+
 void cognition_update_working_memory(Cognition* c) {
-    if (!c) return;
+    if (!c || c->concept_count < 0 || c->concept_count > MAX_CONCEPTS) return;
     WorkingMemory* wm = working_memory_module_state();
     if (!wm) return;
-
+    if (!cognition_focus_ready) {
+        cognition_focus_init(&cognition_focus_ws);
+        cognition_focus_ready = 1;
+    }
+    /* Attention gates the memory write: only the capacity-limited
+     * focus (contrast salience + inhibition of return) is admitted
+     * as working-memory chunks. Relevance/urgency are fixed caller
+     * values for now, not goal-derived (docs/COGNITION_FOCUS.md). */
+    CognitionFocusCandidate bids[MAX_CONCEPTS];
+    int bid_count = 0;
     for (int i = 0; i < c->concept_count; i++) {
-        if (c->concepts[i].activation > 0.4f) {
-            wm_add_chunk(wm, c->concepts[i].name, c->concepts[i].activation);
+        float act = c->concepts[i].activation;
+        if (!(act > 0.4f) || act > 1.0f || !c->concepts[i].name[0]) continue;
+        CognitionFocusCandidate* b = &bids[bid_count++];
+        memset(b, 0, sizeof(*b));
+        safe_strcpy(b->name, c->concepts[i].name, sizeof(b->name));
+        b->activation = act;
+        b->novelty = 1.0f - act;
+        b->relevance = 0.5f;
+        b->urgency = 0.3f;
+    }
+    uint64_t tick = c->cycles > 0 ? (uint64_t)c->cycles : cognition_focus_ws.last_tick + 1;
+    if (tick < cognition_focus_ws.last_tick) tick = cognition_focus_ws.last_tick;
+    int admitted = cognition_focus_select(&cognition_focus_ws, bids, bid_count, 0.35f, tick);
+    if (admitted > 0) {
+        for (int i = 0; i < admitted; i++) {
+            const CognitionFocusEntry* e = cognition_focus_at(&cognition_focus_ws, i);
+            if (e) wm_add_chunk(wm, e->name, e->score);
         }
     }
     wm_add_phonological(wm, c->last_observation);
@@ -958,6 +999,108 @@ long cognition_chain_consult_attempts(void) { return chain_consult_attempts; }
 long cognition_chain_consult_found(void) { return chain_consult_found; }
 long cognition_chain_consult_abstained(void) { return chain_consult_abstained; }
 
+
+static long deliberation_allocated = 0;
+static long deliberation_spent = 0;
+static long deliberation_zero_abstained = 0;
+long cognition_deliberation_allocated(void) { return deliberation_allocated; }
+long cognition_deliberation_spent(void) { return deliberation_spent; }
+long cognition_deliberation_zero_abstained(void) {
+    return deliberation_zero_abstained;
+}
+/* Per-drain deliberation budget in hop units. The queue holds at
+ * most 16 queries wanting up to 8 hops each (128); 64 forces a real
+ * allocation tradeoff instead of unbounded search per query. */
+#define COGNITION_DELIBERATION_BUDGET 64
+
+/* Causal sample registry: bounded, process-lifetime. Variables are
+ * registered by name on first record; a record must name exactly the
+ * registered set in order once registration exists, so masks stay
+ * unambiguous. Observation and intervention stay distinct. */
+static CausalData causal_data;
+static int causal_data_ready = 0;
+static long causal_queries = 0;
+static long causal_proposed = 0;
+static long causal_abstained = 0;
+long cognition_causal_queries(void) { return causal_queries; }
+long cognition_causal_proposed(void) { return causal_proposed; }
+long cognition_causal_abstained(void) { return causal_abstained; }
+
+int cognition_causal_record(const char* const* names, int name_count,
+                            unsigned mask, int intervened_index) {
+    if (!names || name_count < 2 || name_count > CAUSAL_MAX_VARS)
+        return -1;
+    for (int i = 0; i < name_count; i++)
+        if (!names[i] || names[i][0] == '\0' ||
+            strlen(names[i]) >= CAUSAL_NAME_MAX) return -1;
+    if (intervened_index < -1 || intervened_index >= name_count)
+        return -1;
+    if (!causal_data_ready) {
+        causal_data_init(&causal_data);
+        for (int i = 0; i < name_count; i++) {
+            size_t id = 0;
+            if (causal_add_variable(&causal_data, names[i], &id) != CAUSAL_OK ||
+                id != (size_t)i) return -1;
+        }
+        causal_data_ready = 1;
+    } else {
+        if ((int)causal_data.var_count != name_count) return -1;
+        for (int i = 0; i < name_count; i++)
+            if (strcmp(causal_data.vars[i].name, names[i]) != 0) return -1;
+    }
+    if (intervened_index < 0)
+        return causal_record(&causal_data, mask, CAUSAL_REGIME_OBSERVE,
+                             CAUSAL_NO_TARGET) == CAUSAL_OK ? 0 : -1;
+    return causal_record(&causal_data, mask, CAUSAL_REGIME_INTERVENE,
+                         (uint8_t)intervened_index) == CAUSAL_OK ? 0 : -1;
+}
+
+int cognition_causal_query(const char* cause, const char* effect,
+                           CognitionCausalAnswer* out) {
+    if (!cause || !effect || !out || cause[0] == '\0' ||
+        effect[0] == '\0' || strcmp(cause, effect) == 0) return -1;
+    memset(out, 0, sizeof(*out));
+    out->abstained = 1;
+    causal_queries++;
+    int ci = -1, ei = -1;
+    if (causal_data_ready) {
+        for (size_t i = 0; i < causal_data.var_count; i++) {
+            if (strcmp(causal_data.vars[i].name, cause) == 0) ci = (int)i;
+            if (strcmp(causal_data.vars[i].name, effect) == 0) ei = (int)i;
+        }
+    }
+    if (ci < 0 || ei < 0 || causal_data.sample_count == 0) {
+        causal_abstained++;
+        return 0; /* honest abstention: no recorded evidence */
+    }
+    CausalConfig cfg = {200, 4, 2, 4};
+    CausalEdge edges[CAUSAL_MAX_EDGES];
+    CausalReport report;
+    memset(&report, 0, sizeof(report));
+    if (causal_discover(&causal_data, &cfg, edges, CAUSAL_MAX_EDGES,
+                        &report) != CAUSAL_OK) {
+        causal_abstained++;
+        return 0;
+    }
+    for (size_t i = 0; i < report.edges_proposed; i++) {
+        int fwd = edges[i].from == ci && edges[i].to == ei;
+        int und = !edges[i].directed &&
+                  ((edges[i].from == ci && edges[i].to == ei) ||
+                   (edges[i].from == ei && edges[i].to == ci));
+        if (fwd || und) {
+            out->proposed = 1;
+            out->directed = edges[i].directed && fwd;
+            out->abstained = 0;
+            out->effect_permille = edges[i].effect_permille;
+            out->support = (long)edges[i].support;
+            causal_proposed++;
+            return 0;
+        }
+    }
+    causal_abstained++;
+    return 0;
+}
+
 /* Drain the pending-query queue through reasoning_consult_query. A
  * verified conclusion is imported into cognition with the conclusion's
  * certainty and the reasoning hypothesis's support/contradiction
@@ -975,11 +1118,50 @@ static void cognition_drain_knowledge_queries(Cognition* c) {
 
     int count = pending_query_count;
     pending_query_count = 0; /* drained; new queries wait for the next step */
+    /* Pass 1: direct consults. Pass 2 deliberates: unverified queries
+     * share one bounded hop budget allocated by test-time compute
+     * (ask: queries first), so chain search is a measured tradeoff,
+     * not unbounded per query. Zero allocation is a counted
+     * abstention; nothing is promoted either way. */
+    ReasoningAnswer answers[COGNITION_MAX_PENDING_QUERIES];
+    int consult_failed[COGNITION_MAX_PENDING_QUERIES];
+    int alloc_hops[COGNITION_MAX_PENDING_QUERIES];
+    TtcQuery ttc_queries[COGNITION_MAX_PENDING_QUERIES];
+    int ttc_index[COGNITION_MAX_PENDING_QUERIES];
+    int ttc_count = 0;
     for (int qi = 0; qi < count; ++qi) {
         PendingKnowledgeQuery* q = &pending_queries[qi];
-        ReasoningAnswer answer;
-        if (reasoning_consult_query(r, q->subject, q->predicate, q->object,
-                                    &answer) != 0) {
+        alloc_hops[qi] = 0;
+        consult_failed[qi] = reasoning_consult_query(
+            r, q->subject, q->predicate, q->object, &answers[qi]) != 0;
+        if (!consult_failed[qi] && !answers[qi].verified) {
+            TtcQuery* tq = &ttc_queries[ttc_count];
+            memset(tq, 0, sizeof(*tq));
+            safe_strcpy(tq->subject, q->subject, sizeof(tq->subject));
+            safe_strcpy(tq->predicate, q->predicate, sizeof(tq->predicate));
+            safe_strcpy(tq->object, q->object, sizeof(tq->object));
+            tq->priority = q->from_ask ? 100 : 50;
+            tq->min_hops = 1;
+            tq->want_hops = REASONING_CHAIN_MAX_HOPS;
+            ttc_index[ttc_count++] = qi;
+        }
+    }
+    if (ttc_count > 0) {
+        int alloc[COGNITION_MAX_PENDING_QUERIES];
+        if (ttc_allocate(ttc_queries, ttc_count,
+                         COGNITION_DELIBERATION_BUDGET, alloc) == 0) {
+            for (int ti = 0; ti < ttc_count; ++ti) {
+                alloc_hops[ttc_index[ti]] = alloc[ti];
+                deliberation_allocated += alloc[ti];
+            }
+        }
+        /* Allocation failure: every unverified query abstains below,
+         * counted; no unbounded fallback search. */
+    }
+    for (int qi = 0; qi < count; ++qi) {
+        PendingKnowledgeQuery* q = &pending_queries[qi];
+        ReasoningAnswer answer = answers[qi];
+        if (consult_failed[qi]) {
             if (q->from_ask)
                 printf("[AGI] ask: %s %s %s -> could not be answered "
                        "(consult failed)\n",
@@ -992,14 +1174,57 @@ static void cognition_drain_knowledge_queries(Cognition* c) {
         chain.conclusion_index = -1;
         if (!answer.verified) {
             chain_consult_attempts++;
-            if (reasoning_consult_chain(r, q->subject, q->predicate,
-                                        q->object,
-                                        REASONING_CHAIN_MAX_HOPS,
-                                        &chain) == 0) {
+            if (alloc_hops[qi] <= 0) {
+                chain.abstained = 1;
                 chain_ran = 1;
+                chain_consult_abstained++;
+                deliberation_zero_abstained++;
+            } else if (reasoning_consult_chain(r, q->subject, q->predicate,
+                                               q->object, alloc_hops[qi],
+                                               &chain) == 0) {
+                chain_ran = 1;
+                deliberation_spent += chain.found ? chain.hop_count
+                                                  : alloc_hops[qi];
                 if (chain.found) chain_consult_found++;
                 else chain_consult_abstained++;
             }
+        }
+        /* Causal query: a causes claim that did not verify is put to
+         * causal discovery over recorded samples. A discovered edge
+         * is PROPOSED only -- printed as such, never imported as a
+         * verified conclusion; no edge is a counted abstention. */
+        CognitionCausalAnswer causal_answer;
+        int causal_ran = 0;
+        memset(&causal_answer, 0, sizeof(causal_answer));
+        if (!answer.verified && !(chain_ran && chain.verified) &&
+            strcmp(q->predicate, "causes") == 0 &&
+            cognition_causal_query(q->subject, q->object,
+                                   &causal_answer) == 0)
+            causal_ran = 1;
+        /* Semantic TX reasoning -> planning: publish the consult
+         * outcome (direct or chain-verified). Planning counts a
+         * verified conclusion and creates a learning plan for an
+         * unverified subject gap. Publish refusal (nodes not
+         * joined in an isolated harness) is counted there and
+         * changes nothing here; nothing is promoted. */
+        {
+            int verified = answer.verified ||
+                           (chain_ran && chain.verified);
+            const uint64_t* premises = answer.premise_ids;
+            uint32_t premise_count =
+                answer.premise_count > 0
+                    ? (uint32_t)answer.premise_count
+                    : 0;
+            if (!answer.verified && chain_ran && chain.verified) {
+                premises = chain.premise_ids;
+                premise_count = chain.hop_count > 0
+                                    ? (uint32_t)chain.hop_count
+                                    : 0;
+            }
+            (void)semantic_tx_conclusion_publish(
+                q->subject, q->predicate, q->object, verified,
+                answer.support, answer.contradiction, premises,
+                premise_count);
         }
         if (chain_ran && chain.verified && chain.conclusion_index >= 0 &&
             chain.conclusion_index < r->adv_conclusion_count) {
@@ -1056,6 +1281,14 @@ static void cognition_drain_knowledge_queries(Cognition* c) {
                    chain_ran && chain.abstained
                        ? " (chain consult abstained)" : "");
         }
+        if (causal_ran && causal_answer.proposed)
+            printf("[AGI]   causal: PROPOSED %s causes %s "
+                   "(effect %d permille, support %ld; not verified)\n",
+                   q->subject, q->object, causal_answer.effect_permille,
+                   causal_answer.support);
+        else if (causal_ran)
+            printf("[AGI]   causal: abstained "
+                   "(insufficient recorded evidence)\n");
         if (answer.premise_count == 0 && chain_ran && chain.found) {
             printf("[AGI]   chain premises:");
             for (int pi = 0; pi < chain.hop_count; ++pi)
@@ -1649,6 +1882,54 @@ ActionGatewayDenialReason cognition_agency_last_denial_reason(void) {
     CognAgencyGatewayState* state = &cognition_agency_gateway_state;
     if (!state->initialized) return ACTION_GATEWAY_DENIAL_NONE;
     return action_gateway_last_denial_reason(&state->gateway);
+}
+
+int cognition_agency_report(const Cognition* c, CognAgencyReport* report) {
+    if (!c || !report) return -1;
+    if (c->goal_count < 0 || c->goal_count > MAX_PLANS ||
+        c->plan_count < 0 || c->plan_count > MAX_PLANS ||
+        c->agency_decision_count < 0 ||
+        c->agency_decision_count > COG_AGENCY_DECISION_HISTORY ||
+        c->agency_budget < 0 || c->agency_actions < 0) return -1;
+    CognAgencyReport r;
+    memset(&r, 0, sizeof(r));
+    r.enabled = c->agency_enabled ? 1 : 0;
+    r.paused = c->agency_paused ? 1 : 0;
+    r.budget = c->agency_budget;
+    r.actions = c->agency_actions;
+    for (int i = 0; i < c->goal_count; ++i) {
+        switch (c->goals[i].status) {
+            case 0: r.goals_pending++; break;
+            case 1: r.goals_active++; break;
+            case 2: r.goals_completed++; break;
+            case 3: r.goals_failed++; break;
+            case 4: r.goals_rejected++; break;
+            default: return -1;
+        }
+    }
+    for (int i = 0; i < c->plan_count; ++i)
+        if (c->plans[i].status == 1) r.plans_active++;
+    r.decisions_retained = c->agency_decision_count;
+    for (int i = 0; i < c->agency_decision_count; ++i) {
+        const CognAgencyDecision* d = &c->agency_decisions[i];
+        if (d->kind == COG_AGENCY_DECISION_ACT) r.decisions_act++;
+        else if (d->kind == COG_AGENCY_DECISION_ABSTAIN) r.decisions_abstain++;
+        if (d->outcome == COG_AGENCY_OUTCOME_SUCCEEDED) r.outcomes_succeeded++;
+        else if (d->outcome == COG_AGENCY_OUTCOME_FAILED) r.outcomes_failed++;
+    }
+    r.abstention_rate_milli = r.decisions_retained > 0
+        ? (r.decisions_abstain * 1000) / r.decisions_retained : -1;
+    r.gateway_executed = c->agency_gateway_executed;
+    r.gateway_denied = c->agency_gateway_denied;
+    for (int reason = 1; reason < ACTION_GATEWAY_DENIAL_REASON_COUNT; ++reason) {
+        uint64_t n = cognition_agency_denial_count(
+            (ActionGatewayDenialReason)reason);
+        r.denial_total = (UINT64_MAX - r.denial_total < n)
+            ? UINT64_MAX : r.denial_total + n;
+    }
+    r.last_denial_reason = cognition_agency_last_denial_reason();
+    *report = r;
+    return 0;
 }
 
 static bool cognition_agency_execute_action(
@@ -2392,7 +2673,7 @@ int cognition_episodic_recall(Cognition* c, const char* query, char* out, int ou
         if (e) {
             char tmp[128];
             safe_snprintf(tmp, sizeof(tmp), "[%s] %s\n", e->source, e->event);
-            strncat(buf, tmp, sizeof(buf) - strlen(buf) - 1);
+            safe_strcat(buf, tmp, sizeof(buf));
         }
     }
     safe_strcpy(out, buf, (size_t)out_size);

@@ -20,8 +20,10 @@
  * Everything fails closed: out-of-range cells, degenerate simplices,
  * non-finite input, and antipodal slerp are rejected with outputs
  * untouched. Infrastructure beside node_bus/platonic, not a registered
- * module; no production caller yet, no mesh generation, no geodesic
- * refinement below icosahedral face level in this slice.
+ * module; production caller is explicit one-shot spatial observe/query
+ * with unknown-cell abstention, no mesh generation. Geodesic
+ * refinement subdivides each icosahedral face into four spherical
+ * triangles per level (edge midpoints reprojected to the sphere).
  */
 
 #define SPATIAL_GRID_MAX_CELLS 1024
@@ -31,6 +33,7 @@
 #define SPATIAL_OCCUPIED_AT 100     /* >= +1.00 log-odds: occupied */
 #define SPATIAL_FREE_AT (-100)      /* <= -1.00 log-odds: free */
 #define SPATIAL_ICO_FACES 20
+#define SPATIAL_GEO_MAX_LEVEL 12 /* 20 * 4^12 cells; path fits 24 bits */
 
 typedef enum {
     SPATIAL_OK = 0,
@@ -118,6 +121,67 @@ int spatial_map_tet_quality(const double v[4][3], double* quality);
 int spatial_map_dir_to_face(const double dir[3], int* face);
 int spatial_map_face_center(int face, double dir_out[3]);
 int spatial_map_face_neighbors(int face, int out[3]); /* ascending */
+
+/* Geodesic cell: an icosahedral face refined `level` times. `path`
+ * holds one base-4 child digit per level, first subdivision most
+ * significant, so parent is path >> 2 and appending child c is
+ * (path << 2) | c. Children of corners (A,B,C): 0 = A corner,
+ * 1 = B corner, 2 = C corner, 3 = central inverted triangle.
+ * Level 0 is the face itself (path 0). Cells are spherical
+ * triangles; shared edges are great-circle arcs, and subdivision
+ * points on a face edge coincide from both sides, so edge
+ * neighbours exist across face boundaries at every level. */
+typedef struct {
+    uint8_t face;  /* 0..19 */
+    uint8_t level; /* 0..SPATIAL_GEO_MAX_LEVEL */
+    uint32_t path; /* < 4^level */
+} SpatialGeoCell;
+
+/* Total cells at a level: 20 * 4^level. */
+int spatial_map_geo_cell_count(int level, uint64_t* out);
+
+/* Direction -> containing cell at `level`. Boundary ties resolve
+ * deterministically (corner children before central, lowest face
+ * first); a boundary direction is contained by every cell sharing
+ * that edge, but locate always returns the same one. */
+int spatial_map_geo_locate(const double dir[3], int level,
+                           SpatialGeoCell* out);
+
+int spatial_map_geo_corners(SpatialGeoCell cell, double corners[3][3]);
+int spatial_map_geo_center(SpatialGeoCell cell, double dir_out[3]);
+
+/* True iff direction lies in the closed spherical triangle. */
+int spatial_map_geo_contains(SpatialGeoCell cell, const double dir[3],
+                             bool* out);
+
+/* Max angular distance centre->corner: every contained direction
+ * is within this many radians of the centre. Shrinks ~2x/level. */
+int spatial_map_geo_angular_radius(SpatialGeoCell cell, double* radians);
+
+/* Spherical excess area in steradians; cells at one level tile
+ * the sphere, so their areas sum to 4*pi. */
+int spatial_map_geo_area(SpatialGeoCell cell, double* steradians);
+
+int spatial_map_geo_parent(SpatialGeoCell cell, SpatialGeoCell* out);
+int spatial_map_geo_child(SpatialGeoCell cell, int child,
+                          SpatialGeoCell* out);
+int spatial_map_geo_ancestor(SpatialGeoCell cell, int level,
+                             SpatialGeoCell* out);
+bool spatial_map_geo_is_ancestor(SpatialGeoCell ancestor,
+                                 SpatialGeoCell cell);
+bool spatial_map_geo_equal(SpatialGeoCell a, SpatialGeoCell b);
+
+/* Edge neighbour: edge e (0..2) is opposite corner e. The result
+ * shares exactly that edge, at the same level, possibly on another
+ * face; neighbour-of-neighbour across the shared edge is identity. */
+int spatial_map_geo_neighbor(SpatialGeoCell cell, int edge,
+                             SpatialGeoCell* out);
+
+/* Packed key: level (4 bits) | face (5 bits) | path (24 bits).
+ * Keys sort by level, then face, then path; descendants of a cell
+ * form a contiguous path range at any deeper level. */
+int spatial_map_geo_encode(SpatialGeoCell cell, uint64_t* out);
+int spatial_map_geo_decode(uint64_t key, SpatialGeoCell* out);
 
 int spatial_map_slerp(const double a[3], const double b[3], double t,
                       double out[3]);

@@ -19,8 +19,10 @@ typedef enum {
     APP_CLI_CONFIG_SHOW,
     APP_CLI_INTEGRATIONS_LIST,
     APP_CLI_MODULES_COUNT,
+    APP_CLI_MODULES_SHOW,
     APP_CLI_COMPLETION,
-    APP_CLI_ONESHOT
+    APP_CLI_ONESHOT,
+    APP_CLI_MODULES_COMMAND
 } AppCliAction;
 
 typedef struct {
@@ -30,8 +32,13 @@ typedef struct {
      * Default one-shot output is the command result only. */
     int verbose;
     char help_topic[64];
-    /* Joined one-shot command line for APP_CLI_ONESHOT. */
+    /* Joined one-shot command line for APP_CLI_ONESHOT; the joined
+     * payload for APP_CLI_MODULES_COMMAND; module name for
+     * APP_CLI_MODULES_SHOW. */
     char command[256];
+    /* APP_CLI_MODULES_COMMAND target module and reply timeout. */
+    char module_name[32];
+    long timeout_ms;
 } AppCliRequest;
 
 /* Parse process arguments without starting or mutating the AGI runtime.

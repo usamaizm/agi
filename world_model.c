@@ -1,4 +1,6 @@
 #include "world_model.h"
+#include "memory_safety.h"
+#include "semantic_tx_observation.h"
 
 #include <math.h>
 #include <string.h>
@@ -59,8 +61,8 @@ int world_model_observe_entity(WorldModelState* wm, const char* name,
     }
     WorldEntity* e = &wm->entities[wm->entity_count];
     memset(e, 0, sizeof(*e));
-    strcpy(e->name, name);
-    strcpy(e->type, type);
+    safe_strcpy(e->name, name, sizeof(e->name));
+    safe_strcpy(e->type, type, sizeof(e->type));
     e->confidence = confidence;
     e->last_seen = time(NULL);
     wm->entity_count++;
@@ -89,9 +91,9 @@ int world_model_add_relation(WorldModelState* wm, const char* from,
     }
     WorldRelation* r = &wm->relations[wm->relation_count];
     memset(r, 0, sizeof(*r));
-    strcpy(r->from, from);
-    strcpy(r->relation, relation);
-    strcpy(r->to, to);
+    safe_strcpy(r->from, from, sizeof(r->from));
+    safe_strcpy(r->relation, relation, sizeof(r->relation));
+    safe_strcpy(r->to, to, sizeof(r->to));
     r->confidence = confidence;
     wm->relation_count++;
     return wm->relation_count - 1;
@@ -130,8 +132,8 @@ int world_model_predict(WorldModelState* wm, const char* focus) {
             strcmp(relation->relation, "causes") == 0) {
             WorldPrediction* prediction = &wm->predictions[wm->prediction_count++];
             memset(prediction, 0, sizeof(*prediction));
-            strcpy(prediction->focus, focus);
-            strcpy(prediction->predicted, relation->to);
+            safe_strcpy(prediction->focus, focus, sizeof(prediction->focus));
+            safe_strcpy(prediction->predicted, relation->to, sizeof(prediction->predicted));
             prediction->confidence = relation->confidence;
             prediction->occurred = -1;
         }
@@ -191,7 +193,35 @@ const WorldEntity* world_model_find_entity(WorldModelState* wm,
     return NULL;
 }
 
+
+static int world_model_handle_command(const Message* msg) {
+    if (!msg || msg->is_remote || msg->size != sizeof(WorldModelCmdMsg)) return -1;
+    WorldModelCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != WORLD_MODEL_CMD_MAGIC || !world_model_field(p.name, sizeof(p.name)) ||
+        !world_model_counts_valid(&state)) return -1;
+    if (p.op == WORLD_MODEL_CMD_OBSERVE) {
+        if (!world_model_field(p.type_or_relation, sizeof(p.type_or_relation))) return -1;
+        return world_model_observe_entity(&state, p.name, p.type_or_relation, p.confidence);
+    }
+    if (p.op == WORLD_MODEL_CMD_ADD_RELATION) {
+        if (!world_model_field(p.type_or_relation, sizeof(p.type_or_relation)) ||
+            !world_model_field(p.to, sizeof(p.to))) return -1;
+        return world_model_add_relation(&state, p.name, p.type_or_relation, p.to, p.confidence);
+    }
+    if (p.op == WORLD_MODEL_CMD_QUERY_ENTITY) return world_model_find_entity(&state, p.name) ? 0 : -1;
+    return -1;
+}
+
 int world_model_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return world_model_handle_command(msg);
+    /* Semantic typed-TX pair (sensors -> world_model): a frame
+     * claiming the contract is validated and grounded PROPOSED
+     * by the consumer; rejections are counted there and fail
+     * closed here. Other payloads keep their existing contract. */
+    if (msg && msg->type == MSG_NOTIFY &&
+        semantic_tx_observation_is_frame(msg->data, msg->size)) {
+        return semantic_tx_observation_consume(msg->data, msg->size);
+    }
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(WorldModelReportMsg)) {
         return -1;

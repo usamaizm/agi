@@ -44,14 +44,24 @@
  *   (node_bus_adopt): the descriptor attaches to the module's
  *   existing kernel port, its harness-installed handler stays
  *   behind a shim, and detach restores that handler without
- *   releasing the port. Startup adopts the kernel-adjacent
- *   keystone tier (router, scheduler, reactor, timer, modules,
- *   x_macros, tests) and then the mind keystone tier (cognition,
- *   reasoning, knowledge, knowledge_graph, learning, memory,
- *   episodic_memory, semantic_memory, working_memory,
- *   consolidation, metacognition, goal, evaluator, calibration)
- *   receive-only; the remaining stock modules
- *   keep their existing harness wiring until their tier migrates.
+ *   releasing the port. Startup adopts the 64 necessary modules
+ *   (kernel-adjacent and mind keystone tiers, the remaining
+ *   Tier-1 keystone tier, and the Tier-2 supporting tier; the
+ *   canonical order lives in node_bus.c) with generated
+ *   descriptors (node_bus_stock_descriptor): each declares its
+ *   stock-partition receive ID and one typed transmit ID. After
+ *   its stock handler accepts a local message, the shim
+ *   publishes a NodeBusStockTxReport announcing that handled
+ *   message on the TX ID. Six partition observers (router,
+ *   cognition, event_bus, accumulators, registry, errors)
+ *   declare the TX IDs in ranges that fit NODE_BUS_MAX_IDS and
+ *   cross-observe each other in a ring, so every announcement
+ *   has a receiver other than its sender; their shims validate
+ *   and count the reports. This is observed typed traffic, not
+ *   enforcement: untagged stock traffic still forwards
+ *   unchanged and a failed announcement never changes the
+ *   handled message's result. The remaining stock modules keep
+ *   their existing harness wiring until their tier migrates.
  *   The node count is measured live (node_bus_count /
  *   node_bus_adopted_count), never a constant: adoption, joining,
  *   detach, and unplugging all move it.
@@ -94,10 +104,35 @@
 #define NODE_BUS_ID_MAX 0x1FFFFFFFu
 /* Legacy descriptors carry 11-bit standard IDs only. */
 #define NODE_BUS_LEGACY_ID_MAX 0x7FFu
+/* Stock-partition IDs for adopted nodes: receive IDs
+ * 0x10000..0x1003f and typed transmit IDs 0x11000..0x1103f,
+ * assigned by generated-descriptor index (64 necessary modules,
+ * slices 1-4). Adopted nodes receive reports on RX_BASE+index
+ * and announce handled local messages on TX_BASE+index. */
+#define NODE_BUS_STOCK_RX_BASE 0x10000u
+#define NODE_BUS_STOCK_TX_BASE 0x11000u
+#define NODE_BUS_STOCK_DESCRIPTOR_COUNT 64u
+#define NODE_BUS_STOCK_TX_MAGIC 0x53545852u /* "STXR" */
 #define NODE_BUS_PROTOCOL_MAJOR 1
 #define NODE_BUS_PROTOCOL_MINOR 1
 /* Identity a software loopback bridge must report when probed. */
 #define NODE_BUS_LOOPBACK_IDENTITY 0x4C4F4F50u /* "LOOP" */
+
+/* Typed stock TX payload: bus telemetry announcing one local
+ * message the sender's stock handler accepted. It carries no
+ * payload content, only its type and size, so consumers observe
+ * that an exchange happened without a second copy of the data.
+ * sequence is per-sender, starting at 1, and advances on every
+ * announcement attempt. */
+typedef struct {
+    uint32_t magic;        /* NODE_BUS_STOCK_TX_MAGIC */
+    uint32_t tx_id;        /* sender's stock TX ID */
+    uint32_t report_id;    /* sender's stock RX/report ID */
+    uint32_t message_type; /* MessageType of the handled message */
+    uint32_t payload_size; /* handled payload size in bytes */
+    uint32_t reserved;     /* must be 0 */
+    uint64_t sequence;     /* per-sender, nonzero */
+} NodeBusStockTxReport;
 
 /* Capability bits a descriptor may declare. PRODUCE/CONSUME are
  * derived from the ID lists and normalized by registration; the
@@ -173,6 +208,33 @@ typedef struct {
     void (*run)(void* state);
 } NodeBusDescriptor;
 
+/* Caller-owned ID storage a generated stock descriptor points
+ * into; it must outlive the node_bus_adopt call (adoption copies
+ * the IDs, so stack storage is fine). */
+typedef struct {
+    uint32_t tx_ids[2];
+    uint32_t rx_ids[2];
+} NodeBusStockIds;
+
+/* Generate the descriptor for one adopted stock node by index
+ * (0..NODE_BUS_STOCK_DESCRIPTOR_COUNT-1, canonical adoption
+ * order) or by name. The descriptor declares exactly one typed
+ * transmit ID (NODE_BUS_STOCK_TX_BASE + index) and one receive
+ * ID (NODE_BUS_STOCK_RX_BASE + index), in-process transport, and
+ * PRODUCE|CONSUME capabilities; handler/state/run are NULL
+ * because adoption keeps the stock handler. Fail-closed: NULL
+ * outputs reject INVALID, an out-of-range index or unknown name
+ * rejects NOT_FOUND, and outputs are untouched on rejection.
+ * Generation is pure: it registers nothing and claims no ID
+ * until node_bus_adopt admits the descriptor, where a transmit
+ * ID already claimed by another node rejects CONFLICT. */
+int node_bus_stock_descriptor_at(size_t index,
+                                 NodeBusDescriptor* out,
+                                 NodeBusStockIds* ids);
+int node_bus_stock_descriptor(const char* name,
+                              NodeBusDescriptor* out,
+                              NodeBusStockIds* ids);
+
 /* Legacy (protocol version 0) descriptor, as an old module found
  * in the wild would present it: fixed-size zero-padded name, a
  * single transmit and/or receive ID (0 = none), and a handler with
@@ -209,6 +271,9 @@ typedef struct {
     size_t rx_count;
     unsigned long received;
     unsigned long handler_rejections;
+    unsigned long stock_tx_published; /* announcements queued */
+    unsigned long stock_tx_received;  /* reports validated here */
+    uint64_t stock_tx_last_sequence;  /* last report observed */
 } NodeBusNodeInfo;
 
 typedef struct {
@@ -226,6 +291,9 @@ typedef struct {
     unsigned long arbitration_blocked;
     unsigned long probes_rejected;
     unsigned long learned_routes; /* learned router rules currently held */
+    unsigned long stock_tx_published;
+    unsigned long stock_tx_received;
+    unsigned long stock_tx_rejected; /* announcement publish failures */
     /* Most recent rejection, for diagnosis. */
     char last_rejected_name[NODE_BUS_NAME_MAX];
     uint32_t last_rejected_id;
@@ -265,8 +333,16 @@ typedef int (*NodeBusStockHandler)(const Message* msg);
  * untagged stock traffic forwards unchanged, so existing direct
  * sends keep working during migration. descriptor->handler/run/
  * state are ignored for adopted nodes (the stock module keeps
- * its own); receive-only descriptors are honest for report
- * handlers that publish no typed frames yet. Returns NODE_BUS_OK
+ * its own). Generated stock descriptors declare a typed
+ * transmit ID; the claim reserves the producer identity
+ * fail-closed (another node claiming it rejects CONFLICT)
+ * without flipping enforcement on untagged stock traffic. An
+ * adopted node claiming a stock TX-partition ID announces each
+ * accepted local message as a typed NodeBusStockTxReport (see
+ * above); a node declaring stock TX IDs consumes those reports
+ * in the shim, validated and counted in NodeBusNodeInfo,
+ * without forwarding bus telemetry to its stock handler.
+ * Returns NODE_BUS_OK
  * or a negative NodeBusResult (recorded): NOT_FOUND when no such
  * stock port exists, DUPLICATE when already a node, CONFLICT on
  * a claimed transmit ID. */
@@ -281,8 +357,12 @@ int node_bus_detach(const char* name);
 
 /* Publish a frame by message ID. The sender must be registered and
  * must have declared the ID; at least one other current node must
- * receive it. The frame queues for arbitration; it is not
- * delivered until node_bus_dispatch_* runs. */
+ * receive it. The frame queues for arbitration and wakes a blocked
+ * reactor; delivery happens when the kernel poll arbitrates it
+ * (node_bus installs its dispatcher as the kernel bus dispatch
+ * hook on init/register/adopt/publish, so reactor_loop(),
+ * kernel_run(), and the harness pump all dispatch), or when
+ * node_bus_dispatch_* is called directly. */
 int node_bus_publish(const char* sender, uint32_t id,
                      const void* data, size_t size);
 
@@ -293,7 +373,9 @@ int node_bus_publish_legacy(const char* sender, uint16_t id,
                             const void* data, size_t size);
 
 /* Arbitrate and deliver one pending frame: lowest ID wins, equal
- * IDs in publish order. Delivery enqueues the frame on each
+ * IDs in publish order (the kernel poll runs this via the dispatch
+ * hook each causal round; direct calls remain valid for tests and
+ * quiescent use). Delivery enqueues the frame on each
  * receiver's kernel mailbox; handlers run when the kernel polls,
  * like every other module. Returns 1 when a frame dispatched, 0
  * when none is pending, or a negative NodeBusResult. A frame whose
