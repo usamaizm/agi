@@ -1,10 +1,11 @@
 /* Local benchmark runner: reasoning consult + RSI record cycle.
  *
  * Workloads are synthetic fixtures, labelled as such in the output:
- * the reasoning chain runs over fixture assertions inserted directly
- * as ACCEPTED (the same fixture style as tests/test_reasoning_query.c;
- * production entry is PROPOSED-only and nothing here promotes
- * knowledge), and the RSI cycle exercises the proposal-loop record
+ * the reasoning chain runs over fixture assertions restored as
+ * ACCEPTED through the current-format (KG v2) load path — the one
+ * legitimate restore route since truth hardening made kg_assert_add
+ * store PROPOSED only; nothing here promotes knowledge — and the
+ * RSI cycle exercises the proposal-loop record
  * substrate only (it executes and integrates nothing). Timings say
  * how long these code paths take on this machine, nothing more.
  * Build time and `agi status` process timing live in
@@ -30,22 +31,27 @@ void module_create(Module* module, const char* name, void* state,
 
 #define CHAIN_HOPS 8
 
-static int add_fixture(const char* s, const char* p, const char* o) {
-    Assertion a;
-    memset(&a, 0, sizeof(a));
-    strcpy(a.subject, s);
-    strcpy(a.predicate, p);
-    strcpy(a.object, o);
-    a.category = ASSERT_INTERPRETIVE;
-    a.source_type = SRC_TEXT_PARSE;
-    strcpy(a.source_id, "bench-fixture");
-    strcpy(a.method, "fixture");
-    a.episode_id = -1;
-    a.confidence = 0.95f;
-    a.status = ASSERT_ACCEPTED; /* synthetic fixture, see header note */
-    a.supersedes_id = -1;
-    a.retracts_id = -1;
-    return kg_assert_add(&a) > 0 ? 0 : -1;
+/* Seed the 8-hop chain as ACCEPTED via a KG v2 restore file:
+ * kg_assert_add stores PROPOSED only (truth hardening), so a fixture
+ * that needs ACCEPTED premises loads current-format records exactly
+ * like assertions accepted before they were written to disk. */
+static int seed_fixtures(void) {
+    const char* path = "bench_fixture_kg.tmp";
+    FILE* f = fopen(path, "w");
+    if (!f) return -1;
+    int ok = fprintf(f, "# AGI-KG 2\n") >= 0;
+    for (int i = 0; ok && i < CHAIN_HOPS; i++) {
+        ok = fprintf(f,
+                     "%d\tn%d\tis_a\tn%d\t%d\t%d\tbench-fixture\t"
+                     "fixture\t-1\t0.95\t%d\t1\t1\t-1\t-1\t"
+                     "0,0,0,0\t\t\n",
+                     700000 + i, i, i + 1, (int)ASSERT_INTERPRETIVE,
+                     (int)SRC_TEXT_PARSE, (int)ASSERT_ACCEPTED) >= 0;
+    }
+    if (fclose(f) != 0) ok = 0;
+    int loaded = ok ? kg_load(path) : -1;
+    remove(path);
+    return loaded == 1 ? 0 : -1;
 }
 
 /* One 8-hop chain consult. A fresh ReasoningState per iteration is
@@ -77,7 +83,8 @@ static uint64_t workload_rsi_cycle(void* ctx) {
     RsiSandboxRecord sandbox;
     memset(&sandbox, 0, sizeof(sandbox));
     sandbox.build_pass = sandbox.test_pass = sandbox.sanitizer_pass = 1;
-    strcpy(sandbox.candidate_digest, "bench-digest");
+    snprintf(sandbox.candidate_digest,
+             sizeof(sandbox.candidate_digest), "bench-digest");
     if (rsi_loop_record_sandbox(&loop, id, &sandbox) != 0) return 0;
     RsiEvaluationRecord ev = {0.50, 0.60, 200, 0, 3};
     if (rsi_loop_record_evaluation(&loop, id, &ev) != 1) return 0;
@@ -120,15 +127,10 @@ int main(int argc, char** argv) {
         fprintf(stderr, "kg_init failed\n");
         return 1;
     }
-    for (int i = 0; i < CHAIN_HOPS; i++) {
-        char from[16], to[16];
-        snprintf(from, sizeof(from), "n%d", i);
-        snprintf(to, sizeof(to), "n%d", i + 1);
-        if (add_fixture(from, "is_a", to) != 0) {
-            fprintf(stderr, "fixture insert failed\n");
-            kg_cleanup();
-            return 1;
-        }
+    if (seed_fixtures() != 0) {
+        fprintf(stderr, "fixture seed failed\n");
+        kg_cleanup();
+        return 1;
     }
 
     BenchStats stats;
