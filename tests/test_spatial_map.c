@@ -240,6 +240,200 @@ int main(void) {
     CHECK(spatial_map_hex_neighbor(h0, 6, &dummy) == SPATIAL_ERR_INVALID,
           "hex bad direction rejected");
 
+    /* Geodesic refinement: counts, locate/contains, tiling area,
+     * parent/child/ancestor, neighbours, encode/decode. */
+    uint64_t count = 0;
+    CHECK(spatial_map_geo_cell_count(0, &count) == SPATIAL_OK &&
+              count == 20,
+          "geo level0 count 20");
+    CHECK(spatial_map_geo_cell_count(3, &count) == SPATIAL_OK &&
+              count == 20 * 64,
+          "geo level3 count");
+    CHECK(spatial_map_geo_cell_count(SPATIAL_GEO_MAX_LEVEL + 1, &count) ==
+              SPATIAL_ERR_INVALID,
+          "geo level too deep rejected");
+    CHECK(spatial_map_geo_cell_count(-1, &count) == SPATIAL_ERR_INVALID,
+          "geo negative level rejected");
+
+    /* Deterministic pseudo-random directions (LCG, no rand()). */
+    uint64_t rng = 0x9e3779b97f4a7c15ULL;
+    double prev_radius = 1e30;
+    for (int level = 0; level <= 6; level++) {
+        double worst_radius = 0.0;
+        for (int trial = 0; trial < 200; trial++) {
+            double dir[3];
+            for (int k = 0; k < 3; k++) {
+                rng = rng * 6364136223846793005ULL + 1442695040888963407ULL;
+                dir[k] = (double)(rng >> 11) / 9007199254740992.0 * 2.0 - 1.0;
+            }
+            if (dir[0] * dir[0] + dir[1] * dir[1] + dir[2] * dir[2] < 0.01)
+                continue;
+            SpatialGeoCell cell;
+            CHECK(spatial_map_geo_locate(dir, level, &cell) == SPATIAL_OK &&
+                      cell.level == level,
+                  "geo locate ok");
+            bool inside = false;
+            CHECK(spatial_map_geo_contains(cell, dir, &inside) ==
+                          SPATIAL_OK &&
+                      inside,
+                  "geo located cell contains direction");
+            double center[3], radius = 0.0, cdist = 0.0;
+            CHECK(spatial_map_geo_center(cell, center) == SPATIAL_OK,
+                  "geo centre ok");
+            SpatialGeoCell back;
+            CHECK(spatial_map_geo_locate(center, level, &back) ==
+                          SPATIAL_OK &&
+                      spatial_map_geo_equal(back, cell),
+                  "geo centre re-locates itself");
+            CHECK(spatial_map_geo_angular_radius(cell, &radius) ==
+                      SPATIAL_OK &&
+                  spatial_map_angular_distance(center, dir, &cdist) ==
+                      SPATIAL_OK &&
+                  cdist <= radius + 1e-9,
+                  "geo radius bounds contained direction");
+            if (radius > worst_radius) worst_radius = radius;
+            if (level > 0) {
+                SpatialGeoCell parent, anc;
+                CHECK(spatial_map_geo_parent(cell, &parent) == SPATIAL_OK &&
+                          spatial_map_geo_is_ancestor(parent, cell),
+                      "geo parent is ancestor");
+                CHECK(spatial_map_geo_ancestor(cell, 0, &anc) ==
+                              SPATIAL_OK &&
+                          anc.face == cell.face && anc.path == 0,
+                      "geo level0 ancestor is face");
+                SpatialGeoCell coarse;
+                CHECK(spatial_map_geo_locate(dir, level - 1, &coarse) ==
+                              SPATIAL_OK &&
+                          spatial_map_geo_equal(coarse, parent),
+                      "geo locate refines consistently");
+            }
+            uint64_t key = 0;
+            SpatialGeoCell decoded;
+            CHECK(spatial_map_geo_encode(cell, &key) == SPATIAL_OK &&
+                      spatial_map_geo_decode(key, &decoded) == SPATIAL_OK &&
+                      spatial_map_geo_equal(decoded, cell),
+                  "geo encode/decode round-trip");
+        }
+        CHECK(worst_radius < prev_radius, "geo radius shrinks per level");
+        if (level > 0)
+            CHECK(worst_radius < 0.65 * prev_radius,
+                  "geo radius roughly halves per level");
+        prev_radius = worst_radius;
+    }
+
+    /* Area tiling: all cells at level 2 sum to 4*pi; children sum
+     * to parent area. */
+    {
+        double total = 0.0;
+        for (int gface = 0; gface < SPATIAL_ICO_FACES; gface++)
+            for (uint32_t path = 0; path < 16; path++) {
+                SpatialGeoCell cell = {(uint8_t)gface, 2, path};
+                double area = 0.0;
+                CHECK(spatial_map_geo_area(cell, &area) == SPATIAL_OK &&
+                          area > 0.0,
+                      "geo area positive");
+                total += area;
+            }
+        CHECK(near(total, 4.0 * acos(-1.0), 1e-9),
+              "geo level2 areas tile sphere");
+        SpatialGeoCell parent = {3, 1, 2};
+        double parea = 0.0, csum = 0.0;
+        CHECK(spatial_map_geo_area(parent, &parea) == SPATIAL_OK,
+              "geo parent area");
+        for (int child = 0; child < 4; child++) {
+            SpatialGeoCell gchild;
+            double area = 0.0;
+            CHECK(spatial_map_geo_child(parent, child, &gchild) == SPATIAL_OK &&
+                      spatial_map_geo_area(gchild, &area) == SPATIAL_OK,
+                  "geo child area");
+            csum += area;
+        }
+        CHECK(near(csum, parea, 1e-12), "geo children tile parent");
+    }
+
+    /* Neighbours exhaustive to level 3: distinct, same level,
+     * shares exactly the two edge corners, and crossing back over
+     * the shared edge returns the original cell. */
+    for (int level = 0; level <= 3; level++) {
+        uint32_t paths = 1u << (2 * level);
+        for (int gface = 0; gface < SPATIAL_ICO_FACES; gface++)
+            for (uint32_t path = 0; path < paths; path++) {
+                SpatialGeoCell cell = {(uint8_t)gface, (uint8_t)level, path};
+                double corners[3][3];
+                CHECK(spatial_map_geo_corners(cell, corners) == SPATIAL_OK,
+                      "geo corners ok");
+                for (int edge = 0; edge < 3; edge++) {
+                    SpatialGeoCell nb;
+                    CHECK(spatial_map_geo_neighbor(cell, edge, &nb) ==
+                              SPATIAL_OK,
+                          "geo neighbour ok");
+                    CHECK(nb.level == level &&
+                              !spatial_map_geo_equal(nb, cell),
+                          "geo neighbour distinct same level");
+                    double nc[3][3];
+                    CHECK(spatial_map_geo_corners(nb, nc) == SPATIAL_OK,
+                          "geo neighbour corners ok");
+                    int shared = 0;
+                    for (int i = 0; i < 3; i++)
+                        for (int j = 0; j < 3; j++) {
+                            double d = 0.0;
+                            spatial_map_angular_distance(corners[i], nc[j],
+                                                         &d);
+                            if (d < 1e-9) shared++;
+                        }
+                    CHECK(shared == 2, "geo neighbour shares edge corners");
+                    bool returns = false;
+                    for (int e2 = 0; e2 < 3; e2++) {
+                        SpatialGeoCell back;
+                        if (spatial_map_geo_neighbor(nb, e2, &back) ==
+                                SPATIAL_OK &&
+                            spatial_map_geo_equal(back, cell))
+                            returns = true;
+                    }
+                    CHECK(returns, "geo neighbour crossing is reversible");
+                }
+            }
+    }
+
+    /* Fail-closed: invalid cells/directions leave outputs untouched. */
+    {
+        SpatialGeoCell bad = {20, 0, 0}, sentinel = {1, 2, 3}, out_cell = sentinel;
+        double corners[3][3] = {{-9, -9, -9}, {-9, -9, -9}, {-9, -9, -9}};
+        CHECK(spatial_map_geo_corners(bad, corners) == SPATIAL_ERR_INVALID &&
+                  corners[0][0] == -9,
+              "geo bad face rejected untouched");
+        SpatialGeoCell badpath = {0, 1, 4};
+        CHECK(spatial_map_geo_parent(badpath, &out_cell) ==
+                      SPATIAL_ERR_INVALID &&
+                  spatial_map_geo_equal(out_cell, sentinel),
+              "geo path out of range rejected untouched");
+        SpatialGeoCell root = {0, 0, 0};
+        CHECK(spatial_map_geo_parent(root, &out_cell) ==
+              SPATIAL_ERR_INVALID,
+              "geo root has no parent");
+        SpatialGeoCell deepest = {0, SPATIAL_GEO_MAX_LEVEL, 0};
+        CHECK(spatial_map_geo_child(deepest, 0, &out_cell) ==
+              SPATIAL_ERR_INVALID,
+              "geo deepest has no child");
+        CHECK(spatial_map_geo_child(root, 4, &out_cell) ==
+              SPATIAL_ERR_INVALID,
+              "geo child index rejected");
+        CHECK(spatial_map_geo_neighbor(root, 3, &out_cell) ==
+              SPATIAL_ERR_INVALID,
+              "geo edge index rejected");
+        const double zero_dir[3] = {0, 0, 0};
+        CHECK(spatial_map_geo_locate(zero_dir, 2, &out_cell) ==
+                  SPATIAL_ERR_INVALID &&
+                  spatial_map_geo_equal(out_cell, sentinel),
+              "geo zero direction rejected untouched");
+        uint64_t badkey = (uint64_t)20 << 24; /* face 20 */
+        CHECK(spatial_map_geo_decode(badkey, &out_cell) ==
+              SPATIAL_ERR_INVALID,
+              "geo decode bad face rejected");
+        CHECK(!spatial_map_geo_is_ancestor(bad, root),
+              "geo invalid ancestor false");
+    }
+
     if (failures) {
         printf("test_spatial_map: %d FAILURES\n", failures);
         return 1;

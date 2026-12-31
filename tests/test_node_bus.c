@@ -379,11 +379,13 @@ int main(void) {
                                                &bridge_peer_rec);
     assert(node_bus_register(&bridge_peer) == NODE_BUS_OK);
     assert(node_bus_publish("bridge_peer", 0x701, "ping", 5) == NODE_BUS_OK);
-    assert(node_bus_dispatch_all(10) == 1);
-    assert(kernel_poll_once(0) == 0); /* bridge translates + republishes */
-    assert(node_bus_pending_count() == 1);
-    assert(node_bus_dispatch_all(10) == 1);
+    /* The kernel poll arbitrates the frame, the bridge translates +
+     * republishes during the drain, and the republished frame is
+     * arbitrated and handled in a later causal round of the same
+     * poll — no manual dispatch step remains. */
     assert(kernel_poll_once(0) == 0);
+    assert(node_bus_pending_count() == 0);
+    assert(node_bus_dispatch_all(10) == 0);
     assert(bridge_peer_rec.count == 1);
     assert(bridge_peer_rec.ids[0] == 0x700);
     assert(strcmp(bridge_peer_rec.payloads[0], "ping") == 0);
@@ -410,11 +412,13 @@ int main(void) {
     assert(node_bus_dispatch_one() == NODE_BUS_ERR_BLOCKED);
     assert(node_bus_pending_count() == 1);
     assert(node_bus_stats()->arbitration_blocked == 1);
-    assert(kernel_poll_once(0) == 0);
-    assert(flood_rec.count == MAX_MESSAGES);
-    assert(node_bus_dispatch_one() == 1);
+    /* One poll drains the full mailbox, then the next causal round
+     * retries the blocked frame and handles it — still no loss, no
+     * partial delivery, and no manual dispatch step. */
     assert(kernel_poll_once(0) == 0);
     assert(flood_rec.count == MAX_MESSAGES + 1);
+    assert(node_bus_pending_count() == 0);
+    assert(node_bus_dispatch_one() == 0);
 
     /* Unplugging a sender with a pending frame drops the frame
      * fail-closed at dispatch; replugging reuses the freed ID. */
@@ -510,6 +514,211 @@ int main(void) {
     assert(node_bus_adopted_count() == 0);
     assert(kernel_get_port("cognition") >= 0);
 
+    /* Generated stock descriptors: all 64 necessary adopted
+     * nodes get a
+     * unique typed TX ID and receive ID from the canonical order;
+     * generation is pure and fail-closed. */
+    {
+        uint32_t seen_tx[NODE_BUS_STOCK_DESCRIPTOR_COUNT];
+        uint32_t seen_rx[NODE_BUS_STOCK_DESCRIPTOR_COUNT];
+        for (size_t i = 0; i < NODE_BUS_STOCK_DESCRIPTOR_COUNT; i++) {
+            NodeBusDescriptor gen;
+            NodeBusStockIds gen_ids;
+            assert(node_bus_stock_descriptor_at(i, &gen, &gen_ids) ==
+                   NODE_BUS_OK);
+            assert(gen.name != NULL);
+            /* Three semantic pairs declare a second TX ID
+             * (sensors, reasoning, memory); two stock RX second
+             * IDs (world_model, reasoning; planning joins
+             * plug-and-play). Reasoning is in two pairs. */
+            assert(gen.tx_count ==
+                   ((strcmp(gen.name, "sensors") == 0 ||
+                     strcmp(gen.name, "reasoning") == 0 ||
+                     strcmp(gen.name, "memory") == 0)
+                        ? 2u
+                        : 1u));
+            assert(gen.rx_count ==
+                   ((strcmp(gen.name, "world_model") == 0 ||
+                     strcmp(gen.name, "reasoning") == 0)
+                        ? 2u
+                        : 1u));
+            if (strcmp(gen.name, "sensors") == 0) {
+                assert(gen.tx_ids[1] == 0x12000u);
+            }
+            if (strcmp(gen.name, "reasoning") == 0) {
+                assert(gen.tx_ids[1] == 0x12001u);
+                assert(gen.rx_ids[1] == 0x12002u);
+            }
+            if (strcmp(gen.name, "memory") == 0) {
+                assert(gen.tx_ids[1] == 0x12002u);
+            }
+            if (strcmp(gen.name, "world_model") == 0) {
+                assert(gen.rx_ids[1] == 0x12000u);
+            }
+            assert(gen.tx_ids == gen_ids.tx_ids &&
+                   gen.rx_ids == gen_ids.rx_ids);
+            assert(gen_ids.tx_ids[0] == NODE_BUS_STOCK_TX_BASE + i);
+            assert(gen_ids.rx_ids[0] == NODE_BUS_STOCK_RX_BASE + i);
+            assert(gen.capabilities ==
+                   (NODE_BUS_CAP_PRODUCE | NODE_BUS_CAP_CONSUME));
+            assert(gen.handler == NULL && gen.state == NULL &&
+                   gen.run == NULL);
+            seen_tx[i] = gen_ids.tx_ids[0];
+            seen_rx[i] = gen_ids.rx_ids[0];
+            for (size_t j = 0; j < i; j++) {
+                assert(seen_tx[j] != seen_tx[i]);
+                assert(seen_rx[j] != seen_rx[i]);
+            }
+            /* By-name generation agrees with by-index. */
+            NodeBusDescriptor by_name;
+            NodeBusStockIds by_name_ids;
+            assert(node_bus_stock_descriptor(gen.name, &by_name,
+                                             &by_name_ids) ==
+                   NODE_BUS_OK);
+            assert(by_name_ids.tx_ids[0] == gen_ids.tx_ids[0] &&
+                   by_name_ids.rx_ids[0] == gen_ids.rx_ids[0]);
+        }
+        /* Fail-closed generation leaves outputs untouched. */
+        NodeBusDescriptor untouched;
+        NodeBusStockIds untouched_ids = {{0xdeadbeefu, 0}, {0xcafebabeu, 0}};
+        memset(&untouched, 0x5a, sizeof(untouched));
+        assert(node_bus_stock_descriptor_at(
+                   NODE_BUS_STOCK_DESCRIPTOR_COUNT, &untouched,
+                   &untouched_ids) == NODE_BUS_ERR_NOT_FOUND);
+        assert(untouched_ids.tx_ids[0] == 0xdeadbeefu &&
+               untouched_ids.rx_ids[0] == 0xcafebabeu);
+        assert(((unsigned char*)&untouched)[0] == 0x5a);
+        /* Partition boundaries: last necessary module and the
+         * first non-necessary name. */
+        {
+            NodeBusDescriptor last;
+            NodeBusStockIds last_ids;
+            assert(NODE_BUS_STOCK_DESCRIPTOR_COUNT == 64u);
+            assert(node_bus_stock_descriptor("errors", &last,
+                                             &last_ids) ==
+                   NODE_BUS_OK);
+            assert(last_ids.rx_ids[0] == 0x1003fu &&
+                   last_ids.tx_ids[0] == 0x1103fu);
+            assert(node_bus_stock_descriptor("error", &last,
+                                             &last_ids) ==
+                   NODE_BUS_OK);
+            assert(last_ids.rx_ids[0] == 0x1003eu &&
+                   last_ids.tx_ids[0] == 0x1103eu);
+        }
+        assert(node_bus_stock_descriptor("not_a_stock_node",
+                                         &untouched, &untouched_ids) ==
+               NODE_BUS_ERR_NOT_FOUND);
+        assert(node_bus_stock_descriptor(NULL, &untouched,
+                                         &untouched_ids) ==
+               NODE_BUS_ERR_INVALID);
+        assert(node_bus_stock_descriptor_at(0, NULL, &untouched_ids) ==
+               NODE_BUS_ERR_INVALID);
+        assert(node_bus_stock_descriptor_at(0, &untouched, NULL) ==
+               NODE_BUS_ERR_INVALID);
+        assert(untouched_ids.tx_ids[0] == 0xdeadbeefu);
+    }
+
+    /* Adopting through a generated descriptor claims the typed
+     * TX identity fail-closed: a second producer for the same TX
+     * ID rejects CONFLICT, publishing the TX ID with no declared
+     * receiver (none adopted in this isolated test) rejects
+     * NO_RECEIVER, an undeclared ID rejects
+     * UNKNOWN_MESSAGE, and untagged stock traffic still forwards
+     * unchanged (no enforcement flip). */
+    {
+        NodeBusDescriptor gen;
+        NodeBusStockIds gen_ids;
+        assert(node_bus_stock_descriptor("cognition", &gen, &gen_ids) ==
+               NODE_BUS_OK);
+        assert(gen_ids.tx_ids[0] == 0x11007u && gen_ids.rx_ids[0] == 0x10007u);
+        assert(node_bus_adopt(&gen, stock_capture_handler) ==
+               NODE_BUS_OK);
+        assert(node_bus_find("cognition", &info) == NODE_BUS_OK);
+        assert(info.tx_count == 1 && info.tx_ids[0] == 0x11007u);
+        assert(info.rx_count == 1 && info.rx_ids[0] == 0x10007u);
+        assert(node_bus_producer_of(0x11007u, &info) == NODE_BUS_OK);
+        assert(strcmp(info.name, "cognition") == 0);
+        static const uint32_t claim_tx[] = {0x11007u};
+        NodeBusDescriptor claimer = descriptor("tx_claimer", claim_tx, 1,
+                                               NULL, 0, NULL, NULL);
+        assert(node_bus_register(&claimer) == NODE_BUS_ERR_CONFLICT);
+        assert(node_bus_publish("cognition", 0x11007u, "typed", 6) ==
+               NODE_BUS_ERR_NO_RECEIVER);
+        assert(node_bus_publish("cognition", 0x11008u, "typed", 6) ==
+               NODE_BUS_ERR_UNKNOWN_MESSAGE);
+        int seen_before = stock_seen;
+        assert(kernel_send(-1, "cognition", "direct", 7,
+                           MSG_NOTIFY) == 0);
+        assert(kernel_poll_once(0) == 0);
+        assert(stock_seen == seen_before + 1);
+        /* Detach releases the TX claim for a future producer. */
+        assert(node_bus_detach("cognition") == NODE_BUS_OK);
+        assert(node_bus_register(&claimer) == NODE_BUS_OK);
+        assert(node_bus_unregister("tx_claimer") == NODE_BUS_OK);
+    }
+
+    /* Typed TX traffic: adopted goal announces accepted local
+     * messages on its stock TX ID; adopted cognition declares
+     * that ID and its shim validates/counts the report without
+     * forwarding telemetry to the stock handler. No receiver yet
+     * is counted, never enforced against the handled message. */
+    {
+        KernelModule goal_stock = {0};
+        assert(kernel_register_module("goal", &goal_stock) >= 0);
+        static const uint32_t goal_tx[] = {0x11012};
+        static const uint32_t goal_rx[] = {0x10012};
+        NodeBusDescriptor goal_desc = descriptor("goal", goal_tx, 1,
+                                                 goal_rx, 1, NULL, NULL);
+        assert(node_bus_adopt(&goal_desc, stock_capture_handler) ==
+               NODE_BUS_OK);
+        int seen_before = stock_seen;
+        assert(kernel_send(-1, "goal", "cmd", 4, MSG_NOTIFY) == 0);
+        assert(kernel_poll_once(0) == 0);
+        assert(stock_seen == seen_before + 1); /* handled normally */
+        assert(node_bus_pending_count() == 0);
+        assert(node_bus_stats()->stock_tx_rejected >= 1);
+        assert(node_bus_find("goal", &info) == NODE_BUS_OK);
+        assert(info.stock_tx_published == 0);
+
+        static const uint32_t cog_tx[] = {0x11007};
+        static const uint32_t cog_rx[] = {0x10007, 0x11012};
+        NodeBusDescriptor cog_desc = descriptor("cognition", cog_tx, 1,
+                                                cog_rx, 2, NULL, NULL);
+        assert(node_bus_adopt(&cog_desc, stock_capture_handler) ==
+               NODE_BUS_OK);
+        assert(kernel_send(-1, "goal", "cmd2", 5, MSG_NOTIFY) == 0);
+        assert(kernel_poll_once(0) == 0);
+        assert(stock_seen == seen_before + 2);
+        /* Reactor dispatch arbitrates the announcement inside the
+         * same kernel poll: nothing stays queued. */
+        assert(node_bus_pending_count() == 0);
+        assert(node_bus_dispatch_all(10) == 0);
+        assert(stock_seen == seen_before + 2); /* telemetry not forwarded */
+        assert(node_bus_find("cognition", &info) == NODE_BUS_OK);
+        assert(info.stock_tx_received == 1);
+        assert(info.stock_tx_last_sequence == 2); /* seq 1 had no receiver */
+        assert(node_bus_find("goal", &info) == NODE_BUS_OK);
+        assert(info.stock_tx_published == 1);
+
+        /* Malformed report on the TX ID fails closed at the shim. */
+        NodeBusStockTxReport bad = {0};
+        bad.tx_id = 0x11012;
+        bad.report_id = 0x10012;
+        bad.sequence = 3;
+        unsigned long unknown_tx = node_bus_stats()->unknown_messages;
+        assert(node_bus_publish("goal", 0x11012, &bad, sizeof(bad)) ==
+               NODE_BUS_OK);
+        assert(node_bus_dispatch_all(10) == 1);
+        assert(kernel_poll_once(0) == 0);
+        assert(node_bus_stats()->unknown_messages == unknown_tx + 1);
+        assert(node_bus_find("cognition", &info) == NODE_BUS_OK);
+        assert(info.stock_tx_received == 1);
+
+        assert(node_bus_detach("goal") == NODE_BUS_OK);
+        assert(node_bus_detach("cognition") == NODE_BUS_OK);
+        assert(node_bus_receiver_count(0x11012) == 0);
+    }
+
     /* Cap is registry-wide now: more than the old 32 nodes join,
      * so adopting the full stock set cannot blow the table. */
     for (int i = 0; i < 40; i++) {
@@ -565,7 +774,7 @@ int main(void) {
     /* Stock coexistence: the simulated stock module plus every
      * joined node, nothing displaced. */
     assert(kernel_module_count() ==
-           1 + node_bus_count() - node_bus_adopted_count());
+           2 + node_bus_count() - node_bus_adopted_count());
     assert(node_bus_stats()->registered >= 10);
     assert(node_bus_stats()->deliveries >= 70);
     assert(node_bus_stats()->rejected_registrations >= 10);

@@ -79,6 +79,20 @@ int main(void) {
         AppCliRequest r = parse(2, argv, 0);
         assert(r.action == APP_CLI_DOCTOR);
     }
+    {
+        char *argv[] = {"agi", "modules", "show", "containers"};
+        AppCliRequest r = parse(4, argv, 0);
+        assert(r.action == APP_CLI_MODULES_SHOW);
+        assert(strcmp(r.command, "containers") == 0);
+    }
+    {
+        char *argv[] = {"agi", "modules", "show"};
+        (void)parse(3, argv, -1);
+    }
+    {
+        char *argv[] = {"agi", "modules", "show", "a", "b"};
+        (void)parse(5, argv, -1);
+    }
     /* First-slice commands: contextual help, no stray arguments. */
     {
         char *argv[] = {"agi", "help"};
@@ -194,11 +208,59 @@ int main(void) {
         (void)parse(4, argv, -1);
     }
     {
+        char *argv[] = {"agi", "modules", "command", "working_memory",
+                        "remember", "this"};
+        AppCliRequest r = parse(6, argv, 0);
+        assert(r.action == APP_CLI_MODULES_COMMAND);
+        assert(strcmp(r.module_name, "working_memory") == 0);
+        assert(strcmp(r.command, "remember this") == 0);
+        assert(r.timeout_ms == 1000);
+    }
+    {
+        char *argv[] = {"agi", "modules", "command", "goal",
+                        "--timeout-ms", "250", "ping"};
+        AppCliRequest r = parse(7, argv, 0);
+        assert(r.action == APP_CLI_MODULES_COMMAND);
+        assert(r.timeout_ms == 250);
+        assert(strcmp(r.command, "ping") == 0);
+    }
+    {
+        char *argv[] = {"agi", "modules", "command", "goal",
+                        "--timeout-ms=0", "ping"};
+        AppCliRequest r = parse(6, argv, 0);
+        assert(r.timeout_ms == 0);
+    }
+    {
+        char *argv[] = {"agi", "modules", "command", "goal"};
+        (void)parse(4, argv, -1);
+    }
+    {
+        char *argv[] = {"agi", "modules", "command", "goal",
+                        "--timeout-ms", "soon", "ping"};
+        (void)parse(7, argv, -1);
+    }
+    {
+        char *argv[] = {"agi", "modules", "command", "goal",
+                        "--timeout-ms", "60001", "ping"};
+        (void)parse(7, argv, -1);
+    }
+    {
+        char *argv[] = {"agi", "modules", "command", "bad-name", "ping"};
+        (void)parse(5, argv, -1);
+    }
+    {
+        char *argv[] = {"agi", "modules", "command", "--help"};
+        AppCliRequest r = parse(4, argv, 0);
+        assert(r.action == APP_CLI_HELP);
+        assert(strcmp(r.help_topic, "modules command") == 0);
+    }
+    {
         char *argv[] = {"agi", "start", "--background"};
         (void)parse(3, argv, -1);
     }
 
     assert_help_contains("modules", "agi modules list");
+    assert_help_contains("modules command", "agi modules command");
     assert_help_contains(NULL, "teach");
     assert_help_contains(NULL, "status");
     assert_help_contains(NULL, "doctor");
