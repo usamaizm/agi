@@ -3,7 +3,8 @@
 Status: implemented and unit-tested (`rsi_loop.c/.h`,
 `tests/test_rsi_loop.c`, plus the executor `rsi_exec.c/.h`,
 `tests/test_rsi_exec.c`, plus self-modification
-`rsi_selfmod.c/.h`, `tests/test_rsi_selfmod.c`); infrastructure
+`rsi_selfmod.c/.h`, `tests/test_rsi_selfmod.c`, plus candidate
+build `rsi_build.c/.h`, `tests/test_rsi_build.c`); infrastructure
 beside `node_bus`, not a registered stock module. Production
 caller (Lane AI): one-shot `rsi status` / `rsi propose ...`,
 in-process record-keeping only; self-modification has no
@@ -74,11 +75,34 @@ memory, not source code or the running binary. There is no
 persistence and no production caller yet, so no stock parameter
 is self-modified in the shipped binary today.
 
+## Candidate source build
+
+`rsi_build.c/.h` compiles one bounded candidate C source file
+whose SHA-256 must match the expected digest before anything is
+written or spawned (constant-time compare, fail-closed). The
+compiler runs through `os_sandbox` (argv-only, no shell, process
+group timeout, rlimits, capped output) with fixed flags; the
+candidate program is never executed and the artifact is never
+integrated into shipped code. The result is build evidence --
+compiler exit, capped output, source and artifact digests -- for
+the loop's sandbox record. Source/artifact paths are
+digest-derived inside a caller workdir and created exclusively;
+pre-existing paths refuse rather than overwrite.
+
+Confinement caveat, explicit: `os_sandbox` is process/resource
+isolation, not a filesystem or network jail. The compiler runs as
+the same user and can reach whatever that user can. Compiling
+untrusted source still trusts the toolchain and host account
+boundary; namespace/seccomp/landlock confinement is a later slice
+and is not claimed. No candidate-supplied flags, includes, or
+libraries; single translation unit; no production caller yet.
+
 ## Honest limits
 
-Sandboxing here is callback isolation and digest binding, not
-OS-level isolation: no subprocess, no build of candidate source,
-no code integration on promote, and no code revert on rollback --
+The executor's sandboxing is callback isolation and digest
+binding; the candidate build adds an OS-sandboxed compiler
+subprocess under the confinement caveat above. Still no code
+integration on promote, and no code revert on rollback --
 promotion records a decision, except that `rsi_selfmod` apply/
 rollback changes and restores bounded in-memory runtime slots.
 Knowledge promotion (PROPOSED to ACCEPTED) is not decided here and remains gated on the owner's
@@ -86,4 +110,5 @@ free-being ruling. Nothing here is autonomous self-modification
 of shipped code yet; it is the auditable spine plus an in-process executor and
 bounded runtime-slot self-modification that later phases (wiring
 the merged OS sandbox as the runner, code integration/revert)
-attach to; the OS sandbox (#276) is not yet called from here.
+attach to; the OS sandbox (#276) is now called by the candidate
+build slice, not yet by the executor's checks.

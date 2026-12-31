@@ -36,7 +36,7 @@ green at commit time).
 > re-audited.
 
 
-**Relationship to [ASSESSMENT.md](../ASSESSMENT.md).** The root file is the
+**Relationship to [docs/history/ASSESSMENT.md](history/ASSESSMENT.md).** The archived file is the
 historical static audit of `main` at `3eda5f3` (2026-12-06). This document
 records the post-run assessment. It is retained as a frozen Dec 6 snapshot
 and is no longer updated in place; for current status see the
@@ -89,9 +89,9 @@ does not yet learn measurably). That is a defensible position
 for a research scaffold — as long as the capability gap stays
 labeled, which the docs currently do.
 
-## 3. What this run changed (vs ASSESSMENT.md's snapshot)
+## 3. What this run changed (vs the archived ASSESSMENT.md snapshot)
 
-ASSESSMENT.md's P0 list, revisited:
+The archived ASSESSMENT.md P0 list, revisited:
 
 - *"Six registered modules lack state/init dispatch"* → **Fixed**
   (Stage 1; all 286 initializable, verified zero
@@ -282,7 +282,7 @@ per-module as touched (16/637 files today). Ongoing, no gate;
 the convention doc already mandates it.
 
 **Lane H — Docs maintenance.** MODULES.md freshness in CI,
-header-comment rollout beyond the core, ASSESSMENT.md +
+header-comment rollout beyond the core, docs/history/ASSESSMENT.md +
 this document merged into one maintained snapshot once the
 other branch lands. Ongoing.
 

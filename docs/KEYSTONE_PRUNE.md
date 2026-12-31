@@ -2,6 +2,10 @@
 
 Status: slice 1 implemented (`module_alias.c/.h`), no deletions,
 no stock wiring changed. Base: main `9baadb5` (#251 node bus).
+Production caller added 2026-12-29: `agi modules list` annotates
+aliases, `agi modules show <name>` resolves one name fail-closed,
+and `agi doctor` validates the table (see
+[Integration debt](INTEGRATION_DEBT.md)).
 Audit evidence: keystone audit at `de99fec` (32 keystone /
 28 supporting / 66 candidate-merge / 143 candidate-remove of the
 inherited 269; count is in flux by owner direction, 2026-12-20).

@@ -36,6 +36,14 @@ rename, parent-directory fsync). Formats and validation still differ per
 store; there is no cross-store transaction. The coordinator saves stores
 sequentially, not as one cross-store transaction.
 
+Outside the coordinator, knowledge-base world facts persist to
+`knowledge_base.dat` (`# AGI-KB 1` escaped TSV with checksum;
+durable atomic save) via `agi kb add|query|retract` and load in
+`agi self`. Load is an import: stored ACCEPTED facts return as
+PROPOSED, retracted facts stay retracted, and a malformed file is
+refused rather than overwritten. See
+[KNOWLEDGE_BASE.md](KNOWLEDGE_BASE.md).
+
 `StatePersistenceReport` carries `warning_mask` alongside `loaded_mask`,
 `missing_mask`, and `failed_mask`: a store is in `warning_mask` when it
 loaded but its loader reported skipped or degraded records — currently the

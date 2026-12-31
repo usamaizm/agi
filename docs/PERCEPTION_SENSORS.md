@@ -83,5 +83,44 @@ raw -> finite check -> calibration (raw*scale + offset)
 - Knowledge promotion is untouched: a conditioned reading is still
   just a reading, never an ACCEPTED fact.
 
+## Grounding into the world model (lane AW)
+
+`sensor_grounding.c` grounds a conditioned `Observation` as one
+world_model fact in the unified `knowledge_base`, under a
+caller-declared binding (sensor → entity/predicate/unit). Facts
+enter **PROPOSED with basis NONE, always** — a measurement is
+evidence offered to promotion, never knowledge by assertion, and
+the module has no promote path. Confidence is exactly the
+source-declared precision (0 = unmeasured); the validity instant
+is the measurement time. Duplicate, stale (older than the newest
+grounded reading for the same entity/predicate/source, or a
+replayed sequence), conflicting (same instant, different value),
+and invalid readings are rejected and counted with the store
+untouched.
+
+Production caller: `agi ground` samples the real built-in sensors
+(`port_queue_depth`, `process_rss_kb`, `port_drops_total`) through
+the conditioning pipeline and prints the PROPOSED facts. A missing
+sensor or conditioning-rejected reading is counted unavailable and
+grounds nothing — a stale last value is never grounded. Limits:
+bindings are caller-declared, not learned; values render with
+`%.6g`; facts are in-process only; no spatial cell is claimed.
+
 See [Protocols](PROTOCOLS.md) §10 for the typed observation contract
 these readings feed.
+
+## Homeostasis/watchdog measured feeding
+
+`homeostasis_watchdog_feeding` is the measured caller for the
+`homeostasis_regulation` and `watchdog_monitor` substrates (carried
+here unregistered until the integrated module set lands; drop the
+carried copies then). `agi homeostasis` samples the real built-ins
+(`port_queue_depth`, `port_drops_total`) and feeds only accepted,
+precision > 0, timestamped readings: unavailable or rejected samples
+are counted, never fed, and earn no watchdog heartbeat, so a sensor
+that stops producing accepted samples expires visibly instead of
+being kept alive by the feeder. Queue band is [0, 64] and drops band
+is [0, 1] by default; corrections are bounded recommendations —
+nothing is actuated, throttled, or restarted. RSS feeding is off by
+default because its units are OS-defined; a caller enables it with a
+cap in host units. State is in-process only.
