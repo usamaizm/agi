@@ -3,9 +3,9 @@
 AGI_SOURCES := \
     accumulators.c \
     action_gateway.c \
+    active_learning.c \
     action_selection.c \
     action_selection_gates.c \
-    active_learning.c \
     adapt.c \
     adapter_registry.c \
     agent_card.c \
@@ -36,8 +36,8 @@ AGI_SOURCES := \
     case_range.c \
     causal_discovery.c \
     chain_search.c \
-    checked_allocation.c \
     circuit_breaker.c \
+    checked_allocation.c \
     clamp.c \
     cleanup.c \
     cli.c \
@@ -65,8 +65,8 @@ AGI_SOURCES := \
     consts.c \
     container.c \
     containers.c \
-    context.c \
     continual_eval.c \
+    context.c \
     contract.c \
     contracts.c \
     counter.c \
@@ -81,20 +81,16 @@ AGI_SOURCES := \
     dependencies.c \
     dependency.c \
     desktop_adapter.c \
-    device_backend_video.c \
-    device_probe.c \
     diagnostics.c \
     dispatch.c \
     drive.c \
     durable_journal.c \
+    device_backend_video.c \
+    device_probe.c \
     dynload.c \
     ecc.c \
-    embodiment_interface.c \
-    emergence_caller.c \
-    emergence_population.c \
     emergence_probe.c \
-    emergence_rsi.c \
-    emergence_yield.c \
+    embodiment_interface.c \
     emotion.c \
     empathy_response.c \
     encrypt.c \
@@ -109,7 +105,6 @@ AGI_SOURCES := \
     eval_cases.c \
     eval_corpus.c \
     eval_evolution.c \
-    eval_planning_language_cases.c \
     eval_real_cases.c \
     eval_runner.c \
     eval_wire.c \
@@ -147,7 +142,6 @@ AGI_SOURCES := \
     heart.c \
     history.c \
     homeostasis_regulation.c \
-    homeostasis_watchdog_feeding.c \
     http.c \
     https.c \
     hypothesis_engine.c \
@@ -267,9 +261,9 @@ AGI_SOURCES := \
     pipeline.c \
     pipelines.c \
     pipes.c \
+    plan_tree.c \
     placeholder_capability.c \
     plan_persistence.c \
-    plan_tree.c \
     planning.c \
     planning_executor.c \
     platonic.c \
@@ -300,9 +294,6 @@ AGI_SOURCES := \
     review.c \
     reviews.c \
     router.c \
-    rsi_build.c \
-    rsi_closed_loop.c \
-    rsi_cycle_cli.c \
     rsi_exec.c \
     rsi_loop.c \
     rsi_selfmod.c \
@@ -322,9 +313,6 @@ AGI_SOURCES := \
     self_preservation.c \
     semantic.c \
     semantic_memory.c \
-    semantic_tx_conclusion.c \
-    semantic_tx_observation.c \
-    semantic_tx_recall.c \
     semantic_web.c \
     semantics.c \
     send.c \
@@ -373,9 +361,9 @@ AGI_SOURCES := \
     time_module.c \
     timer.c \
     token.c \
+    tool_use.c \
     token_paste.c \
     tokens.c \
-    tool_use.c \
     trace_context.c \
     track.c \
     tracking.c \
@@ -411,4 +399,16 @@ AGI_SOURCES := \
     x_macros.c \
     x_y.c \
     x_y_z.c \
-    x_y_z_t.c
+    x_y_z_t.c \
+    emergence_caller.c \
+    emergence_rsi.c \
+    emergence_population.c \
+    emergence_yield.c \
+    eval_planning_language_cases.c \
+    homeostasis_watchdog_feeding.c \
+    rsi_closed_loop.c \
+    rsi_cycle_cli.c \
+    rsi_build.c \
+    semantic_tx_conclusion.c \
+    semantic_tx_observation.c \
+    semantic_tx_recall.c
