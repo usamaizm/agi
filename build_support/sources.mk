@@ -221,6 +221,7 @@ AGI_SOURCES := \
     model_provider.c \
     module.c \
     module_alias.c \
+    module_command.c \
     module_manifest.c \
     module_registry.c \
     module_server.c \
@@ -299,6 +300,9 @@ AGI_SOURCES := \
     review.c \
     reviews.c \
     router.c \
+    rsi_build.c \
+    rsi_closed_loop.c \
+    rsi_cycle_cli.c \
     rsi_exec.c \
     rsi_loop.c \
     rsi_selfmod.c \
@@ -318,10 +322,14 @@ AGI_SOURCES := \
     self_preservation.c \
     semantic.c \
     semantic_memory.c \
+    semantic_tx_conclusion.c \
+    semantic_tx_observation.c \
+    semantic_tx_recall.c \
     semantic_web.c \
     semantics.c \
     send.c \
     sense.c \
+    sensor_grounding.c \
     sensors.c \
     server.c \
     sha256.c \
@@ -348,6 +356,7 @@ AGI_SOURCES := \
     stream.c \
     struct.c \
     structs.c \
+    substrate_callers.c \
     switch.c \
     symbol.c \
     symbols.c \
