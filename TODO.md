@@ -1,7 +1,7 @@
 # TODO — canonical status and claimable work
 
 **Last updated:** 2026-12-30
-**Baseline observed:** `main` at `749ea94` (PR #310, learning counter-overflow fix, merged 2026-12-29).
+**Baseline observed:** `main` at `0c705b7` (PR #311, merit/docs refresh, merged 2026-12-30) plus this integrated mega-refresh tree.
 
 This file is the dated canonical status snapshot for contributors.
 **GitHub issues are the source of truth for tracked work**; if this file
@@ -14,7 +14,7 @@ Issue tracker: https://github.com/usamaizm/agi/issues
 
 ## Where the project actually is (2026-12-29)
 
-- **Not an AGI system.** A pure-C11 research prototype: 269 registered
+- **Not an AGI system.** A pure-C11 research prototype: 281 registered
   modules, all with dedicated fail-closed message handlers (#245); many
   handlers are still state/validate-only, and a minority of modules are
   placeholders with no backend. Deepening handlers into real behavior is
@@ -24,15 +24,15 @@ Issue tracker: https://github.com/usamaizm/agi/issues
   queries abstain rather than assert. Promotion machinery
   (PROPOSED → ACCEPTED) is **not built**, pending the owner's free-being
   ruling. Do not build it.
-- **RSI substrate merged, loop not closed:** proposal loop (#260),
-  digest-bound executor with held-out evaluation (#270), OS sandbox
-  subprocess isolation (#276), bounded in-memory self-modification with
-  snapshot rollback (#277), `agi rsi` record-keeping caller (#275).
-  No candidate source builds, no shipped-code self-modification, no
-  knowledge self-promotion.
+- **RSI loop bounded, not shipped-code:** proposal loop (#260),
+  digest-bound executor (#270), OS sandbox (#276), bounded in-memory
+  self-modification (#277), closed-loop + `agi rsi cycle` + candidate
+  build in this tree. Candidate code is never executed/integrated; no
+  shipped-code self-modification, no knowledge self-promotion.
 - **Nervous system:** CAN-bus-style plug-and-play `node_bus` with one
-  legacy bridge (#251); 21 stock modules adopted as receive-only bus
-  nodes (#253, #282); route learning (#256); explicit deny drops before
+  legacy bridge (#251); 64 necessary modules adopted with generated
+  descriptors + typed TX telemetry in this tree; route learning (#256);
+  explicit deny drops before
   enqueue (#280); dynamic module loading with versioned ABI (#281 —
   explicit-path loading, not a sandbox).
 - **Also merged since 2026-12-20:** knowledge base with
@@ -47,8 +47,9 @@ Issue tracker: https://github.com/usamaizm/agi/issues
   held-out classifier smoke test (#286), and fail-closed fixes across
   reasoning/sensors/inference/planning/knowledge/learning
   (#287, #289–#291, #293–#300; #288 closed superseded by #289).
-- **Evaluation:** infrastructure only (split labels, counted abstention,
-  #242). No adjudicated corpus, no generalization claim.
+- **Evaluation:** combined synthetic + public-domain corpus, sealed
+  held-out split, counted abstention, `agi eval run` caller in this
+  tree. No generalization claim.
 - **Milestones A–F:** implementations merged in part; **none accepted by
   the project owner.** See [docs/MILESTONE_STATUS.md](docs/MILESTONE_STATUS.md).
 

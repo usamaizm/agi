@@ -86,6 +86,8 @@
 
 #define PORT_GOAL "goal"
 #define PORT_DRIVE "drive"
+#define PORT_HOMEOSTASIS_REGULATION "homeostasis_regulation"
+#define PORT_WATCHDOG_MONITOR "watchdog_monitor"
 #define PORT_ASPIRATIONS "aspirations"
 
 
@@ -97,7 +99,10 @@
 #define PORT_MOTOR "motor"
 #define PORT_SENSE "sense"
 #define PORT_SENSORS "sensors"
+#define PORT_PERCEPTION_FUSION "perception_fusion"
 #define PORT_SPATIAL "spatial"
+#define PORT_DEVICE_PROBE "device_probe"
+#define PORT_EMBODIMENT_INTERFACE "embodiment_interface"
 
 
 #define PORT_WALK "walk"
@@ -232,11 +237,15 @@
 #define PORT_EVALUATOR "evaluator"
 #define PORT_SCHEDULER "scheduler"
 #define PORT_RESOURCE_BUDGET "resource_budget"
+#define PORT_RESOURCE_GOVERNOR "resource_governor"
+#define PORT_CHECKED_ALLOCATION "checked_allocation"
 #define PORT_WORLD_MODEL "world_model"
 #define PORT_EPISODIC_MEMORY "episodic_memory"
 #define PORT_SEMANTIC_MEMORY "semantic_memory"
 #define PORT_SELF_IMPROVEMENT_PROPOSAL "self_improvement_proposal"
 #define PORT_EXPERIMENTS "experiments"
+#define PORT_ACTIVE_LEARNING "active_learning"
+#define PORT_EXPERIMENT_RUNNER "experiment_runner"
 #define PORT_AUDIT "audit"
 
 
@@ -268,6 +277,7 @@
 #define PORT_ETHICS "ethics"
 #define PORT_DANGER "danger"
 #define PORT_SAFETY "safety"
+#define PORT_ACTION_SELECTION "action_selection"
 #define PORT_RESTRICT "restrict"
 #define PORT_RESTRICTION "restriction"
 #define PORT_RESTRICTIONS "restrictions"
@@ -378,6 +388,8 @@
 #define PORT_ACCUMULATORS "accumulators"
 #define PORT_CODE_GENERATION "code_generation"
 #define PORT_ROUTER "router"
+#define PORT_ENVIRONMENT_INTERFACE "environment_interface"
+#define PORT_TOOL_USE "tool_use"
 
 
 

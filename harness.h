@@ -12,6 +12,8 @@
  * See docs/PROTOCOLS.md for the behavior and its current limits.
  */
 
+#include "knowledge_base.h"
+
 typedef struct {
     int initialized;
     int connected;
@@ -180,6 +182,9 @@ typedef struct {
      * Separate readiness for the same reason as periphery
      * above. */
     int substrate_handlers_installed;
+    /* Regulation modules (homeostasis_regulation/watchdog_monitor).
+     * Separate readiness for the same reason as periphery above. */
+    int regulation_handlers_installed;
     /* Dummy-handler tranche 40 (cli/command/shell/terminal/
      * tui/autonomous). Separate readiness for the same
      * reason as periphery above. */
@@ -200,13 +205,30 @@ typedef struct {
     /* Dummy-handler tranche 44 (knowledge/knowledge_graph/
      * learning/learn). Separate readiness for the same reason
      * as periphery above. With this tranche every declared
-     * module has a real handler (269/269). */
+     * module has a real handler (281/281). */
     int knowledge_handlers_installed;
+    /* Embodiment cluster (device_probe/embodiment_interface).
+     * Separate readiness; installation claims no hardware. */
+    int embodiment_handlers_installed;
+    /* Environment/tool boundary handlers (environment_interface,
+     * tool_use); separate readiness. */
+    int environment_handlers_installed;
+    /* Resource cluster (resource_governor/checked_allocation).
+     * Separate readiness for the same reason as periphery. */
+    int resource_handlers_installed;
+    /* Active-learning cluster (active_learning/experiment_runner):
+     * typed local commands, separate readiness as above. With
+     * these installed every declared module has a real handler
+     * (281/281). */
+    int active_learning_handlers_installed;
+    /* Fusion/selection cluster (perception_fusion/action_selection);
+     * separate readiness, gates unset so selection abstains. */
+    int fusion_selection_handlers_installed;
     /* Typed local goal command handler; separate from connected predicate. */
     int goal_handlers_installed;
-    /* Stock-registration slices 1-2: kernel-adjacent and mind
-     * keystone stock modules adopted onto the node bus
-     * (receive-only descriptors,
+    /* Stock-registration slices 1-4: the 64 necessary stock
+     * modules adopted onto the node bus (generated descriptors
+     * with typed TX IDs and observed TX reports,
      * stock handlers behind the shim). Separate readiness; the
      * live node count itself is node_bus_count(), measured. */
     int stock_nodes_adopted;
@@ -218,6 +240,15 @@ typedef struct {
     int assembly_bonds;
     int assembly_stable_bonds;
     unsigned assembly_yield_per_mille;
+    /* Knowledge-base caller: self_map/self_model populated by
+     * harness_connect from measured wiring (adopted stock nodes,
+     * infra nodes, honest capability levels). Counts are measured
+     * from the store, not asserted. world_model starts empty:
+     * no fact is fabricated at wiring time. */
+    int kb_populated;
+    int kb_nodes;
+    int kb_edges;
+    int kb_capabilities;
     int errors;
 } HarnessState;
 
@@ -315,5 +346,14 @@ int harness_assembly_bond_authoritative(const char* a, const char* b);
  * bond does not exist: exchange evidence never conjures a bond. */
 int harness_assembly_record_exchange(const char* a, const char* b,
                                      int success);
+
+/* Read-only live assembly store for measured emergence/yield
+ * (lane AY); NULL before the assembly caller is ready. Callers
+ * must not mutate through this pointer. */
+const Assembly* harness_assembly(void);
+/* The harness-owned unified knowledge base (self_map/self_model/
+ * world_model), populated during harness_connect. Read-only for
+ * callers; NULL before harness_init. */
+const KnowledgeBase* harness_knowledge_base(void);
 
 #endif

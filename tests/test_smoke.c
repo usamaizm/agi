@@ -156,6 +156,21 @@ int main(void) {
                                 "Runtime: not started", 0);
     failures += run_cli_command("cli-modules-list", "./agi modules list",
                                 "cognition", 0);
+    failures += run_cli_command("cli-modules-list-alias",
+                                "./agi modules list",
+                                "containers (alias of container)", 0);
+    failures += run_cli_command("cli-modules-show-alias",
+                                "./agi modules show containers",
+                                "alias of canonical module container", 0);
+    failures += run_cli_command("cli-modules-show-canonical",
+                                "./agi modules show compile",
+                                "canonical module; aliases:", 0);
+    failures += run_cli_command("cli-modules-show-plain",
+                                "./agi modules show cognition",
+                                "compiled module, no alias mapping", 0);
+    failures += run_cli_command("cli-modules-show-unknown",
+                                "./agi modules show no_such_module 2>&1",
+                                "Unknown module: no_such_module", 1);
     failures += run_cli_command("cli-models-list", "./agi models list",
                                 "Active model provider: none", 0);
     failures += run_cli_command("cli-config-show", "./agi config show",
@@ -164,6 +179,10 @@ int main(void) {
                                 "No external integration manager", 0);
     failures += run_cli_command("cli-doctor", "./agi doctor",
                                 "one-shot command interface is available", 0);
+    failures += run_cli_command("cli-doctor-transport", "./agi doctor",
+                                "NOT AVAILABLE: Ethernet UDP transport", 0);
+    failures += run_cli_command("cli-doctor-alias-table", "./agi doctor",
+                                "module alias table valid", 0);
     failures += run_cli_command("cli-doctor-invalid-config",
                                 "AGI_SENSOR_INTERVAL_MS=0 ./agi doctor 2>&1",
                                 "must be a positive integer", 1);

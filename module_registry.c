@@ -81,6 +81,8 @@
 
 #include "goal.h"
 #include "drive.h"
+#include "homeostasis_regulation.h"
+#include "watchdog_monitor.h"
 #include "aspirations.h"
 
 
@@ -92,7 +94,10 @@
 #include "motor.h"
 #include "sense.h"
 #include "sensors.h"
+#include "perception_fusion.h"
 #include "spatial.h"
+#include "device_probe.h"
+#include "embodiment_interface.h"
 
 
 #include "walk.h"
@@ -227,11 +232,15 @@
 #include "evaluator.h"
 #include "scheduler.h"
 #include "resource_budget.h"
+#include "resource_governor.h"
+#include "checked_allocation.h"
 #include "world_model.h"
 #include "episodic_memory.h"
 #include "semantic_memory.h"
 #include "self_improvement_proposal.h"
 #include "experiments.h"
+#include "active_learning.h"
+#include "experiment_runner.h"
 #include "audit.h"
 
 
@@ -263,6 +272,7 @@
 #include "ethics.h"
 #include "danger.h"
 #include "safety.h"
+#include "action_selection.h"
 #include "restrict.h"
 #include "restriction.h"
 #include "restrictions.h"
@@ -380,6 +390,8 @@ extern Module* x_macros_module(void);
 #include "accumulators.h"
 #include "code_generation.h"
 #include "router.h"
+#include "environment_interface.h"
+#include "tool_use.h"
 
 #include <stdio.h>
 #include <string.h>

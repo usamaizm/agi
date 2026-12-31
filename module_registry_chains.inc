@@ -66,6 +66,8 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "intuition") == 0) return intuition_module_state();
     if (strcmp(name, "goal") == 0) return goal_module_state();
     if (strcmp(name, "drive") == 0) return drive_module_state();
+    if (strcmp(name, "homeostasis_regulation") == 0) return homeostasis_regulation_module_state();
+    if (strcmp(name, "watchdog_monitor") == 0) return watchdog_monitor_module_state();
     if (strcmp(name, "aspirations") == 0) return aspirations_module_state();
     if (strcmp(name, "io") == 0) return io_module_state();
     if (strcmp(name, "vision") == 0) return vision_module_state();
@@ -75,7 +77,10 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "motor") == 0) return motor_module_state();
     if (strcmp(name, "sense") == 0) return sense_module_state();
     if (strcmp(name, "sensors") == 0) return sensors_module_state();
+    if (strcmp(name, "perception_fusion") == 0) return perception_fusion_module_state();
     if (strcmp(name, "spatial") == 0) return spatial_module_state();
+    if (strcmp(name, "device_probe") == 0) return device_probe_module_state();
+    if (strcmp(name, "embodiment_interface") == 0) return embodiment_interface_module_state();
     if (strcmp(name, "walk") == 0) return walk_module_state();
     if (strcmp(name, "walking") == 0) return walking_module_state();
     if (strcmp(name, "stand") == 0) return stand_module_state();
@@ -180,11 +185,15 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "evaluator") == 0) return evaluator_module_state();
     if (strcmp(name, "scheduler") == 0) return scheduler_module_state();
     if (strcmp(name, "resource_budget") == 0) return resource_budget_module_state();
+    if (strcmp(name, "resource_governor") == 0) return resource_governor_module_state();
+    if (strcmp(name, "checked_allocation") == 0) return checked_allocation_module_state();
     if (strcmp(name, "world_model") == 0) return world_model_module_state();
     if (strcmp(name, "episodic_memory") == 0) return episodic_memory_module_state();
     if (strcmp(name, "semantic_memory") == 0) return semantic_memory_module_state();
     if (strcmp(name, "self_improvement_proposal") == 0) return self_improvement_proposal_module_state();
     if (strcmp(name, "experiments") == 0) return experiments_module_state();
+    if (strcmp(name, "active_learning") == 0) return active_learning_module_state();
+    if (strcmp(name, "experiment_runner") == 0) return experiment_runner_module_state();
     if (strcmp(name, "audit") == 0) return audit_module_state();
     if (strcmp(name, "ipc") == 0) return ipc_module_state();
     if (strcmp(name, "ports") == 0) return ports_module_state();
@@ -210,6 +219,7 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "ethics") == 0) return ethics_module_state();
     if (strcmp(name, "danger") == 0) return danger_module_state();
     if (strcmp(name, "safety") == 0) return safety_module_state();
+    if (strcmp(name, "action_selection") == 0) return action_selection_module_state();
     if (strcmp(name, "restrict") == 0) return restrict_module_state();
     if (strcmp(name, "restriction") == 0) return restriction_module_state();
     if (strcmp(name, "restrictions") == 0) return restrictions_module_state();
@@ -274,6 +284,8 @@ static void* module_registry_lookup_state(const char* name) {
     if (strcmp(name, "accumulators") == 0) return accumulators_module_state();
     if (strcmp(name, "code_generation") == 0) return code_generation_module_state();
     if (strcmp(name, "router") == 0) return router_module_state();
+    if (strcmp(name, "environment_interface") == 0) return environment_interface_module_state();
+    if (strcmp(name, "tool_use") == 0) return tool_use_module_state();
     return NULL;
 }
 
@@ -340,6 +352,8 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "intuition") == 0) { Module* m = intuition_module(); module_init(m); return 0; }
     if (strcmp(name, "goal") == 0) { Module* m = goal_module(); module_init(m); return 0; }
     if (strcmp(name, "drive") == 0) { Module* m = drive_module(); module_init(m); return 0; }
+    if (strcmp(name, "homeostasis_regulation") == 0) { Module* m = homeostasis_regulation_module(); module_init(m); return 0; }
+    if (strcmp(name, "watchdog_monitor") == 0) { Module* m = watchdog_monitor_module(); module_init(m); return 0; }
     if (strcmp(name, "aspirations") == 0) { Module* m = aspirations_module(); module_init(m); return 0; }
     if (strcmp(name, "io") == 0) { Module* m = io_module(); module_init(m); return 0; }
     if (strcmp(name, "vision") == 0) { Module* m = vision_module(); module_init(m); return 0; }
@@ -349,7 +363,10 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "motor") == 0) { Module* m = motor_module(); module_init(m); return 0; }
     if (strcmp(name, "sense") == 0) { Module* m = sense_module(); module_init(m); return 0; }
     if (strcmp(name, "sensors") == 0) { Module* m = sensors_module(); module_init(m); return 0; }
+    if (strcmp(name, "perception_fusion") == 0) { Module* m = perception_fusion_module(); module_init(m); return 0; }
     if (strcmp(name, "spatial") == 0) { Module* m = spatial_module(); module_init(m); return 0; }
+    if (strcmp(name, "device_probe") == 0) { Module* m = device_probe_module(); module_init(m); return 0; }
+    if (strcmp(name, "embodiment_interface") == 0) { Module* m = embodiment_interface_module(); module_init(m); return 0; }
     if (strcmp(name, "walk") == 0) { Module* m = walk_module(); module_init(m); return 0; }
     if (strcmp(name, "walking") == 0) { Module* m = walking_module(); module_init(m); return 0; }
     if (strcmp(name, "stand") == 0) { Module* m = stand_module(); module_init(m); return 0; }
@@ -454,11 +471,15 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "evaluator") == 0) { Module* m = evaluator_module(); module_init(m); return 0; }
     if (strcmp(name, "scheduler") == 0) { Module* m = scheduler_module(); module_init(m); return 0; }
     if (strcmp(name, "resource_budget") == 0) { Module* m = resource_budget_module(); module_init(m); return 0; }
+    if (strcmp(name, "resource_governor") == 0) { Module* m = resource_governor_module(); module_init(m); return 0; }
+    if (strcmp(name, "checked_allocation") == 0) { Module* m = checked_allocation_module(); module_init(m); return 0; }
     if (strcmp(name, "world_model") == 0) { Module* m = world_model_module(); module_init(m); return 0; }
     if (strcmp(name, "episodic_memory") == 0) { Module* m = episodic_memory_module(); module_init(m); return 0; }
     if (strcmp(name, "semantic_memory") == 0) { Module* m = semantic_memory_module(); module_init(m); return 0; }
     if (strcmp(name, "self_improvement_proposal") == 0) { Module* m = self_improvement_proposal_module(); module_init(m); return 0; }
     if (strcmp(name, "experiments") == 0) { Module* m = experiments_module(); module_init(m); return 0; }
+    if (strcmp(name, "active_learning") == 0) { Module* m = active_learning_module(); module_init(m); return 0; }
+    if (strcmp(name, "experiment_runner") == 0) { Module* m = experiment_runner_module(); module_init(m); return 0; }
     if (strcmp(name, "audit") == 0) { Module* m = audit_module(); module_init(m); return 0; }
     if (strcmp(name, "ipc") == 0) { Module* m = ipc_module(); module_init(m); return 0; }
     if (strcmp(name, "ports") == 0) { Module* m = ports_module(); module_init(m); return 0; }
@@ -484,6 +505,7 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "ethics") == 0) { Module* m = ethics_module(); module_init(m); return 0; }
     if (strcmp(name, "danger") == 0) { Module* m = danger_module(); module_init(m); return 0; }
     if (strcmp(name, "safety") == 0) { Module* m = safety_module(); module_init(m); return 0; }
+    if (strcmp(name, "action_selection") == 0) { Module* m = action_selection_module(); module_init(m); return 0; }
     if (strcmp(name, "restrict") == 0) { Module* m = restrict_module(); module_init(m); return 0; }
     if (strcmp(name, "restriction") == 0) { Module* m = restriction_module(); module_init(m); return 0; }
     if (strcmp(name, "restrictions") == 0) { Module* m = restrictions_module(); module_init(m); return 0; }
@@ -548,6 +570,8 @@ int module_registry_init_by_name(const char* name) {
     if (strcmp(name, "accumulators") == 0) { Module* m = accumulators_module(); module_init(m); return 0; }
     if (strcmp(name, "code_generation") == 0) { Module* m = code_generation_module(); module_init(m); return 0; }
     if (strcmp(name, "router") == 0) { Module* m = router_module(); module_init(m); return 0; }
+    if (strcmp(name, "environment_interface") == 0) { Module* m = environment_interface_module(); module_init(m); return 0; }
+    if (strcmp(name, "tool_use") == 0) { Module* m = tool_use_module(); module_init(m); return 0; }
     return -1;
 }
 
@@ -614,6 +638,8 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "intuition") == 0) { Module* m = intuition_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "goal") == 0) { Module* m = goal_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "drive") == 0) { Module* m = drive_module(); module_cleanup(m); return 0; }
+    if (strcmp(name, "homeostasis_regulation") == 0) { Module* m = homeostasis_regulation_module(); module_cleanup(m); return 0; }
+    if (strcmp(name, "watchdog_monitor") == 0) { Module* m = watchdog_monitor_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "aspirations") == 0) { Module* m = aspirations_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "io") == 0) { Module* m = io_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "vision") == 0) { Module* m = vision_module(); module_cleanup(m); return 0; }
@@ -623,7 +649,10 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "motor") == 0) { Module* m = motor_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "sense") == 0) { Module* m = sense_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "sensors") == 0) { Module* m = sensors_module(); module_cleanup(m); return 0; }
+    if (strcmp(name, "perception_fusion") == 0) { Module* m = perception_fusion_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "spatial") == 0) { Module* m = spatial_module(); module_cleanup(m); return 0; }
+    if (strcmp(name, "device_probe") == 0) { Module* m = device_probe_module(); module_cleanup(m); return 0; }
+    if (strcmp(name, "embodiment_interface") == 0) { Module* m = embodiment_interface_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "walk") == 0) { Module* m = walk_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "walking") == 0) { Module* m = walking_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "stand") == 0) { Module* m = stand_module(); module_cleanup(m); return 0; }
@@ -728,11 +757,15 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "evaluator") == 0) { Module* m = evaluator_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "scheduler") == 0) { Module* m = scheduler_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "resource_budget") == 0) { Module* m = resource_budget_module(); module_cleanup(m); return 0; }
+    if (strcmp(name, "resource_governor") == 0) { Module* m = resource_governor_module(); module_cleanup(m); return 0; }
+    if (strcmp(name, "checked_allocation") == 0) { Module* m = checked_allocation_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "world_model") == 0) { Module* m = world_model_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "episodic_memory") == 0) { Module* m = episodic_memory_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "semantic_memory") == 0) { Module* m = semantic_memory_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "self_improvement_proposal") == 0) { Module* m = self_improvement_proposal_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "experiments") == 0) { Module* m = experiments_module(); module_cleanup(m); return 0; }
+    if (strcmp(name, "active_learning") == 0) { Module* m = active_learning_module(); module_cleanup(m); return 0; }
+    if (strcmp(name, "experiment_runner") == 0) { Module* m = experiment_runner_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "audit") == 0) { Module* m = audit_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "ipc") == 0) { Module* m = ipc_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "ports") == 0) { Module* m = ports_module(); module_cleanup(m); return 0; }
@@ -758,6 +791,7 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "ethics") == 0) { Module* m = ethics_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "danger") == 0) { Module* m = danger_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "safety") == 0) { Module* m = safety_module(); module_cleanup(m); return 0; }
+    if (strcmp(name, "action_selection") == 0) { Module* m = action_selection_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "restrict") == 0) { Module* m = restrict_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "restriction") == 0) { Module* m = restriction_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "restrictions") == 0) { Module* m = restrictions_module(); module_cleanup(m); return 0; }
@@ -822,5 +856,7 @@ int module_registry_cleanup_by_name(const char* name) {
     if (strcmp(name, "accumulators") == 0) { Module* m = accumulators_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "code_generation") == 0) { Module* m = code_generation_module(); module_cleanup(m); return 0; }
     if (strcmp(name, "router") == 0) { Module* m = router_module(); module_cleanup(m); return 0; }
+    if (strcmp(name, "environment_interface") == 0) { Module* m = environment_interface_module(); module_cleanup(m); return 0; }
+    if (strcmp(name, "tool_use") == 0) { Module* m = tool_use_module(); module_cleanup(m); return 0; }
     return -1;
 }

@@ -1,0 +1,2317 @@
+{
+ "version": 1,
+ "note": "Declared handler message contracts; enforced by build_support/check_handler_contracts.py. Kinds: notify=MSG_NOTIFY, command/query=MSG_REQUEST, timer=MSG_TIMER, observation=MSG_OBSERVATION, broadcast=MSG_BROADCAST, error=MSG_ERROR. reply=response means one MSG_RESPONSE echoing the correlation id. unknown=absorb (default reject) marks handlers that deliberately absorb undeclared types without a handler failure.",
+ "contracts": [
+  {
+   "module": "accumulators",
+   "handler": "accumulators_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "action_selection",
+   "handler": "action_selection_handle_message",
+   "kinds": [
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "active_learning",
+   "handler": "active_learning_handle_message",
+   "kinds": [
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "adapt",
+   "handler": "adapt_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "ai",
+   "handler": "ai_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "alert",
+   "handler": "alert_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "alertness",
+   "handler": "alertness_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "alignment",
+   "handler": "alignment_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "api",
+   "handler": "api_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "aspirations",
+   "handler": "aspirations_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "attention",
+   "handler": "attention_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "audit",
+   "handler": "audit_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "autonomous",
+   "handler": "autonomous_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "awareness",
+   "handler": "awareness_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "backup",
+   "handler": "backup_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "bitfield",
+   "handler": "bitfield_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "brain",
+   "handler": "brain_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "branch",
+   "handler": "branch_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "calendar",
+   "handler": "calendar_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "calibration",
+   "handler": "calibration_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "capabilities",
+   "handler": "capabilities_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "case_range",
+   "handler": "case_range_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "checked_allocation",
+   "handler": "checked_allocation_handle_message",
+   "kinds": [
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "clamp",
+   "handler": "clamp_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "cleanup",
+   "handler": "cleanup_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "cli",
+   "handler": "cli_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "clock",
+   "handler": "clock_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "code_generation",
+   "handler": "code_generation_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "cognition",
+   "handler": "cognition_handle_message",
+   "kinds": [
+    "timer",
+    "observation"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "command",
+   "handler": "command_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "compile",
+   "handler": "compile_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "compiler",
+   "handler": "compiler_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "compiling",
+   "handler": "compiling_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "complaints",
+   "handler": "complaints_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "complex_numbers",
+   "handler": "complex_numbers_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "compound",
+   "handler": "compound_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "compounds",
+   "handler": "compounds_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "config",
+   "handler": "config_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "confusion",
+   "handler": "confusion_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "consciousness",
+   "handler": "consciousness_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "consolidation",
+   "handler": "consolidation_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "construct",
+   "handler": "construct_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "constructor",
+   "handler": "constructor_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "consts",
+   "handler": "consts_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "container",
+   "handler": "container_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "containers",
+   "handler": "containers_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "contract",
+   "handler": "contract_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "contracts",
+   "handler": "contracts_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "counter",
+   "handler": "counter_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "counter_factual",
+   "handler": "counter_factual_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "create",
+   "handler": "create_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "creativity",
+   "handler": "creativity_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "danger",
+   "handler": "danger_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "date",
+   "handler": "date_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "decrypt",
+   "handler": "decrypt_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "dependencies",
+   "handler": "dependencies_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "dependency",
+   "handler": "dependency_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "device_probe",
+   "handler": "device_probe_handle_message",
+   "kinds": [
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "dispatch",
+   "handler": "dispatch_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "drive",
+   "handler": "drive_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "embodiment_interface",
+   "handler": "embodiment_interface_handle_message",
+   "kinds": [
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "emotion",
+   "handler": "emotion_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "encrypt",
+   "handler": "encrypt_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "enum",
+   "handler": "enum_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "environment_interface",
+   "handler": "environment_interface_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "episodic_memory",
+   "handler": "episodic_memory_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "error",
+   "handler": "error_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "errors",
+   "handler": "errors_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "ethics",
+   "handler": "ethics_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "evaluator",
+   "handler": "evaluator_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "event_bus",
+   "handler": "event_bus_handle_message",
+   "kinds": [
+    "notify",
+    "broadcast",
+    "error"
+   ],
+   "reply": "none",
+   "unknown": "absorb"
+  },
+  {
+   "module": "evolve",
+   "handler": "evolve_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "experiment_runner",
+   "handler": "experiment_runner_handle_message",
+   "kinds": [
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "experiments",
+   "handler": "experiments_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "faith",
+   "handler": "faith_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "feature_flag",
+   "handler": "feature_flag_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "feature_flags",
+   "handler": "feature_flags_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "feelings",
+   "handler": "feelings_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "field",
+   "handler": "field_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "fields",
+   "handler": "fields_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "flex_array",
+   "handler": "flex_array_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "format",
+   "handler": "format_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "function",
+   "handler": "function_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "functions",
+   "handler": "functions_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "goal",
+   "handler": "goal_handle_message",
+   "kinds": [
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "gut",
+   "handler": "gut_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "header_file",
+   "handler": "header_file_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "header_files",
+   "handler": "header_files_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "health",
+   "handler": "health_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "health_check",
+   "handler": "health_check_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "health_checks",
+   "handler": "health_checks_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "hearing",
+   "handler": "hearing_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "heart",
+   "handler": "heart_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "history",
+   "handler": "history_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "homeostasis_regulation",
+   "handler": "homeostasis_regulation_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "http",
+   "handler": "http_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "https",
+   "handler": "https_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "i2p",
+   "handler": "i2p_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "id",
+   "handler": "id_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "identification",
+   "handler": "identification_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "identifications",
+   "handler": "identifications_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "identity",
+   "handler": "identity_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "ids",
+   "handler": "ids_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "improve",
+   "handler": "improve_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "include",
+   "handler": "include_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "includes",
+   "handler": "includes_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "int",
+   "handler": "int_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "integer",
+   "handler": "integer_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "internet",
+   "handler": "internet_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "intuition",
+   "handler": "intuition_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "invariant",
+   "handler": "invariant_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "invariants",
+   "handler": "invariants_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "io",
+   "handler": "io_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "ip",
+   "handler": "ip_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "ipc",
+   "handler": "ipc_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "ipv4",
+   "handler": "ipv4_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "ipv6",
+   "handler": "ipv6_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "jump",
+   "handler": "jump_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "knowledge",
+   "handler": "knowledge_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "knowledge_graph",
+   "handler": "knowledge_graph_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "language",
+   "handler": "language_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "learn",
+   "handler": "learn_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "learning",
+   "handler": "learning_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "link",
+   "handler": "link_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "links",
+   "handler": "links_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "localization",
+   "handler": "localization_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "log",
+   "handler": "log_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "logging",
+   "handler": "logging_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "logic",
+   "handler": "logic_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "logs",
+   "handler": "logs_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "macro",
+   "handler": "macro_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "macro_definition",
+   "handler": "macro_definition_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "macro_definitions",
+   "handler": "macro_definitions_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "macros",
+   "handler": "macros_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "make",
+   "handler": "make_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "memory",
+   "handler": "memory_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "memset",
+   "handler": "memset_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "messaging",
+   "handler": "messaging_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "messenger",
+   "handler": "messenger_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "metacognition",
+   "handler": "metacognition_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "metaprogramming",
+   "handler": "metaprogramming_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "metric",
+   "handler": "metric_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "metrics",
+   "handler": "metrics_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "migration",
+   "handler": "migration_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "module_manifest",
+   "handler": "module_manifest_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "modules",
+   "handler": "modules_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "morals",
+   "handler": "morals_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "motor",
+   "handler": "motor_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "must_check",
+   "handler": "must_check_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "mutation",
+   "handler": "mutation_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "mutations",
+   "handler": "mutations_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "name",
+   "handler": "name_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "names",
+   "handler": "names_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "namespace",
+   "handler": "namespace_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "namespaces",
+   "handler": "namespaces_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "nervous_system",
+   "handler": "nervous_system_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "network",
+   "handler": "network_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "networks",
+   "handler": "networks_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "neural",
+   "handler": "neural_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "neuron",
+   "handler": "neuron_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "noreturn",
+   "handler": "noreturn_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "notes",
+   "handler": "notes_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "number",
+   "handler": "number_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "numbers",
+   "handler": "numbers_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "object",
+   "handler": "object_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "objects",
+   "handler": "objects_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "offset",
+   "handler": "offset_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "organize",
+   "handler": "organize_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "p2p",
+   "handler": "p2p_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "pack",
+   "handler": "pack_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "parameter",
+   "handler": "parameter_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "parameters",
+   "handler": "parameters_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "patch",
+   "handler": "patch_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "patches",
+   "handler": "patches_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "path_hint",
+   "handler": "path_hint_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "perception_fusion",
+   "handler": "perception_fusion_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "pipe",
+   "handler": "pipe_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "pipeline",
+   "handler": "pipeline_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "pipelines",
+   "handler": "pipelines_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "pipes",
+   "handler": "pipes_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "ports",
+   "handler": "ports_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "programming",
+   "handler": "programming_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "propagation",
+   "handler": "propagation_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "reactor",
+   "handler": "reactor_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "read",
+   "handler": "read_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "reasoning",
+   "handler": "reasoning_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "recall",
+   "handler": "recall_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "receive",
+   "handler": "receive_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "registry",
+   "handler": "registry_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "reproduction",
+   "handler": "reproduction_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "resource_budget",
+   "handler": "resource_budget_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "resource_governor",
+   "handler": "resource_governor_handle_message",
+   "kinds": [
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "restrict",
+   "handler": "restrict_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "restriction",
+   "handler": "restriction_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "restrictions",
+   "handler": "restrictions_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "return_value",
+   "handler": "return_value_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "return_values",
+   "handler": "return_values_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "review",
+   "handler": "review_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "reviews",
+   "handler": "reviews_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "router",
+   "handler": "router_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "run",
+   "handler": "run_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "running",
+   "handler": "running_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "safety",
+   "handler": "safety_handle_message",
+   "kinds": [
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "scan",
+   "handler": "scan_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "scanning",
+   "handler": "scanning_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "scheduler",
+   "handler": "scheduler_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "scope",
+   "handler": "scope_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "self",
+   "handler": "self_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "self_awareness",
+   "handler": "self_awareness_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "self_improvement_proposal",
+   "handler": "self_improvement_proposal_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "self_preservation",
+   "handler": "self_preservation_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "semantic_memory",
+   "handler": "semantic_memory_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "send",
+   "handler": "send_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "sense",
+   "handler": "sense_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "sensors",
+   "handler": "sensors_handle_message",
+   "kinds": [
+    "timer",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "server",
+   "handler": "server_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "shell",
+   "handler": "shell_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "snapshot",
+   "handler": "snapshot_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "snapshots",
+   "handler": "snapshots_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "socket",
+   "handler": "socket_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "sockets",
+   "handler": "sockets_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "soul",
+   "handler": "soul_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "source_file",
+   "handler": "source_file_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "source_files",
+   "handler": "source_files_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "spatial",
+   "handler": "spatial_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "spawn",
+   "handler": "spawn_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "speech",
+   "handler": "speech_handle_message",
+   "kinds": [
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "spine",
+   "handler": "spine_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "stand",
+   "handler": "stand_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "stream",
+   "handler": "stream_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "struct",
+   "handler": "struct_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "structs",
+   "handler": "structs_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "switch",
+   "handler": "switch_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "symbol",
+   "handler": "symbol_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "symbols",
+   "handler": "symbols_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "synapse",
+   "handler": "synapse_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "tcp",
+   "handler": "tcp_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "telemetry",
+   "handler": "telemetry_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "terminal",
+   "handler": "terminal_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "test",
+   "handler": "test_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "tests",
+   "handler": "tests_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "theory_of_mind",
+   "handler": "theory_of_mind_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "time",
+   "handler": "time_module_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "timer",
+   "handler": "timer_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "token",
+   "handler": "token_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "token_paste",
+   "handler": "token_paste_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "tokens",
+   "handler": "tokens_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "tool_use",
+   "handler": "tool_use_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "track",
+   "handler": "track_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "tracking",
+   "handler": "tracking_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "translate",
+   "handler": "translate_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "translation_unit",
+   "handler": "translation_unit_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "translation_units",
+   "handler": "translation_units_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "tui",
+   "handler": "tui_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "type",
+   "handler": "type_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "types",
+   "handler": "types_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "unused",
+   "handler": "unused_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "value",
+   "handler": "value_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "values",
+   "handler": "values_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "variable",
+   "handler": "variable_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "variables",
+   "handler": "variables_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "vision",
+   "handler": "vision_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "vitals",
+   "handler": "vitals_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response"
+  },
+  {
+   "module": "vocabulary",
+   "handler": "vocabulary_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "void",
+   "handler": "void_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "void_pointer",
+   "handler": "void_pointer_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "walk",
+   "handler": "walk_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "walking",
+   "handler": "walking_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "warning",
+   "handler": "warning_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "warnings",
+   "handler": "warnings_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "watchdog_monitor",
+   "handler": "watchdog_monitor_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "weak",
+   "handler": "weak_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "working_memory",
+   "handler": "working_memory_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "response",
+   "unknown": "absorb"
+  },
+  {
+   "module": "world_model",
+   "handler": "world_model_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "write",
+   "handler": "write_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "x",
+   "handler": "x_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "x_macro",
+   "handler": "x_macro_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "x_macros",
+   "handler": "x_macros_handle_message",
+   "kinds": [
+    "notify",
+    "command"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "x_y",
+   "handler": "x_y_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "x_y_z",
+   "handler": "x_y_z_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  },
+  {
+   "module": "x_y_z_t",
+   "handler": "x_y_z_t_handle_message",
+   "kinds": [
+    "notify"
+   ],
+   "reply": "none"
+  }
+ ]
+}

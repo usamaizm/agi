@@ -12,6 +12,12 @@
 #include "scheduler.h"
 #include "reactor.h"
 #include "accumulators.h"
+#include "device_probe.h"
+#include "embodiment_interface.h"
+#include "environment_interface.h"
+#include "tool_use.h"
+#include "homeostasis_regulation.h"
+#include "watchdog_monitor.h"
 #include "modules.h"
 #include "x_macros_module.h"
 #include "tests.h"
@@ -43,6 +49,8 @@
 #include "ethics.h"
 #include "faith.h"
 #include "safety.h"
+#include "perception_fusion.h"
+#include "action_selection.h"
 #include "restrictions.h"
 #include "danger.h"
 #include "awareness.h"
@@ -236,6 +244,8 @@
 #include "reproduction.h"
 #include "self_preservation.h"
 #include "resource_budget.h"
+#include "resource_governor.h"
+#include "checked_allocation.h"
 #include "self.h"
 #include "logic.h"
 #include "neural.h"
@@ -269,6 +279,8 @@
 #include "code_generation.h"
 #include "migration.h"
 #include "experiments.h"
+#include "active_learning.h"
+#include "experiment_runner.h"
 #include "identity.h"
 #include "metacognition.h"
 #include "calibration.h"
@@ -987,6 +999,19 @@ int main(void) {
     drive_init(drive_module_state());
     theory_of_mind_init(theory_of_mind_module_state());
     counter_factual_init(counter_factual_module_state());
+    /* Regulation modules: homeostasis_regulation/watchdog_monitor. */
+    const char* regulation_cluster[] = {"homeostasis_regulation",
+                                        "watchdog_monitor"};
+    for (unsigned int i = 0;
+         i < sizeof(regulation_cluster) /
+                 sizeof(regulation_cluster[0]);
+         i++) {
+        KernelModule regulation_mod = {0};
+        assert(kernel_register_module(regulation_cluster[i],
+                                      &regulation_mod) >= 0);
+    }
+    homeostasis_regulation_init(homeostasis_regulation_module_state());
+    watchdog_monitor_init(watchdog_monitor_module_state());
     /* Dummy-handler tranche 40 interface-cluster modules. */
     const char* interface_cluster[] = {"cli", "command",
                                        "shell", "terminal",
@@ -1054,7 +1079,7 @@ int main(void) {
     }
     /* Dummy-handler tranche 44 knowledge-cluster modules
      * (ports 265-268 in registration order; the final dummy
-     * set, 269/269 handlers). */
+     * set, 281/281 handlers). */
     const char* knowledge_cluster[] = {"knowledge",
                                        "knowledge_graph",
                                        "learning", "learn"};
@@ -1072,6 +1097,66 @@ int main(void) {
         assert(knowledge_port == knowledge_first_port + (int)i);
     }
     assert(knowledge_first_port == kernel_first_port + 7);
+    /* Resource cluster modules (ports after knowledge). */
+    const char* resource_cluster[] = {"resource_governor",
+                                      "checked_allocation"};
+    for (unsigned int i = 0;
+         i < sizeof(resource_cluster) /
+                 sizeof(resource_cluster[0]);
+         i++) {
+        KernelModule resource_mod = {0};
+        assert(kernel_register_module(resource_cluster[i],
+                                      &resource_mod) >= 0);
+    }
+    resource_governor_init(resource_governor_module_state());
+    checked_allocation_init(checked_allocation_module_state());
+    /* Active-learning cluster modules (ports 269-270 in
+     * registration order). */
+    const char* active_learning_cluster[] = {"active_learning",
+                                             "experiment_runner"};
+    int active_learning_first_port = -1;
+    for (unsigned int i = 0;
+         i < sizeof(active_learning_cluster) /
+                 sizeof(active_learning_cluster[0]);
+         i++) {
+        KernelModule active_learning_mod = {0};
+        int active_learning_port = kernel_register_module(
+            active_learning_cluster[i], &active_learning_mod);
+        assert(active_learning_port >= 0);
+        if (active_learning_first_port < 0)
+            active_learning_first_port = active_learning_port;
+        assert(active_learning_port ==
+               active_learning_first_port + (int)i);
+    }
+    assert(active_learning_first_port > knowledge_first_port);
+    active_learning_init(active_learning_module_state());
+    experiment_runner_init(experiment_runner_module_state());
+    /* New necessary modules (281 registered): perception_fusion
+     * and action_selection ports for handler installation. */
+    {
+        KernelModule pf_mod = {0}, as_mod = {0};
+        assert(kernel_register_module("perception_fusion", &pf_mod) >= 0);
+        assert(kernel_register_module("action_selection", &as_mod) >= 0);
+        perception_fusion_init(perception_fusion_module_state());
+        action_selection_init(action_selection_module_state());
+    }
+    {
+        const char* extra_cluster[] = {"device_probe",
+                                       "embodiment_interface",
+                                       "environment_interface",
+                                       "tool_use"};
+        for (unsigned int i = 0;
+             i < sizeof(extra_cluster) / sizeof(extra_cluster[0]);
+             i++) {
+            KernelModule extra_mod = {0};
+            assert(kernel_register_module(extra_cluster[i],
+                                          &extra_mod) >= 0);
+        }
+        device_probe_init(device_probe_module_state());
+        embodiment_interface_init(embodiment_interface_module_state());
+        environment_interface_init(environment_interface_module_state());
+        tool_use_init(tool_use_module_state());
+    }
     knowledge_init(knowledge_module_state());
     learning_init(learning_module_state());
     learn_init(learn_module_state());
@@ -1148,18 +1233,54 @@ int main(void) {
     assert(wiring->model_handlers_installed == 6);
     assert(wiring->metacode_handlers_installed == 6);
     assert(wiring->substrate_handlers_installed == 6);
+    assert(wiring->regulation_handlers_installed == 2);
     assert(wiring->interface_handlers_installed == 6);
     assert(wiring->evolution_handlers_installed == 6);
     assert(wiring->integrity_handlers_installed == 6);
     assert(wiring->kernel_handlers_installed == 7);
     assert(wiring->knowledge_handlers_installed == 4);
+    assert(wiring->resource_handlers_installed == 2);
+    assert(wiring->active_learning_handlers_installed == 2);
+    assert(wiring->embodiment_handlers_installed == 2);
+    assert(wiring->environment_handlers_installed == 2);
+    assert(wiring->fusion_selection_handlers_installed == 2);
     assert(wiring->goal_handlers_installed == 1);
-    /* Stock slices 1-2: seven kernel-adjacent plus fourteen mind
-     * keystone modules are adopted receive-only, with unique
-     * stock-partition report IDs and no transmit claim. */
-    assert(wiring->stock_nodes_adopted == 21);
-    assert(node_bus_adopted_count() == 21);
-    assert(node_bus_count() == 21);
+    /* Knowledge-base caller: populated from measured wiring.
+     * Nodes: 3 infra + cognition + adopted stock excluding the
+     * already-counted cognition (slice 2 adopts it too), i.e.
+     * 3 + adopted when cognition is adopted. Edges: 3 wiring
+     * edges + one adopts edge per adopted stock node. */
+    assert(wiring->kb_populated == 1);
+    assert(wiring->kb_nodes == 3 + wiring->stock_nodes_adopted);
+    assert(wiring->kb_edges == 3 + wiring->stock_nodes_adopted);
+    assert(wiring->kb_capabilities == 4);
+    const KnowledgeBase* kb = harness_knowledge_base();
+    assert(kb != NULL);
+    assert(kb_map_find(kb, "node_bus") != NULL);
+    assert(kb_map_find(kb, "router") != NULL);
+    assert(kb_map_count_tier(kb, KB_TIER_KEYSTONE) ==
+           (size_t)wiring->kb_nodes);
+    assert(kb_model_capability(kb, "can_bus_adoption") != NULL);
+    assert(kb_model_capability(kb, "can_bus_adoption")->level ==
+           KB_CAP_VERIFIED);
+    assert(kb_model_capability(kb, "knowledge_promotion")->level ==
+           KB_CAP_ABSENT);
+    /* dynload substrate merged (#281) but has no production
+     * caller: CLAIMED, not ABSENT and not VERIFIED. */
+    assert(kb_model_capability(kb, "dynamic_loading")->level ==
+           KB_CAP_CLAIMED);
+    assert(kb->fact_count == 0); /* no fabricated world fact */
+    /* Stock slices 1-4 plus generated descriptors: the 64
+     * necessary modules (32 Tier-1 keystone + 32 Tier-2
+     * supporting) are adopted with generated descriptors —
+     * unique stock-partition receive IDs and typed transmit
+     * IDs; six partition observers declare the TX IDs (plus a
+     * cross-observer ring) so announcements are observed.
+     * Placeholder/unavailable interfaces adopt without
+     * claiming a backend; error/errors are distinct nodes. */
+    assert(wiring->stock_nodes_adopted == 64);
+    assert(node_bus_adopted_count() == 64);
+    assert(node_bus_count() == 65); /* 64 adopted + planning */
     {
         const char* adopted[] = {
             "router", "scheduler", "reactor", "timer", "modules",
@@ -1167,57 +1288,146 @@ int main(void) {
             "knowledge", "knowledge_graph", "learning", "memory",
             "episodic_memory", "semantic_memory", "working_memory",
             "consolidation", "metacognition", "goal", "evaluator",
-            "calibration"
+            "calibration", "event_bus", "sensors", "vision",
+            "hearing", "motor", "io", "language", "identity",
+            "ethics", "morals", "safety", "accumulators", "ai",
+            "attention", "autonomous", "capabilities", "clock",
+            "code_generation", "counter_factual", "date", "evolve",
+            "id", "identification", "ip", "link", "localization",
+            "macro", "migration", "pipes", "programming",
+            "registry", "self_improvement_proposal", "sense",
+            "socket", "spatial", "speech", "test",
+            "theory_of_mind", "vocabulary", "messaging",
+            "world_model", "error", "errors"
         };
+        assert(sizeof(adopted) / sizeof(adopted[0]) ==
+               NODE_BUS_STOCK_DESCRIPTOR_COUNT);
         for (unsigned int i = 0;
              i < sizeof(adopted) / sizeof(adopted[0]); ++i) {
             NodeBusNodeInfo info;
             assert(node_bus_find(adopted[i], &info) == NODE_BUS_OK);
             assert(info.adopted == 1);
-            assert(info.tx_count == 0);
-            assert(info.rx_count == 1);
-            assert(info.rx_ids[0] == 0x10000u + i);
+            /* Three semantic pairs declare a second TX ID:
+             * sensors (observation), reasoning (conclusion),
+             * memory (recall). */
+            assert(info.tx_count ==
+                   ((strcmp(adopted[i], "sensors") == 0 ||
+                     strcmp(adopted[i], "reasoning") == 0 ||
+                     strcmp(adopted[i], "memory") == 0)
+                        ? 2u
+                        : 1u));
+            if (strcmp(adopted[i], "sensors") == 0) {
+                assert(info.tx_ids[1] == 0x12000u);
+            }
+            if (strcmp(adopted[i], "reasoning") == 0) {
+                assert(info.tx_ids[1] == 0x12001u);
+                assert(info.rx_count == 2);
+                assert(info.rx_ids[1] == 0x12002u);
+            }
+            if (strcmp(adopted[i], "memory") == 0) {
+                assert(info.tx_ids[1] == 0x12002u);
+            }
+            if (strcmp(adopted[i], "world_model") == 0) {
+                assert(info.rx_count == 2);
+                assert(info.rx_ids[1] == 0x12000u);
+            }
+            assert(info.tx_ids[0] == NODE_BUS_STOCK_TX_BASE + i);
+            assert(info.rx_ids[0] == NODE_BUS_STOCK_RX_BASE + i);
+            assert((info.capabilities & NODE_BUS_CAP_PRODUCE) != 0);
+            assert((info.capabilities & NODE_BUS_CAP_CONSUME) != 0);
             assert(info.port == kernel_get_port(adopted[i]));
             assert(node_bus_receiver_count(info.rx_ids[0]) == 1);
+            /* Typed TX identity is reserved fail-closed (unique
+             * producer) and observed: exactly one partition
+             * observer receives each TX ID, plus the cross-observer
+             * for the six observers themselves, so every
+             * announcement has a receiver other than its sender. */
+            {
+                NodeBusNodeInfo producer;
+                assert(node_bus_producer_of(info.tx_ids[0],
+                                            &producer) == NODE_BUS_OK);
+                assert(strcmp(producer.name, adopted[i]) == 0);
+            }
+            if (i == 0) {        /* router: 0-6 + cognition */
+                assert(info.rx_count == 9);
+                assert(node_bus_receiver_count(info.tx_ids[0]) == 2);
+            } else if (i == 7) { /* cognition: 7-20 + event_bus */
+                assert(info.rx_count == 16);
+                assert(node_bus_receiver_count(info.tx_ids[0]) == 2);
+            } else if (i == 21) { /* event_bus: 21-31 + accumulators */
+                assert(info.rx_count == 13);
+                assert(node_bus_receiver_count(info.tx_ids[0]) == 2);
+            } else if (i == 32) { /* accumulators: 32-45 + registry */
+                assert(info.rx_count == 16);
+                assert(node_bus_receiver_count(info.tx_ids[0]) == 2);
+            } else if (i == 51) { /* registry: 46-59 + errors */
+                assert(info.rx_count == 16);
+                assert(node_bus_receiver_count(info.tx_ids[0]) == 2);
+            } else if (i == 63) { /* errors: 60-63 + router */
+                assert(info.rx_count == 6);
+                assert(node_bus_receiver_count(info.tx_ids[0]) == 2);
+            } else if (strcmp(adopted[i], "world_model") == 0 ||
+                       strcmp(adopted[i], "reasoning") == 0) {
+                assert(info.rx_count == 2); /* + semantic RX */
+                assert(node_bus_receiver_count(info.tx_ids[0]) == 1);
+            } else {
+                assert(info.rx_count == 1);
+                assert(node_bus_receiver_count(info.tx_ids[0]) == 1);
+            }
+            assert(node_bus_publish(adopted[i], 0x1ffffu, "x", 2) ==
+                   NODE_BUS_ERR_UNKNOWN_MESSAGE);
         }
+    }
+    {
+        NodeBusNodeInfo err_info, errs_info;
+        assert(node_bus_find("error", &err_info) == NODE_BUS_OK);
+        assert(node_bus_find("errors", &errs_info) == NODE_BUS_OK);
+        assert(err_info.port != errs_info.port);
+        assert(err_info.rx_ids[0] == 0x1003eu &&
+               err_info.tx_ids[0] == 0x1103eu);
+        assert(errs_info.rx_ids[0] == 0x1003fu &&
+               errs_info.tx_ids[0] == 0x1103fu);
     }
     assert(wiring->sensor_subscriptions == 3);
     assert(wiring->event_subscriptions == 1);
-    assert(wiring->fabric_links == 13);
+    assert(wiring->fabric_links == 17);
     assert(wiring->errors == 0);
-    /* Lane AG assembly caller, after stock slice 2: 13 declared
-     * routes form 13 bonds; adopted stock nodes (slices 1-2) are
-     * seeds, so the eleven seed-touching bonds reach tau=2 STABLE
-     * and the two bonds with no adopted endpoint (system-sensors,
-     * system-io) stay provisional with no authority. */
-    assert(wiring->assembly_bonds == 13);
-    assert(wiring->assembly_stable_bonds == 11);
-    assert(wiring->assembly_yield_per_mille == 846);
+    /* Lane AG assembly caller: 17 declared routes form 17 bonds;
+     * the 64 adopted necessary modules are seeds and every route
+     * touches a seed (perception_fusion/action_selection/system are
+     * the non-seed endpoints), so all 17 reach tau=2 STABLE on
+     * descriptor+seed evidence. Seed corroboration, not observed
+     * exchange. */
+    assert(wiring->assembly_bonds == 17);
+    assert(wiring->assembly_stable_bonds == 17);
+    assert(wiring->assembly_yield_per_mille == 1000);
     assert(harness_assembly_bond_authoritative("timer", "sensors") == 1);
     assert(harness_assembly_bond_authoritative("io", "cognition") == 1);
-    assert(harness_assembly_bond_authoritative("system", "io") == 0);
+    assert(harness_assembly_bond_authoritative("system", "io") == 1);
+    assert(harness_assembly_bond_authoritative("system", "sensors") == 1);
     AssemblyStats astats;
     assert(harness_assembly_stats(&astats) == 0);
-    assert(astats.nodes == 28);
-    assert(astats.seeds == 21);
-    assert(astats.provisional == 2);
-    assert(astats.stable == 11);
+    assert(astats.nodes == 67);
+    assert(astats.seeds == 64);
+    assert(astats.provisional == 0);
+    assert(astats.stable == 17);
     /* Exchange evidence never conjures a bond. */
     assert(harness_assembly_record_exchange("io", "motor", 1) == -1);
-    /* One observed successful exchange is the second independent
-     * class: system-io stabilizes. */
+    /* An observed successful exchange on an already-stable bond
+     * is recorded without changing the stable count. */
     assert(harness_assembly_record_exchange("system", "io", 1) == 0);
     assert(harness_assembly_bond_authoritative("system", "io") == 1);
-    assert(harness_state()->assembly_stable_bonds == 12);
+    assert(harness_state()->assembly_stable_bonds == 17);
 
     /* Wiring is idempotent: it must not duplicate subscriptions or routes. */
     assert(harness_connect() == 0);
     assert(harness_state()->sensor_subscriptions == 3);
     assert(harness_state()->event_subscriptions == 1);
-    assert(harness_state()->fabric_links == 13);
+    assert(harness_state()->fabric_links == 17);
     assert(harness_state()->goal_handlers_installed == 1);
-    assert(harness_state()->stock_nodes_adopted == 21);
-    assert(node_bus_adopted_count() == 21);
+    assert(harness_state()->kb_nodes == wiring->kb_nodes);
+    assert(harness_state()->stock_nodes_adopted == 64);
+    assert(node_bus_adopted_count() == 64);
 
     /* Supervised cognition restoration preserves slice-2 adoption
      * instead of replacing the shim with the raw stock handler. */
@@ -1226,10 +1436,11 @@ int main(void) {
         NodeBusNodeInfo info;
         assert(node_bus_find("cognition", &info) == NODE_BUS_OK);
         assert(info.adopted == 1);
-        assert(info.rx_count == 1 && info.rx_ids[0] == 0x10007u);
+        assert(info.tx_count == 1 && info.tx_ids[0] == 0x11007u);
+        assert(info.rx_count == 16 && info.rx_ids[0] == 0x10007u);
     }
-    assert(harness_state()->stock_nodes_adopted == 21);
-    assert(node_bus_adopted_count() == 21);
+    assert(harness_state()->stock_nodes_adopted == 64);
+    assert(node_bus_adopted_count() == 64);
 
     /* The newly installed goal handler receives a typed local command. */
     GoalCommandMsg goal_command = {0};
@@ -1237,11 +1448,55 @@ int main(void) {
     goal_command.id = 7001;
     goal_command.priority = 0.6f;
     strcpy(goal_command.description, "verify the task result");
+    unsigned long goal_tx_before = node_bus_stats()->stock_tx_received;
     assert(kernel_send(-1, "goal", &goal_command, sizeof(goal_command),
                        MSG_REQUEST) == 0);
     assert(kernel_poll_once(0) == 0);
     assert(goal_module_state()->goal_count == 1);
     assert(goal_module_state()->goals[0].status == GOAL_PENDING);
+
+    /* Typed TX traffic, observed end to end: the accepted goal
+     * command above was announced on goal's TX ID; reactor dispatch in the
+     * kernel poll (and the harness pump) delivers it and cognition's shim validates/counts
+     * it. The goal handler itself saw only the original command. */
+    {
+        NodeBusNodeInfo goal_info, cog_info;
+        unsigned long tx_before = goal_tx_before;
+        assert(node_bus_find("goal", &goal_info) == NODE_BUS_OK);
+        assert(goal_info.stock_tx_published >= 1);
+        assert(harness_pump_once() == 0);
+        assert(node_bus_find("cognition", &cog_info) == NODE_BUS_OK);
+        assert(cog_info.stock_tx_received >= 1);
+        assert(cog_info.stock_tx_last_sequence >= 1);
+        assert(node_bus_stats()->stock_tx_received > tx_before);
+        assert(node_bus_pending_count() == 0);
+    }
+
+    /* Typed TX observed in the Tier-2 partition and across the
+     * observer ring: a vocabulary word (index 59, registry's
+     * range) and an errors log entry (errors is itself an
+     * observer; registry cross-observes it) are both announced
+     * and counted by registry's shim after one pump. */
+    {
+        NodeBusNodeInfo reg_info;
+        assert(node_bus_find("registry", &reg_info) == NODE_BUS_OK);
+        unsigned long reg_before = reg_info.stock_tx_received;
+        VocabWordMsg word = {0};
+        strcpy(word.word, "stocktxobserved");
+        word.type = WORD_TYPE_NOUN;
+        assert(kernel_send(-1, "vocabulary", &word, sizeof(word),
+                           MSG_NOTIFY) == 0);
+        ErrorsLogMsg log_entry = {0};
+        strcpy(log_entry.message, "tx64 observed");
+        log_entry.code = AGI_ERR_INVALID;
+        log_entry.timestamp = 111;
+        assert(kernel_send(-1, "errors", &log_entry,
+                           sizeof(log_entry), MSG_NOTIFY) == 0);
+        assert(harness_pump_once() == 0);
+        assert(node_bus_find("registry", &reg_info) == NODE_BUS_OK);
+        assert(reg_info.stock_tx_received >= reg_before + 2);
+        assert(node_bus_pending_count() == 0);
+    }
 
     /* Stdin sensory adapter: a line posted through the harness is
      * delivered to the io handler and consumed via io_read exactly;
@@ -1375,6 +1630,19 @@ int main(void) {
     assert(harness_restore_sensor_handler() == 0);
     assert(harness_state()->sensor_subscriptions == 3);
     assert(harness_state()->handlers_installed == 4);
+    /* Slice-3 adoption survives the supervised restart: the shim
+     * is reinstalled with the generated descriptor (RX/TX
+     * preserved), not silently replaced by the raw handler. */
+    {
+        NodeBusNodeInfo info;
+        assert(node_bus_find("sensors", &info) == NODE_BUS_OK);
+        assert(info.adopted == 1);
+        assert(info.rx_count == 1 && info.rx_ids[0] == 0x10016u);
+        assert(info.tx_count == 2 && info.tx_ids[0] == 0x11016u &&
+               info.tx_ids[1] == 0x12000u);
+    }
+    assert(harness_state()->stock_nodes_adopted == 64);
+    assert(node_bus_adopted_count() == 64);
 
     /* The fabric topology is inspectable and used by the same bus/port path. */
     assert(fabric_is_connected(fabric_state(), "sensors", "working_memory",
