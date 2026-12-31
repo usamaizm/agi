@@ -59,6 +59,10 @@ const web_node* semantic_web_node(int idx) {
     (void)idx;
     return NULL;
 }
+int semantic_web_find(const char* word) {
+    (void)word;
+    return -1;
+}
 void semantic_init(void) { }
 void semantic_analyze(const char* input, semantic_analysis* out) {
     (void)input; (void)out;

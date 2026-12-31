@@ -8,6 +8,7 @@
  * conclusion; only contradicting evidence -> not verified.
  */
 #include "knowledge_graph.h"
+#include "tests/kg_seed_accepted.h"
 #include "reasoning.h"
 
 #include <assert.h>
@@ -47,8 +48,18 @@ static Assertion mk(const char *s, const char *p, const char *o, float conf) {
     return a;
 }
 
-static int64_t add(Assertion a) {
+static int64_t add_proposed(Assertion a) {
+    a.status = ASSERT_PROPOSED;
     int64_t id = kg_assert_add(&a);
+    assert(id > 0);
+    return id;
+}
+
+static int64_t add(Assertion a) {
+    /* ACCEPTED fixtures seed through the v2 loader (truth hardening:
+     * runtime adds always enter PROPOSED). */
+    int64_t id = (a.status == ASSERT_ACCEPTED) ? kg_seed_accepted(&a)
+                                               : kg_assert_add(&a);
     assert(id > 0);
     return id;
 }
@@ -101,7 +112,7 @@ static void test_functional_contradiction(void) {
      * Both become DISPUTED at add time. Neither is positive evidence; the
      * disputed records are represented only in the contradiction channel. */
     int64_t tree_id = add(mk("oak", "is_a", "tree", 0.95f));
-    int64_t shrub_id = add(mk("oak", "is_a", "shrub", 0.7f));
+    int64_t shrub_id = add_proposed(mk("oak", "is_a", "shrub", 0.7f));
     assert(kg_dispute_count() == 1);
 
     int before = r.hypothesis_count;
@@ -147,7 +158,7 @@ static void test_polarity_contradiction(void) {
      * reported in the contradiction channel, strongest record per
      * source (both twins share source "reasoning-fixture"). */
     int64_t iron_id = add(mk("iron", "property", "magnetic", 0.9f));
-    int64_t iron_not_id = add(mk("iron", "NOT property", "magnetic", 0.85f));
+    int64_t iron_not_id = add_proposed(mk("iron", "NOT property", "magnetic", 0.85f));
     Assertion prem;
     assert(kg_assert_get((uint64_t)iron_id, &prem) == 0);
     assert(prem.status == ASSERT_DISPUTED);
@@ -168,7 +179,7 @@ static void test_polarity_contradiction(void) {
      * record of the shared source across the combined contradiction
      * array (reasoning.c: assertion_is_best_for_source). */
     int64_t rain_id = add(mk("rain", "causes", "wet-ground", 0.9f));
-    int64_t rain_not_id = add(mk("rain", "NOT causes", "wet-ground", 0.1f));
+    int64_t rain_not_id = add_proposed(mk("rain", "NOT causes", "wet-ground", 0.1f));
     assert(kg_assert_get((uint64_t)rain_id, &prem) == 0);
     assert(prem.status == ASSERT_DISPUTED);
     assert(kg_assert_get((uint64_t)rain_not_id, &prem) == 0);
@@ -241,9 +252,10 @@ static void test_unaccepted_assertions_never_verify(void) {
     /* A disputed assertion is conflict information, not positive support. */
     assert(kg_init() == 0);
     reasoning_init(&r);
-    Assertion disputed = mk("whale", "is_a", "fish", 1.0f);
-    disputed.status = ASSERT_DISPUTED;
-    add(disputed);
+    /* DISPUTED is reached by a real conflict: seeded ACCEPTED mammal
+     * vs PROPOSED fish candidate disputes both. */
+    add(mk("whale", "is_a", "mammal", 1.0f));
+    add_proposed(mk("whale", "is_a", "fish", 1.0f));
     assert(reasoning_consult_query(&r, "whale", "is_a", "fish", &ans) == 0);
     assert(ans.verified == 0);
     assert(ans.support == 0.0f);

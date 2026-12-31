@@ -11,7 +11,10 @@
  * - Duplicate submission is NOT deduplicated: adding the same triple twice
  *   creates two assertions with distinct ids (the store has no dedup rule;
  *   only functional/polarity conflicts are detected).
- * - Invalid assertion statuses are rejected at the API boundary.
+ * - Invalid assertion statuses are rejected at the API boundary
+ *   (#295); a valid submitted status on add is ignored and stored
+ *   PROPOSED (truth hardening, 2026-12-29); set_status to ACCEPTED
+ *   always fails; only the v2 loader restores an ACCEPTED record.
  * - kg_assert_supersede sets the link BOTH ways (old.supersedes_id = new,
  *   new.supersedes_id = old).
  */
@@ -73,7 +76,8 @@ static void test_add_get_query(void) {
     assert(got.source_type == SRC_USER_TEACH);
     assert(strcmp(got.source_id, "test") == 0);
     assert(got.confidence == 0.9f);
-    assert(got.status == ASSERT_ACCEPTED);
+    /* mk() submits ASSERT_ACCEPTED; the store forces PROPOSED. */
+    assert(got.status == ASSERT_PROPOSED);
     assert(got.episode_id == -1);
     assert(got.supersedes_id == -1);
     assert(got.retracts_id == -1);
@@ -112,11 +116,11 @@ static void test_add_get_query(void) {
     n = kg_assert_query_all("oak", "property", NULL, -1, out, 8);
     assert(n == 2);
 
-    /* Exact-status filter. */
+    /* Exact-status filter: all four entered PROPOSED. */
     n = kg_assert_query_all(NULL, NULL, NULL, ASSERT_ACCEPTED, out, 8);
-    assert(n == 4);
-    n = kg_assert_query_all(NULL, NULL, NULL, ASSERT_PROPOSED, out, 8);
     assert(n == 0);
+    n = kg_assert_query_all(NULL, NULL, NULL, ASSERT_PROPOSED, out, 8);
+    assert(n == 4);
 
     /* max_out bounds the result. */
     n = kg_assert_query_all(NULL, NULL, NULL, -1, out, 2);
@@ -144,7 +148,8 @@ static void test_status_transitions(void) {
     int64_t id = kg_assert_add(&a);
     assert(id > 0);
 
-    /* PROPOSED <-> ACCEPTED <-> DISPUTED transitions keep the record. */
+    /* PROPOSED <-> DISPUTED transitions keep the record; promotion
+     * to ACCEPTED is fail-closed (truth hardening). */
     assert(kg_assert_set_status((uint64_t)id, ASSERT_PROPOSED, NULL) == 0);
     Assertion got;
     assert(kg_assert_get((uint64_t)id, &got) == 0);
@@ -153,15 +158,15 @@ static void test_status_transitions(void) {
     assert(kg_assert_set_status((uint64_t)id, ASSERT_DISPUTED, NULL) == 0);
     assert(kg_assert_get((uint64_t)id, &got) == 0);
     assert(got.status == ASSERT_DISPUTED);
-    assert(kg_assert_set_status((uint64_t)id, ASSERT_ACCEPTED, NULL) == 0);
+    assert(kg_assert_set_status((uint64_t)id, ASSERT_ACCEPTED, NULL) == -1);
     assert(kg_assert_get((uint64_t)id, &got) == 0);
-    assert(got.status == ASSERT_ACCEPTED);
+    assert(got.status == ASSERT_DISPUTED); /* unchanged: no promotion */
 
     /* Retracting to RETRACTED requires a reason. */
     assert(kg_assert_set_status((uint64_t)id, ASSERT_RETRACTED, NULL) == -1);
     assert(kg_assert_set_status((uint64_t)id, ASSERT_RETRACTED, "") == -1);
     assert(kg_assert_get((uint64_t)id, &got) == 0);
-    assert(got.status == ASSERT_ACCEPTED); /* unchanged after rejected calls */
+    assert(got.status == ASSERT_DISPUTED); /* unchanged after rejected calls */
     assert(kg_assert_set_status((uint64_t)id, ASSERT_RETRACTED, "wrong") == 0);
     assert(kg_assert_get((uint64_t)id, &got) == 0);
     assert(got.status == ASSERT_RETRACTED);
@@ -174,10 +179,12 @@ static void test_status_transitions(void) {
     assert(out[0].id == (uint64_t)id);
     assert(kg_assert_query_all("water", NULL, NULL, ASSERT_ACCEPTED, out, 4) == 0);
 
-    /* Leaving RETRACTED clears the reason (history stays in the record). */
-    assert(kg_assert_set_status((uint64_t)id, ASSERT_ACCEPTED, NULL) == 0);
+    /* Leaving RETRACTED to PROPOSED clears the reason (history stays
+     * in the record); leaving it to ACCEPTED is still refused. */
+    assert(kg_assert_set_status((uint64_t)id, ASSERT_ACCEPTED, NULL) == -1);
+    assert(kg_assert_set_status((uint64_t)id, ASSERT_PROPOSED, NULL) == 0);
     assert(kg_assert_get((uint64_t)id, &got) == 0);
-    assert(got.status == ASSERT_ACCEPTED);
+    assert(got.status == ASSERT_PROPOSED);
     assert(got.retraction_reason[0] == '\0');
 
     /* kg_assert_retract: reason required, recorded, idempotent re-retract. */
@@ -227,7 +234,7 @@ static void test_supersede(void) {
     /* The link is set BOTH ways. */
     assert(got_old.supersedes_id == new_id);
     assert(kg_assert_get((uint64_t)new_id, &got_new) == 0);
-    assert(got_new.status == ASSERT_ACCEPTED);
+    assert(got_new.status == ASSERT_PROPOSED); /* runtime add: candidate */
     assert(got_new.supersedes_id == old_id);
     assert(got_new.confidence == 0.95f);
 
@@ -285,7 +292,9 @@ static void test_supersede(void) {
     assert(kg_assert_get((uint64_t)first_replacement_id, &got_new) == 0);
     assert(got_new.supersedes_id == linked_before.supersedes_id);
     assert(kg_assert_get((uint64_t)competing_old_id, &got_old) == 0);
-    assert(got_old.status == ASSERT_ACCEPTED);
+    /* Untouched by the rejected supersede; runtime adds enter PROPOSED
+     * (truth hardening), so it was never ACCEPTED to begin with. */
+    assert(got_old.status == ASSERT_PROPOSED);
     assert(got_old.supersedes_id == -1);
 
     kg_cleanup();
@@ -402,8 +411,9 @@ static void test_invalid_input(void) {
     strcpy(bad.subject, "s2");
     assert(kg_assert_add(&bad) > 0);
 
-    /* Invalid status is rejected rather than silently converted into a
-     * seemingly valid PROPOSED assertion. */
+    /* Invalid status is rejected (#295) rather than silently converted
+     * into a seemingly valid PROPOSED assertion; valid submitted
+     * statuses are ignored and stored PROPOSED (truth hardening). */
     bad = base;
     strcpy(bad.subject, "s3");
     bad.status = (AssertionStatus)99;
@@ -413,6 +423,74 @@ static void test_invalid_input(void) {
     Assertion out[8];
     assert(kg_assert_query_all(NULL, NULL, NULL, -1, out, 8) == 2);
 
+    kg_cleanup();
+}
+
+static void test_truth_hardening(void) {
+    assert(kg_init() == 0);
+    /* Slice 1: submitted ACCEPTED/DISPUTED/RETRACTED all enter
+     * PROPOSED (no conflict here: distinct subjects). */
+    const AssertionStatus submitted[3] = {ASSERT_ACCEPTED, ASSERT_DISPUTED,
+                                          ASSERT_RETRACTED};
+    const char *subjects[3] = {"truth-a", "truth-b", "truth-c"};
+    for (int i = 0; i < 3; i++) {
+        Assertion a = mk(subjects[i], "property", "candidate");
+        a.status = submitted[i];
+        int64_t id = kg_assert_add(&a);
+        assert(id > 0);
+        Assertion got;
+        assert(kg_assert_get((uint64_t)id, &got) == 0);
+        assert(got.status == ASSERT_PROPOSED);
+        /* Slice 2: promotion is fail-closed, record unchanged. */
+        assert(kg_assert_set_status((uint64_t)id, ASSERT_ACCEPTED,
+                                    "because I said so") == -1);
+        assert(kg_assert_get((uint64_t)id, &got) == 0);
+        assert(got.status == ASSERT_PROPOSED);
+    }
+    /* Slice 3: status-aware query. PROPOSED-only is invisible to an
+     * ACCEPTED read, visible to PROPOSED / any-non-retracted reads;
+     * legacy kg_query stays status-blind for compat. */
+    char *hit = kg_query_status("truth-a", "property", "candidate",
+                                ASSERT_ACCEPTED);
+    assert(hit == NULL);
+    hit = kg_query_status("truth-a", "property", "candidate",
+                          ASSERT_PROPOSED);
+    assert(hit != NULL && strcmp(hit, "candidate") == 0);
+    free(hit);
+    hit = kg_query_status("truth-a", NULL, NULL, -1);
+    assert(hit != NULL);
+    free(hit);
+    assert(kg_query_status("truth-a", NULL, NULL, 99) == NULL);
+    assert(kg_query_status(NULL, NULL, NULL, -1) == NULL);
+    hit = kg_query("truth-a", "property", "candidate");
+    assert(hit != NULL);
+    free(hit);
+    /* Retracted: excluded from -1, visible only as RETRACTED. */
+    Assertion out[4];
+    assert(kg_assert_query_all("truth-b", NULL, NULL, -1, out, 4) == 1);
+    assert(kg_assert_retract(out[0].id, "wrong") == 0);
+    assert(kg_query_status("truth-b", NULL, NULL, -1) == NULL);
+    hit = kg_query_status("truth-b", NULL, NULL, ASSERT_RETRACTED);
+    assert(hit != NULL);
+    free(hit);
+    /* The v2 loader still restores an already-ACCEPTED record
+     * (standing rule: current-format records are not rewritten). */
+    char path[300];
+    snprintf(path, sizeof(path), "%s/kg-accepted.dat", tmpdir);
+    write_file(path,
+               "# AGI-KG 2\n"
+               "9001\ttruth-d\tproperty\tsettled\t4\t1\tfixture\tfixture"
+               "\t-1\t0.9\t2\t1700000000\t1700000000\t-1\t-1\t0,0,0,0\t\t\n");
+    assert(kg_load(path) == 1);
+    Assertion got;
+    assert(kg_assert_get(9001, &got) == 0);
+    assert(got.status == ASSERT_ACCEPTED);
+    hit = kg_query_status("truth-d", NULL, NULL, ASSERT_ACCEPTED);
+    assert(hit != NULL && strcmp(hit, "settled") == 0);
+    free(hit);
+    printf("[assertions] truth hardening: PROPOSED entry enforced, "
+           "promotion fail-closed, status-aware query, v2 ACCEPTED "
+           "restore intact\n");
     kg_cleanup();
 }
 
@@ -637,6 +715,7 @@ int main(void) {
     test_supersede();
     test_duplicate_submission();
     test_invalid_input();
+    test_truth_hardening();
     test_v2_round_trip();
     test_v1_migration();
     test_malformed_and_truncated();

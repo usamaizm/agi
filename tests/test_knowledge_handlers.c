@@ -266,21 +266,21 @@ static void test_knowledge_graph(void) {
     msg = notify(&good, sizeof(good));
     assert(knowledge_graph_handle_message(&msg) == 0);
 
-    /* Explicit lifecycle transitions are preserved; only the
-     * message path cannot promote. */
+    /* Truth hardening: promotion to ACCEPTED is fail-closed until a
+     * basis-recording path is ruled on; totals stay PROPOSED-only. */
     Assertion found[4];
     assert(kg_assert_query_all("oak", "is_a", "tree", -1, found, 4) == 1);
-    assert(kg_assert_set_status(found[0].id, ASSERT_ACCEPTED, NULL) == 0);
+    assert(kg_assert_set_status(found[0].id, ASSERT_ACCEPTED, NULL) == -1);
     memset(&good, 0, sizeof(good));
     good.assertion_count = 2;
-    good.proposed_count = 1;
-    good.accepted_count = 1;
+    good.proposed_count = 2;
+    good.accepted_count = 0;
     good.next_id = 3;
     msg = notify(&good, sizeof(good));
     assert(knowledge_graph_handle_message(&msg) == 0);
     bad = good;
-    bad.accepted_count = 2;
-    bad.proposed_count = 0;
+    bad.accepted_count = 1;
+    bad.proposed_count = 1;
     msg = notify(&bad, sizeof(bad));
     assert(knowledge_graph_handle_message(&msg) == -1);
 
