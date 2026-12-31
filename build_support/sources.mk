@@ -62,6 +62,7 @@ AGI_SOURCES := \
     container.c \
     containers.c \
     context.c \
+    continual_eval.c \
     contract.c \
     contracts.c \
     counter.c \
@@ -82,6 +83,11 @@ AGI_SOURCES := \
     durable_journal.c \
     dynload.c \
     ecc.c \
+    emergence_caller.c \
+    emergence_population.c \
+    emergence_probe.c \
+    emergence_rsi.c \
+    emergence_yield.c \
     emotion.c \
     encrypt.c \
     enum.c \
@@ -90,6 +96,14 @@ AGI_SOURCES := \
     errors.c \
     ethernet_udp.c \
     ethics.c \
+    eval_answer.c \
+    eval_cases.c \
+    eval_corpus.c \
+    eval_evolution.c \
+    eval_planning_language_cases.c \
+    eval_real_cases.c \
+    eval_runner.c \
+    eval_wire.c \
     evaluator.c \
     event_bus.c \
     evolve.c \
@@ -245,6 +259,7 @@ AGI_SOURCES := \
     planning.c \
     planning_executor.c \
     platonic.c \
+    population_archive.c \
     port.c \
     ports.c \
     production_callers.c \
@@ -312,6 +327,7 @@ AGI_SOURCES := \
     spawn.c \
     spec_check.c \
     speech.c \
+    spike_population.c \
     spine.c \
     stand.c \
     state_manager.c \
