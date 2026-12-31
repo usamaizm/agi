@@ -5,6 +5,7 @@ AGI_SOURCES := \
     action_gateway.c \
     adapt.c \
     adapter_registry.c \
+    agent_card.c \
     ai.c \
     alert.c \
     alertness.c \
@@ -42,6 +43,7 @@ AGI_SOURCES := \
     cognition_focus.c \
     cognition_persistence.c \
     cognitive_tests.c \
+    collaboration.c \
     command.c \
     compile.c \
     compiler.c \
@@ -73,6 +75,7 @@ AGI_SOURCES := \
     decrypt.c \
     dependencies.c \
     dependency.c \
+    desktop_adapter.c \
     diagnostics.c \
     dispatch.c \
     drive.c \
@@ -91,6 +94,7 @@ AGI_SOURCES := \
     event_bus.c \
     evolve.c \
     experiments.c \
+    external_agent.c \
     fabric.c \
     faith.c \
     feature_flag.c \
@@ -99,6 +103,7 @@ AGI_SOURCES := \
     field.c \
     fields.c \
     flex_array.c \
+    formal_invariants.c \
     format.c \
     function.c \
     functions.c \
@@ -106,6 +111,7 @@ AGI_SOURCES := \
     goal_record.c \
     goal_view.c \
     gut.c \
+    hardware_target.c \
     harness.c \
     header_file.c \
     header_files.c \
@@ -150,7 +156,10 @@ AGI_SOURCES := \
     knowledge.c \
     knowledge_base.c \
     knowledge_graph.c \
+    lane_ledger.c \
     language.c \
+    language_grounding.c \
+    latent_predictor.c \
     learn.c \
     learning.c \
     learning_bridge.c \
@@ -171,6 +180,7 @@ AGI_SOURCES := \
     macros.c \
     main.c \
     make.c \
+    math_bedrock.c \
     memory.c \
     memory_consolidation.c \
     memset.c \
@@ -211,11 +221,13 @@ AGI_SOURCES := \
     object.c \
     object_library.c \
     objects.c \
+    observability.c \
     offset.c \
     organize.c \
     os_sandbox.c \
     p2p.c \
     pack.c \
+    parallel.c \
     parameter.c \
     parameters.c \
     patch.c \
@@ -227,7 +239,9 @@ AGI_SOURCES := \
     pipeline.c \
     pipelines.c \
     pipes.c \
+    placeholder_capability.c \
     plan_persistence.c \
+    plan_tree.c \
     planning.c \
     planning_executor.c \
     platonic.c \
@@ -296,6 +310,7 @@ AGI_SOURCES := \
     spatial.c \
     spatial_map.c \
     spawn.c \
+    spec_check.c \
     speech.c \
     spine.c \
     stand.c \
@@ -306,6 +321,7 @@ AGI_SOURCES := \
     switch.c \
     symbol.c \
     symbols.c \
+    symmetry_fractal.c \
     synapse.c \
     task_executor.c \
     tcp.c \
