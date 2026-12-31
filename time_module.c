@@ -55,7 +55,27 @@ void time_module_set_speed(TimeState* t, float factor) {
     t->speed_factor = factor;
 }
 
+static int time_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(TimeCmdMsg)) return -1;
+    TimeCmdMsg cmd;
+    memcpy(&cmd, msg->data, sizeof(cmd));
+    if (cmd.magic != TIME_CMD_MAGIC) return -1;
+    if (cmd.op == TIME_CMD_TICK) {
+        if (cmd.speed != 0.0f) return -1;
+        time_module_run(&time_state);
+        return 0;
+    }
+    if (!valid_speed(cmd.speed)) return -1;
+    if (cmd.op == TIME_CMD_QUERY_SPEED)
+        return time_state.speed_factor == cmd.speed ? 0 : -1;
+    if (cmd.op != TIME_CMD_SET_SPEED) return -1;
+    time_module_set_speed(&time_state, cmd.speed);
+    return time_state.speed_factor == cmd.speed ? 0 : -1;
+}
+
 int time_module_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST)
+        return time_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(TimeSpeedMsg)) {
         return -1;

@@ -1,4 +1,5 @@
 #include "switch.h"
+#include "memory_safety.h"
 #include <limits.h>
 #include <string.h>
 
@@ -66,7 +67,7 @@ void switch_add_state(SwitchState* ss, int id, const char* name) {
         if (i != id && strcmp(ss->state_names[i], name) == 0) return;
     }
     memset(ss->state_names[id], 0, STATE_NAME_MAX);
-    strcpy(ss->state_names[id], name);
+    safe_strcpy(ss->state_names[id], name, sizeof(ss->state_names[id]));
 }
 
 int switch_get_name(SwitchState* ss, int state, char* out, int max) {
@@ -76,7 +77,7 @@ int switch_get_name(SwitchState* ss, int state, char* out, int max) {
         strlen(ss->state_names[state]) >= (size_t)max) {
         return -1;
     }
-    strcpy(out, ss->state_names[state]);
+    safe_strcpy(out, ss->state_names[state], (size_t)max);
     return 0;
 }
 
@@ -123,7 +124,8 @@ int switch_handle_message(const Message* msg) {
     switch_state.max_states = max_states;
     memset(switch_state.state_names[payload.state_id], 0,
            STATE_NAME_MAX);
-    strcpy(switch_state.state_names[payload.state_id], payload.name);
+    safe_strcpy(switch_state.state_names[payload.state_id], payload.name,
+                sizeof(switch_state.state_names[payload.state_id]));
     switch_state.current_state = payload.current_state;
     switch_state.previous_state = payload.previous_state;
     switch_state.transition_count = payload.transition_count;

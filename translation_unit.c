@@ -1,4 +1,5 @@
 #include "translation_unit.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static TranslationUnitState state = {0};
@@ -40,7 +41,8 @@ void translation_unit_define(TranslationUnitState* tu, const char* source_path) 
         return;
     }
     memset(&tu->current, 0, sizeof(tu->current));
-    strcpy(tu->current.source_path, source_path);
+    safe_strcpy(tu->current.source_path, source_path,
+                sizeof(tu->current.source_path));
     tu->initialized = 1;
 }
 
@@ -79,7 +81,8 @@ int translation_unit_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state.current, 0, sizeof(state.current));
-    strcpy(state.current.source_path, payload.source_path);
+    safe_strcpy(state.current.source_path, payload.source_path,
+                sizeof(state.current.source_path));
     state.current.include_count = payload.include_count;
     state.current.symbol_count = payload.symbol_count;
     state.current.compiled = payload.compiled;

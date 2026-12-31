@@ -9,6 +9,7 @@
 
 #include "module.h"
 #include "port.h"
+#include <stdint.h>
 
 #define MAX_HEALTH_CHECKS 8
 
@@ -46,6 +47,12 @@ typedef struct {
  * Until such a report arrives the NAN unavailable sentinel stands
  * and vitals_run synthesizes nothing. Any other type/size or
  * out-of-range field is rejected (-1) with state untouched. */
+#define VITALS_CMD_MAGIC 0x56495431u
+typedef enum { VITALS_CMD_REPORT=1, VITALS_CMD_SCORE=2, VITALS_CMD_ERROR=3, VITALS_CMD_RECOVERY=4 } VitalsCmdOp;
+typedef struct { uint32_t magic; int32_t op; float cpu_load; float memory_usage; float temperature; float uptime_hours; } VitalsCmdMsg;
+/* MSG_REQUEST (handler tranche 4): REPORT records measurements;
+ * SCORE 0 only when finite (else unavailable -1); ERROR/RECOVERY
+ * count real events. Fail-closed. */
 int vitals_handle_message(const Message* msg);
 
 VitalsState* vitals_module_state(void);

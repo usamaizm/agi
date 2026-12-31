@@ -10,7 +10,7 @@ static VocabularyState vocabulary_state = {0};
 
 static WordType detect_word_type(const char* word) {
     if (!word) return WORD_TYPE_UNKNOWN;
-    if (strcmp(word, "I") == 0 || strcmp(word, "you") == 0 || 
+    if (strcmp(word, "I") == 0 || strcmp(word, "you") == 0 ||
         strcmp(word, "he") == 0 || strcmp(word, "she") == 0 ||
         strcmp(word, "it") == 0 || strcmp(word, "we") == 0 ||
         strcmp(word, "they") == 0 || strcmp(word, "me") == 0 ||
@@ -144,7 +144,7 @@ void vocabulary_add_example(VocabularyState* v, const char* word, const char* ex
     for (int i = 0; i < v->word_count; i++) {
         if (strcmp(v->words[i].word, word_lower) == 0) {
             if (v->words[i].example_count < 4) {
-                strncpy(v->words[i].examples[v->words[i].example_count], 
+                strncpy(v->words[i].examples[v->words[i].example_count],
                        example, VOCAB_EXAMPLE_LEN - 1);
                 v->words[i].examples[v->words[i].example_count][VOCAB_EXAMPLE_LEN - 1] = '\0';
                 v->words[i].example_count++;
@@ -203,7 +203,7 @@ const char* vocabulary_get_definition(VocabularyState* v, const char* word) {
     }
 
     for (int i = 0; i < v->word_count; i++) {
-        if (strcmp(v->words[i].word, word_lower) == 0 && 
+        if (strcmp(v->words[i].word, word_lower) == 0 &&
             v->words[i].definition[0] != '\0') {
             return v->words[i].definition;
         }
@@ -275,7 +275,82 @@ static int vocabulary_padded_field(const char* field, size_t size) {
     return 1;
 }
 
+static int vocabulary_empty_field(const char* field, size_t size) {
+    for (size_t i = 0; i < size; i++) if (field[i] != '\0') return 0;
+    return 1;
+}
+
+static int vocabulary_handle_command(const Message* msg) {
+    if (msg->is_remote || msg->size != sizeof(VocabularyCmdMsg)) return -1;
+    VocabularyCmdMsg p;
+    memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != VOCABULARY_CMD_MAGIC ||
+        !vocabulary_padded_field(p.word, sizeof(p.word))) return -1;
+    VocabularyState* v = &vocabulary_state;
+    if (v->word_count < 0 || v->word_count > VOCAB_MAX_WORDS ||
+        v->relation_count < 0 ||
+        v->relation_count > VOCAB_MAX_WORDS * 2) return -1;
+    /* Locate the recorded word (stored lowercased). */
+    char lower[VOCAB_WORD_LEN] = {0};
+    for (int i = 0; p.word[i] && i < VOCAB_WORD_LEN - 1; i++)
+        lower[i] = (char)tolower((unsigned char)p.word[i]);
+    VocabWord* found = NULL;
+    for (int i = 0; i < v->word_count; i++) {
+        if (strcmp(v->words[i].word, lower) == 0) found = &v->words[i];
+    }
+    switch (p.op) {
+    case VOCABULARY_CMD_QUERY:
+        if (p.relation != 0 || !vocabulary_empty_field(p.text, sizeof(p.text))) return -1;
+        return found ? 0 : -1;
+    case VOCABULARY_CMD_QUERY_DEFINITION:
+        if (p.relation != 0 || !vocabulary_empty_field(p.text, sizeof(p.text))) return -1;
+        return (found && found->definition[0] != '\0') ? 0 : -1;
+    case VOCABULARY_CMD_USE: {
+        if (p.relation != 0 || !vocabulary_empty_field(p.text, sizeof(p.text)) || !found) return -1;
+        int before = found->count;
+        vocabulary_use_word(v, p.word);
+        return found->count == before + 1 ? 0 : -1;
+    }
+    case VOCABULARY_CMD_DEFINE:
+        if (p.relation != 0 || !found ||
+            !vocabulary_padded_field(p.text, sizeof(p.text))) return -1;
+        vocabulary_add_definition(v, p.word, p.text);
+        return found->definition[0] != '\0' ? 0 : -1;
+    case VOCABULARY_CMD_EXAMPLE:
+        if (p.relation != 0 || !found || found->example_count >= 4 ||
+            !vocabulary_padded_field(p.text, sizeof(p.text))) return -1;
+        {
+            int before = found->example_count;
+            vocabulary_add_example(v, p.word, p.text);
+            return found->example_count == before + 1 ? 0 : -1;
+        }
+    case VOCABULARY_CMD_RELATE: {
+        if (p.relation < REL_SYNONYM || p.relation > REL_ASSOCIATED ||
+            !found || !vocabulary_padded_field(p.text, VOCAB_WORD_LEN) ||
+            strcmp(p.text, lower) == 0 ||
+            v->relation_count >= VOCAB_MAX_WORDS * 2) return -1;
+        /* Target must be recorded too; relations store the
+         * producer spelling, so require the recorded form. */
+        int target_known = 0;
+        for (int i = 0; i < v->word_count; i++) {
+            if (strcmp(v->words[i].word, p.text) == 0) target_known = 1;
+        }
+        if (!target_known) return -1;
+        for (int i = 0; i < v->relation_count; i++) {
+            if (strcmp(v->relations[i].from, lower) == 0 &&
+                strcmp(v->relations[i].to, p.text) == 0) return -1;
+        }
+        int before = v->relation_count;
+        vocabulary_relate(v, lower, p.text, (RelationType)p.relation);
+        return v->relation_count == before + 1 ? 0 : -1;
+    }
+    default:
+        return -1;
+    }
+}
+
 int vocabulary_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return vocabulary_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(VocabWordMsg)) {
         return -1;

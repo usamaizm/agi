@@ -1,4 +1,5 @@
 #include "write.h"
+#include "memory_safety.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -58,7 +59,7 @@ static int write_exact(WriteState* w, const char* path,
     int close_failed = fclose(fp) != 0;
     if (written != len || close_failed) return -1;
     w->bytes_written = (int)written;
-    strcpy(w->path, path);
+    safe_strcpy(w->path, path, sizeof(w->path));
     w->last_write = time(NULL);
     w->write_count++;
     w->total_bytes_written += written;
@@ -77,7 +78,7 @@ int write_append(WriteState* w, const char* path, const char* content) {
 
 void write_set_buffer(WriteState* w, const char* data) {
     if (!w || !data || strlen(data) >= MAX_WRITE_BUFFER) return;
-    strcpy(w->buffer, data);
+    safe_strcpy(w->buffer, data, sizeof(w->buffer));
 }
 
 const char* write_get_buffer(WriteState* w) {
@@ -95,7 +96,9 @@ void write_add_to_history(WriteState* w, const char* path) {
         write_history_index(w, path) >= 0) {
         return;
     }
-    strcpy(w->history[w->history_count++], path);
+    safe_strcpy(w->history[w->history_count], path,
+                sizeof(w->history[0]));
+    w->history_count++;
 }
 
 int write_handle_message(const Message* msg) {
@@ -117,7 +120,7 @@ int write_handle_message(const Message* msg) {
         write_state.history_count >= MAX_WRITE_HISTORY) {
         return -1;
     }
-    strcpy(write_state.path, payload.path);
+    safe_strcpy(write_state.path, payload.path, sizeof(write_state.path));
     /* Content was not reported; clear it rather than leave
      * a stale buffer claiming to belong to this path. */
     memset(write_state.buffer, 0, sizeof(write_state.buffer));

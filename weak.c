@@ -1,4 +1,5 @@
 #include "weak.h"
+#include "memory_safety.h"
 #include <limits.h>
 #include <string.h>
 
@@ -31,7 +32,7 @@ void weak_install(WeakState* ws, const char* symbol) {
     }
     ws->override_count++;
     memset(ws->last_symbol, 0, sizeof(ws->last_symbol));
-    strcpy(ws->last_symbol, symbol);
+    safe_strcpy(ws->last_symbol, symbol, sizeof(ws->last_symbol));
 }
 
 int weak_call_default(WeakState* ws, const char* msg) {

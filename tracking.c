@@ -1,4 +1,5 @@
 #include "tracking.h"
+#include "memory_safety.h"
 #include <inttypes.h>
 #include <limits.h>
 #include <stdio.h>
@@ -62,7 +63,7 @@ int tracking_begin(TrackingState* ts, const char* description) {
     TrackingSession* s = &ts->sessions[ts->session_count];
     memset(s, 0, sizeof(*s));
     s->session_id = ts->next_session_id++;
-    strcpy(s->description, description);
+    safe_strcpy(s->description, description, sizeof(s->description));
     s->started_at = time(NULL);
     s->is_active = 1;
     ts->session_count++;
@@ -148,7 +149,7 @@ int tracking_handle_message(const Message* msg) {
     TrackingSession* s = &state.sessions[state.session_count];
     memset(s, 0, sizeof(*s));
     s->session_id = payload.session_id;
-    strcpy(s->description, payload.description);
+    safe_strcpy(s->description, payload.description, sizeof(s->description));
     s->item_count = payload.item_count;
     s->started_at = (time_t)payload.started_at;
     s->ended_at = (time_t)payload.ended_at;

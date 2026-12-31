@@ -4,6 +4,7 @@
  * counter values represent only calls to telemetry_inc().
  */
 #include "telemetry.h"
+#include "memory_safety.h"
 #include <limits.h>
 #include <string.h>
 
@@ -47,7 +48,7 @@ int telemetry_inc(TelemetryState* ts, const char* name, long delta) {
     if (ts->counter_count >= TELEMETRY_MAX_COUNTERS) return -1;
     TelemetryCounter* c = &ts->counters[ts->counter_count];
     memset(c, 0, sizeof(*c));
-    strcpy(c->name, name);
+    safe_strcpy(c->name, name, sizeof(c->name));
     c->value = delta;
     ts->counter_count++;
     return 0;

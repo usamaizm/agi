@@ -1,4 +1,5 @@
 #include "struct.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static StructState state = {0};
@@ -39,7 +40,7 @@ void struct_define(StructState* ss, const char* name, size_t size_bytes, int fie
         return;
     }
     memset(&ss->current, 0, sizeof(ss->current));
-    strcpy(ss->current.name, name);
+    safe_strcpy(ss->current.name, name, sizeof(ss->current.name));
     ss->current.size_bytes = size_bytes;
     ss->current.field_count = field_count;
     ss->initialized = 1;
@@ -73,7 +74,7 @@ int struct_handle_message(const Message* msg) {
         return -1;
     }
     memset(&state.current, 0, sizeof(state.current));
-    strcpy(state.current.name, payload.name);
+    safe_strcpy(state.current.name, payload.name, sizeof(state.current.name));
     state.current.size_bytes = (size_t)payload.size_bytes;
     state.current.field_count = payload.field_count;
     state.current.packed = payload.packed;

@@ -98,7 +98,7 @@ void world_print_history(int x, int y) {
 void world_perceive(int x, int y, const char* observation) {
     if (!observation) return;
 
-    
+
     if (strstr(observation, "tree") || strstr(observation, "forest")) {
         world_update(x, y, 1, 1.0f);
     } else if (strstr(observation, "water") || strstr(observation, "lake") || strstr(observation, "river")) {
@@ -108,20 +108,20 @@ void world_perceive(int x, int y, const char* observation) {
     } else if (strstr(observation, "building") || strstr(observation, "house")) {
         world_update(x, y, 4, 1.0f);
     } else {
-        world_update(x, y, 0, 0.5f);  
+        world_update(x, y, 0, 0.5f);
     }
 
     world_time++;
     printf("[World] Perceived '%s' at (%d,%d)\n", observation, x, y);
 
-    
+
     spatial_log_landmark(x, y, 0, 1.0f);
-    
+
     awareness_feed_sense(0, 0.6f);
 }
 
 void world_reason(void) {
-    
+
     int clusters = 0;
     for (int x = 1; x < WORLD_SIZE - 1; x++) {
         for (int y = 1; y < WORLD_SIZE - 1; y++) {
@@ -146,7 +146,7 @@ void world_predict(int x, int y, int steps) {
     printf("[World] Predicting %d steps from (%d,%d):\n", steps, x, y);
     for (int t = 1; t <= steps && t < WORLD_SIZE; t++) {
         float current = tensor2d_get(&world_terrain, x, y);
-        float predicted = current * (1.0f + 0.1f * t);  
+        float predicted = current * (1.0f + 0.1f * (float)t);
         if (predicted > 1.0f) predicted = 1.0f;
         printf("  T+%d: %.2f\n", t, predicted);
     }

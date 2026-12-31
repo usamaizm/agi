@@ -1,4 +1,5 @@
 #include "test.h"
+#include "memory_safety.h"
 
 #include <stdio.h>
 #include <string.h>
@@ -53,7 +54,7 @@ int test_register(TestState* ts, const char* name, TestFn fn) {
     if (ts->test_count >= MAX_TESTS) return -1;
     TestEntry* e = &ts->tests[ts->test_count];
     memset(e, 0, sizeof(*e));
-    strcpy(e->name, name);
+    safe_strcpy(e->name, name, sizeof(e->name));
     e->fn = fn;
     ts->test_count++;
     return 0;
@@ -135,7 +136,29 @@ int test_assert(TestState* ts, bool condition, const char* msg) {
     return 0;
 }
 
+
+static int test_handle_command(const Message* msg) {
+    if (!msg || msg->is_remote || msg->size != sizeof(TestCmdMsg)) return -1;
+    TestCmdMsg p; memcpy(&p, msg->data, sizeof(p));
+    if (p.magic != TEST_CMD_MAGIC || !test_counts_valid(&state)) return -1;
+    if (p.op == TEST_CMD_ASSERT) {
+        if (p.condition != 0 && p.condition != 1) return -1;
+        if (!test_field(p.name,sizeof(p.name),1)) return -1;
+        return test_assert(&state,p.condition==1,p.name[0]?p.name:"assert");
+    }
+    if (p.op == TEST_CMD_QUERY) {
+        if (!test_field(p.name,sizeof(p.name),0)) return -1;
+        for (int i=0;i<state.test_count;i++) if (!strcmp(state.tests[i].name,p.name)) return 0;
+        return -1;
+    }
+    if (p.op == TEST_CMD_RUN_ALL) {
+        if (state.test_count == 0) return -1;
+        return test_run_all(&state) == 0 ? 0 : -1;
+    }
+    return -1;
+}
 int test_handle_message(const Message* msg) {
+    if (msg && msg->type == MSG_REQUEST) return test_handle_command(msg);
     if (!msg || msg->type != MSG_NOTIFY ||
         msg->size != sizeof(TestReportMsg)) {
         return -1;

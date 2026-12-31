@@ -3,6 +3,7 @@
 
 #include "module.h"
 #include "port.h"
+#include <stdint.h>
 #include <time.h>
 
 #define TOM_MAX_AGENTS 8
@@ -95,6 +96,10 @@ typedef struct {
  * TheoryOfMindReportMsg appends the producer-reported
  * agent/belief exactly. Unknown types and malformed
  * payloads reject (-1) with state untouched. */
+#define THEORY_OF_MIND_CMD_MAGIC 0x544f4d31u
+typedef enum { THEORY_OF_MIND_CMD_REGISTER_AGENT=1, THEORY_OF_MIND_CMD_ADD_BELIEF=2, THEORY_OF_MIND_CMD_ADD_GOAL=3, THEORY_OF_MIND_CMD_QUERY_BELIEF=4 } TheoryOfMindCmdOp;
+typedef struct { uint32_t magic; int32_t op; char agent_name[TOM_AGENT_NAME_MAX]; char text[TOM_BELIEF_TEXT_MAX]; int32_t value; float confidence; } TheoryOfMindCmdMsg;
+/* Tranche 6: MSG_REQUEST agent/belief/goal/query; no inference fabricated. */
 int theory_of_mind_handle_message(const Message* msg);
 
 ToMState* theory_of_mind_module_state(void);

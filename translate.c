@@ -1,4 +1,5 @@
 #include "translate.h"
+#include "memory_safety.h"
 #include "language.h"
 #include <stdio.h>
 #include <string.h>
@@ -69,8 +70,8 @@ void translate_init(void* state) {
     TranslateState* t = (TranslateState*)state;
     t->language_count = 0;
     t->active_language = 0;
-    strcpy(t->current_source, "en");
-    strcpy(t->current_target, "ar");
+    safe_strcpy(t->current_source, "en", sizeof(t->current_source));
+    safe_strcpy(t->current_target, "ar", sizeof(t->current_target));
     t->translation_count = 0;
     t->avg_confidence = 0.0f;
     t->failed_translations = 0;
@@ -105,37 +106,37 @@ void translate_set_direction(TranslateState* t, const char* source, const char* 
 }
 
 int translate_arabic_to_english(TranslateState* t, const char* input, char* output, int output_size) {
-    if (!t || !input || !output) return -1;
+    if (!t || !input || !output || output_size <= 0) return -1;
 
     for (size_t i = 0; i < sizeof(arabic_to_english) / sizeof(arabic_to_english[0]); i++) {
         if (strcmp(input, arabic_to_english[i][0]) == 0) {
-            strncpy(output, arabic_to_english[i][1], output_size - 1);
+            strncpy(output, arabic_to_english[i][1], (size_t)(output_size - 1));
             output[output_size - 1] = '\0';
             return 1;
         }
     }
 
-    snprintf(output, output_size, "[EN: %s]", input);
+    snprintf(output, (size_t)output_size, "[EN: %s]", input);
     return 0;
 }
 
 int translate_english_to_arabic(TranslateState* t, const char* input, char* output, int output_size) {
-    if (!t || !input || !output) return -1;
+    if (!t || !input || !output || output_size <= 0) return -1;
 
     for (size_t i = 0; i < sizeof(english_to_arabic) / sizeof(english_to_arabic[0]); i++) {
         if (strcasecmp_custom(input, english_to_arabic[i][0]) == 0) {
-            strncpy(output, english_to_arabic[i][1], output_size - 1);
+            strncpy(output, english_to_arabic[i][1], (size_t)(output_size - 1));
             output[output_size - 1] = '\0';
             return 1;
         }
     }
 
-    snprintf(output, output_size, "[AR: %s]", input);
+    snprintf(output, (size_t)output_size, "[AR: %s]", input);
     return 0;
 }
 
 int translate_text(TranslateState* t, const char* input, char* output, int output_size) {
-    if (!t || !input || !output) return -1;
+    if (!t || !input || !output || output_size <= 0) return -1;
 
     int success = 0;
     const char* src = t->current_source;
@@ -146,7 +147,7 @@ int translate_text(TranslateState* t, const char* input, char* output, int outpu
     } else if (strcmp(src, "en") == 0 && strcmp(tgt, "ar") == 0) {
         success = translate_english_to_arabic(t, input, output, output_size);
     } else {
-        snprintf(output, output_size, "[%s: %s]", tgt, input);
+        snprintf(output, (size_t)output_size, "[%s: %s]", tgt, input);
         success = 0;
     }
 

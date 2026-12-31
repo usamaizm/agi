@@ -1,4 +1,5 @@
 #include "track.h"
+#include "memory_safety.h"
 #include <string.h>
 
 static TrackState track_state = {0};
@@ -50,7 +51,7 @@ int track_start(TrackState* ts, const char* label, int initial_value) {
     }
     TrackedItem* item = &ts->items[ts->item_count];
     memset(item, 0, sizeof(*item));
-    strcpy(item->label, label);
+    safe_strcpy(item->label, label, sizeof(item->label));
     item->value = initial_value;
     item->timestamp = time(NULL);
     item->is_active = 1;
@@ -111,7 +112,7 @@ int track_handle_message(const Message* msg) {
     }
     TrackedItem* item = &track_state.items[track_state.item_count];
     memset(item, 0, sizeof(*item));
-    strcpy(item->label, payload.label);
+    safe_strcpy(item->label, payload.label, sizeof(item->label));
     item->value = payload.value;
     item->timestamp = (time_t)payload.timestamp;
     item->is_active = payload.is_active;

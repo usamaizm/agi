@@ -32,8 +32,12 @@ void speech_say_text(const char* text);
 
 /* Real handler (dummy-handler tranche 1): MSG_REQUEST with
  * NUL-terminated text stores it as pending speech output via
- * speech_say. Storage only — no synthesis, no device output, and
- * speaking stays 0. Any other type/payload is rejected. */
+ * speech_say and acknowledged with a SpeechCommandReplyMsg
+ * MSG_RESPONSE echoing the request's correlation id. Storage
+ * only — no synthesis, no device output, and speaking stays 0
+ * in state and reply alike. Any other type/payload is rejected
+ * with no reply. */
+typedef struct { int result; int stored_bytes; int speaking; } SpeechCommandReplyMsg;
 int speech_handle_message(const Message* msg);
 
 SpeechState* speech_module_state(void);

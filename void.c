@@ -1,4 +1,5 @@
 #include "void.h"
+#include "memory_safety.h"
 
 #include <math.h>
 #include <string.h>
@@ -60,7 +61,7 @@ int void_add_node(VoidState* v, const char* label) {
     }
     VoidNode* n = &v->nodes[v->node_count];
     memset(n, 0, sizeof(*n));
-    strcpy(n->label, label);
+    safe_strcpy(n->label, label, sizeof(n->label));
     v->node_count++;
     return v->node_count - 1;
 }

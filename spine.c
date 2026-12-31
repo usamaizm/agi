@@ -1,4 +1,5 @@
 #include "spine.h"
+#include "memory_safety.h"
 
 #include <string.h>
 
@@ -110,7 +111,8 @@ int spine_set_tier(SpineState* sp, const char* module_name,
         if (sp->entry_count >= SPINE_MAX_MODULES) return -1;
         entry = &sp->entries[sp->entry_count++];
         memset(entry, 0, sizeof(*entry));
-        strcpy(entry->module_name, module_name);
+        safe_strcpy(entry->module_name, module_name,
+                    sizeof(entry->module_name));
     }
     entry->tier = tier;
     spine_recount(sp);

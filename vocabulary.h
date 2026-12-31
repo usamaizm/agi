@@ -97,6 +97,29 @@ typedef struct {
  * new words start at 0 and use no longer boosts it. */
 int vocabulary_handle_message(const Message* msg);
 
+/* Handler tranche 8: typed MSG_REQUEST commands. DEFINE/EXAMPLE/
+ * USE/RELATE require already-recorded words (the APIs' implicit
+ * creation is not used); EXAMPLE abstains when the example table
+ * is full; RELATE rejects duplicates and self-relations;
+ * QUERY/QUERY_DEFINITION return 0 only on actual presence.
+ * No salience or similarity strength is invented. */
+#define VOCABULARY_CMD_MAGIC 0x564f4331u /* "VOC1" */
+typedef enum {
+    VOCABULARY_CMD_DEFINE = 1,
+    VOCABULARY_CMD_EXAMPLE,
+    VOCABULARY_CMD_USE,
+    VOCABULARY_CMD_RELATE,
+    VOCABULARY_CMD_QUERY,
+    VOCABULARY_CMD_QUERY_DEFINITION
+} VocabularyCmdOp;
+typedef struct {
+    uint32_t magic;
+    int32_t op;                    /* VocabularyCmdOp */
+    char word[VOCAB_WORD_LEN];     /* zero-padded */
+    char text[128];                /* definition/example/target word */
+    int32_t relation;              /* RelationType, RELATE only; else 0 */
+} VocabularyCmdMsg;
+
 VocabularyState* vocabulary_module_state(void);
 Module* vocabulary_module(void);
 
