@@ -174,26 +174,26 @@ typedef struct {
 typedef struct {
     Concept concepts[MAX_CONCEPTS];
     int concept_count;
-    
+
     Relation relations[MAX_RELATIONS];
     int relation_count;
-    
+
     Hypothesis hypotheses[MAX_HYPOS];
     int hypo_count;
-    
+
     CognGoal goals[MAX_PLANS];
     int goal_count;
-    
+
     CognPlan plans[MAX_PLANS];
     int plan_count;
-    
+
     Behavior behaviors[MAX_BEHAVIORS];
     int behavior_count;
-    
+
     float curiosity_level;
     float learning_rate;
     long last_update;
-    
+
     char last_observation[64];
     char last_prediction[64];
     float prediction_accuracy; /* -1 until an explicit outcome is scored */
@@ -272,6 +272,34 @@ bool cognition_agency_action_is_allowlisted(PermissionAction permission,
  * ACTION_GATEWAY_DENIAL_ALLOWLIST, so counts sum to total denials. */
 uint64_t cognition_agency_denial_count(ActionGatewayDenialReason reason);
 ActionGatewayDenialReason cognition_agency_last_denial_reason(void);
+/* Lane AA: one read-only agency health report. Counts are exact over
+ * the retained decision ring (not lifetime totals beyond it);
+ * abstention_rate_milli is -1 when no decision is retained, never a
+ * fabricated 0. denial_total sums every ledger reason. Invalid or
+ * out-of-range state returns -1 and leaves *report untouched. */
+typedef struct {
+    int enabled;
+    int paused;
+    int budget;
+    int actions;
+    int goals_pending;
+    int goals_active;
+    int goals_completed;
+    int goals_failed;
+    int goals_rejected;
+    int plans_active;
+    int decisions_retained;
+    int decisions_act;
+    int decisions_abstain;
+    int outcomes_succeeded;
+    int outcomes_failed;
+    int abstention_rate_milli;
+    uint64_t gateway_executed;
+    uint64_t gateway_denied;
+    uint64_t denial_total;
+    ActionGatewayDenialReason last_denial_reason;
+} CognAgencyReport;
+int cognition_agency_report(const Cognition* c, CognAgencyReport* report);
 int cognition_agency_tick(Cognition* c);
 /* Propose a goal from existing cognition/graph state without replenishing
  * the finite action budget. Requires at least two remaining credits. */
@@ -320,6 +348,11 @@ long cognition_outcome_failures(void);
 
 void cognition_process_with_attention(Cognition* c, const char* input);
 void cognition_update_working_memory(Cognition* c);
+/* Current focus-of-attention workspace (capacity 4), read-only.
+ * Count is 0 before the first working-memory update; name is NULL
+ * out of range. See docs/COGNITION_FOCUS.md. */
+int cognition_focus_count(void);
+const char* cognition_focus_name(int index);
 void cognition_record_episodic(Cognition* c, const char* event, float significance);
 void cognition_generate_counterfactuals(Cognition* c);
 void cognition_drive_curiosity(Cognition* c);
@@ -339,6 +372,32 @@ int cognition_queue_knowledge_query_for_ask(const char* subject, const char* pre
 long cognition_chain_consult_attempts(void);
 long cognition_chain_consult_found(void);
 long cognition_chain_consult_abstained(void);
+/* Deliberation (test-time compute) accounting for the chain-consult
+ * batch: hop units allocated/spent under the per-drain budget, and
+ * queries that abstained because the budget allocated them zero
+ * hops (counted, never dropped). */
+long cognition_deliberation_allocated(void);
+long cognition_deliberation_spent(void);
+long cognition_deliberation_zero_abstained(void);
+/* Causal query caller: cognition records bounded binary samples
+ * (observation vs intervention kept distinct) and answers
+ * cause->effect queries through causal discovery. Every discovered
+ * edge is PROPOSED only; insufficient support or no edge is an
+ * honest abstention, never a verified claim and never promoted. */
+typedef struct {
+    int proposed;   /* 1 if a PROPOSED edge cause->effect was found */
+    int directed;   /* 1 if oriented cause->effect */
+    int abstained;  /* 1 if no verdict (counted) */
+    int effect_permille;
+    long support;
+} CognitionCausalAnswer;
+int cognition_causal_record(const char* const* names, int name_count,
+                            unsigned mask, int intervened_index);
+int cognition_causal_query(const char* cause, const char* effect,
+                           CognitionCausalAnswer* out);
+long cognition_causal_queries(void);
+long cognition_causal_proposed(void);
+long cognition_causal_abstained(void);
 /* Milestone C: import a verified reasoning conclusion as a cognition
  * hypothesis, keeping the conclusion's certainty and the reasoning
  * hypothesis's supporting/contradicting counts. Unlike the private

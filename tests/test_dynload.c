@@ -101,10 +101,10 @@ int main(int argc, char** argv) {
 
     assert(node_bus_publish("dynload_tester", FIXTURE_RX_ID,
                             "ping", 5) == NODE_BUS_OK);
-    assert(node_bus_dispatch_all(10) == 1);
-    assert(kernel_poll_once(0) == 0); /* plugin handler runs, replies */
-    assert(node_bus_dispatch_all(10) == 1);
+    /* One poll arbitrates the ping, the plugin handler replies, and
+     * the reply arbitrates in a later causal round of the same poll. */
     assert(kernel_poll_once(0) == 0);
+    assert(node_bus_pending_count() == 0);
     assert(rec.count == 1);
     assert(strcmp(rec.payloads[0], "pong") == 0);
 
@@ -124,10 +124,8 @@ int main(int argc, char** argv) {
     assert(dynload_discover(1, &info) == DYNLOAD_ERR_NOT_FOUND);
     assert(node_bus_publish("dynload_tester", FIXTURE_RX_ID,
                             "ping", 5) == NODE_BUS_OK);
-    assert(node_bus_dispatch_all(10) == 1);
     assert(kernel_poll_once(0) == 0);
-    assert(node_bus_dispatch_all(10) == 1);
-    assert(kernel_poll_once(0) == 0);
+    assert(node_bus_pending_count() == 0);
     assert(rec.count == 2);
     assert(strcmp(rec.payloads[1], "pong") == 0);
     assert(dynload_unload("dynload_fixture") == DYNLOAD_OK);

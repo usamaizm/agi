@@ -1,4 +1,5 @@
 #include "sensors.h"
+#include "protocols.h"  /* ProtoReplyMsg correlated replies */
 #include "sense.h"
 #include "accumulators.h"
 #include "clock.h"
@@ -55,6 +56,18 @@ static uint32_t observation_seq[8] = {0};
  * Defaults to off: no typed send is ever attempted without the
  * harness having installed and verified the cognition handler. */
 static int cognition_observations_ready = 0;
+
+/* Handler tranche 3: outcome of the last sampling pass, and the
+ * coalescing flag that stops the kernel's post-activation
+ * sensors_run() from sampling a second time for one timer/command
+ * activation. Set by the handler after it samples; consumed by the
+ * next sensors_run(). */
+static SensorsSampleSummary last_sample_summary = {0};
+static int handler_sample_coalesce = 0;
+
+void sensors_last_sample_summary(SensorsSampleSummary* summary_out) {
+    if (summary_out) *summary_out = last_sample_summary;
+}
 
 void sensors_set_cognition_observations_ready(int ready) {
     cognition_observations_ready = ready ? 1 : 0;
@@ -222,6 +235,8 @@ void sensors_init(void* state) {
     if (!s) return;
     memset(s, 0, sizeof(SensorsState));
     memset(sources, 0, sizeof(sources));
+    memset(&last_sample_summary, 0, sizeof(last_sample_summary));
+    handler_sample_coalesce = 0;
     stdin_line[0] = '\0';
 
     /* Legacy seed entries: no device attached, no source. Their
@@ -246,78 +261,162 @@ void sensors_init(void* state) {
 #endif
 }
 
-void sensors_run(void* state) {
-    (void)state;
+/* Publish one accepted (conditioned) reading: homeostatic
+ * accumulator, threshold subscribers, typed observation. Returns
+ * the value so callers can maintain the fresh-reading average. */
+static float publish_accepted(int i, float v, PortManager* pm,
+                              int from_port,
+                              SensorsSampleSummary* summary) {
+    SensorSource* src = &sources[i];
+    /* Feed the homeostatic layer: the sensor's accumulator
+     * tracks its reading level and leaks toward 0 when the
+     * sensor goes quiet — staleness made visible. Values are
+     * only what was measured (accumulators.h). Creation is
+     * lazy: registry init order runs sensors_init before
+     * accumulators_init (which memsets), so register-time
+     * creation alone would be wiped. */
+    ensure_sensor_accumulator(sensors_state.sensors[i].name);
+    accumulator_add(sensors_state.sensors[i].name,
+                    v - accumulator_get(sensors_state.sensors[i].name));
+    for (int k = 0; k < src->sub_count; k++) {
+        if (fabsf(v - src->sub_last_value[k]) >= src->sub_threshold[k]) {
+            if (port_send(pm, from_port, src->sub_port[k], &v,
+                          sizeof(v), MSG_NOTIFY) == 0) {
+                summary->notified++;
+            }
+            src->sub_last_value[k] = v;
+        }
+    }
+    /* Milestone B: one typed observation per freshly-read sensor,
+     * after the float sends, so a typed-send failure can never
+     * delay Milestone A's delivery. Sent only while the harness
+     * has verified the cognition handler (readiness mirror, set
+     * by the harness). A failed send is dropped, never retried,
+     * never blocking, and never logged per-send; the seq gap
+     * makes it visible at the receiver, and the queue's own drop
+     * counter (port_dropped) counts it. */
+    if (cognition_observations_ready) {
+        int cog_port = port_find(pm, "cognition");
+        if (cog_port >= 0) {
+            Observation obs;
+            obs.magic = OBSERVATION_MAGIC;
+            obs.seq = ++observation_seq[i];
+            obs.measured_ms = sensors_state.sensors[i].last_updated;
+            safe_strcpy(obs.source, sensors_state.sensors[i].name,
+                        sizeof(obs.source));
+            obs.sensor_id = sensors_state.sensors[i].id;
+            obs.modality = OBS_SENSOR;
+            obs.value = v;
+            obs.precision = src->precision;
+            if (port_send(pm, from_port, cog_port, &obs, sizeof(obs),
+                          MSG_OBSERVATION) == 0) {
+                summary->observations++;
+            }
+        }
+    }
+    return v;
+}
+
+/* Sample one source through conditioning and publish on accept.
+ * Rejected samples reach nobody: no accumulator, no subscriber,
+ * no observation, no sense average; the reject is counted in the
+ * sensor statistics. Returns 1 accepted, 0 rejected. */
+static int sample_and_publish_one(int i, PortManager* pm, int from_port,
+                                  SensorsSampleSummary* summary,
+                                  float* fresh_sum) {
+    float v;
+    summary->sampled++;
+    if (sample_sensor(i, &v) != AGI_OK) {
+        summary->rejected++;
+        return 0;
+    }
+    summary->accepted++;
+    *fresh_sum += publish_accepted(i, v, pm, from_port, summary);
+    return 1;
+}
+
+static void sample_and_publish_all(void) {
+    SensorsSampleSummary summary = {0};
     float fresh_sum = 0.0f;
     int fresh_count = 0;
     PortManager* pm = get_port_manager();
     int from_port = port_find(pm, "sensors");   /* -1 (system) when unregistered */
     for (int i = 0; i < sensors_state.count; i++) {
-        SensorSource* src = &sources[i];
-        if (!src->has_source) continue;
-        float v;
-        /* Rejected samples reach nobody: no accumulator, no
-         * subscriber, no observation, no sense average. */
-        if (sample_sensor(i, &v) != AGI_OK) continue;
-        /* Feed the homeostatic layer: the sensor's accumulator
-         * tracks its reading level and leaks toward 0 when the
-         * sensor goes quiet — staleness made visible. Values are
-         * only what was measured (accumulators.h). Creation is
-         * lazy: registry init order runs sensors_init before
-         * accumulators_init (which memsets), so register-time
-         * creation alone would be wiped. */
-        ensure_sensor_accumulator(sensors_state.sensors[i].name);
-        accumulator_add(sensors_state.sensors[i].name,
-                        v - accumulator_get(sensors_state.sensors[i].name));
-        fresh_sum += v;
-        fresh_count++;
-        for (int k = 0; k < src->sub_count; k++) {
-            if (fabsf(v - src->sub_last_value[k]) >= src->sub_threshold[k]) {
-                port_send(pm, from_port, src->sub_port[k], &v, sizeof(v), MSG_NOTIFY);
-                src->sub_last_value[k] = v;
-            }
-        }
-        /* Milestone B: one typed observation per freshly-read sensor,
-         * after the float sends, so a typed-send failure can never
-         * delay Milestone A's delivery. Sent only while the harness
-         * has verified the cognition handler (readiness mirror, set
-         * by the harness). A failed send is dropped, never retried,
-         * never blocking, and never logged per-send; the seq gap
-         * makes it visible at the receiver, and the queue's own drop
-         * counter (port_dropped) counts it. */
-        if (cognition_observations_ready) {
-            int cog_port = port_find(pm, "cognition");
-            if (cog_port >= 0) {
-                Observation obs;
-                obs.magic = OBSERVATION_MAGIC;
-                obs.seq = ++observation_seq[i];
-                obs.measured_ms = sensors_state.sensors[i].last_updated;
-                safe_strcpy(obs.source, sensors_state.sensors[i].name,
-                            sizeof(obs.source));
-                obs.sensor_id = sensors_state.sensors[i].id;
-                obs.modality = OBS_SENSOR;
-                obs.value = v;
-                obs.precision = src->precision;
-                (void)port_send(pm, from_port, cog_port, &obs, sizeof(obs),
-                                MSG_OBSERVATION);
-            }
-        }
+        if (!sources[i].has_source) continue;
+        fresh_count += sample_and_publish_one(i, pm, from_port,
+                                              &summary, &fresh_sum);
     }
     /* sense tracks the average of FRESH readings only. When nothing
      * was read, sense is left alone — no fabricated average. */
     if (fresh_count > 0) {
         sense_update_value(fresh_sum / (float)fresh_count);
     }
+    last_sample_summary = summary;
 }
 
+void sensors_run(void* state) {
+    (void)state;
+    /* Coalesce the kernel's post-activation run: the handler
+     * already sampled for this activation, so sampling again
+     * would double-count statistics and double-publish. */
+    if (handler_sample_coalesce) {
+        handler_sample_coalesce = 0;
+        return;
+    }
+    sample_and_publish_all();
+}
 
 int sensors_handle_message(const Message* msg) {
-    uint32_t magic = 0;
-    if (!msg || msg->type != MSG_TIMER || msg->size != sizeof(magic)) {
-        return -1;
+    if (!msg) return -1;
+    if (msg->type == MSG_TIMER) {
+        uint32_t magic = 0;
+        if (msg->size != sizeof(magic)) return -1;
+        memcpy(&magic, msg->data, sizeof(magic));
+        if (magic != SENSORS_TIMER_MAGIC) return -1;
+        sample_and_publish_all();
+        handler_sample_coalesce = 1;
+        return 0;
     }
-    memcpy(&magic, msg->data, sizeof(magic));
-    return magic == SENSORS_TIMER_MAGIC ? 0 : -1;
+    if (msg->type == MSG_REQUEST) {
+        SensorsCommand cmd;
+        if (msg->size != sizeof(cmd)) return -1;
+        memcpy(&cmd, msg->data, sizeof(cmd));
+        if (cmd.magic != SENSORS_COMMAND_MAGIC || msg->is_remote) return -1;
+        if (cmd.op == SENSORS_OP_SAMPLE_ALL) {
+            sample_and_publish_all();
+            handler_sample_coalesce = 1;
+            proto_reply_module("sensors", msg, (int32_t)cmd.op, 0,
+                               last_sample_summary.accepted, 0, NULL);
+            return 0;
+        }
+        if (cmd.op == SENSORS_OP_SAMPLE_ONE) {
+            int idx = -1;
+            if (!find_sensor((int)cmd.sensor_id, &idx) || idx < 0 ||
+                !sources[idx].has_source) {
+                proto_reply_module("sensors", msg, (int32_t)cmd.op, -1, 0, 0, NULL);
+                return -1;   /* fail closed: nothing sampled */
+            }
+            SensorsSampleSummary summary = {0};
+            float fresh_sum = 0.0f;
+            PortManager* pm = get_port_manager();
+            int from_port = port_find(pm, "sensors");
+            int accepted = sample_and_publish_one(idx, pm, from_port,
+                                                  &summary, &fresh_sum);
+            if (accepted) sense_update_value(fresh_sum);
+            last_sample_summary = summary;
+            /* Only an accepted activation coalesces the kernel's
+             * follow-up run; a rejected command must not suppress
+             * a later direct sensors_run(). */
+            if (accepted) handler_sample_coalesce = 1;
+            proto_reply_module("sensors", msg, (int32_t)cmd.op, accepted ? 0 : -1,
+                               summary.accepted, 0,
+                               sensors_state.sensors[idx].name);
+            return accepted ? 0 : -1;
+        }
+        proto_reply_module("sensors", msg, (int32_t)cmd.op, -1, 0, 0, NULL);
+        return -1;   /* unknown op: nothing sampled */
+    }
+    return -1;
 }
 
 void sensors_cleanup(void* state) {

@@ -131,6 +131,38 @@ int main(void)
         printf("AGENCY GATEWAY: tick executes inspect/record/evaluate\n");
     }
 
+    /* 4. Lane AA agency report: exact retained-ring counts. */
+    {
+        Cognition* c = cognition_module_state();
+        CognAgencyReport rep;
+        assert(cognition_agency_report(c, &rep) == 0);
+        assert(rep.goals_completed == 1 && rep.goals_active == 0);
+        assert(rep.decisions_retained == c->agency_decision_count);
+        assert(rep.decisions_act + rep.decisions_abstain <=
+               rep.decisions_retained);
+        assert(rep.gateway_executed == 3 && rep.gateway_denied == 0);
+        assert(rep.denial_total == 0);
+        assert(rep.last_denial_reason == ACTION_GATEWAY_DENIAL_NONE);
+        /* Synthetic abstention accounting + invalid untouched. */
+        static Cognition s2; memset(&s2, 0, sizeof(s2));
+        s2.agency_decision_count = 2;
+        s2.agency_decisions[0].kind = COG_AGENCY_DECISION_ACT;
+        s2.agency_decisions[0].outcome = COG_AGENCY_OUTCOME_SUCCEEDED;
+        s2.agency_decisions[1].kind = COG_AGENCY_DECISION_ABSTAIN;
+        s2.agency_decisions[1].outcome = COG_AGENCY_OUTCOME_ABSTAINED;
+        assert(cognition_agency_report(&s2, &rep) == 0);
+        assert(rep.decisions_act == 1 && rep.decisions_abstain == 1);
+        assert(rep.abstention_rate_milli == 500);
+        assert(rep.outcomes_succeeded == 1 && rep.outcomes_failed == 0);
+        s2.goal_count = MAX_PLANS + 1;
+        rep.budget = 777;
+        assert(cognition_agency_report(&s2, &rep) == -1);
+        assert(rep.budget == 777); /* untouched on rejection */
+        assert(cognition_agency_report(NULL, &rep) == -1);
+        assert(cognition_agency_report(&s2, NULL) == -1);
+        printf("AGENCY REPORT: exact counts, abstention milli, fail-closed\n");
+    }
+
     printf("test_agency_gateway: all assertions passed\n");
     return 0;
 }

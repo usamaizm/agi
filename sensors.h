@@ -44,8 +44,48 @@ typedef float (*SensorReadFn)(void* ctx);
 void sensors_init(void* state);
 void sensors_run(void* state);
 
-/* Timer activation contract: MSG_TIMER with this exact 32-bit payload. */
+/* Timer activation contract: MSG_TIMER with this exact 32-bit payload.
+ * Handler tranche 3: accepting the timer message SAMPLES every
+ * registered source through the conditioning pipeline and publishes
+ * accepted readings (subscriber MSG_NOTIFY past threshold, typed
+ * Observation while cognition delivery is ready, accumulator and
+ * sense updates). Rejected readings reach nobody and are counted in
+ * the per-sensor statistics, so stale/fault health is observable
+ * from handler-driven samples alone. The kernel also invokes
+ * sensors_run() after an accepted activation; that follow-up run is
+ * coalesced (consumed once, no second sample) so one activation
+ * never double-counts. A direct sensors_run() with no preceding
+ * handler sample samples normally.
+ *
+ * Typed commands arrive as MSG_REQUEST with this exact payload.
+ * SAMPLE_ALL is the timer behaviour on demand. SAMPLE_ONE samples
+ * and publishes one sensor by id; unknown id, no source, or a
+ * conditioning reject returns -1 with the last accepted reading
+ * preserved (the reject is still counted). Any malformed message
+ * (wrong type/size/magic/op) returns -1 and samples nothing. */
 #define SENSORS_TIMER_MAGIC UINT32_C(0x53454E53)
+#define SENSORS_COMMAND_MAGIC UINT32_C(0x53454E43) /* "SENC" */
+typedef enum {
+    SENSORS_OP_SAMPLE_ALL = 1,
+    SENSORS_OP_SAMPLE_ONE = 2
+} SensorsOp;
+typedef struct {
+    uint32_t magic;     /* SENSORS_COMMAND_MAGIC */
+    uint32_t op;        /* SensorsOp */
+    int32_t sensor_id;  /* SAMPLE_ONE only; ignored otherwise */
+} SensorsCommand;
+
+/* Outcome of the most recent handler- or run-driven sampling pass.
+ * sampled = sources read; accepted + rejected == sampled;
+ * notified/observations = successful publishes of accepted values. */
+typedef struct {
+    uint32_t sampled;
+    uint32_t accepted;
+    uint32_t rejected;
+    uint32_t notified;
+    uint32_t observations;
+} SensorsSampleSummary;
+void sensors_last_sample_summary(SensorsSampleSummary* summary_out);
 int sensors_handle_message(const Message* msg);
 void sensors_cleanup(void* state);
 

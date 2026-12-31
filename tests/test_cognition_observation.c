@@ -739,6 +739,13 @@ int main(void) {
         assert(cognition_chain_consult_attempts() == attempts0 + 2);
         assert(cognition_chain_consult_found() == found0 + 1);
         assert(cognition_chain_consult_abstained() == abstained0 + 1);
+        /* Deliberation caller: the unverified batch shared one bounded
+         * hop budget; allocation and spent are accounted, and the
+         * found 2-hop chain spent at least its hops. */
+        assert(cognition_deliberation_allocated() > 0);
+        assert(cognition_deliberation_spent() >= 2);
+        assert(cognition_deliberation_spent() <=
+               cognition_deliberation_allocated());
         int imported = 0;
         for (int i = 0; i < c->hypo_count; i++)
             if (strcmp(c->hypotheses[i].hypothesis,
@@ -747,6 +754,25 @@ int main(void) {
         for (int i = 0; i < c->hypo_count; i++)
             assert(strcmp(c->hypotheses[i].hypothesis,
                           "dog is_a plant") != 0);
+    }
+
+    /* Causal caller: recorded intervention samples propose a
+     * PROPOSED-only edge; an unrecorded pair abstains honestly. */
+    {
+        const char* names[2] = {"rain_c", "wet_c"};
+        for (int i = 0; i < 8; i++) {
+            /* do(rain=1) -> wet; do(rain=0) -> dry */
+            assert(cognition_causal_record(names, 2, 0x3u, 0) == 0);
+            assert(cognition_causal_record(names, 2, 0x0u, 0) == 0);
+        }
+        CognitionCausalAnswer ca;
+        long q0 = cognition_causal_queries();
+        assert(cognition_causal_query("rain_c", "wet_c", &ca) == 0);
+        assert(ca.proposed == 1 && ca.abstained == 0);
+        assert(cognition_causal_query("rain_c", "snow_c", &ca) == 0);
+        assert(ca.proposed == 0 && ca.abstained == 1);
+        assert(cognition_causal_queries() == q0 + 2);
+        assert(cognition_causal_record(names, 2, 0x3u, 5) == -1);
     }
 
     kernel_shutdown();

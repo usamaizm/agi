@@ -88,6 +88,10 @@ typedef struct {
  * WorldModelReportMsg appends the producer-reported
  * entity exactly. Unknown types and malformed payloads
  * reject (-1) with state untouched. */
+#define WORLD_MODEL_CMD_MAGIC 0x574f4c31u
+typedef enum { WORLD_MODEL_CMD_OBSERVE=1, WORLD_MODEL_CMD_ADD_RELATION=2, WORLD_MODEL_CMD_QUERY_ENTITY=3 } WorldModelCmdOp;
+typedef struct { uint32_t magic; int32_t op; char name[48]; char type_or_relation[32]; char to[48]; float confidence; } WorldModelCmdMsg;
+/* Tranche 6: MSG_REQUEST observe/relation/query invoking real APIs. */
 int world_model_handle_message(const Message* msg);
 
 WorldModelState* world_model_module_state(void);

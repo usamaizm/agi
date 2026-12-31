@@ -222,6 +222,144 @@ int main(void) {
     assert(health == SENSOR_HEALTH_UNKNOWN);
 
 
+    /* --- Handler tranche 3: timer/command sampling + publish --- */
+    while (port_available(pm, port) > 0) {
+        assert(port_receive(pm, port, &msg) == 0);
+    }
+    SensorsSampleSummary summary;
+    SensorsSampleSummary summary_before;
+    sensors_last_sample_summary(&summary_before);
+    assert(sensor_stats(fake_id, &stats) == AGI_OK && stats.accepted == 0);
+
+    /* Malformed messages fail closed and sample nothing. */
+    Message hmsg;
+    uint32_t bad_magic = 0;
+    memset(&hmsg, 0, sizeof(hmsg));
+    hmsg.type = MSG_TIMER;
+    hmsg.size = sizeof(bad_magic);
+    memcpy(hmsg.data, &bad_magic, sizeof(bad_magic));
+    assert(sensors_handle_message(&hmsg) == -1);
+    hmsg.size = sizeof(bad_magic) - 1;
+    assert(sensors_handle_message(&hmsg) == -1);
+    hmsg.type = MSG_NOTIFY;
+    hmsg.size = sizeof(bad_magic);
+    assert(sensors_handle_message(&hmsg) == -1);
+    assert(sensors_handle_message(NULL) == -1);
+    SensorsCommand cmd;
+    memset(&cmd, 0, sizeof(cmd));
+    cmd.magic = SENSORS_COMMAND_MAGIC;
+    cmd.op = 99;
+    memset(&hmsg, 0, sizeof(hmsg));
+    hmsg.type = MSG_REQUEST;
+    hmsg.from_port = -1;  /* system: no reply port */
+    hmsg.size = sizeof(cmd);
+    memcpy(hmsg.data, &cmd, sizeof(cmd));
+    assert(sensors_handle_message(&hmsg) == -1);
+    cmd.op = SENSORS_OP_SAMPLE_ONE;
+    cmd.sensor_id = 9999;               /* unknown id */
+    memcpy(hmsg.data, &cmd, sizeof(cmd));
+    assert(sensors_handle_message(&hmsg) == -1);
+    cmd.sensor_id = 1;                  /* legacy seed, no source */
+    memcpy(hmsg.data, &cmd, sizeof(cmd));
+    assert(sensors_handle_message(&hmsg) == -1);
+    assert(sensor_stats(fake_id, &stats) == AGI_OK && stats.accepted == 0);
+    sensors_last_sample_summary(&summary);
+    assert(summary.sampled == summary_before.sampled &&
+           summary.accepted == summary_before.accepted);
+
+    /* Timer handler samples through conditioning and publishes:
+     * fake 0.9 crosses the 0.1 subscription threshold from 0.60. */
+    fake_value = 0.9f;
+    uint32_t timer_magic = SENSORS_TIMER_MAGIC;
+    memset(&hmsg, 0, sizeof(hmsg));
+    hmsg.type = MSG_TIMER;
+    hmsg.size = sizeof(timer_magic);
+    memcpy(hmsg.data, &timer_magic, sizeof(timer_magic));
+    assert(sensors_handle_message(&hmsg) == 0);
+    assert(sensor_stats(fake_id, &stats) == AGI_OK && stats.accepted == 1);
+    sensors_last_sample_summary(&summary);
+    assert(summary.sampled == 4);       /* 3 built-ins + fake */
+    assert(summary.accepted == 4 && summary.rejected == 0);
+    assert(summary.notified >= 1);
+    assert(port_available(pm, port) == 1);
+    assert(port_receive(pm, port, &msg) == 0);
+    assert(msg.type == MSG_NOTIFY && msg.size == sizeof(float));
+    memcpy(&delivered, msg.data, sizeof(delivered));
+    assert(feq(delivered, 0.9f, 0.001f));
+
+    /* The kernel's post-activation run is coalesced: no double
+     * sample. The next direct run samples normally again. */
+    sensors_run(sensors_module_state());
+    assert(sensor_stats(fake_id, &stats) == AGI_OK && stats.accepted == 1);
+    sensors_run(sensors_module_state());
+    assert(sensor_stats(fake_id, &stats) == AGI_OK && stats.accepted == 2);
+
+    /* SAMPLE_ONE publishes just that sensor. */
+    fake_value = 1.3f;
+    cmd.op = SENSORS_OP_SAMPLE_ONE;
+    cmd.sensor_id = fake_id;
+    memset(&hmsg, 0, sizeof(hmsg));
+    hmsg.type = MSG_REQUEST;
+    hmsg.from_port = -1;  /* system: no reply port */
+    hmsg.size = sizeof(cmd);
+    memcpy(hmsg.data, &cmd, sizeof(cmd));
+    assert(sensors_handle_message(&hmsg) == 0);
+    assert(sensor_stats(fake_id, &stats) == AGI_OK && stats.accepted == 3);
+    sensors_last_sample_summary(&summary);
+    assert(summary.sampled == 1 && summary.accepted == 1 &&
+           summary.rejected == 0 && summary.notified == 1);
+    assert(port_available(pm, port) == 1);
+    assert(port_receive(pm, port, &msg) == 0);
+    memcpy(&delivered, msg.data, sizeof(delivered));
+    assert(feq(delivered, 1.3f, 0.001f));
+    sensors_run(sensors_module_state());   /* coalesced */
+    assert(sensor_stats(fake_id, &stats) == AGI_OK && stats.accepted == 3);
+
+    /* Conditioning reject via handler: counted, never published,
+     * last accepted preserved, and a later direct run still runs. */
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.has_range = 1; cfg.range_min = 0.0f; cfg.range_max = 1.0f;
+    cfg.scale = 1.0f;
+    assert(sensor_configure(fake_id, &cfg) == AGI_OK);
+    fake_value = 5.0f;
+    assert(sensors_handle_message(&hmsg) == -1);
+    assert(sensor_stats(fake_id, &stats) == AGI_OK);
+    assert(stats.accepted == 3 && stats.rejected_range == 1 &&
+           stats.consecutive_rejects == 1);
+    sensors_last_sample_summary(&summary);
+    assert(summary.sampled == 1 && summary.accepted == 0 &&
+           summary.rejected == 1 && summary.notified == 0);
+    assert(port_available(pm, port) == 0);
+    sensors_run(sensors_module_state());   /* not suppressed */
+    assert(sensor_stats(fake_id, &stats) == AGI_OK &&
+           stats.rejected_range == 2 && stats.consecutive_rejects == 2);
+    assert(sensors_handle_message(&hmsg) == -1);
+    assert(sensor_stats(fake_id, &stats) == AGI_OK &&
+           stats.consecutive_rejects == 3);
+    /* Fault health observable from handler-driven samples alone. */
+    assert(sensor_health(fake_id, stats.last_accepted_ms, 100000,
+                         &health) == AGI_OK);
+    assert(health == SENSOR_HEALTH_FAULT);
+
+    /* Recovery via SAMPLE_ALL; fresh then stale health. */
+    memset(&cfg, 0, sizeof(cfg));
+    cfg.scale = 1.0f;
+    assert(sensor_configure(fake_id, &cfg) == AGI_OK);
+    fake_value = 0.5f;
+    cmd.op = SENSORS_OP_SAMPLE_ALL;
+    cmd.sensor_id = 0;
+    memcpy(hmsg.data, &cmd, sizeof(cmd));
+    assert(sensors_handle_message(&hmsg) == 0);
+    assert(sensor_stats(fake_id, &stats) == AGI_OK &&
+           stats.consecutive_rejects == 0);
+    assert(sensor_health(fake_id, stats.last_accepted_ms, 1000,
+                         &health) == AGI_OK);
+    assert(health == SENSOR_HEALTH_FRESH);
+    assert(sensor_health(fake_id, stats.last_accepted_ms + 1001, 1000,
+                         &health) == AGI_OK);
+    assert(health == SENSOR_HEALTH_STALE);
+    sensors_run(sensors_module_state());   /* coalesced */
+
     port_manager_destroy(pm);
     printf("test_sensors: OK\n");
     return 0;

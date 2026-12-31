@@ -12,8 +12,12 @@
  */
 
 #include "node_bus.h"
+#include "semantic_tx_conclusion.h"
+#include "semantic_tx_observation.h"
+#include "semantic_tx_recall.h"
 
 #include "kernel.h"
+#include "memory_safety.h"
 #include "router.h"
 
 #include <string.h>
@@ -44,6 +48,10 @@ typedef struct {
     void* state; /* native state, or legacy context */
     unsigned long received;
     unsigned long handler_rejections;
+    unsigned long stock_tx_published;
+    unsigned long stock_tx_received;
+    uint64_t stock_tx_sequence;      /* next announcement sequence-1 */
+    uint64_t stock_tx_last_sequence; /* last report observed */
 } NodeEntry;
 
 typedef struct {
@@ -53,6 +61,18 @@ typedef struct {
     size_t size;
     uint64_t sequence; /* publish order; arbitration tie-break */
 } PendingFrame;
+
+/* Kernel dispatch hook: kernel_poll_once arbitrates queued frames
+ * into receiver mailboxes at the start of every causal round, so
+ * the reactor/kernel loop (and the harness pump, which polls)
+ * delivers bus traffic without a separate dispatch call. Installed
+ * idempotently from init/register/adopt/publish because
+ * kernel_init() clears hooks and production adoption may be the
+ * first bus entry point. */
+static int bus_dispatch_hook(int max_frames);
+static void ensure_dispatch_hook(void) {
+    kernel_set_bus_dispatch_hook(bus_dispatch_hook);
+}
 
 static NodeEntry nodes[NODE_BUS_MAX_NODES];
 static int node_count;
@@ -174,6 +194,42 @@ static int node_trampoline(const Message* msg) {
     return result;
 }
 
+static int publish_common(const char* sender, uint32_t id,
+                          const void* data, size_t size, int legacy_api);
+
+static int is_stock_tx_id(uint32_t id) {
+    return id >= NODE_BUS_STOCK_TX_BASE &&
+           id < NODE_BUS_STOCK_TX_BASE + NODE_BUS_STOCK_DESCRIPTOR_COUNT;
+}
+
+/* Announce one accepted local message on the node's stock TX ID.
+ * Best-effort telemetry: failure is counted and never changes the
+ * handled message's result (no enforcement flip). */
+static void announce_stock_tx(NodeEntry* node, const Message* msg) {
+    uint32_t stock_tx_id = 0;
+    for (size_t i = 0; i < node->tx_count; i++) {
+        if (is_stock_tx_id(node->tx_ids[i])) stock_tx_id = node->tx_ids[i];
+    }
+    if (stock_tx_id == 0 || node->rx_count == 0 || msg->is_remote) {
+        return;
+    }
+    NodeBusStockTxReport report;
+    memset(&report, 0, sizeof(report));
+    report.magic = NODE_BUS_STOCK_TX_MAGIC;
+    report.tx_id = stock_tx_id;
+    report.report_id = node->rx_ids[0];
+    report.message_type = (uint32_t)msg->type;
+    report.payload_size = (uint32_t)msg->size;
+    report.sequence = ++node->stock_tx_sequence;
+    if (publish_common(node->name, report.tx_id, &report,
+                       sizeof(report), 0) == NODE_BUS_OK) {
+        node->stock_tx_published++;
+        stats.stock_tx_published++;
+    } else {
+        stats.stock_tx_rejected++;
+    }
+}
+
 /* Kernel mailbox handler installed for an adopted stock module.
  * Tagged bus frames must validate exactly as in node_trampoline,
  * then forward to the stock handler as the original Message (its
@@ -189,7 +245,9 @@ static int adopted_shim(const Message* msg) {
     if (!node || !node->stock_handler) return -1;
     uintptr_t tag = msg->user_data & ~NODE_BUS_FRAME_ID_MASK;
     if (tag != NODE_BUS_FRAME_TAG) {
-        return node->stock_handler(msg);
+        int result = node->stock_handler(msg);
+        if (result == 0) announce_stock_tx(node, msg);
+        return result;
     }
     uint32_t id = (uint32_t)(msg->user_data & NODE_BUS_FRAME_ID_MASK);
     PortManager* pm = get_port_manager();
@@ -206,14 +264,132 @@ static int adopted_shim(const Message* msg) {
         record_reject(NODE_BUS_ERR_UNKNOWN_MESSAGE, node->name, id);
         return -1;
     }
+    if (is_stock_tx_id(id)) {
+        /* Bus telemetry, consumed here: validate the exact report
+         * contract against the sender's declared partitions and
+         * count the observed exchange. Malformed reports fail
+         * closed and never reach the stock handler. */
+        NodeBusStockTxReport report;
+        if (msg->size != sizeof(report)) {
+            stats.unknown_messages++;
+            record_reject(NODE_BUS_ERR_UNKNOWN_MESSAGE, node->name, id);
+            return -1;
+        }
+        memcpy(&report, msg->data, sizeof(report));
+        if (report.magic != NODE_BUS_STOCK_TX_MAGIC ||
+            report.tx_id != id || sender_node->rx_count == 0 ||
+            report.report_id != sender_node->rx_ids[0] ||
+            report.reserved != 0 || report.sequence == 0 ||
+            report.payload_size > NODE_BUS_MAX_PAYLOAD) {
+            stats.unknown_messages++;
+            record_reject(NODE_BUS_ERR_UNKNOWN_MESSAGE, node->name, id);
+            return -1;
+        }
+        node->received++;
+        node->stock_tx_received++;
+        node->stock_tx_last_sequence = report.sequence;
+        stats.stock_tx_received++;
+        return 0;
+    }
     int result = node->stock_handler(msg);
     if (result == 0) {
         node->received++;
+        announce_stock_tx(node, msg);
     } else {
         node->handler_rejections++;
         stats.handler_rejections++;
     }
     return result;
+}
+
+/* Canonical adopted-stock order: kernel-adjacent keystone tier,
+ * mind keystone tier, remaining Tier-1 keystone tier, then the
+ * Tier-2 necessary supporting tier -- the 64 necessary modules
+ * (necessary-module program). Generated descriptors derive both
+ * IDs from this index, so the table is the single source for
+ * stock-partition assignment; harness handlers must match by
+ * name or adoption fails closed. */
+static const char* const stock_descriptor_names[
+    NODE_BUS_STOCK_DESCRIPTOR_COUNT] = {
+    "router", "scheduler", "reactor", "timer", "modules",
+    "x_macros", "tests",
+    "cognition", "reasoning", "knowledge", "knowledge_graph",
+    "learning", "memory", "episodic_memory", "semantic_memory",
+    "working_memory", "consolidation", "metacognition", "goal",
+    "evaluator", "calibration",
+    "event_bus", "sensors", "vision", "hearing", "motor", "io",
+    "language", "identity", "ethics", "morals", "safety",
+    "accumulators", "ai", "attention", "autonomous",
+    "capabilities", "clock", "code_generation", "counter_factual",
+    "date", "evolve", "id", "identification", "ip", "link",
+    "localization", "macro", "migration", "pipes", "programming",
+    "registry", "self_improvement_proposal", "sense", "socket",
+    "spatial", "speech", "test", "theory_of_mind", "vocabulary",
+    "messaging", "world_model", "error", "errors"
+};
+
+int node_bus_stock_descriptor_at(size_t index,
+                                 NodeBusDescriptor* out,
+                                 NodeBusStockIds* ids) {
+    if (!out || !ids) return NODE_BUS_ERR_INVALID;
+    if (index >= NODE_BUS_STOCK_DESCRIPTOR_COUNT) {
+        return NODE_BUS_ERR_NOT_FOUND;
+    }
+    memset(ids, 0, sizeof(*ids));
+    ids->tx_ids[0] = NODE_BUS_STOCK_TX_BASE + (uint32_t)index;
+    ids->rx_ids[0] = NODE_BUS_STOCK_RX_BASE + (uint32_t)index;
+    memset(out, 0, sizeof(*out));
+    out->name = stock_descriptor_names[index];
+    out->version_major = NODE_BUS_PROTOCOL_MAJOR;
+    out->version_minor = NODE_BUS_PROTOCOL_MINOR;
+    out->tx_ids = ids->tx_ids;
+    out->tx_count = 1;
+    out->rx_ids = ids->rx_ids;
+    out->rx_count = 1;
+    /* Three semantic typed-TX pairs: sensors produces
+     * observation frames, world_model consumes them; reasoning
+     * produces conclusion frames, planning consumes them
+     * (planning joins plug-and-play, not a stock descriptor);
+     * memory produces recall frames, reasoning consumes them.
+     * Reasoning is in two pairs (conclusion TX, recall RX), so
+     * the checks are independent, not else-if. Every other
+     * descriptor is unchanged. */
+    if (strcmp(out->name, SEMANTIC_TX_PRODUCER_NAME) == 0) {
+        ids->tx_ids[1] = SEMANTIC_TX_OBSERVATION_ID;
+        out->tx_count = 2;
+    }
+    if (strcmp(out->name, SEMANTIC_TX_CONSUMER_NAME) == 0) {
+        ids->rx_ids[1] = SEMANTIC_TX_OBSERVATION_ID;
+        out->rx_count = 2;
+    }
+    if (strcmp(out->name,
+               SEMANTIC_TX_CONCLUSION_PRODUCER_NAME) == 0) {
+        ids->tx_ids[1] = SEMANTIC_TX_CONCLUSION_ID;
+        out->tx_count = 2;
+    }
+    if (strcmp(out->name, SEMANTIC_TX_RECALL_PRODUCER_NAME) == 0) {
+        ids->tx_ids[1] = SEMANTIC_TX_RECALL_ID;
+        out->tx_count = 2;
+    }
+    if (strcmp(out->name, SEMANTIC_TX_RECALL_CONSUMER_NAME) == 0) {
+        ids->rx_ids[1] = SEMANTIC_TX_RECALL_ID;
+        out->rx_count = 2;
+    }
+    out->capabilities = NODE_BUS_CAP_PRODUCE | NODE_BUS_CAP_CONSUME;
+    out->transport = NODE_BUS_TRANSPORT_IN_PROCESS;
+    return NODE_BUS_OK;
+}
+
+int node_bus_stock_descriptor(const char* name,
+                              NodeBusDescriptor* out,
+                              NodeBusStockIds* ids) {
+    if (!name || !out || !ids) return NODE_BUS_ERR_INVALID;
+    for (size_t i = 0; i < NODE_BUS_STOCK_DESCRIPTOR_COUNT; i++) {
+        if (strcmp(stock_descriptor_names[i], name) == 0) {
+            return node_bus_stock_descriptor_at(i, out, ids);
+        }
+    }
+    return NODE_BUS_ERR_NOT_FOUND;
 }
 
 void node_bus_init(void) {
@@ -223,6 +399,7 @@ void node_bus_init(void) {
     node_count = 0;
     pending_count = 0;
     next_sequence = 1;
+    ensure_dispatch_hook();
 }
 
 static int valid_id_list(const uint32_t* ids, size_t count) {
@@ -388,7 +565,7 @@ static int register_common(const char* name, uint16_t version_major,
 
     NodeEntry* node = &nodes[node_count++];
     memset(node, 0, sizeof(*node));
-    strcpy(node->name, name);
+    safe_strcpy(node->name, name, sizeof(node->name));
     node->version_major = version_major;
     node->negotiated_minor = negotiated_minor;
     node->legacy = legacy;
@@ -413,6 +590,7 @@ static int register_common(const char* name, uint16_t version_major,
         return reject_registration(NODE_BUS_ERR_FULL, name, 0);
     }
     stats.registered++;
+    ensure_dispatch_hook();
     return NODE_BUS_OK;
 }
 
@@ -527,7 +705,7 @@ int node_bus_adopt(const NodeBusDescriptor* descriptor,
                               : descriptor->version_minor;
     NodeEntry* node = &nodes[node_count];
     memset(node, 0, sizeof(*node));
-    strcpy(node->name, descriptor->name);
+    safe_strcpy(node->name, descriptor->name, sizeof(node->name));
     node->version_major = descriptor->version_major;
     node->negotiated_minor = negotiated;
     node->adopted = 1;
@@ -562,6 +740,7 @@ int node_bus_adopt(const NodeBusDescriptor* descriptor,
         return reject_registration(NODE_BUS_ERR_INVALID, descriptor->name, 0);
     }
     stats.adopted++;
+    ensure_dispatch_hook();
     return NODE_BUS_OK;
 }
 
@@ -628,11 +807,16 @@ static int publish_common(const char* sender, uint32_t id,
     PendingFrame* frame = &pending[pending_count++];
     memset(frame, 0, sizeof(*frame));
     frame->id = id;
-    strcpy(frame->sender, node->name);
+    safe_strcpy(frame->sender, node->name, sizeof(frame->sender));
     if (size > 0) memcpy(frame->data, data, size);
     frame->size = size;
     frame->sequence = next_sequence++;
     stats.published++;
+    ensure_dispatch_hook();
+    /* Wake a reactor blocked in kernel_poll_once's wait: the queued
+     * frame is work, arbitrated on its next causal round. Signalling
+     * the global wait handle enqueues nothing and runs no handler. */
+    port_notify(get_port_manager(), -1);
     return NODE_BUS_OK;
 }
 
@@ -712,6 +896,10 @@ int node_bus_dispatch_all(int max_frames) {
     return dispatched;
 }
 
+static int bus_dispatch_hook(int max_frames) {
+    return node_bus_dispatch_all(max_frames);
+}
+
 int node_bus_pending_count(void) {
     return pending_count;
 }
@@ -730,7 +918,7 @@ int node_bus_adopted_count(void) {
 
 static void fill_info(const NodeEntry* node, NodeBusNodeInfo* info) {
     memset(info, 0, sizeof(*info));
-    strcpy(info->name, node->name);
+    safe_strcpy(info->name, node->name, sizeof(info->name));
     info->version_major = node->version_major;
     info->negotiated_minor = node->negotiated_minor;
     info->legacy = node->legacy;
@@ -744,6 +932,9 @@ static void fill_info(const NodeEntry* node, NodeBusNodeInfo* info) {
     info->rx_count = node->rx_count;
     info->received = node->received;
     info->handler_rejections = node->handler_rejections;
+    info->stock_tx_published = node->stock_tx_published;
+    info->stock_tx_received = node->stock_tx_received;
+    info->stock_tx_last_sequence = node->stock_tx_last_sequence;
 }
 
 int node_bus_discover(int index, NodeBusNodeInfo* info) {
