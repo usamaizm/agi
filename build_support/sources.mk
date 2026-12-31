@@ -3,6 +3,9 @@
 AGI_SOURCES := \
     accumulators.c \
     action_gateway.c \
+    action_selection.c \
+    action_selection_gates.c \
+    active_learning.c \
     adapt.c \
     adapter_registry.c \
     agent_card.c \
@@ -33,6 +36,7 @@ AGI_SOURCES := \
     case_range.c \
     causal_discovery.c \
     chain_search.c \
+    checked_allocation.c \
     circuit_breaker.c \
     clamp.c \
     cleanup.c \
@@ -77,20 +81,25 @@ AGI_SOURCES := \
     dependencies.c \
     dependency.c \
     desktop_adapter.c \
+    device_backend_video.c \
+    device_probe.c \
     diagnostics.c \
     dispatch.c \
     drive.c \
     durable_journal.c \
     dynload.c \
     ecc.c \
+    embodiment_interface.c \
     emergence_caller.c \
     emergence_population.c \
     emergence_probe.c \
     emergence_rsi.c \
     emergence_yield.c \
     emotion.c \
+    empathy_response.c \
     encrypt.c \
     enum.c \
+    environment_interface.c \
     episodic_memory.c \
     error.c \
     errors.c \
@@ -107,6 +116,7 @@ AGI_SOURCES := \
     evaluator.c \
     event_bus.c \
     evolve.c \
+    experiment_runner.c \
     experiments.c \
     external_agent.c \
     fabric.c \
@@ -136,6 +146,8 @@ AGI_SOURCES := \
     hearing.c \
     heart.c \
     history.c \
+    homeostasis_regulation.c \
+    homeostasis_watchdog_feeding.c \
     http.c \
     https.c \
     hypothesis_engine.c \
@@ -247,6 +259,7 @@ AGI_SOURCES := \
     patch.c \
     patches.c \
     path_hint.c \
+    perception_fusion.c \
     permission_manager.c \
     persistence.c \
     pipe.c \
@@ -277,6 +290,7 @@ AGI_SOURCES := \
     research_modules.c \
     resource.c \
     resource_budget.c \
+    resource_governor.c \
     restrict.c \
     restriction.c \
     restrictions.c \
@@ -352,6 +366,7 @@ AGI_SOURCES := \
     token.c \
     token_paste.c \
     tokens.c \
+    tool_use.c \
     trace_context.c \
     track.c \
     tracking.c \
@@ -376,6 +391,7 @@ AGI_SOURCES := \
     walking.c \
     warning.c \
     warnings.c \
+    watchdog_monitor.c \
     weak.c \
     working_memory.c \
     world_map.c \
