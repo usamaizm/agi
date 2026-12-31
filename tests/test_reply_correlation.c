@@ -318,6 +318,10 @@ static float fake_read(void* ctx) { (void)ctx; return 0.42f; }
 
 static int rc2_main(void) {
     PortManager* pm = get_port_manager();
+    /* rc1_main already initialized the shared port manager;
+     * destroy it before re-initializing so its wait handles are
+     * freed instead of leaked (LeakSanitizer). */
+    port_manager_destroy(pm);
     port_manager_init(pm);
     tester_port = port_create(pm, "reply_tester");
     assert(tester_port >= 0);
@@ -536,6 +540,7 @@ static int rc2_main(void) {
     r = take_reply(VITALS_CMD_SCORE, 0);
     assert(isfinite(r.value_f));
 
+    port_manager_destroy(pm);
     printf("test_reply_correlation: OK\n");
     return 0;
 }
