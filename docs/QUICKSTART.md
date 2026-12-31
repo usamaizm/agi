@@ -51,7 +51,7 @@ make -j4
 
 ```text
 Application: AGI Kernel v0.1.0
-Compiled module IDs: 269
+Compiled module IDs: 281
 Interface: one-shot commands (no interactive REPL)
 [Doctor] NOT AVAILABLE: desktop and browser adapters are not implemented.
 ```
@@ -163,7 +163,7 @@ One synthetic self-check:
   assertion as truth.
 - **Not self-modification.** RSI commands record proposals in-process only.
   No shipped code is changed, built, or evaluated by the demo.
-- **Not module capability.** 269 compiled module IDs is an inventory count.
+- **Not module capability.** 281 compiled module IDs is an inventory count.
   Many handlers are state/validate-only; see
   [module maturity](../MODULE_MATURITY.md).
 - **Not hardware readiness.** Nothing here measures a target device.

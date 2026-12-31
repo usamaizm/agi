@@ -102,7 +102,7 @@ The current documents fall into distinct roles:
 | Build and verification | `docs/BUILD_AND_TESTING.md`, `EVALUATION.md` | Keep commands and counts derived from the Makefile/CI where practical. |
 | Module inventory | Generated `MODULES.md`, `MODULE_MATURITY.md` | Preserve generator ownership; do not hand-edit generated lists. |
 | Research and proposals | `docs/RESEARCH_PROGRAM.md`, `KNOWLEDGE_SUBSTRATE.md`, `docs/COGNITION_UPGRADE.md`, `docs/NERVOUS_SYSTEM.md`, and related records | Preserve competing hypotheses and label implementation status. |
-| Historical assessments | `ASSESSMENT.md`, `docs/PROJECT_ASSESSMENT.md`, dated audit records | Preserve as history; do not use snapshots as live status. |
+| Historical assessments | `docs/history/ASSESSMENT.md`, `docs/PROJECT_ASSESSMENT.md`, dated audit records | Preserve as history; do not use snapshots as live status. |
 | Work tracking | GitHub issues/PRs, `ROADMAP.md`, `TODO.md`, `SUGGESTIONS.md` | Keep issues authoritative; remove or automate stale mirrors rather than maintaining competing backlogs. |
 
 ### 4. Several documentation files overlap and should be reconciled
@@ -113,8 +113,8 @@ These are consolidation candidates, not automatic deletion decisions:
 - `docs/CODE_DOCUMENTATION_STANDARD.md` is narrower and should remain a distinct reference for comments, ownership, and public declarations.
 - `docs/REPOSITORY_DOCUMENTATION_STANDARD.md` governs documentation across file formats and should remain separate from C coding rules.
 - `CONTRIBUTING.md`, `docs/AGENT_GUIDE.md`, `docs/AGENT_COLLABORATION.md`, `CHAT.md`, and `DISCUSSION.md` have adjacent but different audiences. Make CONTRIBUTING the entry point and organize the detailed agent, collaboration, chat, and decision procedures under one clearly indexed area. Do not erase their distinct safety and decision rules.
-- `AGI_FIX_SUGGESTIONS.md` is explicitly historical; `SUGGESTIONS.md` is the current curated proposal list. Preserve the historical record but make the distinction unmistakable.
-- `ASSESSMENT.md` is a frozen historical audit; `docs/PROJECT_ASSESSMENT.md` is also revision-scoped. Keep dated evidence, but avoid presenting either as a live dashboard.
+- `docs/history/AGI_FIX_SUGGESTIONS.md` is explicitly historical; `SUGGESTIONS.md` is the current curated proposal list. Preserve the historical record but make the distinction unmistakable.
+- `docs/history/ASSESSMENT.md` is a frozen historical audit; `docs/PROJECT_ASSESSMENT.md` is also revision-scoped. Keep dated evidence, but avoid presenting either as a live dashboard.
 - `TODO.md` says issues are authoritative but manually repeats their status. Its current contents already conflict with newer issue updates. Prefer a short issue-tracker pointer or a generated snapshot over a hand-maintained second backlog.
 
 ### 5. Documentation drift is already measurable

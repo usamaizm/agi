@@ -274,57 +274,6 @@
         },
         {
             "acceptance": [
-                "Pre-registered continuous metric plus threshold twin",
-                "Shuffled-label null reported; excess over null stated",
-                "Candidate signals seed proposals only; sandbox and held-out gates still dispose"
-            ],
-            "claimable": true,
-            "docs": [
-                "docs/ASSEMBLY.md",
-                "EVALUATION.md"
-            ],
-            "id": "ay-measured-emergence",
-            "lane": "AY",
-            "notes": "Weak emergence is the engineering target. Never claim emergence from a threshold metric alone.",
-            "status": "open",
-            "tier": "integration-depth",
-            "title": "Measured production emergence and self-assembly yield"
-        },
-        {
-            "acceptance": [
-                "Refinement verified against exact cases",
-                "Unknown is never silently treated as free"
-            ],
-            "claimable": true,
-            "docs": [
-                "docs/README.md"
-            ],
-            "id": "at-spatial-geodesic",
-            "lane": "AT",
-            "notes": "Builds on the merged spatial substrate; occupied/free/unknown stay distinct.",
-            "status": "open",
-            "tier": "integration-depth",
-            "title": "Geodesic refinement below face level in spatial mapping"
-        },
-        {
-            "acceptance": [
-                "Non-finite and out-of-range samples rejected and counted, never clamped",
-                "Grounded facts enter PROPOSED with provenance"
-            ],
-            "claimable": true,
-            "docs": [
-                "docs/PERCEPTION_SENSORS.md",
-                "docs/KNOWLEDGE_BASE.md"
-            ],
-            "id": "aw-sensor-grounding",
-            "lane": "AW",
-            "notes": "Perception conditioning is merged; grounding facts enter PROPOSED only.",
-            "status": "open",
-            "tier": "integration-depth",
-            "title": "Sensor grounding into the world model"
-        },
-        {
-            "acceptance": [
                 "Unavailable states report a reason and fail closed",
                 "No capability claimed before a real backend runs"
             ],

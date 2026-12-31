@@ -2,8 +2,8 @@
 
 Slice 1 of the two spatial research products (regular 3D grid;
 tetrahedral/spherical/triangular), implemented in `spatial_map.c/.h`
-beside `node_bus`/`platonic`. Not a registered module, no production
-caller yet; distinct from the stock `spatial` landmark module.
+beside `node_bus`/`platonic`. Not a registered module; explicit
+one-shot production caller below; distinct from the stock `spatial` landmark module.
 
 ## What is implemented
 
@@ -22,6 +22,20 @@ caller yet; distinct from the stock `spatial` landmark module.
   face centres, symmetric edge-neighbour faces, slerp with antipodal
   rejection, angular distance. Directions are unit vectors, never
   lat/long, so there is no pole/seam singularity.
+- **Geodesic refinement** (lane AT): each face subdivides into four
+  spherical triangles per level (edge midpoints reprojected to the
+  sphere), levels 0–12, `20 * 4^level` cells. A cell is
+  `(face, level, path)` with one base-4 child digit per level
+  (0/1/2 corner children, 3 central), so parent/child/ancestor are
+  path shifts and descendants form a contiguous path range.
+  Direction → containing cell with deterministic boundary ties,
+  closed-triangle containment, corners/centre, angular radius
+  (bounds every contained direction, roughly halving per level),
+  spherical-excess area (one level tiles the sphere: areas sum to
+  4π, children sum to parent), edge neighbours across face
+  boundaries (shared-edge crossing is reversible), and a packed
+  64-bit key. Verified exhaustively for neighbours to level 3 and
+  by seeded directions to level 6.
 - **Hex layer**: axial coordinates, exact distance, 6 neighbours,
   60° rotation with group laws test-pinned.
 
@@ -31,10 +45,12 @@ with outputs/state untouched.
 
 ## Honest limits
 
-No production caller; no octree/LOD pruning (flat sparse store), no
+No sensor/device caller or persistence yet; no octree/LOD pruning (flat sparse store), no
 Hilbert ordering, no ESDF, no mesh generation or point-location walk,
-no geodesic refinement below icosahedral face level, payload is an id
-not a pointer. Cartesian remains the substrate; the barycentric /
+payload is an id not a pointer. Geodesic cells are addressing/geometry
+only: no occupancy evidence is stored per geodesic cell yet, and
+neighbour lookup locates a probe point rather than walking a mesh.
+Cartesian remains the substrate; the barycentric /
 spherical / hex layer converts at this one boundary.
 
 ## Sequencing
@@ -42,3 +58,13 @@ spherical / hex layer converts at this one boundary.
 Slice 1 store+queries → io observation landing in cells → cognition
 spatial consult → module placement → assembly/percolation probes;
 spatial facts as face/cell ids in the knowledge base.
+
+
+## Production caller
+
+`agi spatial observe <x> <y> <z> <log_odds_q>` records explicit
+caller-supplied cell evidence in a process-lifetime grid, and
+`agi spatial query <x> <y> <z>` reports occupied/free or abstains when
+the cell is unknown. Unknown is never reported as free. No sensor or
+device observation is invented, and the grid is not persisted across
+invocations in this slice.

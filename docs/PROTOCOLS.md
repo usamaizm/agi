@@ -89,6 +89,21 @@ work. Scheduler state is owned by the reactor thread. Dispatch remains serial
 until the bounded worker runtime is introduced; adaptive priority now affects
 real message handling, not just a standalone queue test.
 
+Queued node-bus frames arbitrate inside the same poll: `node_bus` installs
+its dispatcher as the kernel bus dispatch hook
+(`kernel_set_bus_dispatch_hook`), and `kernel_poll_once` calls it at the
+start of every causal round (at most 64 frames per round), moving frames
+into receiver mailboxes before scanning for ready work. A frame published
+before the poll, or by a handler during a drain (typed TX announcements
+included), is therefore delivered and handled in that same poll within the
+64-round budget; a frame blocked by a full receiver mailbox stays queued
+and retries in the next round after the drain. Publishing wakes a blocked
+reactor. The hook is an inversion seam — the kernel has no link dependency
+on the bus layer, `kernel_init` clears it, and manual
+`node_bus_dispatch_*` calls remain valid for tests and quiescent use. This
+covers `reactor_loop`, `kernel_run`, and the harness pump alike, since all
+three poll the kernel.
+
 ## 3. System bus and fabric
 
 The system-wide communication facade is `bus.c` / `bus.h`. New
@@ -206,7 +221,7 @@ as a mock), which requires the expected probe identity and the
 loopback capability bit.
 
 Stock modules join the same contract by adoption
-(`node_bus_adopt` / `node_bus_detach`, stock-registration slices 1–2):
+(`node_bus_adopt` / `node_bus_detach`, stock-registration slices 1–4):
 the descriptor attaches to the module's existing kernel port — no
 second port — and its harness-installed handler stays behind a
 shim that validates tagged bus frames and forwards untagged stock
@@ -216,17 +231,113 @@ on an adopted node means detach. The node table cap is the kernel
 port cap (`MAX_PORTS`), not a fixed node quota, and the counts are
 measured live (`node_bus_count` / `node_bus_adopted_count`):
 adoption, joining, detach, and unplugging all move them. Startup
-adopts the kernel-adjacent keystone tier — router, scheduler,
-reactor, timer, modules, x_macros, tests — and then the mind
-keystone tier — cognition, reasoning, knowledge, knowledge_graph,
-learning, memory, episodic_memory, semantic_memory,
-working_memory, consolidation, metacognition, goal, evaluator,
-calibration — receive-only with stock-partition report IDs
-(`0x10000`–`0x10014`); they publish no
-typed frames yet, so no transmit ID is claimed for them. The
-remaining stock modules adopt tier by tier as their traffic
-migrates; generated descriptors are a later slice, not claimed
-here.
+adopts the 64 necessary modules — the kernel-adjacent and mind
+keystone tiers, the remaining Tier-1 keystone tier (event_bus,
+sensors, vision, hearing, motor, io, language, identity, ethics,
+morals, safety), and the Tier-2 supporting tier — with generated
+descriptors (`node_bus_stock_descriptor` /
+`node_bus_stock_descriptor_at`, canonical adoption order in
+`node_bus.c` as the single source): each declares a
+stock-partition receive ID (`0x10000`–`0x1003f`) and one typed
+transmit ID (`0x11000`–`0x1103f`). Placeholder/unavailable
+interfaces (vision/hearing/motor, ip/socket/speech) adopt without
+claiming a device or network backend, and `error`/`errors` are
+distinct nodes. Generation is pure and fail-closed (unknown name /
+out-of-range index reject with outputs untouched); the TX claim is
+admitted only by `node_bus_adopt`, where a second producer for the
+same TX ID rejects `CONFLICT`. After an adopted stock handler
+accepts a local message, the shim publishes a
+`NodeBusStockTxReport` (magic, TX/report IDs, handled message type
+and payload size, per-sender sequence; no payload content) on its
+TX ID. Six partition observers declare the TX IDs in ranges that
+fit `NODE_BUS_MAX_IDS` — router (indices 0–6), cognition (7–20),
+event_bus (21–31), accumulators (32–45), registry (46–59), and
+errors (60–63) — and cross-observe each other in a ring (each also
+declares the next observer's TX ID), so every announcement has a
+receiver other than its sender, which publishing requires. Their
+shims validate the exact report contract against the sender's
+declared partitions and count the observed exchange
+(`stock_tx_received`, per-node and in `NodeBusStats`) without
+forwarding bus telemetry to the stock handler. Malformed reports
+fail closed. `harness_pump_once` dispatches queued bus frames and
+delivers them in the same pump. This is telemetry, not
+enforcement: untagged stock traffic still forwards unchanged, and
+a failed announcement (no receiver, full queue) is counted in
+`stock_tx_rejected` without changing the handled message's result.
+An undeclared ID still fails `UNKNOWN_MESSAGE`. The remaining
+stock modules adopt tier by tier as their traffic migrates.
+
+Three semantic typed-TX pairs exist on top of the telemetry.
+First: `sensors` -> `world_model`
+(`semantic_tx_observation.c/.h`).
+Their generated descriptors additionally declare
+`SEMANTIC_TX_OBSERVATION_ID` (`0x12000`), transmit for `sensors`
+and receive for `world_model`; every other descriptor is
+unchanged. The payload carries content — one conditioned sensor
+`Observation` plus its caller-declared grounding binding
+(sensor name, entity, predicate, unit) — under an exact-size,
+magic, major-version, nonzero strictly-increasing sequence, and
+field-bounds contract. The `world_model` handler validates
+fail-closed (malformed, wrong-version, replayed, oversize, or
+source/binding-mismatched frames reject counted, store
+untouched) and grounds accepted frames as PROPOSED world-model
+facts in the harness knowledge base; there is no promote path.
+`agi ground` is the production caller: it samples the built-in
+sensors, publishes semantic frames, and reports the consumer's
+grounded/duplicate/rejected counters. Consumption counters move
+only on frames that actually arrive and act — observed exchange
+evidence, distinct from assembly seed corroboration, which is
+descriptor evidence only. Untagged legacy traffic and telemetry
+reports are unchanged and no enforcement flips. Limits: one
+pair, caller-declared bindings, in-process facts, descriptors
+are not authentication.
+
+Second pair: `reasoning` -> `planning`
+(`semantic_tx_conclusion.c/.h`, ID `0x12001`). The adopted
+`reasoning` descriptor additionally declares it transmit;
+`planning` is a Tier-0 substrate with no stock descriptor, so
+it joins the bus plug-and-play with a self-describing
+descriptor declaring only that receive ID. The payload carries
+one reasoning consult outcome (subject/predicate/object,
+verified flag, support/contradiction sums, premise assertion
+ids) under the same exact-size/magic/major-version/sequence/
+field-bounds contract. The consumer is honest about
+epistemics: a verified conclusion is counted and creates
+nothing; an unverified consult is a measured knowledge gap and
+creates one learning plan for the subject unless an active
+plan already exists (counted duplicate). Nothing is accepted,
+promoted, or written to a knowledge store. The production
+caller is cognition's knowledge-query drain, which publishes
+every consult outcome (direct or chain-verified); publish
+refusal in an isolated harness is counted and changes nothing
+there. Limits: subject/predicate/object bounded to 48/32/48
+bytes so the frame fits the bus payload bound, plan target is
+the subject verbatim, descriptors are not authentication.
+
+Third pair: `memory` -> `reasoning`
+(`semantic_tx_recall.c/.h`, ID `0x12002`). Both are adopted
+stock descriptors: `memory` additionally declares it transmit
+and `reasoning` additionally declares it receive, beside its
+conclusion transmit ID from the second pair. The payload
+carries one recalled verbatim memory item (content,
+short/long-term kind, importance, cycle timestamp, access
+count, cited assertion id or -1) under the same
+exact-size/magic/major-version/sequence/field-bounds contract.
+The consumer is honest about epistemics: a recalled item is a
+record that something was stored, not evidence it is true, so
+reasoning records the content as an unverified hypothesis at
+neutral confidence 0.5 — importance is audit data and is
+explicitly not used as confidence, and a cited assertion id
+is provenance, not verification. A repeat recall of content
+that already stands as a hypothesis is a counted duplicate.
+Nothing is verified, accepted, promoted, or written to a
+knowledge store. The production caller is the `agi recall`
+one-shot, which publishes the retrieved persistent-memory item
+and reports whether reasoning recorded it; publish refusal
+(content over the 64-byte claim bound, nodes not joined) is
+counted and the recall answer is unchanged. Limits: content
+bounded to reasoning's 64-byte claim field, descriptors are
+not authentication.
 
 Honest limits: a node's code must already be linked into the
 process (the descriptor carries a handler function pointer) — this
@@ -253,10 +364,10 @@ wins.
 | Type | Payload convention | Producers today | Consumers today |
 | --- | --- | --- | --- |
 | `MSG_NOTIFY` | `float` = sensor reading; string = named event notice | `sensors.c` (subscriptions), `event_bus.c` (publish notices) | `working_memory`, `event_bus` |
-| `MSG_REQUEST` | string: "remember/do this" | tests, `protocols.h` callers | `working_memory` |
-| `MSG_RESPONSE` | responder-defined; echoes request's `user_data` | `working_memory` (stored chunk name) | requester |
+| `MSG_REQUEST` | string: "remember/do this" | `agi modules command` (`module_command.c`), tests | `working_memory`, `goal`, `io`, `safety`, `speech` |
+| `MSG_RESPONSE` | responder-defined; echoes request's `user_data` | `working_memory` (stored chunk name) | `module_command.c` (correlated await) |
 | `MSG_BROADCAST` | any | `kernel_broadcast` | `event_bus` (records) |
-| `MSG_TIMER` | `uint32_t SENSORS_TIMER_MAGIC` for periodic sensor activation; other timers define their own payload | `timer.c` | `sensors` (validated activation) |
+| `MSG_TIMER` | `uint32_t SENSORS_TIMER_MAGIC` for periodic sensor activation; other timers define their own payload | `timer.c` | `sensors` (samples + publishes on accept) |
 | `MSG_ERROR` | string describing the failure | callers | `event_bus` (records as `ERROR_RAISED`) |
 | `MSG_SHUTDOWN` | none | — | reserved, unused |
 | `MSG_OBSERVATION` | `Observation` (sensor) or `TextObservation` (text) struct (`observation.h`), selected by exact payload size | `sensors.c`, `harness.c` (from the `io` port) | `cognition` |
@@ -287,9 +398,48 @@ with the correlation id in `Message.user_data`. The responder
 replies with `proto_respond(from, &request, data, size)`, which
 sends `MSG_RESPONSE` back to the requester's port echoing the same
 `user_data`. Requests from the system port (-1) get no reply
+(there is nowhere to send it). `working_memory` acknowledges every
+stored chunk name this way.
+
+The production caller is `agi modules command <module>
+[--timeout-ms <ms>] <payload...>` (`module_command.c`): it sends
+one `MSG_REQUEST` from a dedicated reply port with a fresh
+correlation id, pumps dispatch, and awaits one `MSG_RESPONSE`
+from the target module's port echoing that id (default timeout
+1000 ms, bounds 0–60000). A correlated reply is printed (binary
+envelopes by size, never as fake text) and exits 0. No correlated
+reply within the timeout is a counted abstention — mismatched
+replies are discarded and counted, nothing is resent (the handler
+may already have acted), and the command exits 3. Unknown module
+or send failure exits 1. On main only `working_memory` replies;
+command handlers that accept without replying (`goal`, `io`,
+`safety`, `speech`) therefore abstain until their reply frames
+land — the abstention says so instead of inventing an answer.
 (there is nowhere to send it). There is no timeout, retry, or
 matching machinery — correlating responses is the requester's job.
 `working_memory` acknowledges every stored chunk name this way.
+The other `MSG_REQUEST` command handlers reply the same way with
+typed `*CommandReplyMsg` envelopes declared beside each handler:
+`goal` (command, id, result, status/progress after the command),
+`io` (result, queued output bytes), `safety` (allowed, violation
+count after the check — blocked queries reply too), and `speech`
+(result, stored bytes, speaking, which stays 0: storage only, no
+synthesis). A well-formed command that the underlying API rejects
+still replies with the rejection in the envelope; malformed,
+unknown, and remote-origin commands get no reply, and neither do
+`MSG_NOTIFY` payloads. `tests/test_reply_correlation.c` pins the
+correlation echo and the no-reply cases.
+
+Typed command handlers in the sensors, agency (planning, evaluator,
+autonomous, drive, aspirations), and body/memory (semantic_memory,
+consolidation, recall, history, notes, brain, vitals) tranches answer
+every well-formed local `MSG_REQUEST` with exactly one `MSG_RESPONSE`
+carrying a `ProtoReplyMsg` frame (`protocols.h`): magic, echoed op,
+result mirroring the handler return, and the op's primary observable
+in `value_i`/`value_f`/`text` when one exists. Abstentions and
+rejections reply with result -1 and no fabricated value; malformed
+or remote-origin requests get no reply at all. Pinned by
+`tests/test_reply_correlation.c`.
 
 ## 6. Pub/sub
 
@@ -382,10 +532,20 @@ The timer service sends from the registered `timer` module port when
 available; if no `timer` port is registered (for example, in an isolated
 harness), it falls back to the `system` source (port `-1`). Both paths target
 the sensor module port and carry the exact 32-bit `SENSORS_TIMER_MAGIC`
-payload. `sensors_handle_message()` accepts only
-`MSG_TIMER` with that payload. The existing `sensors_run()` autonomous
-callback performs sampling, and existing threshold subscriptions deliver
-changed readings to working memory as `MSG_NOTIFY` float payloads.
+payload. `sensors_handle_message()` accepts that `MSG_TIMER` payload
+and, on accept, samples every registered source through the perception
+conditioning pipeline and publishes accepted readings: threshold
+subscriptions deliver changed readings to working memory as `MSG_NOTIFY`
+float payloads, typed observations go to cognition while delivery is
+ready, and conditioning rejects reach nobody but are counted in the
+per-sensor statistics (stale/fault health is observable from
+handler-driven samples alone). The kernel's post-activation
+`sensors_run()` is coalesced once so an activation never double-samples.
+The handler also accepts typed `MSG_REQUEST` `SensorsCommand` payloads
+(`SENSORS_OP_SAMPLE_ALL`, `SENSORS_OP_SAMPLE_ONE` by sensor id);
+malformed messages, unknown ids, and sourceless sensors fail closed
+with nothing sampled, and `sensors_last_sample_summary()` reports the
+last pass (sampled/accepted/rejected/notified/observations).
 
 Handler readiness is a startup invariant: the periodic timer is armed only
 after the real handler is installed. On a supervised sensor restart,
@@ -566,18 +726,34 @@ status (proposed / accepted / disputed / retracted), wall-clock
 derivation premises (up to 4 assertion ids), derivation method, and
 retraction reason. Cap: 4096 assertions; 256 dispute records.
 Writes are validated (non-empty fields within sizes, enums in range,
-confidence finite in [0,1]); an invalid status degrades to proposed
-rather than rejecting the write.
+confidence finite in [0,1]).
 
-The API is `kg_assert_add` (assigns the id; honors a valid caller
-status, else proposed), `kg_assert_get`, `kg_assert_query_all`
+Truth hardening (2026-12-29, "AGI gains its knowledge through
+truth"): the store enforces PROPOSED entry itself. `kg_assert_add`
+ignores any caller-supplied status — ACCEPTED included — and always
+stores PROPOSED (add-time conflict detection may mark it DISPUTED);
+only the v2 loader restores an already-ACCEPTED current-format
+record. `kg_assert_set_status` to ACCEPTED always fails: no
+basis-recording promotion path has been ruled on yet, so promotion
+is fail-closed rather than basis-free (demotion, dispute, retraction
+and supersession are unchanged). This removes assertion bypasses;
+it builds no promotion machinery.
+
+The API is `kg_assert_add` (assigns the id; always PROPOSED),
+`kg_assert_get`, `kg_assert_query_all`
 (NULL = wildcard; status filter -1 = any non-retracted,
 `ASSERT_RETRACTED` = retracted only, else exact status; insertion
 order; bounded), `kg_assert_set_status`, `kg_assert_retract`
 (reason required), `kg_assert_supersede` (sets the link both ways:
 old.supersedes_id = new, new.supersedes_id = old), plus
 `kg_dispute_count` / `kg_dispute_get`. Legacy `kg_add` / `kg_query`
-remain as adapters (legacy provenance, first-match semantics).
+remain as adapters (legacy provenance, first-match semantics);
+`kg_query` is status-blind and deprecated for truth-bearing reads —
+`kg_query_status` takes the same status filter as
+`kg_assert_query_all`, and code generation's `CG_OP_KG_QUERY` pushes
+true only on an ACCEPTED match, abstaining (error) on a
+PROPOSED/DISPUTED-only match instead of executing assertion as
+truth.
 
 Teach contract (teach/query validation slice): `teach: <condition> =
 <result>` goes through `knowledge_teach`, which validates the rule,

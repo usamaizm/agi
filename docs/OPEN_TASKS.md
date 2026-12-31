@@ -114,9 +114,6 @@ it. That is a good problem; review it instead.
 | Z1 | Deepen state/validate-only module handlers into real command/query behavior | Claim one module group at a time; most handlers are bookkeeping today |
 | X1 | Continue stock-node adoption: remaining tiers, generated descriptors, typed transmit IDs | Receive-only today; enforcement changes need their own proposal |
 | AQ | Build the generalization corpus: held-out cases, counted abstention, no training leakage | Synthetic cases must be labelled synthetic; no generalization claim without evidence |
-| AY | Measured production emergence and self-assembly yield | Continuous metric plus threshold twin plus shuffled null; never claim emergence from a threshold alone |
-| AT | Geodesic refinement below face level in spatial mapping | Builds on the merged spatial substrate |
-| AW | Sensor grounding into the world model | Perception conditioning is merged; grounding facts enter PROPOSED only |
 | AB | Real desktop / OS adapter | Honest unavailable-with-reason until a real backend exists; no fake window, no REPL |
 | AAB–AZZ | Production callers, persistence, and transport for landed substrates | Claim one substrate at a time as slices land (memory consolidation, merged in #284, has no production caller yet); a substrate without a caller is not integrated behavior |
 | BAA–ZZZ | Depth tier: handler deepening, corpora, hardware breadth | Claim one slice at a time |

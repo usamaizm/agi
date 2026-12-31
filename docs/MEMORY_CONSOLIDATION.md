@@ -3,9 +3,12 @@
 `memory_consolidation.c/.h` is a deterministic episodic-to-semantic
 consolidation engine. It sits beside `node_bus` and
 `knowledge_base` as infrastructure: not a registered stock module,
-and no production caller yet — the legacy episodic consolidator
-(significance bump in place, silent forgetting, random replay)
-still runs in the harness until a caller slice replaces it.
+with a production caller: `agi consolidate` runs one pass over
+the live episodic store and prints the report. The caller is
+report-only — candidates stay PROPOSED, tombstones are printed,
+and nothing is deleted, written to knowledge, or persisted by
+the command. The legacy episodic consolidator still runs in the
+harness; replacing it is a separate slice.
 
 ## One pass
 
