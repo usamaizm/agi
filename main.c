@@ -48,6 +48,8 @@
 #include "knowledge_graph.h"
 #include "migration.h"
 #include "module_registry.h"
+#include "module_server.h"
+#include "ethernet_udp.h"
 #include "autonomous.h"
 #include "planning_executor.h"
 #include "plan_persistence.h"
@@ -55,6 +57,20 @@
 #include "world_map.h"
 #include "object_library.h"
 #include "production_callers.h"
+#include "semantic_tx_observation.h"
+#include "semantic_tx_recall.h"
+#include "placeholder_capability.h"
+#include "substrate_callers.h"
+#include "module_command.h"
+#include "eval_answer.h"
+#include "eval_runner.h"
+#include "module_alias.h"
+#include "rsi_cycle_cli.h"
+#include "homeostasis_watchdog_feeding.h"
+#include "emergence_yield.h"
+#include "router.h"
+#include "sensors.h"
+#include "clock.h"
 
 #ifdef _WIN32
 #include <windows.h>
@@ -74,6 +90,22 @@ void sigint_handler(int sig) {
     kernel_request_shutdown();
 }
 
+/* Stdin sensory adapter invoke function, registered in the
+ * adapter_registry and invoked capability-gated from
+ * execute_one_shot. Input is the NUL-terminated command line;
+ * delivery is verified by harness_post_stdin_line. */
+static int stdin_sensory_adapter_invoke(void* context, const void* input,
+                                        size_t input_size, void* output,
+                                        size_t output_size) {
+    (void)context;
+    (void)output;
+    (void)output_size;
+    if (!input || input_size == 0) return -1;
+    const char* line = (const char*)input;
+    if (strlen(line) + 1 != input_size) return -1;
+    return harness_post_stdin_line(line);
+}
+
 /* One-shot command executor: the former REPL dispatch, minus the
  * interactive loop, prompt, greeting, and free-text chat response.
  * Each invocation runs exactly one command and exits. Input still
@@ -90,7 +122,14 @@ static int execute_one_shot(const char* input_line) {
         return 1;
     }
     const char* routed = NULL;
-    if (harness_post_stdin_line(input_line) == 0) routed = io_read(io);
+    AdapterRegistry adapters;
+    if (production_callers_build_adapter_registry(
+            &adapters, stdin_sensory_adapter_invoke, NULL) == 0 &&
+        adapter_registry_invoke(&adapters,
+                                PRODUCTION_CALLERS_ADAPTER_STDIN,
+                                PRODUCTION_CALLERS_CAP_INPUT, input_line,
+                                strlen(input_line) + 1, NULL, 0))
+        routed = io_read(io);
     if (routed) {
         if (routed != io->input)
             strncpy(io->input, routed, sizeof(io->input) - 1);
@@ -123,6 +162,20 @@ static int execute_one_shot(const char* input_line) {
                            ACTION_GATEWAY_DENIAL_ALLOWLIST),
                        (unsigned long long)cognition_agency_denial_count(
                            ACTION_GATEWAY_DENIAL_PERMISSION));
+                {
+                    CognAgencyReport rep;
+                    if (cognition_agency_report(cog, &rep) == 0)
+                        printf("  report goals pending=%d active=%d completed=%d "
+                               "failed=%d rejected=%d decisions act=%d "
+                               "abstain=%d abstention-milli=%d "
+                               "denial-total=%llu\n",
+                               rep.goals_pending, rep.goals_active,
+                               rep.goals_completed, rep.goals_failed,
+                               rep.goals_rejected, rep.decisions_act,
+                               rep.decisions_abstain,
+                               rep.abstention_rate_milli,
+                               (unsigned long long)rep.denial_total);
+                }
                 printf("  decision history=%d latest-sequence=%llu\n",
                        cog->agency_decision_count,
                        (unsigned long long)cog->agency_decision_sequence);
@@ -153,7 +206,8 @@ static int execute_one_shot(const char* input_line) {
                     printf("[Agency] Updated goal %d priority to %.2f.\n",
                            agency_goal_index, agency_priority);
                 else
-                    printf("[Agency] Could not reprioritize goal %d; use a pending goal and priority 0-1.\n",
+                    printf("[Agency] Could not reprioritize goal %d; "
+                        "use a pending goal and priority 0-1.\n",
                            agency_goal_index);
                 return 0;
             }
@@ -174,7 +228,8 @@ static int execute_one_shot(const char* input_line) {
                         const char* outcome = d->outcome == COG_AGENCY_OUTCOME_SUCCEEDED
                             ? "success" : d->outcome == COG_AGENCY_OUTCOME_FAILED
                             ? "failed" : "abstained";
-                        printf("[Agency #%llu] %s reason=%d outcome=%s goal=%d step=%d budget=%d->%d action=%s\n  %s\n",
+                        printf("[Agency #%llu] %s reason=%d outcome=%s goal=%d "
+                            "step=%d budget=%d->%d action=%s\n  %s\n",
                                (unsigned long long)d->sequence, kind, d->reason,
                                outcome, d->goal_index, d->step_index,
                                d->budget_before, d->budget_after,
@@ -312,16 +367,21 @@ static int execute_one_shot(const char* input_line) {
                     printf("  SAFETY POLICY CONFIGURATION\n");
                     printf("=========================================\n");
                     printf("  Enforcement:   NOT CONNECTED\n");
-                    printf("  These flags are configuration only; runtime operations do not consult them.\n");
-                    printf("  Policy enabled: %s (configuration flag only)\n", safety->enabled ? "YES" : "NO");
+                    printf("  These flags are configuration only; "
+                        "runtime operations do not consult them.\n");
+                    printf("  Policy enabled: %s (configuration flag only)\n",
+                        safety->enabled ? "YES" : "NO");
                     printf("  Max curiosity:  %.0f%%\n", safety->max_curiosity * 100);
                     printf("  Max learning:   %.0f%%\n", safety->max_learning_rate * 100);
                     printf("  Max concepts:   %d\n", safety->max_concepts);
                     printf("  Max relations:  %d\n", safety->max_relations);
                     printf("  Recorded violations: %d\n", safety->violations);
-                    printf("  Self-modify configured: %s\n", safety->allow_self_modification ? "ON" : "OFF");
-                    printf("  Network configured:     %s\n", safety->allow_network_access ? "ON" : "OFF");
-                    printf("  File-write configured:  %s\n", safety->allow_file_write ? "ON" : "OFF");
+                    printf("  Self-modify configured: %s\n",
+                        safety->allow_self_modification ? "ON" : "OFF");
+                    printf("  Network configured:     %s\n",
+                        safety->allow_network_access ? "ON" : "OFF");
+                    printf("  File-write configured:  %s\n",
+                        safety->allow_file_write ? "ON" : "OFF");
                     printf("=========================================\n");
                 }
                 return 0;
@@ -362,11 +422,17 @@ static int execute_one_shot(const char* input_line) {
                     } else if (taught == KNOWLEDGE_TEACH_DUPLICATE) {
                         printf("[AGI] I already know the complete rule: %s\n", fact);
                     } else if (taught == KNOWLEDGE_TEACH_MIRROR_FAILED) {
-                        fprintf(stderr, "[AGI] I remembered the rule, but the canonical record failed: %s\n", fact);
+                        fprintf(stderr,
+                            "[AGI] I remembered the rule, but "
+                                "the canonical record failed: %s\n", fact);
                     } else if (taught == KNOWLEDGE_TEACH_SAVE_FAILED) {
-                        fprintf(stderr, "[AGI] I could not save the rule: %s (held in memory only; it will be lost on restart)\n", fact);
+                        fprintf(stderr,
+                            "[AGI] I could not save the rule: %s (held in "
+                                "memory only; it will be lost on restart)\n", fact);
                     } else if (taught == KNOWLEDGE_TEACH_STORE_FULL) {
-                        fprintf(stderr, "[AGI] I cannot learn more right now (the knowledge store is full): %s\n", fact);
+                        fprintf(stderr,
+                            "[AGI] I cannot learn more right now "
+                                "(the knowledge store is full): %s\n", fact);
                     } else {
                         printf("[AGI] Usage: teach: <condition> = <result>\n");
                     }
@@ -420,7 +486,7 @@ static int execute_one_shot(const char* input_line) {
                 printf("       Attention: %.0f%%\n", cognition_attention_span(cog) * 100);
                 return 0;
             }
-            
+
             if (strcmp(io->input, "model") == 0) {
                 printf("[AGI] Language model provider: %s\n", agi_model_provider_id());
                 return 0;
@@ -436,15 +502,136 @@ static int execute_one_shot(const char* input_line) {
                 printf("[Self] self_map nodes=%zu edges=%zu "
                        "(tiers unclaimed: audit not compiled in)\n",
                        kb.node_count, kb.edge_count);
+                /* Persisted world facts load as an import:
+                 * PROPOSED-only (stored ACCEPTED downgrades,
+                 * retracted stays retracted). A malformed file
+                 * fails closed and is reported, never repaired. */
+                int kb_loaded = kb_world_load(&kb, KB_WORLD_DEFAULT_PATH);
                 printf("[Self] world_model facts proposed=%zu accepted=%zu "
-                       "(none invented by this command)\n",
+                       "retracted=%zu (%s; none invented by this command)\n",
                        kb_world_count_status(&kb, KB_FACT_PROPOSED),
-                       kb_world_count_status(&kb, KB_FACT_ACCEPTED));
+                       kb_world_count_status(&kb, KB_FACT_ACCEPTED),
+                       kb_world_count_status(&kb, KB_FACT_RETRACTED),
+                       kb_loaded == 1 ? "loaded from " KB_WORLD_DEFAULT_PATH
+                       : kb_loaded == 0 ? "no persisted file yet"
+                                        : "persisted file malformed, not loaded");
                 for (size_t i = 0; i < kb.capability_count; ++i) {
                     const KbCapability* cap = &kb.capabilities[i];
                     printf("       capability %s level=%d evidence=%u limit: %s\n",
                            cap->name, (int)cap->level, cap->evidence,
                            cap->limit);
+                }
+                return 0;
+            }
+
+            if (strcmp(io->input, "rsi cycle") == 0) {
+                RsiCycleCliReport rep;
+                int rc = rsi_cycle_cli_run(&rep);
+                if (!rep.ran) {
+                    printf("[RSI] cycle unavailable on this platform "
+                           "(OS sandbox unavailable; nothing run, "
+                           "no shipped code modified).\n");
+                } else {
+                    printf("[RSI] cycle proposal=%d stage=%s kept=%d "
+                           "applied=%d rolled_back=%d slot=%" PRId64
+                           "->%" PRId64 " (synthetic scores, "
+                           "in-process only, not persisted, no "
+                           "shipped code modified)\n",
+                           rep.result.proposal_id,
+                           rsi_stage_name(rep.result.final_stage),
+                           rep.kept, rep.result.applied,
+                           rep.result.rolled_back,
+                           rep.slot_before, rep.slot_after);
+                }
+                (void)rc;
+                return 0;
+            }
+            /* Knowledge-base world facts across invocations.
+             * Entry is PROPOSED-only; there is deliberately no
+             * promote verb here (promotion needs a recorded basis
+             * and its ruling, not a CLI flag). A malformed file
+             * fails closed: nothing is added, queried, or
+             * overwritten. */
+            if (strcmp(io->input, "kb") == 0 ||
+                strncmp(io->input, "kb ", 3) == 0) {
+                static KnowledgeBase kb;
+                kb_init(&kb);
+                int loaded = kb_world_load(&kb, KB_WORLD_DEFAULT_PATH);
+                if (loaded < 0) {
+                    fprintf(stderr, "[KB] %s is malformed; refusing to "
+                                    "read or overwrite it.\n",
+                            KB_WORLD_DEFAULT_PATH);
+                    return 0;
+                }
+                char verb[16], a[KB_NAME_MAX], b[KB_NAME_MAX];
+                char c[KB_NAME_MAX], d[KB_NAME_MAX], extra = 0;
+                int fields = sscanf(io->input, "kb %15s %47s %47s %47s %47s %c",
+                                    verb, a, b, c, d, &extra);
+                if (fields >= 4 && fields <= 5 &&
+                    strcmp(verb, "add") == 0) {
+                    uint32_t id = 0;
+                    int rc = kb_world_add_fact(
+                        &kb, a, b, c, fields == 5 ? d : "cli", 0.5,
+                        NULL, 0, 0, &id);
+                    if (rc == KB_ERR_DUPLICATE) {
+                        printf("[KB] Already recorded (live fact): "
+                               "%s %s %s\n", a, b, c);
+                    } else if (rc != KB_OK) {
+                        fprintf(stderr, "[KB] Fact rejected fail-closed "
+                                        "(rc=%d); nothing saved.\n", rc);
+                    } else if (kb_world_save(&kb, KB_WORLD_DEFAULT_PATH) != 0) {
+                        fprintf(stderr, "[KB] Fact %lu recorded PROPOSED "
+                                        "in memory only; save to %s "
+                                        "failed, it will be lost on "
+                                        "exit.\n",
+                                (unsigned long)id, KB_WORLD_DEFAULT_PATH);
+                    } else {
+                        printf("[KB] Fact %lu recorded PROPOSED and "
+                               "persisted to %s: %s %s %s\n",
+                               (unsigned long)id, KB_WORLD_DEFAULT_PATH,
+                               a, b, c);
+                    }
+                } else if (fields >= 1 && fields <= 3 &&
+                           strcmp(verb, "query") == 0) {
+                    uint32_t ids[KB_MAX_FACTS];
+                    int total = kb_world_query(
+                        &kb, fields >= 2 ? a : NULL,
+                        fields >= 3 ? b : NULL, 0, ids, KB_MAX_FACTS);
+                    if (total <= 0) {
+                        printf("[KB] No matching world facts; "
+                               "abstaining (absence is not negation).\n");
+                    } else {
+                        for (int i = 0; i < total; i++) {
+                            const KbFact* fact = kb_world_fact(&kb, ids[i]);
+                            printf("[KB] #%lu %s %s %s [%s, source=%s, "
+                                   "confidence=%.2f]\n",
+                                   (unsigned long)fact->id, fact->subject,
+                                   fact->predicate, fact->object,
+                                   fact->status == KB_FACT_RETRACTED
+                                       ? "RETRACTED" : "PROPOSED",
+                                   fact->source, fact->confidence);
+                        }
+                    }
+                } else if (fields == 2 && strcmp(verb, "retract") == 0) {
+                    char* end = NULL;
+                    unsigned long id = strtoul(a, &end, 10);
+                    if (!end || *end != '\0' || id == 0 ||
+                        id > UINT32_MAX ||
+                        kb_world_retract(&kb, (uint32_t)id) != KB_OK) {
+                        fprintf(stderr, "[KB] Retract rejected "
+                                        "fail-closed; nothing saved.\n");
+                    } else if (kb_world_save(&kb, KB_WORLD_DEFAULT_PATH) != 0) {
+                        fprintf(stderr, "[KB] Fact %lu retracted in "
+                                        "memory only; save failed.\n", id);
+                    } else {
+                        printf("[KB] Fact %lu RETRACTED and persisted "
+                               "(retained, never resurrected by load).\n",
+                               id);
+                    }
+                } else {
+                    printf("[KB] Usage: kb add <subject> <predicate> "
+                           "<object> [source] | kb query [subject] "
+                           "[predicate] | kb retract <id>\n");
                 }
                 return 0;
             }
@@ -498,6 +685,269 @@ static int execute_one_shot(const char* input_line) {
                 return 0;
             }
 
+            if (strncmp(io->input, "spatial ", 8) == 0) {
+                char op[16];
+                long x = 0, y = 0, z = 0;
+                long delta = 0;
+                char extra = 0;
+                int fields = sscanf(io->input + 8, "%15s %ld %ld %ld %ld %c",
+                                    op, &x, &y, &z, &delta, &extra);
+                int in_range = x >= SPATIAL_CELL_MIN && x <= SPATIAL_CELL_MAX &&
+                               y >= SPATIAL_CELL_MIN && y <= SPATIAL_CELL_MAX &&
+                               z >= SPATIAL_CELL_MIN && z <= SPATIAL_CELL_MAX;
+                if (!in_range ||
+                    !((strcmp(op, "query") == 0 && fields == 4) ||
+                      (strcmp(op, "observe") == 0 && fields == 5 &&
+                       delta >= -100000 && delta <= 100000))) {
+                    printf("[Spatial] Usage: spatial query <x> <y> <z> | "
+                           "spatial observe <x> <y> <z> <log_odds_q>\n");
+                    return 0;
+                }
+                SpatialCell cell = {(int32_t)x, (int32_t)y, (int32_t)z};
+                SpatialOccupancy occupancy = SPATIAL_UNKNOWN;
+                int rc = strcmp(op, "observe") == 0
+                             ? production_callers_spatial_observe(
+                                   production_callers_spatial_grid(), cell,
+                                   (int)delta, &occupancy)
+                             : production_callers_spatial_query(
+                                   production_callers_spatial_grid(), cell,
+                                   &occupancy);
+                if (rc < 0) {
+                    printf("[Spatial] Rejected fail-closed.\n");
+                } else if (rc == 1 || occupancy == SPATIAL_UNKNOWN) {
+                    printf("[Spatial] abstained: cell (%ld,%ld,%ld) is "
+                           "unknown (not free); no observation invented.\n",
+                           x, y, z);
+                } else {
+                    printf("[Spatial] cell (%ld,%ld,%ld) %s "
+                           "(explicit evidence, in-process only).\n",
+                           x, y, z,
+                           occupancy == SPATIAL_OCCUPIED ? "occupied" : "free");
+                }
+                return 0;
+            }
+
+            if (strcmp(io->input, "ground") == 0) {
+                /* Semantic typed-TX pair: sensors publishes
+                 * observation frames, world_model validates and
+                 * grounds them PROPOSED in the harness store. */
+                const KnowledgeBase* kb = harness_knowledge_base();
+                size_t facts_before = kb ? kb->fact_count : 0;
+                SemanticTxObservationCounters before =
+                    *semantic_tx_observation_counters();
+                int published = 0, unavailable = 0;
+                if (production_callers_publish_semantic_observations(
+                        &published, &unavailable) != 0) {
+                    printf("[Ground] Sensor grounding failed "
+                           "closed.\n");
+                    return 0;
+                }
+                for (int round = 0; round < 64; round++) {
+                    if (kernel_poll_once(0) != 0) break;
+                }
+                const SemanticTxObservationCounters* after =
+                    semantic_tx_observation_counters();
+                printf("[Ground] published=%d grounded=%llu "
+                       "duplicates=%llu rejected=%llu "
+                       "unavailable=%d (semantic TX sensors -> "
+                       "world_model; PROPOSED only, in-process, "
+                       "nothing accepted or persisted)\n",
+                       published,
+                       (unsigned long long)(after->consumed -
+                                            before.consumed),
+                       (unsigned long long)(after->duplicates -
+                                            before.duplicates),
+                       (unsigned long long)(
+                           (after->rejected_malformed -
+                            before.rejected_malformed) +
+                           (after->rejected_version -
+                            before.rejected_version) +
+                           (after->rejected_replay -
+                            before.rejected_replay) +
+                           (after->rejected_unbound -
+                            before.rejected_unbound) +
+                           (after->rejected_grounding -
+                            before.rejected_grounding)),
+                       unavailable);
+                kb = harness_knowledge_base();
+                if (kb) {
+                    for (size_t i = facts_before;
+                         i < kb->fact_count; ++i) {
+                        const KbFact* f = &kb->facts[i];
+                        printf("       #%u %s %s %s (source %s, "
+                               "confidence %.2f, PROPOSED)\n",
+                               f->id, f->subject, f->predicate,
+                               f->object, f->source, f->confidence);
+                    }
+                }
+                return 0;
+            }
+
+            if (strcmp(io->input, "health") == 0) {
+                struct timespec ts;
+                uint64_t now_ms = 0;
+                if (timespec_get(&ts, TIME_UTC) == TIME_UTC)
+                    now_ms = (uint64_t)ts.tv_sec * 1000u +
+                             (uint64_t)ts.tv_nsec / 1000000u;
+                ProductionHealthReport report;
+                if (production_callers_health_report(now_ms, &report) != 0) {
+                    printf("[Health] Report failed closed.\n");
+                } else {
+                    printf("[Health] components=%zu healthy=%zu "
+                           "stale_or_failed=%zu diagnostics=%zu dropped=%llu "
+                           "latest_severity=%d latest_code=%d "
+                           "(observed in-process only)\n",
+                           report.components, report.healthy,
+                           report.stale_or_failed,
+                           report.diagnostics_records,
+                           (unsigned long long)report.diagnostics_dropped,
+                           (int)report.latest_severity, report.latest_code);
+                }
+                return 0;
+            }
+
+            if (strcmp(io->input, "eval run") == 0 ||
+                strncmp(io->input, "eval run ", 9) == 0) {
+                /* Production caller for the combined eval corpus.
+                 * Without --answers the reasoning provider answers
+                 * a structured yes/no prompt only when the consult
+                 * verifies the claim (or its explicit negation)
+                 * from ACCEPTED assertions; everything else
+                 * abstains -- counted, in the denominator, never
+                 * fabricated, and absence is never a "no". With
+                 * --answers, operator-supplied answers are scored
+                 * exact-match and missing answers abstain. Either
+                 * way this establishes no generalization. */
+                static EvalRunnerAnswerSet answers;
+                static EvalAnswerContext answer_ctx;
+                EvalRunnerResult eval_result;
+                const char* answers_path = NULL;
+                char path[256];
+                char extra = 0;
+                int status;
+                if (strcmp(io->input, "eval run") != 0) {
+                    if (sscanf(io->input + 9, "--answers %255s %c",
+                               path, &extra) != 1) {
+                        printf("[Eval] Usage: eval run "
+                               "[--answers <path>]\n");
+                        return 1;
+                    }
+                    answers_path = path;
+                }
+                if (answers_path) {
+                    if (eval_runner_load_answers(answers_path,
+                                                 &answers) != 0) {
+                        printf("[Eval] Answer file rejected "
+                               "fail-closed: %s\n", answers_path);
+                        return 1;
+                    }
+                    status = eval_runner_run_combined_answers(
+                        answers.entries, answers.count, 1000, 1000,
+                        &eval_result);
+                } else {
+                    eval_answer_init(&answer_ctx,
+                                     reasoning_module_state());
+                    status = eval_runner_run_combined(
+                        eval_answer_reasoning, &answer_ctx, 1000,
+                        1000, &eval_result);
+                }
+                if (status != 0) {
+                    printf("[Eval] Run rejected fail-closed "
+                           "(unknown, duplicate, or non-held-out "
+                           "answer id).\n");
+                    return 1;
+                }
+                printf("[Eval] combined corpus families=%d cases=%d "
+                       "held_out=%d synthetic_heldout=%d "
+                       "real_heldout=%d digest=%s\n",
+                       eval_result.stats.families,
+                       eval_result.stats.cases,
+                       eval_result.report.held_out,
+                       eval_result.report.synthetic_heldout,
+                       eval_result.report.real_heldout,
+                       eval_result.heldout_digest);
+                if (!answers_path)
+                    printf("[Eval] reasoning provider (ACCEPTED-only "
+                           "consult): parsed=%d consulted=%d "
+                           "answered_yes=%d answered_no=%d "
+                           "abstained=%d; unverified claims abstain, "
+                           "absence is never a \"no\".\n",
+                           answer_ctx.parsed, answer_ctx.consulted,
+                           answer_ctx.answered_yes,
+                           answer_ctx.answered_no,
+                           answer_ctx.abstained);
+                printf("[Eval] answered=%d abstained=%d missing=%d "
+                       "continuous_permille=%d "
+                       "threshold_pass=%d/%d "
+                       "threshold_rate_permille=%d leakage=%lu\n",
+                       eval_result.report.answered,
+                       eval_result.report.abstained,
+                       eval_result.report.missing,
+                       eval_result.report.continuous_permille,
+                       eval_result.report.threshold_pass,
+                       eval_result.report.held_out,
+                       eval_result.report.threshold_rate_permille,
+                       eval_result.report.leakage_count);
+                for (int i = 0; i < eval_result.family_count; i++) {
+                    const EvalCorpusFamilyReport* fam =
+                        &eval_result.families[i];
+                    printf("       family %s held_out=%d answered=%d "
+                           "abstained=%d continuous_permille=%d "
+                           "floor_permille=%d floor_met=%d "
+                           "synthetic_heldout=%d real_heldout=%d\n",
+                           eval_result.family_names[i], fam->held_out,
+                           fam->answered, fam->abstained,
+                           fam->continuous_permille, fam->floor_permille,
+                           fam->floor_met, fam->synthetic_heldout,
+                           fam->real_heldout);
+                }
+                printf("[Eval] verdict=%s (threshold 1000 permille, "
+                       "per-family floors; abstentions counted in "
+                       "the denominator). Synthetic + famous "
+                       "public-domain cases: no generalization "
+                       "claim, not capability evidence.\n",
+                       eval_result.report.verdict_pass ? "PASS"
+                                                       : "FAIL");
+                return 0;
+            }
+
+            if (strncmp(io->input, "experiment ", 11) == 0) {
+                char subj[64], pred[32], obj[64], bits[1001];
+                char extra = 0;
+                if (sscanf(io->input + 11, "%63s %31s %63s %1000s %c",
+                           subj, pred, obj, bits, &extra) == 4) {
+                    ProductionCallersExperimentReport rep;
+                    if (production_callers_run_active_experiment(
+                            subj, pred, obj, bits, &rep) == 0) {
+                        const char* verdict =
+                            rep.verdict == EXPERIMENT_RUNNER_SUPPORTED
+                                ? "supported"
+                            : rep.verdict == EXPERIMENT_RUNNER_REFUTED
+                                ? "refuted" : "inconclusive";
+                        printf("[Experiment] seeded=%d candidate=%d "
+                               "run=%d trials=%d successes=%d "
+                               "verdict=%s posterior=%.3f "
+                               "wilson=[%.3f,%.3f] belief=%.3f %s\n",
+                               rep.seeded, rep.candidate_id, rep.run_id,
+                               rep.trials, rep.successes, verdict,
+                               (double)rep.posterior,
+                               (double)rep.wilson_low,
+                               (double)rep.wilson_high,
+                               (double)rep.belief_after,
+                               rep.abstained
+                                   ? "(abstained; no assertion written)"
+                                   : "(result PROPOSED-only, "
+                                     "nothing accepted)");
+                    } else {
+                        printf("[Experiment] Rejected fail-closed.\n");
+                    }
+                } else {
+                    printf("[Experiment] Usage: experiment <subject> "
+                           "<predicate> <object> <0/1 outcomes>\n");
+                }
+                return 0;
+            }
+
             if (strcmp(io->input, "goals") == 0) {
                 static GoalRecordSet canonical;
                 if (production_callers_canonical_goals(cog, &canonical) != 0) {
@@ -516,12 +966,240 @@ static int execute_one_shot(const char* input_line) {
                 }
                 return 0;
             }
-            
+
+            /* Substrate callers: caller-supplied inputs only,
+             * in-process, nothing promoted or persisted. */
+            if (strncmp(io->input, "hypothesis evaluate ", 20) == 0) {
+                SubstrateHypothesisResult result;
+                if (substrate_callers_hypothesis_evaluate(
+                        io->input + 20, &result) == 0)
+                    printf("[Hypothesis] status=%s supports=%.3f "
+                           "refutes=%.3f evidence=%zu (caller-supplied "
+                           "weights only; not knowledge, nothing "
+                           "promoted or persisted)\n",
+                           substrate_callers_hypothesis_status_name(
+                               result.status),
+                           result.support_weight, result.refute_weight,
+                           result.evidence_count);
+                else
+                    printf("[Hypothesis] Usage: hypothesis evaluate "
+                           "<supports 0..1> <refutes 0..1> "
+                           "<statement...>; rejected fail-closed.\n");
+                return 0;
+            }
+
+            if (strncmp(io->input, "learning-evaluator ", 19) == 0) {
+                SubstrateLearningResult result;
+                if (substrate_callers_learning_evaluate(
+                        io->input + 19, &result) == 0)
+                    printf("[LearningEvaluator] decision=%s "
+                           "mean_delta=%.6f samples=%zu "
+                           "(caller-supplied pairs only; nothing "
+                           "promoted)\n",
+                           substrate_callers_learning_decision_name(
+                               result.decision),
+                           result.mean_delta, result.samples);
+                else
+                    printf("[LearningEvaluator] Usage: "
+                           "learning-evaluator <min_samples> "
+                           "<min_improvement> <max_regression> "
+                           "<baseline:candidate>...; rejected "
+                           "fail-closed.\n");
+                return 0;
+            }
+
+            if (strncmp(io->input, "reflex ", 7) == 0) {
+                char response[256];
+                int matched = substrate_callers_reflex(
+                    io->input + 7, response, sizeof(response));
+                if (matched > 0)
+                    printf("[Reflex] %s (canned pattern match; "
+                           "not knowledge)\n", response);
+                else if (matched == 0)
+                    printf("[Reflex] no pattern matched "
+                           "(abstained).\n");
+                else
+                    printf("[Reflex] Usage: reflex <text...>; "
+                           "rejected fail-closed.\n");
+                return 0;
+            }
+
+            if (strcmp(io->input, "consolidate") == 0) {
+                static McReport report;
+                EpisodicMemoryState* em = episodic_memory_module_state();
+                if (!em || production_callers_consolidate_episodes(
+                               em, (int64_t)time(NULL), &report) != 0) {
+                    printf("[Consolidate] Failed closed; nothing "
+                           "deleted or written.\n");
+                    return 0;
+                }
+                printf("[Consolidate] input=%d candidates=%d "
+                       "candidate_members=%d forgotten=%d retained=%d "
+                       "protected=%d (report only; candidates "
+                       "PROPOSED, nothing deleted or accepted)\n",
+                       report.input_count, report.candidate_count,
+                       report.candidate_member_count,
+                       report.forgotten_count, report.retained_count,
+                       report.protected_count);
+                for (int i = 0; i < report.candidate_count; i++) {
+                    const McCandidate* c = &report.candidates[i];
+                    printf("       PROPOSED confidence=%d/1000 "
+                           "members=%d sources=%d: %s\n",
+                           c->confidence_milli, c->member_count,
+                           c->distinct_sources,
+                           c->representative_text);
+                }
+                for (int i = 0; i < report.forgotten_count; i++) {
+                    const McTombstone* t = &report.tombstones[i];
+                    printf("       tombstone episode=%u reason=%s "
+                           "effective=%d/1000 (retained record, "
+                           "not deleted by this command)\n",
+                           t->episode_id, t->reason,
+                           t->effective_milli);
+                }
+                return 0;
+            }
+
+            if (strncmp(io->input, "predict ", 8) == 0) {
+                char focus[48];
+                char word[16];
+                int index = -1, occurred = -1;
+                char extra = 0;
+                int fields = sscanf(io->input + 8, "%47s %15s %d %d %c",
+                                    focus, word, &index, &occurred,
+                                    &extra);
+                static WorldModelState wm;
+                int registered = 0;
+                if ((fields != 1 && fields != 4) ||
+                    (fields == 4 && strcmp(word, "score") != 0)) {
+                    printf("[Predict] Usage: predict <focus> "
+                           "[score <index> <0|1>]\n");
+                    return 0;
+                }
+                if (production_callers_world_predict(
+                        cog, focus, &wm, &registered) != 0) {
+                    printf("[Predict] Abstain: '%s' is not an "
+                           "observed relation endpoint; no "
+                           "prediction fabricated.\n", focus);
+                    return 0;
+                }
+                if (registered == 0) {
+                    printf("[Predict] Abstain: no direct 'causes' "
+                           "relation from '%s' in live relations.\n",
+                           focus);
+                    return 0;
+                }
+                for (int i = 0; i < wm.prediction_count; i++) {
+                    const WorldPrediction* pr = &wm.predictions[i];
+                    printf("[Predict] %d: %s causes %s "
+                           "confidence=%.3f (record, not an "
+                           "observed fact)\n",
+                           i, pr->focus, pr->predicted,
+                           (double)pr->confidence);
+                }
+                if (fields == 4) {
+                    if (world_model_score_prediction(&wm, index,
+                                                     occurred) != 0) {
+                        printf("[Predict] Score rejected "
+                               "fail-closed (index/outcome).\n");
+                        return 0;
+                    }
+                    printf("[Predict] scored index=%d occurred=%d "
+                           "brier=%.6f over %d scored "
+                           "(caller-supplied outcome, in-process "
+                           "only)\n",
+                           index, occurred,
+                           (double)world_model_brier_score(&wm),
+                           wm.scored_prediction_count);
+                } else {
+                    printf("[Predict] unscored: no outcome "
+                           "supplied, brier unclaimed.\n");
+                }
+                return 0;
+            }
+
+            if (strcmp(io->input, "homeostasis") == 0) {
+                static HomeostasisWatchdogFeeder feeder;
+                HomeostasisWatchdogFeedingConfig cfg;
+                HomeostasisWatchdogFeedReport rep;
+                homeostasis_watchdog_feeding_default_config(&cfg);
+                sensors_init(sensors_module_state());
+                int64_t now = clock_now_ms();
+                if (homeostasis_watchdog_feeding_init(&feeder, &cfg, now) != 0 ||
+                    homeostasis_watchdog_feeding_sample_builtin_sensors(
+                        &feeder, now, &rep) != 0) {
+                    printf("[Homeostasis] Measured feeding failed closed.\n");
+                    return 0;
+                }
+                printf("[Homeostasis] queue=%.6g fed=%d correction=%.6g "
+                       "drops=%.6g fed=%d correction=%.6g "
+                       "unavailable=%d rejected=%d expired_watches=%d "
+                       "(measured built-ins only; corrections are "
+                       "recommendations, nothing actuated)\n",
+                       rep.queue_value, rep.fed_queue, rep.queue_correction,
+                       rep.drops_value, rep.fed_drops, rep.drops_correction,
+                       rep.unavailable, rep.rejected, rep.expired_watches);
+                return 0;
+            }
+
+            if (strcmp(io->input, "emergence") == 0) {
+                /* Lane AY: measured production emergence +
+                 * self-assembly yield over live records.
+                 * Candidate only; emergence never claimed. */
+                const Assembly* store = harness_assembly();
+                static EmergenceYieldReport rep;
+                int rc = store ? emergence_yield_measure(
+                                     store, router_module_state(),
+                                     NULL, &rep)
+                               : EMERGENCE_YIELD_ERR_INVALID;
+                if (rc == EMERGENCE_YIELD_ERR_INVALID) {
+                    printf("[Emergence] Measurement failed "
+                           "closed.\n");
+                } else if (rc == EMERGENCE_YIELD_ABSTAINED) {
+                    printf("[Emergence] abstained: nodes=%zu "
+                           "formed=%lu stable=%zu "
+                           "yield_per_mille=%u (too little "
+                           "interacting structure to measure; "
+                           "no score invented)\n",
+                           rep.assembly.nodes, rep.assembly.formed,
+                           rep.assembly.stable,
+                           rep.assembly.yield_per_mille);
+                } else {
+                    printf("[Emergence] nodes=%zu bonds=%zu "
+                           "stable=%zu formed=%lu dissolved=%lu "
+                           "yield_per_mille=%u "
+                           "crossover_density=%d giant=%d "
+                           "continuous=%d delta=%d twin=%d "
+                           "null_continuous=%d null_margin=%d "
+                           "candidate=%d members=%zu "
+                           "(candidate only, emergence not "
+                           "claimed; sandbox+held-out gates "
+                           "still apply, nothing promoted or "
+                           "accepted)\n",
+                           rep.population.nodes,
+                           rep.population.bond_edges,
+                           rep.population.stable_bonds,
+                           rep.assembly.formed,
+                           rep.assembly.dissolved,
+                           rep.assembly.yield_per_mille,
+                           rep.crossover_density_per_mille,
+                           rep.giant_fraction_per_mille,
+                           rep.continuous_score_per_mille,
+                           rep.continuous_delta_per_mille,
+                           rep.threshold_twin_score_per_mille,
+                           rep.null_continuous_score_per_mille,
+                           rep.null_margin_per_mille,
+                           rep.candidate_found,
+                           rep.seed.member_count);
+                }
+                return 0;
+            }
+
             if (strcmp(io->input, "relations") == 0) {
                 printf("[AGI] Learned relations:\n");
                 for (int i = 0; i < cog->relation_count; i++) {
-                    printf("       %s --%s--> %s (%.0f%%)\n", 
-                        cog->relations[i].from, 
+                    printf("       %s --%s--> %s (%.0f%%)\n",
+                        cog->relations[i].from,
                         cog->relations[i].type,
                         cog->relations[i].to,
                         cog->relations[i].strength * 100);
@@ -534,7 +1212,8 @@ static int execute_one_shot(const char* input_line) {
                 int shown = 0;
                 for (int i = 0; i < cog->hypo_count && i < MAX_HYPOS; i++) {
                     const Hypothesis* hypothesis = &cog->hypotheses[i];
-                    printf("       Hypothesis: %s (confidence %.0f%%, support %d, contradictions %d)\n",
+                    printf("       Hypothesis: %s (confidence "
+                        "%.0f%%, support %d, contradictions %d)\n",
                            hypothesis->hypothesis, hypothesis->confidence * 100,
                            hypothesis->supporting, hypothesis->contradicting);
                     shown++;
@@ -553,7 +1232,8 @@ static int execute_one_shot(const char* input_line) {
             }
 
             if (strcmp(io->input, "drives") == 0) {
-                printf("[AGI] Available motivational indicators (limited; not a complete drive model):\n");
+                printf("[AGI] Available motivational indicators "
+                    "(limited; not a complete drive model):\n");
                 printf("       Curiosity: %.0f%%\n", cog->curiosity_level * 100);
                 printf("       Feedback response: %.0f%%\n",
                        cognition_get_appreciation(cog) * 100);
@@ -581,7 +1261,8 @@ static int execute_one_shot(const char* input_line) {
                 printf("[AGI] Working memory (%d/%d chunks, %.0f%% load):\n",
                        wm_count(wm), WM_MAX_CHUNKS, wm_get_load(wm) * 100);
                 for (int i = 0; i < (wm ? wm->chunk_count : 0); i++) {
-                    printf("       [%.0f%%] %s\n", wm->chunks[i].activation * 100, wm->chunks[i].name);
+                    printf("       [%.0f%%] %s\n", wm->chunks[i].activation * 100,
+                        wm->chunks[i].name);
                 }
                 return 0;
             }
@@ -602,7 +1283,8 @@ static int execute_one_shot(const char* input_line) {
                        cs ? cs->useful_count : 0,
                        counter_factual_get_utility(cs) * 100);
                 for (int i = 0; i < (cs ? cs->scenario_count : 0) && i < 5; i++) {
-                    printf("       [%.0f%%] %s\n", cs->scenarios[i].confidence * 100, cs->scenarios[i].antecedent);
+                    printf("       [%.0f%%] %s\n", cs->scenarios[i].confidence * 100,
+                        cs->scenarios[i].antecedent);
                 }
                 return 0;
             }
@@ -611,7 +1293,8 @@ static int execute_one_shot(const char* input_line) {
                 AttentionState* attn = attention_module_state();
                 printf("[AGI] Attention: span=%.0f%%, focus=%s, shifts=%d\n",
                        attention_get_current(attn) * 100,
-                       (attn && attn->current_focus >= 0) ? attn->items[attn->current_focus].target : "none",
+                       (attn && attn->current_focus >= 0) ? attn->items[attn->current_focus].target
+                           : "none",
                        attn ? attn->total_shifts : 0);
                 for (int i = 0; i < (attn ? attn->item_count : 0); i++) {
                     printf("       [S=%.0f%% N=%.0f%% R=%.0f%%] %s\n",
@@ -661,7 +1344,8 @@ static int execute_one_shot(const char* input_line) {
             if (strcmp(io->input, "load") == 0) {
                 StatePersistenceReport report;
                 if (state_manager_reload(&app_state, &report) == 0) {
-                    printf("[AGI] Application state loaded (stores=0x%02x, missing=0x%02x, warnings=0x%02x).\n",
+                    printf("[AGI] Application state loaded (stores=0x%02x, "
+                        "missing=0x%02x, warnings=0x%02x).\n",
                            (unsigned int)report.loaded_mask,
                            (unsigned int)report.missing_mask,
                            (unsigned int)report.warning_mask);
@@ -761,7 +1445,8 @@ static int execute_one_shot(const char* input_line) {
 
             if (strcmp(io->input, "curiosity") == 0) {
                 curiosity_state* cs = curiosity_get();
-                printf("[AGI] Curiosity: drive=%.0f%%, novelty_seek=%.0f%%, Q=%d, K=%d, UCB_options=%d\n",
+                printf("[AGI] Curiosity: drive=%.0f%%, "
+                    "novelty_seek=%.0f%%, Q=%d, K=%d, UCB_options=%d\n",
                        cs ? cs->drive_level * 100 : 0,
                        cs ? cs->novelty_seek * 100 : 0,
                        cs ? cs->questions_asked : 0,
@@ -778,8 +1463,46 @@ static int execute_one_shot(const char* input_line) {
                     printf("[AGI] Recalled %d episodes:\n%s", count, result);
                 } else {
                     MemoryItem* remembered = memory_retrieve(memory_module_state(), query);
-                    if (remembered) printf("[AGI] Persistent memory: %s\n", remembered->content);
-                    else printf("[AGI] %s\n", result);
+                    if (remembered) {
+                        printf("[AGI] Persistent memory: %s\n", remembered->content);
+                        /* Semantic TX memory -> reasoning: the
+                         * recalled item is published for reasoning
+                         * to record as an unverified hypothesis at
+                         * neutral confidence. Importance and any
+                         * cited assertion id are audit/provenance,
+                         * not truth; nothing is verified, accepted,
+                         * or promoted. Publish refusal (overlong
+                         * content, nodes not joined) is counted
+                         * there and changes nothing here. */
+                        SemanticTxRecallCounters recall_before =
+                            *semantic_tx_recall_counters();
+                        (void)semantic_tx_recall_publish(
+                            remembered->content,
+                            remembered->type == MEMORY_LTM
+                                ? SEMANTIC_TX_RECALL_KIND_LTM
+                                : SEMANTIC_TX_RECALL_KIND_STM,
+                            remembered->importance,
+                            remembered->timestamp,
+                            remembered->access_count,
+                            remembered->source_assertion_id);
+                        for (int round = 0; round < 64; round++) {
+                            if (kernel_poll_once(0) != 0) break;
+                        }
+                        const SemanticTxRecallCounters* recall_after =
+                            semantic_tx_recall_counters();
+                        if (recall_after->hypotheses_created >
+                            recall_before.hypotheses_created) {
+                            printf("[AGI] Recalled item sent memory -> "
+                                   "reasoning as an unverified "
+                                   "hypothesis (neutral confidence, "
+                                   "nothing accepted).\n");
+                        } else if (recall_after->duplicates >
+                                   recall_before.duplicates) {
+                            printf("[AGI] Recalled item already "
+                                   "stands as an unverified "
+                                   "hypothesis in reasoning.\n");
+                        }
+                    } else printf("[AGI] %s\n", result);
                 }
                 return 0;
             }
@@ -807,7 +1530,8 @@ static int execute_one_shot(const char* input_line) {
                     printf("[AGI] Skill '%s' already exists (proficiency %.0f%%).\n",
                            name, learning_get_skill_proficiency(l, name) * 100);
                 } else if (learning_acquire_skill(l, name) == 0) {
-                    printf("[AGI] Acquired skill '%s' at proficiency 10%%. It improves only when scored outcomes name it.\n",
+                    printf("[AGI] Acquired skill '%s' at proficiency 10%%. "
+                        "It improves only when scored outcomes name it.\n",
                            name);
                 } else {
                     printf("[AGI] Could not acquire skill '%s' (the skill table is full).\n", name);
@@ -900,6 +1624,53 @@ static int execute_one_shot(const char* input_line) {
 }
 
 static int verbose_requested(const AppCliRequest* request);
+/* Production request/response caller: send one MSG_REQUEST to the
+ * named module and await its correlated MSG_RESPONSE. A reply is
+ * printed as text only when it is printable; binary reply
+ * envelopes are reported by size, never dumped as fake text.
+ * No correlated reply within the timeout is an abstention
+ * (exit 3), distinct from an error (1) and usage failure (2):
+ * the module may not reply, or may have rejected the payload —
+ * either way no answer is invented and nothing is resent. */
+static int execute_module_command(const AppCliRequest* request) {
+    ModuleCommandResult result;
+    int rc = module_command_send(request->module_name, request->command,
+                                 request->timeout_ms, harness_pump_once,
+                                 &result);
+    if (rc < 0) {
+        fprintf(stderr,
+                "[Modules] command to '%s' could not be sent "
+                "(unknown module or send failure).\n",
+                request->module_name);
+        return 1;
+    }
+    if (rc > 0) {
+        printf("[Modules] abstained: no correlated reply from '%s' "
+               "within %ld ms (corr %ju, mismatched %d, waited %ld ms).\n",
+               request->module_name, request->timeout_ms,
+               (uintmax_t)result.correlation_id,
+               result.mismatched_replies, result.elapsed_ms);
+        return 3;
+    }
+    size_t text_len = result.reply_size;
+    if (text_len > 0 && result.reply[text_len - 1] == '\0') text_len--;
+    int printable = text_len > 0;
+    for (size_t i = 0; i < text_len; i++) {
+        unsigned char c = (unsigned char)result.reply[i];
+        if (c < 0x20 || c == 0x7f) printable = 0;
+    }
+    if (printable) {
+        printf("[Modules] reply from '%s' (corr %ju): %.*s\n",
+               request->module_name, (uintmax_t)result.correlation_id,
+               (int)text_len, result.reply);
+    } else {
+        printf("[Modules] reply from '%s' (corr %ju): %zu bytes "
+               "(binary envelope, not printed as text).\n",
+               request->module_name, (uintmax_t)result.correlation_id,
+               result.reply_size);
+    }
+    return 0;
+}
 
 static int execute_cli_command(const AppCliRequest* request,
                                 const char* executable) {
@@ -907,7 +1678,8 @@ static int execute_cli_command(const AppCliRequest* request,
 
     switch (request->action) {
         case APP_CLI_HELP:
-            app_cli_print_help(stdout, executable, request->help_topic[0] ? request->help_topic : NULL);
+            app_cli_print_help(stdout, executable,
+                request->help_topic[0] ? request->help_topic : NULL);
             return 0;
 
         case APP_CLI_VERSION:
@@ -943,21 +1715,144 @@ static int execute_cli_command(const AppCliRequest* request,
             }
             printf("[Doctor] OK: %d module IDs are compiled into this build.\n",
                    MOD_COUNT);
+            if (module_alias_table_valid()) {
+                printf("[Doctor] OK: module alias table valid "
+                       "(%zu aliases resolve to canonical modules).\n",
+                       module_alias_count());
+            } else {
+                fprintf(stderr, "[Doctor] FAIL: module alias table "
+                                "is invalid.\n");
+                config_ok = 0;
+            }
             printf("[Doctor] OK: one-shot command interface is available.\n");
             printf("[Doctor] INFO: active model provider: %s.\n",
                    agi_model_provider_id());
+            {
+                ModuleServerStatus server;
+                AgiUdpTransport udp;
+                AgiUdpTransportStatus udp_status;
+                module_server_status(&server);
+                printf("[Doctor] INFO: module server declares %d modules; "
+                       "registration %s in this read-only process "
+                       "(%d registered here).\n",
+                       server.declared_modules,
+                       server.registration_attempted ? "was attempted"
+                                                     : "not attempted",
+                       server.registered_modules);
+                /* Honest unavailable/auth reporting: initialize the
+                 * transport record only. No socket is started and no
+                 * datagram is sent or received by doctor. */
+                if (agi_udp_transport_init(&udp) == AGI_OK) {
+                    agi_udp_transport_status(&udp, &udp_status);
+                    if (agi_udp_transport_require_authenticated(&udp) == AGI_OK &&
+                        udp_status.provider_eligible &&
+                        udp_status.kernel_ingress_eligible) {
+                        printf("[Doctor] OK: Ethernet UDP transport is "
+                               "authenticated and eligible.\n");
+                    } else {
+                        printf("[Doctor] NOT AVAILABLE: Ethernet UDP "
+                               "transport (plain UDP is unauthenticated; "
+                               "provider registration and kernel ingress "
+                               "fail closed; no socket started).\n");
+                    }
+                    agi_udp_transport_stop(&udp);
+                } else {
+                    printf("[Doctor] NOT AVAILABLE: Ethernet UDP "
+                           "transport record could not be initialized.\n");
+                }
+            }
             printf("[Doctor] NOT AVAILABLE: desktop and browser adapters are not implemented.\n");
             printf("[Doctor] NOT AVAILABLE: background service mode is not implemented.\n");
             printf("[Doctor] NOT AVAILABLE: external integration manager is not implemented.\n");
+            for (size_t i = 0; i < placeholder_capability_count(); ++i) {
+                const PlaceholderCapability* entry =
+                    placeholder_capability_at(i);
+                printf("[Doctor] NOT AVAILABLE: %s (%s) — %s; %s.\n",
+                       entry->module, entry->capability, entry->reason,
+                       entry->local_scope);
+            }
+            {
+                AdapterRegistry adapters;
+                if (production_callers_build_adapter_registry(
+                        &adapters, stdin_sensory_adapter_invoke,
+                        NULL) == 0) {
+                    printf("[Doctor] OK: adapter registry holds %zu "
+                           "built-in adapter(s): %s.\n",
+                           adapters.count,
+                           PRODUCTION_CALLERS_ADAPTER_STDIN);
+                } else {
+                    printf("[Doctor] FAIL: adapter registry unavailable.\n");
+                    config_ok = 0;
+                }
+                char digest[72];
+                if (production_callers_check_registry_integrity(
+                        digest, sizeof(digest)) == 0) {
+                    printf("[Doctor] OK: compiled module registry "
+                           "digest registered and re-verified "
+                           "in-process (%.19s...; no stored reference, "
+                           "not authentication).\n", digest);
+                } else {
+                    printf("[Doctor] FAIL: module registry integrity "
+                           "check failed.\n");
+                    config_ok = 0;
+                }
+                char mode[32];
+                double score = 0.0;
+                if (production_callers_recommend_interface(
+                        1, 1, mode, sizeof(mode), &score) == 0) {
+                    printf("[Doctor] INFO: decision engine recommends "
+                           "%s (implemented score %.2f; desktop and "
+                           "background scored 0, not implemented).\n",
+                           mode, score);
+                } else {
+                    printf("[Doctor] INFO: decision engine abstained: "
+                           "no implemented interface mode.\n");
+                }
+            }
             return config_ok ? 0 : 1;
         }
 
         case APP_CLI_MODULES_LIST:
             printf("Compiled modules (%d):\n", MOD_COUNT);
             for (int i = 0; i < MOD_COUNT; ++i) {
-                printf("  %s\n", module_port_names[i]);
+                const char* canonical =
+                    module_alias_resolve(module_port_names[i]);
+                if (canonical)
+                    printf("  %s (alias of %s)\n",
+                           module_port_names[i], canonical);
+                else
+                    printf("  %s\n", module_port_names[i]);
             }
             return 0;
+
+        case APP_CLI_MODULES_SHOW: {
+            const char* name = request->command;
+            const char* canonical = module_alias_resolve(name);
+            if (canonical) {
+                printf("%s: alias of canonical module %s\n",
+                       name, canonical);
+                return 0;
+            }
+            if (module_alias_is_canonical(name)) {
+                printf("%s: canonical module; aliases:", name);
+                for (size_t i = 0; i < module_alias_count(); ++i) {
+                    const ModuleAlias* entry = module_alias_at(i);
+                    if (entry && strcmp(entry->canonical, name) == 0)
+                        printf(" %s", entry->alias);
+                }
+                printf("\n");
+                return 0;
+            }
+            for (int i = 0; i < MOD_COUNT; ++i) {
+                if (strcmp(module_port_names[i], name) == 0) {
+                    printf("%s: compiled module, no alias mapping\n",
+                           name);
+                    return 0;
+                }
+            }
+            fprintf(stderr, "[Modules] Unknown module: %s\n", name);
+            return 1;
+        }
 
         case APP_CLI_MODELS_LIST:
             printf("Active model provider: %s\n", agi_model_provider_id());
@@ -1077,6 +1972,37 @@ static int verbose_requested(const AppCliRequest* request) {
     return env && env[0] && strcmp(env, "0") != 0;
 }
 
+/* runtime_orchestrator components for `agi run`. */
+static int runtime_sensors_start(void* context) {
+    (void)context;
+    return harness_start_periodic_sensors();
+}
+static void runtime_sensors_stop(void* context) {
+    (void)context;
+    harness_stop_periodic_sensors();
+}
+static int runtime_agency_start(void* context) {
+    int* started = (int*)context;
+    if (harness_start_periodic_agency() != 0) {
+        fprintf(stderr, "[Main] Autonomous agency wakeup unavailable; "
+                        "sensor runtime remains enabled.\n");
+        *started = 0;
+    } else {
+        *started = 1;
+    }
+    return 0; /* non-fatal, as before the orchestrator wiring */
+}
+static void runtime_agency_stop(void* context) {
+    int* started = (int*)context;
+    if (*started) harness_stop_periodic_agency();
+    *started = 0;
+}
+static int runtime_reactor_step(void* context) {
+    (void)context;
+    reactor_loop();
+    return 0;
+}
+
 int main(int argc, char* argv[]) {
     AppCliRequest request;
     if (app_cli_parse(argc, argv, &request, stderr) != 0) {
@@ -1084,7 +2010,8 @@ int main(int argc, char* argv[]) {
         return 2;
     }
     if (request.action != APP_CLI_RUN &&
-        request.action != APP_CLI_ONESHOT) {
+        request.action != APP_CLI_ONESHOT &&
+        request.action != APP_CLI_MODULES_COMMAND) {
         return execute_cli_command(&request, argv[0]);
     }
     AppRuntimeMode mode = request.mode;
@@ -1125,7 +2052,9 @@ int main(int argc, char* argv[]) {
     install_signal_handlers();
 
     int result = 0;
-    if (request.action == APP_CLI_ONESHOT) {
+    if (request.action == APP_CLI_MODULES_COMMAND) {
+        result = execute_module_command(&request);
+    } else if (request.action == APP_CLI_ONESHOT) {
         quiet_stdout_end();
         result = execute_one_shot(request.command);
         if (quiet) quiet_stdout_begin();
@@ -1136,18 +2065,33 @@ int main(int argc, char* argv[]) {
         }
         printf("\n[Kernel] Running (event-driven reactor loop)...\n");
         printf("[Kernel] Ctrl+C to stop.\n\n");
-        /* The reactor blocks until a real mailbox event or the next
-         * explicitly scheduled timer deadline. No heartbeat sweep. */
-        if (harness_start_periodic_sensors() != 0) {
-            fprintf(stderr, "[Main] Reactor startup refused: sensor handler or wiring is not ready.\n");
-            result = 1;
-        } else {
-            if (harness_start_periodic_agency() != 0) {
-                fprintf(stderr, "[Main] Autonomous agency wakeup unavailable; sensor runtime remains enabled.\n");
+        /* Lifecycle through runtime_orchestrator: components start
+         * in order, the reactor step blocks until a real mailbox
+         * event or the next explicitly scheduled timer deadline
+         * (no heartbeat sweep), and started components stop in
+         * reverse order, including on startup failure. Agency
+         * wakeup failure stays non-fatal, as before. */
+        {
+            static int agency_started;
+            agency_started = 0;
+            const SubstrateRuntimeComponent components[] = {
+                {"periodic_sensors", NULL, runtime_sensors_start,
+                 NULL, runtime_sensors_stop},
+                {"periodic_agency", &agency_started,
+                 runtime_agency_start, NULL, runtime_agency_stop},
+                {"reactor", NULL, NULL, runtime_reactor_step, NULL},
+            };
+            const char *failed = NULL;
+            if (substrate_callers_run_runtime(
+                    components,
+                    sizeof(components) / sizeof(components[0]),
+                    &failed) != 0) {
+                fprintf(stderr,
+                        "[Main] Reactor startup refused: %s handler "
+                        "or wiring is not ready.\n",
+                        failed ? failed : "runtime");
+                result = 1;
             }
-            reactor_loop();
-            harness_stop_periodic_agency();
-            harness_stop_periodic_sensors();
         }
     }
 

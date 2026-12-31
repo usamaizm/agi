@@ -53,9 +53,14 @@ Use the narrowest relevant test while iterating, then run the broadest feasible 
 
 ```sh
 make -j4
-make test
+make -j4 test
 make check-source-manifest
 ```
+
+Test binaries link the shared objects in `build/obj/`; each translation
+unit compiles once, so parallel `-j` builds are safe and incremental
+test runs only rebuild what changed. Run `make clean` before switching
+`CFLAGS` (for example to sanitizer flags) so no stale objects are reused.
 
 For Windows, build from a Visual Studio Developer Command Prompt with `build.bat`. See [Build and testing](docs/BUILD_AND_TESTING.md) for the actual CI matrix and test coverage.
 

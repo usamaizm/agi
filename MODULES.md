@@ -5,7 +5,7 @@ Generated from `x_macros.h` and `module_registry.h` by
 `python3 build_support/gen_modules_md.py`. The build checks this file
 for freshness through `build_support/check_source_manifest.py`.
 
-Registered modules: **269**.
+Registered modules: **281**.
 
 This is an inventory of names registered with the module registry; it
 does not imply that every module has an independent implementation,
@@ -15,6 +15,8 @@ documentation and test targets for implementation and coverage details.
 | Registered module |
 |---|
 | `accumulators` |
+| `action_selection` |
+| `active_learning` |
 | `adapt` |
 | `ai` |
 | `alert` |
@@ -34,6 +36,7 @@ documentation and test targets for implementation and coverage details.
 | `calibration` |
 | `capabilities` |
 | `case_range` |
+| `checked_allocation` |
 | `clamp` |
 | `cleanup` |
 | `cli` |
@@ -68,11 +71,14 @@ documentation and test targets for implementation and coverage details.
 | `decrypt` |
 | `dependencies` |
 | `dependency` |
+| `device_probe` |
 | `dispatch` |
 | `drive` |
+| `embodiment_interface` |
 | `emotion` |
 | `encrypt` |
 | `enum` |
+| `environment_interface` |
 | `episodic_memory` |
 | `error` |
 | `errors` |
@@ -80,6 +86,7 @@ documentation and test targets for implementation and coverage details.
 | `evaluator` |
 | `event_bus` |
 | `evolve` |
+| `experiment_runner` |
 | `experiments` |
 | `faith` |
 | `feature_flag` |
@@ -101,6 +108,7 @@ documentation and test targets for implementation and coverage details.
 | `hearing` |
 | `heart` |
 | `history` |
+| `homeostasis_regulation` |
 | `http` |
 | `https` |
 | `i2p` |
@@ -181,6 +189,7 @@ documentation and test targets for implementation and coverage details.
 | `patch` |
 | `patches` |
 | `path_hint` |
+| `perception_fusion` |
 | `pipe` |
 | `pipeline` |
 | `pipelines` |
@@ -196,6 +205,7 @@ documentation and test targets for implementation and coverage details.
 | `registry` |
 | `reproduction` |
 | `resource_budget` |
+| `resource_governor` |
 | `restrict` |
 | `restriction` |
 | `restrictions` |
@@ -251,6 +261,7 @@ documentation and test targets for implementation and coverage details.
 | `token` |
 | `token_paste` |
 | `tokens` |
+| `tool_use` |
 | `track` |
 | `tracking` |
 | `translate` |
@@ -273,6 +284,7 @@ documentation and test targets for implementation and coverage details.
 | `walking` |
 | `warning` |
 | `warnings` |
+| `watchdog_monitor` |
 | `weak` |
 | `working_memory` |
 | `world_model` |

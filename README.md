@@ -57,7 +57,7 @@ This repository is **not currently an AGI system**. It contains a C-based protot
 | Area | Current position |
 |---|---|
 | Knowledge representation | A bounded, tested knowledge-graph core, wired as a module; persisted on every coordinator save (`kg_save` in `state_manager.c`) and loaded at startup; teach/imports enter PROPOSED-only, reasoning consult is ACCEPTED-only |
-| Runtime | A modular C kernel with an event-driven reactor loop and a first real message path (sensors → working memory): in reactor mode a periodic timer (1000 ms default, `AGI_SENSOR_INTERVAL_MS` override) delivers sensor samples to working memory (Milestone A, PR #113, main `67565f8`); since Milestone B (PR #117, main `83f7907`) typed observations from the same timer also drive cognition in reactor mode; all 269 declared modules have dedicated fail-closed message handlers (#245; no dummy handlers remain), though many are still state/validate-only rather than deep behavior — handler deepening is open, claimable work (see [TODO.md](TODO.md)); CAN-bus plug-and-play `node_bus` (#251) with stock-node adoption slices 1–2; one-shot command input enters via the `system -> io` message route; the legacy interactive REPL was removed (owner ruling 2026-12-20) |
+| Runtime | A modular C kernel with an event-driven reactor loop and a first real message path (sensors → working memory): in reactor mode a periodic timer (1000 ms default, `AGI_SENSOR_INTERVAL_MS` override) delivers sensor samples to working memory (Milestone A, PR #113, main `67565f8`); since Milestone B (PR #117, main `83f7907`) typed observations from the same timer also drive cognition in reactor mode; 281 of 281 declared modules have real fail-closed message handlers (many remain state/validate-only, not deep behavior); CAN-bus plug-and-play `node_bus` (#251) with 64 necessary modules adopted (generated descriptors, typed TX telemetry, no enforcement flip); one-shot command input enters via the `system -> io` message route; the legacy interactive REPL was removed (owner ruling 2026-12-20) |
 | Memory | A bounded persistent memory component; not a complete semantic or autobiographical memory |
 | Taught learning | Exact-match taught rules entering as PROPOSED only; not open-ended machine learning; one-shot `agi plan <word>` offers planning steps without executing them (#241) |
 | Language integration | Provider-neutral interface; no model provider is configured by default |
@@ -75,7 +75,7 @@ New visitors can follow this path:
 2. **See the system direction:** [Architecture and engineering principles](ARCHITECTURE.md)
 3. **Explore the research questions:** [Research program](docs/RESEARCH_PROGRAM.md)
 4. **Explore the mathematical inspirations:** [Mathematical and structural foundations](docs/MATHEMATICAL_FOUNDATIONS.md)
-5. **Understand the current evidence:** [System evaluation](EVALUATION.md), [Project assessment](docs/PROJECT_ASSESSMENT.md), and the [historical repository assessment](ASSESSMENT.md)
+5. **Understand the current evidence:** [System evaluation](EVALUATION.md), [Project assessment](docs/PROJECT_ASSESSMENT.md), and the [historical repository assessment](docs/history/ASSESSMENT.md)
 6. **See how it actually runs:** [System map](SYSTEM_MAP.md), the [module index](MODULES.md), and the [documentation index](docs/README.md)
 7. **Find a way to help:** [Open tasks](docs/OPEN_TASKS.md) — unassigned, claimable work for human and AI contributors anywhere — plus the [contributing guide](CONTRIBUTING.md) and [TODO.md](TODO.md), dated canonical status with claimable tasks and acceptance criteria
 
@@ -148,7 +148,12 @@ and runs a verified teach/query/plan/perceive/RSI demo
 ### Build and test on Linux or macOS with a POSIX toolchain
 
     make -j4
-    make test
+    make -j4 test
+
+Parallel builds are safe: every translation unit compiles once into
+`build/obj/` and test binaries link those shared objects. Adjust `-j4`
+to your core count. Run `make clean` before switching `CFLAGS`
+(for example to sanitizer flags) so no stale objects are reused.
 
 Plain launch prints read-only status (no fake chat):
 
