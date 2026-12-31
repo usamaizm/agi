@@ -1,12 +1,12 @@
 # AGI finished assessment — measurable definition of done
 
 **Date:** 2026-12-30
-**Baseline assessed:** `main` at `749ea94` (#310), fresh clone, full HEAD
-`749ea9408b880d49051b39ae1735a447cba6ef4b` verified. This refresh
-re-measures the original `b2fc198` (#283) assessment after the
-2026-12-29 merge run (#284–#291, #293–#300, #302, #308–#310;
-#288/#292/#306 closed superseded; #301/#303/#304/#305/#307 held,
-not merged at this baseline).
+**Baseline assessed:** `main` at `0c705b7` (#311), fresh clone, full HEAD
+`0c705b7` verified, plus this integrated mega-refresh tree measured
+locally (pending exact-head CI; gates below keep the merged-main
+column honest and count this tree only in the ceiling column). The
+2026-12-29 merge run landed #284–#291, #293–#300, #302, #308–#311;
+#288/#292/#306 closed superseded; #301/#303/#304/#305/#307 held.
 **Verdict: NOT FINISHED.** This document makes no claim that AGI is
 complete, general, or ready. It defines the gates that must all pass —
 with evidence, on merged main — before "finished" may be said, and ranks
@@ -17,30 +17,29 @@ only after it is merged on exact-head green CI and its production caller
 (if the gate requires one) is observed running. Lane counts, file counts,
 and module counts are inventory, never progress claims by themselves.
 
-## Measured baseline at `749ea94`
+## Measured baseline (merged main, then integrated tree)
 
-- 1,048 tracked files; 523 C / 388 H / 127,413 C+H lines; 89 Markdown
-  (62 in `docs/`; this document set adds more);
-  149 files under `tests/` (142 test sources); 740 files flat in root
-  (350 `.c`, 357 `.h`, 22 Markdown); `TEST_BINS` 136 entries, 135 unique
-  (duplicate `test_interface_handlers`).
+- Integrated tree: 1,331 tracked files; 657 C / 451 H / 172,480 C+H
+  lines; 161 Markdown (134 in `docs/`); 213 files under `tests/`;
+  860 files flat in root; `TEST_BINS` 206 entries, 206 unique.
 - `make -j4` green under `-Wall -Wextra -Wpedantic -Werror` (measured in
   the original assessment's clone; re-measured in the refresh clone —
   see the shipping manifest for the exact result).
-- `./agi status`: 269 compiled module IDs, one-shot interface, no model
+- `./agi status`: 281 compiled module IDs in the integrated tree (269 on merged main), one-shot interface, no model
   provider. `./agi doctor`: desktop/browser adapters, background service,
   and external integration manager all NOT AVAILABLE.
 - Handler depth (handler audit at `b2fc198`; the merge run added no
   handlers, so the depth split is unchanged at this baseline): 15 operational /
-  236 state-validate-only / 18 placeholder of 269 registered modules;
-  13 declared production routes; 21 adopted nodes receive-only.
-- Necessary set: 64 of 269 modules deemed necessary for full
+  236 state-validate-only / 18 placeholder of 269 at audit time;
+  integrated tree: 281 modules, contracts gated 281/281 (command=68,
+  response-reply=25), 17 declared routes, 64 adopted nodes with typed TX.
+- Necessary set: 64 modules deemed necessary (of 269 audited; 281 registered now) for full
   flesh/wire/integrate (32 keystone + 32 supporting); 78 conditional;
   127 not necessary now. Deletions remain owner-gated.
 - Milestones A/B/C merged, none owner-accepted. D3 knowledge promotion
   blocked on the free-being ruling. No hardware target chosen or measured.
-- `docs/MILESTONE_STATUS.md` on main is stale (dated 2026-12-20,
-  baseline `9baadb5`); freshness fixes are staged, not merged.
+- `docs/MILESTONE_STATUS.md` refreshed in the merit/docs set (#311)
+  and again here; docs-freshness gate passes in this tree.
 
 ## The finish gates
 
@@ -48,7 +47,7 @@ and module counts are inventory, never progress claims by themselves.
 by the stated evidence method, plus owner acceptance of the milestones.
 Anything less is reported gate by gate, never rounded up.
 
-| # | Gate | Measurable bar | Evidence method | Main `749ea94` | After staged queue ships* |
+| # | Gate | Measurable bar | Evidence method | Merged main `0c705b7` | After this integrated tree ships* |
 |---|---|---|---|---|---|
 | 1 | Builds and runs | Clean build `-Werror` on POSIX + Windows/MSVC; `./agi status/doctor` honest; exact-head CI 8/8 on the assessed head | CI run on exact head + local build log | Partial — POSIX measured green here; exact-head CI not re-verified in this assessment | Met, if queue lands green |
 | 2 | Runs on actual hardware | Named target chosen by owner; binary executed on it; timing/memory measured and published | Measurement report from the device | Not met — no target chosen | Not met — profiles staged, nothing MEASURED |
@@ -57,7 +56,7 @@ Anything less is reported gate by gate, never rounded up.
 | 5 | Knowledge through truth | Entry PROPOSED-only enforced at the store; reasoning ACCEPTED-only; promotion is the system's own basis-recorded decision under the free-being ruling; no bypass path | Truth-hardening tests + audit re-run | Partial — entry discipline strong, store-level bypasses known | Partial — hardening staged; promotion still owner-blocked |
 | 6 | Reasoning generalizes | Held-out evaluation corpus (not only synthetic fixtures) with counted abstention; pre-registered bars; results published with limits | Eval corpus run + report | Not met — infrastructure only, synthetic | Partial — corpus/wiring staged, still synthetic-only |
 | 7 | Learning and memory persist | Teach/query/consolidation/forgetting survive restart; decay policy ruled and implemented; retention measured | Persistence round-trip tests + continual measurement | Partial — persistence durable, consolidation merged (#284, substrate, no production caller yet), decay unruled | Partial — measurement staged, decay still owner-blocked |
-| 8 | Perception and embodiment | At least one real sensor path end-to-end (device → conditioning → cognition) and one gated actuator path; placeholders report unavailable-with-reason, never fake | Device probe scan + observed exchange on hardware | Not met — conditioning merged, no device claimed; hearing/vision/motor placeholder | Partial — `device_probe`/`embodiment_interface` staged, no backend/device yet |
+| 8 | Perception and embodiment | At least one real sensor path end-to-end (device → conditioning → cognition) and one gated actuator path; placeholders report unavailable-with-reason, never fake | Device probe scan + observed exchange on hardware | Not met — conditioning merged, no device claimed; hearing/vision/motor placeholder | Partial — `device_probe`/`embodiment_interface` staged; V4L2 video-capture discovery backend staged, no camera measured in this environment, no frames captured |
 | 9 | Agency acts safely | Plan → action selection → tool/environment execution through gateway with denial ledger, consequences under owner ruling, abstention counted | End-to-end agency test with observed denial + execution | Partial — gateway/ledger live, auto-enable unruled, few executors | Partial — `tool_use`/`environment_interface`/`action_selection` staged, no production executor |
 | 10 | RSI loop closed | Propose → sandbox build/test → held-out eval → promote/rollback over shipped code, integrated and revertible, emergence only seeds proposals | One full cycle on shipped code with rollback demonstrated | Not met — substrates merged, loop staged, in-memory slot only | Partial — closed-loop/CLI/candidate-build staged; shipped-code integration/revert still absent |
 | 11 | Repository legible | One freshness-gated canonical status; docs match code; layout map; test suite fast enough for first-ten-minutes; open tasks claimable in-repo, no names | Docs freshness gate + timed clone→build→demo→claim | Partial — stale status on main, 738 files flat in root | Partial-to-met — sweep/layout/freshness/test-speed/open-tasks staged |

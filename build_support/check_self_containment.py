@@ -109,14 +109,18 @@ def main():
         except ValueError as error:
             failures.append(f"{filename}: {error}")
             continue
-        if re.search(r"\b(?:context_add_reward|emit_action|rand)\s*\(", body) or "ACTION_REWARD" in body:
-            failures.append(f"{filename}:{function} must not synthesize reward from observational state")
+        if re.search(r"\b(?:context_add_reward|emit_action|rand)\s*\(",
+            body) or "ACTION_REWARD" in body:
+            failures.append(
+                f"{filename}:{function} must not synthesize reward "
+                "from observational state")
 
     main_source = (ROOT / "main.c").read_text(encoding="utf-8")
     if "agi_entry_point" in main_source or (ROOT / "agi.c").exists():
         failures.append("main.c must remain the sole entry point; legacy agi.c is retired")
     if "run_interactive" in main_source or "execute_one_shot(request.command)" not in main_source:
-        failures.append("legacy REPL must stay removed; one-shot commands dispatch via execute_one_shot()")
+        failures.append("legacy REPL must stay removed; one-shot "
+            "commands dispatch via execute_one_shot()")
 
     # Registered module initializers must tolerate unavailable state. The
     # registry can encounter a partially constructed module during startup;
@@ -144,7 +148,8 @@ def main():
     # task-correlated outcome API has a real consumer. Periodic modules must not synthesize them.
     for source_path in sorted(ROOT.glob("*.c")):
         source = source_path.read_text(encoding="utf-8")
-        if source_path.name != "context.c" and re.search(r"\bcontext_add_(?:reward|penalty)\s*\(", source):
+        if source_path.name != "context.c" and re.search(r"\bcontext_add_(?:reward|penalty)\s*\(",
+            source):
             failures.append(f"{source_path.name} must not call global reward/penalty APIs directly")
         run_names = re.findall(r"\b(?:void|int)\s+(\w+_run)\s*\([^;{}]*\)\s*\{", source)
         for name in run_names:
@@ -154,9 +159,14 @@ def main():
                 failures.append(f"{source_path.name}: {error}")
                 continue
             if re.search(r"\bcontext_add_(?:reward|penalty)\s*\(", body):
-                failures.append(f"{source_path.name}:{name} must not synthesize reward/penalty from periodic state")
-            if re.search(r"\bemit_action\s*\(\s*[^,]+,\s*(?:ACTION_REWARD|ACTION_PENALTY|1|2)\s*,", body):
-                failures.append(f"{source_path.name}:{name} must not emit global reward/penalty from a periodic callback")
+                failures.append(
+                    f"{source_path.name}:{name} must not synthesize "
+                    "reward/penalty from periodic state")
+            if re.search(r"\bemit_action\s*\(\s*[^,]+,\s*(?:ACTION_REWARD|ACTION_PENALTY|1|2)\s*,",
+                body):
+                failures.append(
+                    f"{source_path.name}:{name} must not emit global "
+                    "reward/penalty from a periodic callback")
 
     registry = (ROOT / "module_registry.c").read_text(encoding="utf-8")
     try:
@@ -166,9 +176,12 @@ def main():
     except ValueError as error:
         failures.append(str(error))
 
-    for filename in ("network.c", "http.c", "internet.c", "socket.c", "tcp.c", "networks.c", "i2p.c", "p2p.c", "server.c", "ip.c", "vision.c", "hearing.c", "speech.c", "motor.c"):
+    for filename in ("network.c", "http.c", "internet.c", "socket.c", "tcp.c", "networks.c",
+        "i2p.c", "p2p.c", "server.c", "ip.c", "vision.c", "hearing.c", "speech.c", "motor.c"):
         source = (ROOT / filename).read_text(encoding="utf-8")
-        for function in ("network_run", "http_run", "internet_run", "socket_run", "tcp_run", "networks_run", "i2p_run", "p2p_run", "server_run", "ip_run", "vision_run", "hearing_run", "speech_run", "motor_run"):
+        for function in ("network_run", "http_run", "internet_run", "socket_run", "tcp_run",
+            "networks_run", "i2p_run", "p2p_run", "server_run", "ip_run",
+            "vision_run", "hearing_run", "speech_run", "motor_run"):
             if function not in source:
                 continue
             try:

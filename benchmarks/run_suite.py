@@ -207,7 +207,8 @@ def run_case(task, adapter_argv, limits, work_root):
                 return ("inconclusive", detail, wall_ms, peak_bytes)
             passed, failures = evaluate_assertions(output, task.get("assertions", []))
             if passed:
-                return ("passed", "all %d assertions passed" % len(task.get("assertions", [])), wall_ms, peak_bytes)
+                return ("passed", "all %d assertions passed" % len(task.get("assertions",
+                    [])), wall_ms, peak_bytes)
             return ("failed", "; ".join(failures), wall_ms, peak_bytes)
     finally:
         shutil.rmtree(case_dir, ignore_errors=True)
@@ -215,15 +216,20 @@ def run_case(task, adapter_argv, limits, work_root):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--fixture", default=os.path.join(ROOT, "benchmarks", "fixtures", "v1.json"))
+    parser.add_argument("--fixture", default=os.path.join(ROOT, "benchmarks", "fixtures",
+        "v1.json"))
     parser.add_argument("--adapters", default=None, help="JSON file mapping operation -> argv list")
     parser.add_argument("--candidate-id", default="tree")
-    parser.add_argument("--parent-revision", default=None, help="hex git revision (default: git rev-parse HEAD)")
-    parser.add_argument("--candidate-digest", default=None, help="64-hex sha256 of the candidate artifact")
-    parser.add_argument("--candidate-artifact", default=None, help="file whose sha256 is the candidate digest")
+    parser.add_argument("--parent-revision", default=None,
+        help="hex git revision (default: git rev-parse HEAD)")
+    parser.add_argument("--candidate-digest", default=None,
+        help="64-hex sha256 of the candidate artifact")
+    parser.add_argument("--candidate-artifact", default=None,
+        help="file whose sha256 is the candidate digest")
     parser.add_argument("--experiment-id", default=None)
     parser.add_argument("--out", default=os.path.join(ROOT, "benchmarks", "records"))
-    parser.add_argument("--hypothesis", default="Candidate meets the deterministic evaluation suite v1 thresholds.")
+    parser.add_argument("--hypothesis",
+        default="Candidate meets the deterministic evaluation suite v1 thresholds.")
     parser.add_argument(
         "--split",
         choices=["train", "development", "held_out"],
@@ -285,7 +291,8 @@ def main(argv=None):
     if not candidate_digest and os.path.exists(os.path.join(ROOT, "agi")):
         candidate_digest = sha256_file(os.path.join(ROOT, "agi"))
     if not candidate_digest:
-        print("error: no candidate artifact found; pass --candidate-digest or --candidate-artifact", file=sys.stderr)
+        print("error: no candidate artifact found; pass --candidate-digest or --candidate-artifact",
+            file=sys.stderr)
         return 3
 
     limits = fixture.get("resource_limits", {})
@@ -319,7 +326,8 @@ def main(argv=None):
     work_root = tempfile.mkdtemp(prefix="bench-run-")
     try:
         for task in selected_tasks:
-            result, details, case_wall_ms, case_peak = run_case(task, adapters.get(task.get("operation", "")), limits, work_root)
+            result, details, case_wall_ms, case_peak = run_case(task,
+                adapters.get(task.get("operation", "")), limits, work_root)
             total_wall_ms += case_wall_ms
             peak_memory = max(peak_memory, case_peak)
             checks.append({"id": task["id"], "result": result, "details": details})
@@ -345,7 +353,8 @@ def main(argv=None):
         "hypothesis": {
             "statement": args.hypothesis,
             "expected_outcome": "all %d cases pass (one per family)" % len(checks),
-            "risks": ["no production adapter is registered for the v1 operations yet; unadapted cases are inconclusive"],
+            "risks": ["no production adapter is registered for the v1 "
+                "operations yet; unadapted cases are inconclusive"],
         },
         "benchmark": {
             "suite_id": fixture.get("suite_id", "deterministic-evaluation-v1"),
@@ -357,8 +366,10 @@ def main(argv=None):
             "architecture": platform.machine(),
             "compiler": compiler,
             "configuration": {
-                "isolation": "fresh process and fresh empty temporary working directory per case; network namespace NOT enforced",
-                "measurement_source": "wall time measured per case; peak memory from getrusage(RUSAGE_CHILDREN).ru_maxrss",
+                "isolation": "fresh process and fresh empty temporary working "
+                    "directory per case; network namespace NOT enforced",
+                "measurement_source": "wall time measured per case; peak memory "
+                    "from getrusage(RUSAGE_CHILDREN).ru_maxrss",
             },
         },
         "baseline_metrics": {},
